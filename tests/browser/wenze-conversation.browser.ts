@@ -124,7 +124,7 @@ test('exact order opens the same earlier inquiry thread and unauthorized links r
 test('editing an ambiguous draft gets a new key and focus does not replace earlier history',async({page,baseURL})=>{
  const seen=await fixture(page,baseURL,'buyer'),t=wenzeConversationCopy.en;
  await page.goto(buyer);
- const chat=page.locator('.wzc-detail'),draft=chat.getByLabel(t.message,{exact:true});
+ const chat=page.locator('.wzc-detail'),draft=chat.getByRole('textbox',{name:t.message,exact:true});
  await chat.getByRole('button',{name:t.older,exact:true}).click();
  await expect(chat.getByText('Earlier message',{exact:true})).toBeVisible();
  await draft.fill('I can collect tomorrow');

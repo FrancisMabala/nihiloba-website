@@ -216,8 +216,10 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
   {!failure&&!detail&&<p role="status">{t.loading}</p>}
   {detail&&<>
    {controls?.(detail,refresh)}
-   <button type="button" onClick={refresh}>{t.refresh}</button>
-   {detail.next_cursor&&<button type="button" disabled={olderBusy} onClick={()=>void older()}>{t.older}</button>}
+   <div className="wzc-detail-actions">
+    <button type="button" onClick={refresh}>{t.refresh}</button>
+    {detail.next_cursor&&<button type="button" disabled={olderBusy} onClick={()=>void older()}>{t.older}</button>}
+   </div>
    {olderError&&<p role="alert">{t.failed}</p>}
    {detail.timeline.length?<ol className="wzc-timeline" ref={scrollbox} tabIndex={0} aria-label={t.title}>
     {detail.timeline.map(item=><li key={item.reference} ref={item.reference===through?cursorNode:undefined} data-own={item.actor_role===role} data-event={item.type!=='message'}>
