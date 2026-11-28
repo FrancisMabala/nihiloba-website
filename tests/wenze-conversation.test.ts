@@ -1,8 +1,10 @@
-import {expect,it} from 'vitest';
-import {conversationBody,conversationRouteAllowed,isConversationDetail,isConversationPage,isConversationSend,inquiryContextHash,matchingInquiryContext,readInquiryContextHash,sameInquiryCheckoutScope} from '../app/lib/wenze-conversation';
+import {expect,it,vi} from 'vitest';
+import {conversationBody,conversationRouteAllowed,conversationWhatsAppUrl,isConversationDetail,isConversationPage,isConversationSend,inquiryContextHash,matchingInquiryContext,readInquiryContextHash,sameInquiryCheckoutScope} from '../app/lib/wenze-conversation';
+import {wenzeConversationCopy} from '../app/lib/wenze-conversation-copy';
 import {readArticleLocation,articleWorkspaceHref} from '../app/lib/individual-article-manager';
 import {readPersonalConversation} from '../app/components/shida/personal-wenze-conversation';
 import {displayProposalMoney} from '../app/lib/wenze-individual-proposal';
+import {requestConversationWhatsApp} from '../app/services/shida/wenze-conversation-client';
 
 const time='2026-11-28T10:30:00Z',later='2026-11-28T10:32:00Z';
 const summary={
@@ -13,6 +15,53 @@ const message={reference:'WMS_one',type:'message',actor_role:'buyer',created_at:
 const offer={reference:'WOF_one',type:'proposal_event',actor_role:'buyer',created_at:later,body:null,event:'proposed',amount:{amount:'40.00',currency:'USD'}};
 const detail={...summary,timeline:[message,offer],next_cursor:'opaque.page',read_through:'WMS_one'};
 const scope={role:'seller',product:'WNP_item',store:'WNZ_store',thread:'MSG_fixture',source:{kind:'proposal',reference:'WNR_fixture'}} as const;
+
+it('accepts only the canonical, unexpired opaque WhatsApp handoff response',()=>{
+ const url='https://wa.me/15550102030?text=SHIDA%20WENZE%20WCH_'+'a'.repeat(32);
+ const now=Date.parse(time),value={whatsapp_url:url,expires_at:later};
+ expect(conversationWhatsAppUrl(value,now)).toBe(url);
+ for(const unsafe of [url.replace('https:','http:'),url.replace('wa.me','wa.me.'),
+  url.replace('wa.me','wa.me:443'),url.replace('wa.me','wa.me@outside.test'),
+  url.replace('wa.me','outside.test/wa.me'),url+'#fragment',url+'&text=other',
+  url+'&product_ref=WNP_item',url.replace('/15550102030','/15550102030/extra'),url+'a',
+  url.replace('WCH_','MSG_')]){
+  expect(conversationWhatsAppUrl({...value,whatsapp_url:unsafe},now)).toBeNull();
+ }
+ expect(conversationWhatsAppUrl({...value,actor_ref:'USR_other'},now)).toBeNull();
+ expect(conversationWhatsAppUrl(value,Date.parse(later))).toBeNull();
+ expect(conversationWhatsAppUrl({...value,expires_at:'2026-02-30T00:00:00Z'},Date.parse('2026-03-01T23:59:00Z'))).toBeNull();
+ expect(conversationWhatsAppUrl({...value,expires_at:'2026-11-28T24:00:00Z'},Date.parse('2026-11-28T23:59:00Z'))).toBeNull();
+ expect(conversationWhatsAppUrl({...value,expires_at:'2026-11-28T10:45:30.000000+00:00'},now)).toBe(url);
+ expect(conversationWhatsAppUrl({...value,expires_at:'2026-11-28T10:45:30.001Z'},now)).toBeNull();
+ expect(conversationWhatsAppUrl({...value,expires_at:'2028-11-28T10:30:00Z'},now)).toBeNull();
+ expect(isConversationDetail({...detail,can_handoff:true},scope)).toBe(true);
+ expect(isConversationDetail({...detail,can_handoff:'true'},scope)).toBe(false);
+});
+
+it.each(['en','fr','ln','sw'] as const)('provides localized handoff action, guidance and status in %s',locale=>{
+ const {whatsappContinue,whatsappHelp,whatsappLoading,whatsappFailed}=wenzeConversationCopy[locale];
+ for(const copy of [whatsappContinue,whatsappHelp,whatsappLoading,whatsappFailed])expect(copy).toContain('WhatsApp');
+ if(locale!=='en')expect(whatsappHelp).not.toBe(wenzeConversationCopy.en.whatsappHelp);
+});
+
+it('retries the exact bodyless browser request and rejects a redirect instead of opening it',async()=>{
+ const url='https://wa.me/15550102030?text=SHIDA+WENZE+WCH_'+'a'.repeat(32);
+ const fetcher=vi.fn<typeof fetch>();
+ fetcher.mockResolvedValueOnce(Response.redirect(url,307));
+ fetcher.mockResolvedValueOnce(Response.json({whatsapp_url:url,expires_at:new Date(Date.now()+60000).toISOString()}));
+ vi.stubGlobal('fetch',fetcher);
+ try{
+  const signal=new AbortController().signal;
+  await expect(requestConversationWhatsApp('synthetic_binding','MSG_fixture',signal)).rejects.toMatchObject({status:307});
+  await expect(requestConversationWhatsApp('synthetic_binding','MSG_fixture',signal)).resolves.toBe(url);
+  await expect(requestConversationWhatsApp('synthetic_binding','MSG_fixture/../MSG_other',signal)).rejects.toMatchObject({status:404});
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(fetcher).toHaveBeenNthCalledWith(2,'/api/shida/personal/wenze-conversations/MSG_fixture/whatsapp/',{
+   method:'POST',redirect:'error',cache:'no-store',credentials:'same-origin',signal,
+   headers:{Accept:'application/json','X-Shida-Session':'synthetic_binding'},
+  });
+ }finally{vi.unstubAllGlobals();}
+});
 
 it('requires exact participant, product, store and commercial context in a chronological timeline',()=>{
  expect(isConversationDetail(detail,scope)).toBe(true);

@@ -11,11 +11,12 @@ import {SpaceIcon} from './account-space-icon';
 import {ArticleStatus,QuickListingMenu,type ArticleAction} from './quick-listing-card';
 import {DashboardApiError,useWenzeApi} from '../../lib/wenze-seller-api';
 import {articleManagerCopy} from '../../lib/individual-article-manager-copy';
-import {articleActivityQuery,articleSections,articlePageSize,articleWorkspaceHref,canOpenArticleOrder,isArticleActivity,readArticleListLocation,readArticleLocation,type ArticleActivity,type ArticleLocation,type ArticleMoney} from '../../lib/individual-article-manager';
+import {articleActivityQuery,articleSections,articlePageSize,articleWorkspaceHref,canOpenArticleOrder,isArticleActivity,readArticleListLocation,readArticleLocation,type ArticleActivity,type ArticleLocation} from '../../lib/individual-article-manager';
 import {articleListingState} from '../../lib/quick-sell-listing';
 import {articleListingCopy,listingCopy} from '../../lib/wenze-listings-copy';
 import {quickSellCopy} from '../../lib/quick-sell-copy';
 import {paymentText} from '../../lib/wenze-payment-copy';
+import {displayProposalMoney} from '../../lib/wenze-individual-proposal';
 import {leaveWork} from '../../lib/wenze-work';
 import productCategories from '../../lib/wenze-product-categories.json';
 import type {WenzeLocale} from '../../lib/wenze-copy';
@@ -30,7 +31,6 @@ type Props={
 };
 const blank=new URLSearchParams();
 const query=()=>typeof window==='undefined'?blank:new URLSearchParams(window.location.search);
-const money=(value:ArticleMoney)=>`${value.amount} ${value.currency}`;
 
 export function IndividualArticleManager({item,storeRef,activityPath,locale,publicHref,location,fulfillment,payments,busy,refreshItem,onEdit,onPhotos,onAction}:Props){
  const t=articleManagerCopy[locale],labels=articleListingCopy[locale],sell=quickSellCopy[locale],state=articleListingState(item);
@@ -144,8 +144,8 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
      <p>{row.buyer_public_name??t.buyer} · {sell[row.fulfillment_method]}{row.created_at&&<> · {date(row.created_at)}</>}</p>
      <dl>
       <div><dt>{t.quantity}</dt><dd>{row.article_quantity}</dd></div>
-      {row.article_amount&&<div><dt>{row.article_amount_basis==='matching_lines'?t.articleAmount:t.agreedAmount}</dt><dd>{money(row.article_amount)}</dd></div>}
-      {row.seller_order_total&&<div><dt>{t.orderTotal}</dt><dd>{money(row.seller_order_total)}</dd></div>}
+      {row.article_amount&&<div><dt>{row.article_amount_basis==='matching_lines'?t.articleAmount:t.agreedAmount}</dt><dd>{displayProposalMoney(row.article_amount,locale)}</dd></div>}
+      {row.seller_order_total&&<div><dt>{t.orderTotal}</dt><dd>{displayProposalMoney(row.seller_order_total,locale)}</dd></div>}
      </dl>
      {row.reference&&detail(row.reference,t.viewOrder)}
      {row.reference&&row.conversation_available&&<a href={url({...activityPosition,conversationOrder:row.reference})} onClick={event=>click(event,{...activityPosition,conversationOrder:row.reference})}>{chat.title}</a>}
@@ -159,9 +159,9 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
      <span className="iam-state">{row.status_label}</span>
      <p>{row.buyer_public_name??t.buyer}{(row.updated_at??row.created_at)&&<> · {date(row.updated_at??row.created_at)}</>}</p>
      <dl>
-      {row.advertised_amount&&<div><dt>{t.advertised}</dt><dd>{money(row.advertised_amount)}</dd></div>}
-      {row.buyer_proposed_amount&&<div><dt>{t.offered}</dt><dd>{money(row.buyer_proposed_amount)}</dd></div>}
-      {row.seller_counter_amount&&<div><dt>{t.countered}</dt><dd>{money(row.seller_counter_amount)}</dd></div>}
+      {row.advertised_amount&&<div><dt>{t.advertised}</dt><dd>{displayProposalMoney(row.advertised_amount,locale)}</dd></div>}
+      {row.buyer_proposed_amount&&<div><dt>{t.offered}</dt><dd>{displayProposalMoney(row.buyer_proposed_amount,locale)}</dd></div>}
+      {row.seller_counter_amount&&<div><dt>{t.countered}</dt><dd>{displayProposalMoney(row.seller_counter_amount,locale)}</dd></div>}
      </dl>
      {row.reference&&detail(row.reference,t.viewProposal,row.individual_proposal)}
     </li>)}</ul>

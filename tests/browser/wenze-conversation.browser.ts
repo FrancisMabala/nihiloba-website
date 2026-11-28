@@ -9,7 +9,7 @@ const buyer='/shida/space/?view=transactions&role=customer&category=requests&thr
 const seller='/fr/shida/space/?view=listings&tab=article&item='+product+'&article_section=inquiries&article_offset=20&article_bucket=pending&article_thread='+thread;
 const article={public_ref:product,revision:3,status:'active',visible:'true',quick_sell_state:'available',name:'Article synthétique',price:'40.00',currency:'USD',condition:'used',category:'other',price_negotiable:'yes',available_stock:1,committed_quantity:0,photos:[],individual_terms:{city:'Kinshasa',commune:'Gombe',fulfillment_mode:'pickup_and_delivery',payment_methods:['cash']}};
 
-async function fixture(page:Page,baseURL:string|undefined,role:'buyer'|'seller',foreign=false,holdSend=false,holdRead=false){
+async function fixture(page:Page,baseURL:string|undefined,role:'buyer'|'seller',foreign=false,holdSend=false,holdRead=false,handoff?:{hold?:boolean}){
  if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use the approved loopback Website');
  const query:string[]=[],commands:Record<string,unknown>[]=[],readCursors:string[]=[],actorReads:string[]=[];
  const counterpart=role==='buyer'?'seller':'buyer';
@@ -19,19 +19,26 @@ async function fixture(page:Page,baseURL:string|undefined,role:'buyer'|'seller',
  let unread=1,sent=false,promoted=false,changedActor=false,release=()=>{},releaseRead=()=>{},newMessage=false;
  const pending=new Promise<void>(resolve=>{release=resolve;});
  const pendingRead=new Promise<void>(resolve=>{releaseRead=resolve;});
+ let releaseHandoff=()=>{},handoffRequests=0,handoffSettled=0;
+ const pendingHandoff=new Promise<void>(resolve=>{releaseHandoff=resolve;});
+ let releaseSession=()=>{};
+ const pendingSession=new Promise<void>(resolve=>{releaseSession=resolve;});
  const tied={...initial,reference:'WMS_TIED',body:'Tied timestamp sibling'};
  const incoming={...initial,reference:'WMS_NEW',created_at:later,body:'New unread message'};
  let mine={...initial,reference:'WMS_REPLY',actor_role:role,created_at:later,body:'I can collect tomorrow'};
  const other={...initial,reference:'WMS_OTHER',body:'Other thread only'};
  const summary=()=>({thread_ref:thread,role,kind:promoted?'order':'inquiry',product_ref:product,product_title:article.name,store_ref:store,
-  inquiry_ref:inquiry,proposal_ref:null,order_ref:promoted?order:null,status:promoted?'confirmed':'open',can_send:true,last_activity_at:sent?later:at,preview:sent?mine.body:initial.body,unread_count:unread,current_amount:null});
+  inquiry_ref:inquiry,proposal_ref:null,order_ref:promoted?order:null,status:promoted?'confirmed':'open',can_send:true,can_handoff:!!handoff,last_activity_at:sent?later:at,preview:sent?mine.body:initial.body,unread_count:unread,current_amount:null});
  const alternate=()=>({...summary(),thread_ref:secondThread,inquiry_ref:'WNI_OTHER_FIXTURE',preview:other.body,unread_count:0});
  await page.route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname.endsWith('/')?url.pathname:url.pathname+'/';
   const respond=(json:unknown,status=200)=>route.fulfill({json,status});
   if(url.origin!==new URL(baseURL).origin)return route.abort();
   if(!path.startsWith('/api/'))return route.continue();
-  if(path.endsWith('/employment/session/'))return respond({binding:(changedActor?'b':'a').repeat(64),user:{display_name:'Synthetic participant'}});
+  if(path.endsWith('/employment/session/')){
+   if(changedActor&&handoff?.hold)await pendingSession;
+   return respond({binding:(changedActor?'b':'a').repeat(64),user:{display_name:'Synthetic participant'}}).catch(()=>{});
+  }
   if(path.endsWith('/security/navigation/'))return respond({markets:['wenze'],organization_management:false});
   if(path.endsWith('/quick-sell/'))return respond({store:{public_ref:store,selling_mode:'individual',city:'Kinshasa'}});
   if(path.endsWith('/products/'+product+'/'))return respond(article);
@@ -59,6 +66,16 @@ async function fixture(page:Page,baseURL:string|undefined,role:'buyer'|'seller',
    if(holdRead&&body.through===initial.reference){await pendingRead;return respond({unread_count:0}).catch(()=>{});}
    unread=0;return respond({unread_count:0});
   }
+  if(path===backend+thread+'/whatsapp/'){
+   expect(request.method()).toBe('POST');
+   expect(request.postData()).toBeNull();
+   expect(url.search).toBe('');
+   handoffRequests++;
+   if(handoff?.hold)await pendingHandoff;
+   else if(handoffRequests===1)return respond({detail:'wenze_whatsapp_unavailable'},503);
+   return respond({whatsapp_url:'https://wa.me/15550102030?text=SHIDA+WENZE+WCH_'+'s'.repeat(32),
+    expires_at:new Date(Date.now()+90000).toISOString()}).catch(()=>{}).finally(()=>{handoffSettled++;});
+  }
   if(path===backend+thread+'/messages/'){
    const body=request.postDataJSON();commands.push(body);
    if(holdSend){await pending;return respond({created:true,message:mine,unread_count:unread,thread_ref:thread,idempotency_key:body.idempotency_key},201).catch(()=>{});}
@@ -69,8 +86,107 @@ async function fixture(page:Page,baseURL:string|undefined,role:'buyer'|'seller',
   if(path.endsWith('/transactions/'))return respond({counts:{all:0,orders:0,requests:0,documents:0},items:[],documents:[],page:1,page_size:10,has_more:false});
   return respond({},404);
  });
- return {query,commands,readCursors,actorReads,release,releaseRead,receive:()=>{newMessage=true;unread=1;},switchActor:()=>{changedActor=true;}};
+ return {query,commands,readCursors,actorReads,release,releaseRead,releaseHandoff,releaseSession,
+  handoffCount:()=>handoffRequests,settledHandoffs:()=>handoffSettled,receive:()=>{newMessage=true;unread=1;},switchActor:()=>{changedActor=true;}};
 }
+
+test('WhatsApp retry opens only the official scoped link and preserves the draft on a narrow screen',async({page,context,baseURL})=>{
+ const seen=await fixture(page,baseURL,'seller',false,false,false,{}),t=wenzeConversationCopy.fr;
+ let navigations=0,referrer:string|undefined;
+ await context.route('https://wa.me/**',async route=>{
+  navigations++;referrer=route.request().headers()['referer'];
+  await route.fulfill({body:'Isolated WhatsApp destination'});
+ });
+ await page.setViewportSize({width:320,height:760});
+ await page.goto(seller);
+ const chat=page.locator('.wzc-detail'),action=chat.getByRole('button',{name:t.whatsappContinue});
+ const draft=chat.getByRole('textbox',{name:t.message,exact:true});
+ await draft.fill('Brouillon à conserver');
+ expect((await action.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await action.focus();
+ await action.press('Enter');
+ await expect(chat.getByRole('alert')).toContainText(t.whatsappFailed);
+ await expect(action).toBeFocused();
+ expect(navigations).toBe(0);
+ await expect(draft).toHaveValue('Brouillon à conserver');
+ await expect.poll(()=>context.pages().length).toBe(1);
+ await action.click();
+ await expect.poll(()=>navigations).toBe(1);
+ expect(referrer).toBeUndefined();
+ expect(seen.handoffCount()).toBe(2);
+ await expect(draft).toHaveValue('Brouillon à conserver');
+ await expect(page).toHaveURL(/article_offset=20.*article_thread=MSG_THREAD_FIXTURE/);
+});
+
+for(const change of ['thread','actor','login','storage'] as const)test('WhatsApp ignores a delayed link after changing '+change,async({page,context,baseURL})=>{
+ const seen=await fixture(page,baseURL,'buyer',false,false,false,{hold:true}),t=wenzeConversationCopy.en;
+ let navigations=0;
+ await context.route('https://wa.me/**',async route=>{navigations++;await route.abort();});
+ await page.addInitScript(()=>{
+  const nativeFetch=window.fetch;
+  window.fetch=(input,init)=>{
+   if(typeof input==='string'&&input.endsWith('/whatsapp/')&&init?.signal){
+    Object.assign(window,{pendingWhatsAppSignal:init.signal});
+   }
+   return nativeFetch(input,init);
+  };
+ });
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(buyer+'&conversation_list=1');
+ const chat=page.locator('.wzc-detail');
+ const popupReady=page.waitForEvent('popup');
+ await chat.getByRole('button',{name:t.whatsappContinue}).click();
+ const popup=await popupReady;
+ await expect.poll(seen.handoffCount).toBe(1);
+ await page.bringToFront();
+ if(change==='thread'){
+  await page.locator('.wzc-list').getByRole('link').filter({hasText:'Other thread only'}).click();
+  await expect(chat.getByText('Other thread only',{exact:true})).toBeVisible();
+ }else{
+  seen.switchActor();
+  const signals=await page.evaluate(change=>{
+   const signal=(window as Window&{pendingWhatsAppSignal?:AbortSignal}).pendingWhatsAppSignal;
+   if(!signal)throw Error('Missing pending synthetic WhatsApp signal');
+   const before=signal.aborted;
+   if(change==='storage')window.dispatchEvent(new StorageEvent('storage',{key:'shida-personal-login-unconfirmed'}));
+   else window.dispatchEvent(new Event(change==='login'?'shida-personal-login-attempt':'shida-personal-session-changed'));
+   return {before,after:signal.aborted};
+  },change);
+  expect(signals).toEqual({before:false,after:true});
+ }
+ seen.releaseHandoff();
+ await expect.poll(seen.settledHandoffs).toBe(1);
+ await expect.poll(()=>popup.isClosed()).toBe(true);
+ expect(navigations).toBe(0);
+ if(change!=='thread'){
+  seen.releaseSession();
+  await expect(chat.getByRole('alert')).toContainText(t.unavailable);
+ }
+});
+
+for(const origin of ['same','cross'] as const)test('WhatsApp leaves a repurposed '+origin+'-origin tab alone',async({page,context,baseURL})=>{
+ const seen=await fixture(page,baseURL,'buyer',false,false,false,{hold:true}),t=wenzeConversationCopy.en;
+ const replacement=new URL('/synthetic-handoff-repurposed',origin==='same'?baseURL:'https://replacement.test').href;
+ let navigations=0;
+ await context.route(replacement,route=>route.fulfill({body:'Repurposed synthetic tab'}));
+ await context.route('https://wa.me/**',async route=>{navigations++;await route.abort();});
+ await page.goto(buyer);
+ const chat=page.locator('.wzc-detail'),draft=chat.getByRole('textbox',{name:t.message,exact:true});
+ await draft.fill('Preserve this draft');
+ const popupReady=page.waitForEvent('popup');
+ await chat.getByRole('button',{name:t.whatsappContinue}).click();
+ const popup=await popupReady;
+ await expect.poll(seen.handoffCount).toBe(1);
+ await popup.goto(replacement);
+ seen.releaseHandoff();
+ await expect.poll(seen.settledHandoffs).toBe(1);
+ await expect(chat.getByRole('alert')).toContainText(t.whatsappFailed);
+ await expect(draft).toHaveValue('Preserve this draft');
+ await expect(popup).toHaveURL(replacement);
+ await expect(popup.getByText('Repurposed synthetic tab')).toBeVisible();
+ expect(navigations).toBe(0);
+});
 
 test('buyer history stays chronological and ambiguous retry reuses the same command',async({page,baseURL})=>{
  const seen=await fixture(page,baseURL,'buyer'),t=wenzeConversationCopy.en;

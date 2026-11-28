@@ -1,5 +1,6 @@
 import {describe,expect,it} from 'vitest';
 import {articleActivityQuery,articleWorkspaceHref,canOpenArticleOrder,isArticleActivity,isMatchingArticleOrder,readArticleListLocation,readArticleLocation} from '../app/lib/individual-article-manager';
+import {displayProposalMoney} from '../app/lib/wenze-individual-proposal';
 import {articleManagerCopy} from '../app/lib/individual-article-manager-copy';
 
 const item='WNP_Article';
@@ -31,6 +32,14 @@ describe('article activity workspaces',()=>{
   if(!isArticleActivity(result,item,position)||result.section!=='orders')throw Error('invalid fixture');
   expect(canOpenArticleOrder(result,order)).toBe(true);
   expect(canOpenArticleOrder(result,'SH-SO-other')).toBe(false);
+ });
+ it.each([['fr',','],['en','.'],['ln',','],['sw','.']] as const)('formats exact article order amounts in %s', (locale,decimal)=>{
+  if(!isArticleActivity(result,item,position)||result.section!=='orders')throw Error('invalid fixture');
+  const {article_amount:article,seller_order_total:total}=result.items[0];
+  if(!article||!total)throw Error('missing order amounts');
+  expect(displayProposalMoney(article,locale)).toBe('15'+decimal+'00 USD');
+  expect(displayProposalMoney(total,locale)).toBe('98'+decimal+'00 USD');
+  expect(displayProposalMoney({amount:'45.0100000001',currency:'CDF'},locale)).toBe('45'+decimal+'0100000001 CDF');
  });
  it('accepts detail responses only for the exact selected order and Personal store',()=>{
   const store='WNZ_Article';

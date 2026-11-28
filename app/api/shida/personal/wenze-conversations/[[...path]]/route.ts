@@ -1,10 +1,11 @@
 import {cookies} from 'next/headers';
-import {conversationRouteAllowed} from '../../../../../lib/wenze-conversation';
+import {conversationRouteAllowed,conversationWhatsAppUrl} from '../../../../../lib/wenze-conversation';
 import {personalRequestOrigin} from '../../../../../lib/personal-request-origin';
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding,clearEmploymentToken} from '../../../employment/route-utils';
 export const dynamic='force-dynamic';
 const fail=(status:number,detail='wenze_conversation_unavailable')=>Response.json({detail},{status,headers:PRIVATE_HEADERS});
 const errors=new Set(['wenze_conversation_unavailable','wenze_conversation_closed','wenze_idempotency_conflict','wenze_conversation_invalid']);
+const handoffErrors=new Set(['personal_account_required','wenze_whatsapp_unavailable','rate_limit_exceeded']);
 async function handle(request:Request,context:{params:Promise<{path?:string[]}>}){
  const path=((await context.params).path??[]).join('/');
  const query=new URL(request.url).searchParams;
@@ -13,8 +14,11 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const origin=personalRequestOrigin(request);if(request.method!=='GET'&&!origin)return fail(403);
  const token=(await cookies()).get(PERSONAL_SESSION_COOKIE)?.value;
  if(!token||!/^[A-Za-z0-9_-]{20,256}$/.test(token)||request.headers.get('X-Shida-Session')!==personalSessionBinding(token))return fail(401);
+ const handoff=path.endsWith('/whatsapp');
  let body:string|undefined;
- if(request.method!=='GET'){
+ if(handoff){
+  if(request.body!==null)return fail(422);
+ }else if(request.method!=='GET'){
   if(!request.headers.get('content-type')?.startsWith('application/json'))return fail(415);
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
   if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>16384){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
@@ -26,10 +30,12 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(response.status===401)await clearEmploymentToken();
   if(!response.ok){
    const value=await response.json().catch(()=>null);
-   const detail=typeof value?.detail==='string'&&errors.has(value.detail)?value.detail:undefined;
+   const detail=typeof value?.detail==='string'&&(errors.has(value.detail)||handoff&&handoffErrors.has(value.detail))?value.detail:undefined;
    return fail(response.status>=400&&response.status<600?response.status:502,detail);
   }
-  return Response.json(await response.json(),{headers:PRIVATE_HEADERS,status:response.status});
+  const value:unknown=await response.json();
+  if(handoff&&(response.status!==200||!conversationWhatsAppUrl(value)))return fail(502);
+  return Response.json(value,{headers:PRIVATE_HEADERS,status:response.status});
  }catch{return fail(503);}
 }
 export const GET=handle,POST=handle;

@@ -8,7 +8,7 @@ export type ConversationBucket='all'|'pending'|'processed';
 export type ConversationSummary={
  thread_ref:string;role:ConversationRole;kind:'inquiry'|'negotiation'|'order';product_ref:string|null;product_title:string|null;store_ref:string;
  inquiry_ref:string|null;proposal_ref:string|null;order_ref:string|null;status:string;can_send:boolean;last_activity_at:string;preview:string|null;
- unread_count:number;current_amount:ProposalMoney|null;
+ unread_count:number;current_amount:ProposalMoney|null;can_handoff?:boolean;
 };
 export type ConversationItem={
  reference:string;type:'message'|'proposal_event'|'order_event';actor_role:ConversationRole|'system';created_at:string;
@@ -38,7 +38,8 @@ export function isConversationSummary(v:unknown,scope:ConversationScope):v is Co
  const sourceShape=v.kind==='order'?isProtectedSellerOrderRef(v.order_ref)
   :v.order_ref===null&&isProposalProduct(v.product_ref)
    &&(v.kind==='negotiation'?isProposalRef(v.proposal_ref)&&text(v.status)&&proposalStatuses.includes(v.status)&&proposalMoney(v.current_amount):v.kind==='inquiry'&&isInquiryRef(v.inquiry_ref)&&v.proposal_ref===null&&v.status==='open'&&v.current_amount===null);
- return sourceShape&&text(v.status)&&date(v.last_activity_at)&&typeof v.can_send==='boolean'&&nullableText(v.preview)&&count(v.unread_count);
+ return sourceShape&&text(v.status)&&date(v.last_activity_at)&&typeof v.can_send==='boolean'
+  &&(v.can_handoff===undefined||typeof v.can_handoff==='boolean')&&nullableText(v.preview)&&count(v.unread_count);
 }
 function compareTimes(first:string,second:string){
  const millisecond=Date.parse(first)-Date.parse(second);
@@ -92,6 +93,7 @@ export function exactQueryRef(query:Pick<URLSearchParams,'has'|'get'|'getAll'>,k
 export function conversationRouteAllowed(path:string,method:string,query:URLSearchParams){
  const [name,operation,...rest]=path.split('/');
  if(rest.length||path!==''&&path.split('/').some(part=>!part))return false;
+ if(operation==='whatsapp')return method==='POST'&&isConversationRef(name)&&query.size===0;
  const mode=method==='GET'
   ?name===''?'list':name==='resolve'?'resolve':isConversationRef(name)&&!operation?'detail':null
   :method==='POST'&&(name==='inquiries'||name==='open-order'||isConversationRef(name)&&['messages','read'].includes(operation))?'write':null;
@@ -115,6 +117,17 @@ export function conversationRouteAllowed(path:string,method:string,query:URLSear
  if(mode==='list')return query.has('role');
  if(mode==='resolve')return query.get('source')==='inquiry'?isInquiryRef(query.get('reference')):query.get('source')==='proposal'&&isProposalRef(query.get('reference'));
  return true;
+}
+
+export function conversationWhatsAppUrl(value:unknown,now=Date.now()):string|null{
+ if(!record(value)||Object.keys(value).length!==2||!text(value.whatsapp_url)||!text(value.expires_at)
+  ||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value.expires_at))return null;
+ const expiry=Date.parse(value.expires_at);
+ // Allow 30 seconds of clock skew beyond the Backend's 15-minute TTL.
+ if(!(expiry>now&&expiry<=now+930_000)||new Date(expiry).toISOString().slice(0,19)!==value.expires_at.slice(0,19))return null;
+ if(!/^https:\/\/wa\.me\/[1-9][0-9]{6,14}\?text=[A-Za-z0-9_%+-]+$/.test(value.whatsapp_url))return null;
+ const url=new URL(value.whatsapp_url),command=url.searchParams.get('text');
+ return command&&/^SHIDA WENZE WCH_[A-Za-z0-9_-]{32}$/.test(command)?url.href:null;
 }
 
 export function orderConversationHref(locale:WenzeLocale,role:ConversationRole,reference:string,store?:string){

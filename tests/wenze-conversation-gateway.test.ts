@@ -35,3 +35,35 @@ it('preserves the send replay payload and hides unapproved upstream details',asy
  const response=await GET(req('MSG_item'),context('MSG_item'));
  expect(await response.json()).toEqual({detail:'wenze_conversation_unavailable'});
 });
+
+it('issues the handoff only for an exact same-origin authenticated bodyless POST',async()=>{
+ const path='MSG_item/whatsapp';
+ const payload={whatsapp_url:'https://wa.me/15550102030?text=SHIDA+WENZE+WCH_'+ 'a'.repeat(32),expires_at:new Date(Date.now()+60000).toISOString()};
+ expect((await GET(req(path),context(path))).status).toBe(404);
+ expect((await POST(req(path+'?role=buyer','POST'),context(path))).status).toBe(404);
+ expect((await POST(req(path,'POST',{thread_ref:'MSG_other'}),context(path))).status).toBe(422);
+ expect((await POST(req(path,'POST',undefined,{'X-Shida-Session':'stale'}),context(path))).status).toBe(401);
+ expect((await POST(req(path,'POST',undefined,{Origin:'https://other.test'}),context(path))).status).toBe(403);
+ expect(fetcher).not.toHaveBeenCalled();
+ fetcher.mockResolvedValueOnce(Response.json(payload));
+ const response=await POST(req(path,'POST'),context(path));
+ expect(response.status).toBe(200);
+ expect(await response.json()).toEqual(payload);
+ expect(response.headers.get('cache-control')).toContain('private, no-store');
+ expect(String(fetcher.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/personal/wenze-conversations/'+path);
+ expect(fetcher.mock.calls[0][1]).toMatchObject({method:'POST',body:undefined,redirect:'manual'});
+});
+
+it('fails closed on upstream redirects, unsafe destinations and private error details',async()=>{
+ const path='MSG_item/whatsapp';
+ fetcher.mockResolvedValueOnce(Response.redirect('https://unsafe.test',307));
+ const redirect=await POST(req(path,'POST'),context(path));
+ expect(redirect.status).toBe(502);
+ expect(redirect.headers.get('location')).toBeNull();
+ fetcher.mockResolvedValueOnce(Response.json({whatsapp_url:'https://unsafe.test',expires_at:new Date(Date.now()+60000).toISOString()}));
+ expect((await POST(req(path,'POST'),context(path))).status).toBe(502);
+ fetcher.mockResolvedValueOnce(Response.json({detail:'wenze_whatsapp_unavailable',private:'USR_other'},{status:503}));
+ const failed=await POST(req(path,'POST'),context(path));
+ expect(failed.status).toBe(503);
+ expect(await failed.json()).toEqual({detail:'wenze_whatsapp_unavailable'});
+});

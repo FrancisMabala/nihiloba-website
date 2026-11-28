@@ -15,6 +15,9 @@
 .wzc-unread::before{content:'';width:7px;height:7px;border-radius:50%;background:#27623d}
 .wzc-detail>header{padding-bottom:8px;border-bottom:1px solid #dedfd4}
 .wzc-detail>header p{margin:3px 0}
+.wzc-handoff{margin:8px 0;min-width:0}
+.wzc-handoff button{min-width:44px;max-width:100%;white-space:normal}
+.wzc-handoff p{margin:4px 0;font-size:.875rem}
 .wzc-details{margin:10px 0}
 .wzc-details summary{display:list-item;min-height:44px;padding:10px 0;cursor:pointer}
 .wzc-timeline{align-content:start;margin:8px 0 12px;max-height:min(48dvh,34rem);overflow:auto;overscroll-behavior:contain;padding:2px 4px;min-height:7rem}

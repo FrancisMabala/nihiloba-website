@@ -1,6 +1,6 @@
 'use client';
 
-import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {wenzeConversationCopy} from '../../lib/wenze-conversation-copy';
 import {proposalCopy} from '../../lib/wenze-individual-proposal-copy';
 import {displayProposalMoney} from '../../lib/wenze-individual-proposal';
@@ -8,8 +8,10 @@ import {conversationBody,isConversationDetail,isConversationPage,isConversationR
 import {r6Text} from '../../lib/wenze-r6-copy';
 import {transactionStatusText} from '../../lib/transactions-copy';
 import {DashboardApiError} from '../../lib/wenze-seller-api';
+import {PERSONAL_SESSION_EVENT} from '../../lib/personal-session-browser';
+import {LOGIN_EVENT} from '../../lib/personal-login-browser';
 import type {WenzeLocale} from '../../lib/wenze-copy';
-import {requestConversation} from '../../services/shida/wenze-conversation-client';
+import {requestConversation,requestConversationWhatsApp} from '../../services/shida/wenze-conversation-client';
 import './wenze-conversation.css';
 
 type Base={binding:string;locale:WenzeLocale;role:ConversationRole;product?:string;store?:string};
@@ -87,6 +89,13 @@ export function WenzeConversationList({binding,locale,role,product,store,section
 }
 
 type Locator={thread?:string;source?:ConversationScope['source']};
+type WhatsAppTab={tab:Window;originalDocument:Document};
+function ownsWhatsAppTab({tab,originalDocument}:WhatsAppTab){
+ try{
+  return !tab.closed&&tab.document===originalDocument&&tab.location.href==='about:blank'
+   &&originalDocument.body.childNodes.length===0;
+ }catch{return false;}
+}
 export function WenzeConversationView({binding,locale,role,product,store,thread,source,back,controls,onRead}:{back?:ReactNode;controls?:(detail:ConversationDetail,refresh:()=>void)=>ReactNode;onRead?:()=>void}&Base&Locator){
  const t=words(locale);
  const [detail,setDetail]=useState<ConversationDetail|null>(null),[failure,setFailure]=useState(''),[attempt,setAttempt]=useState(0);
@@ -94,6 +103,10 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
  const [body,setBody]=useState(''),[sending,setSending]=useState(false),[sendError,setSendError]=useState(''),[readError,setReadError]=useState(false);
  const [generation,setGeneration]=useState(0);
  const [visible,setVisible]=useState<string|null>(null),[readRetry,setReadRetry]=useState(0);
+ const [handoffStatus,setHandoffStatus]=useState<{scope:object;state:'loading'|'failed'}|null>(null);
+ const handoffHelpId=useId();
+ const handoff=useRef<(WhatsAppTab&{controller:AbortController})|null>(null);
+ const invalidatedBinding=useRef<string|null>(null);
  const active=useRef(true),epoch=useRef(0),inFlight=useRef(false),readInFlight=useRef(false),lastRead=useRef('');
  const loadedThread=useRef<string|null>(null),readNotice=useRef(onRead);
  const composer=useRef<HTMLTextAreaElement>(null),hasLoadedOlder=useRef(false);
@@ -101,6 +114,35 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
  const preserve=useRef<{height:number;top:number}|null>(null);
  const retry=useRef<{body:string;key:string}|null>(null);
  const kind=source?.kind,reference=source?.reference;
+ const handoffKey=JSON.stringify([binding,locale,role,product,store,thread,kind,reference,
+  detail?.thread_ref,detail?.store_ref,detail?.product_ref,detail?.order_ref,detail?.proposal_ref,detail?.inquiry_ref,detail?.can_handoff]);
+ const handoffScope=useMemo(()=>({key:handoffKey}),[handoffKey]);
+ const handoffState=handoffStatus?.scope===handoffScope?handoffStatus.state:null;
+ const cancelHandoff=useCallback(()=>{
+  const pending=handoff.current;
+  if(!pending)return;
+  handoff.current=null;
+  pending.controller.abort();
+  if(ownsWhatsAppTab(pending))pending.tab.close();
+ },[]);
+ useLayoutEffect(()=>cancelHandoff,[cancelHandoff,handoffScope]);
+ useLayoutEffect(()=>{
+  const invalidate=()=>{
+   invalidatedBinding.current=binding;
+   cancelHandoff();
+   setHandoffStatus(null);
+  };
+  const storage=(event:StorageEvent)=>{
+   if(!event.key||[PERSONAL_SESSION_EVENT,LOGIN_EVENT,'shida-personal-login-unconfirmed'].includes(event.key))invalidate();
+  };
+  const events=[PERSONAL_SESSION_EVENT,LOGIN_EVENT,'shida-signout'];
+  for(const event of events)window.addEventListener(event,invalidate,true);
+  window.addEventListener('storage',storage,true);
+  return()=>{
+   for(const event of events)window.removeEventListener(event,invalidate,true);
+   window.removeEventListener('storage',storage,true);
+  };
+ },[binding,cancelHandoff]);
  useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
  useEffect(()=>{readNotice.current=onRead;},[onRead]);
  const load=useCallback(async(signal:AbortSignal)=>{
@@ -135,7 +177,7 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
   const focus=()=>{
    const box=scrollbox.current;
    const readingEarlier=hasLoadedOlder.current||!!box&&box.scrollTop+box.clientHeight+2<box.scrollHeight;
-   if(document.visibilityState==='visible'&&!readingEarlier&&document.activeElement!==composer.current)refresh();
+   if(document.visibilityState==='visible'&&!handoff.current&&!readingEarlier&&document.activeElement!==composer.current)refresh();
   };
   window.addEventListener('focus',focus);
   return()=>window.removeEventListener('focus',focus);
@@ -208,6 +250,40 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
   }catch(error){if(current()){setSendError(denied(error)?t.unavailable:t.sendFailed);}}
   finally{inFlight.current=false;if(active.current)setSending(false);}
  }
+ async function continueOnWhatsApp(action:HTMLButtonElement){
+  if(!detail?.can_handoff||loadedThread.current!==detail.thread_ref||handoff.current||epoch.current!==generation
+   ||invalidatedBinding.current===binding)return;
+  const hadFocus=document.activeElement===action;
+  const tab=window.open('','_blank');
+  if(!tab){setHandoffStatus({scope:handoffScope,state:'failed'});return;}
+  tab.opener=null;
+  const pending={controller:new AbortController(),tab,originalDocument:tab.document};
+  handoff.current=pending;
+  setHandoffStatus({scope:handoffScope,state:'loading'});
+  try{
+   const signal=AbortSignal.any([pending.controller.signal,AbortSignal.timeout(15000)]);
+   const url=await requestConversationWhatsApp(binding,detail.thread_ref,signal);
+   if(handoff.current!==pending)return;
+   if(!ownsWhatsAppTab(pending)||epoch.current!==generation)throw Error('conversation_handoff');
+   const link=pending.originalDocument.createElement('a');
+   link.href=url;
+   link.rel='noreferrer';
+   pending.originalDocument.body.append(link);
+   try{link.click();}finally{link.remove();}
+   setHandoffStatus(null);
+  }catch{
+   if(handoff.current===pending){
+    if(ownsWhatsAppTab(pending)){
+     tab.close();
+     const focus=document.activeElement;
+     if(hadFocus&&action.isConnected&&(focus===action||focus===document.body))action.focus({preventScroll:true});
+    }
+    setHandoffStatus({scope:handoffScope,state:'failed'});
+   }
+  }finally{
+   if(handoff.current===pending)handoff.current=null;
+  }
+ }
  const p=proposalCopy[locale];
  return <section className="wzc-detail" aria-label={t.title}>
   {back}
@@ -220,6 +296,13 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
     <button type="button" onClick={refresh}>{t.refresh}</button>
     {detail.next_cursor&&<button type="button" disabled={olderBusy} onClick={()=>void older()}>{t.older}</button>}
    </div>
+   {detail.can_handoff&&<div className="wzc-handoff">
+    <button type="button" aria-describedby={handoffHelpId}
+     aria-disabled={handoffState==='loading'} onClick={event=>void continueOnWhatsApp(event.currentTarget)}>{t.whatsappContinue}</button>
+    <p id={handoffHelpId}>{t.whatsappHelp}</p>
+    {handoffState==='loading'&&<p role="status">{t.whatsappLoading}</p>}
+    {handoffState==='failed'&&<p role="alert">{t.whatsappFailed}</p>}
+   </div>}
    {olderError&&<p role="alert">{t.failed}</p>}
    {detail.timeline.length?<ol className="wzc-timeline" ref={scrollbox} tabIndex={0} aria-label={t.title}>
     {detail.timeline.map(item=><li key={item.reference} ref={item.reference===through?cursorNode:undefined} data-own={item.actor_role===role} data-event={item.type!=='message'}>
