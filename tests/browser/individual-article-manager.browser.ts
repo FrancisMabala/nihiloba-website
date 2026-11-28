@@ -62,8 +62,9 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [320,360,3
  await manager.getByRole('link',{name:new RegExp('^'+t.orders)}).click();
  await expect(manager.getByRole('heading',{name:t.orders})).toBeVisible();
  await manager.getByRole('button',{name:t.next,exact:true}).click();
- await expect(manager.getByText('40.00 USD',{exact:true}).last()).toBeVisible();
- await expect(manager.getByText('70.00 USD',{exact:true})).toBeVisible();
+ const intendedOrder=manager.locator('.iam-records li').filter({has:page.getByRole('link',{name:t.viewOrder+' · '+reference,exact:true})});
+ await expect(intendedOrder.getByText('40.00 USD',{exact:true})).toBeVisible();
+ await expect(intendedOrder.getByText('70.00 USD',{exact:true})).toBeVisible();
  await manager.getByRole('link',{name:`${t.viewOrder} · ${reference}`,exact:true}).click();
  await expect(page.locator('.wo-detail-heading')).toContainText(reference);
  await expect(page.getByText('Private fixture name',{exact:true})).toHaveCount(0);
@@ -87,14 +88,14 @@ test('hiding preserves article activity and unowned articles do not load activit
  await expect(page.getByText(reference,{exact:false}).first()).toBeVisible();
  expect(writes).toHaveLength(1);
  await page.goto('/fr'+articlePath.replace(product,'WNP_OTHER'));
- await expect(page.getByRole('alert')).toHaveText(t.unavailable);
+ await expect(page.locator('.iam').getByRole('alert')).toHaveText(t.unavailable);
  expect(reads.some(path=>path.includes('WNP_OTHER/activity'))).toBe(false);
 });
 
 test('an order reference outside the authorized page is never requested',async({page,baseURL})=>{
  const {reads}=await fixture(page,baseURL);
  await page.goto(articlePath+'&article_section=orders&article_order=SH-SO-OTHER');
- await expect(page.getByRole('alert')).toContainText(articleManagerCopy.en.unavailable);
+ await expect(page.locator('.iam').getByRole('alert')).toContainText(articleManagerCopy.en.unavailable);
  expect(reads.some(path=>path.includes('/orders/SH-SO-OTHER'))).toBe(false);
 });
 
@@ -135,9 +136,10 @@ test('leaving a changed detail through the active Orders tab at offset zero refr
  const counters=await orderActionFixture(page,baseURL,'success');
  await confirmReady(page);
  await expect(page.locator('.wo-detail-heading')).toContainText('Ready for pickup');
+ const beforeReturn=counters.reads();
  await page.locator('.iam-tabs').getByRole('link',{name:/^Orders/}).click();
  await expect(page.locator('.iam-records')).toContainText('Ready for pickup');
- expect(counters.reads()).toBe(2);
+ expect(counters.reads()).toBe(beforeReturn+1);
 });
 
 for(const mode of ['bad-action','bad-conflict'] as const)test(`fails closed on mismatched ${mode} order responses`,async({page,baseURL})=>{

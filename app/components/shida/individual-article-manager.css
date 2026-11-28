@@ -42,7 +42,7 @@
 @media(max-width:850px){
  .qs .iam .iam-header{grid-template-columns:60px minmax(0,1fr);gap:7px 10px;padding:8px}
  .iam .iam-image{width:60px;height:60px;align-self:start}
- .iam-header-actions{grid-column:2;justify-content:flex-start;max-width:none}
+ .iam-header-actions{grid-column:1/-1;justify-content:flex-start;max-width:none}
  .qs .iam nav.iam-tabs{gap:3px}
  .iam-tabs>a{padding:4px 5px;min-width:0;font-size:.875rem}
 }
