@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import {useRouter} from "next/navigation";
-import {lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {lazy,Suspense,useCallback,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useWenzeApi,DashboardApiError} from "@/app/lib/wenze-seller-api";
 import {sellerText} from "@/app/lib/wenze-seller-copy";
 import {individualSellingCopy} from "@/app/lib/individual-selling-copy";
@@ -25,6 +25,7 @@ import {articleFilters,matchesArticleFilter,readArticleFilter,type ArticleFilter
 import {PublicProfileError,publicProfileRequest,type PublicProfileOwner} from "@/app/lib/public-profile-browser";
 import {announcePersonalSessionChange} from "@/app/lib/personal-session-browser";
 import {clearWenzeProfileIntent,prepareWenzeProfileVerification,readWenzeProfileIntent,wenzeProfileAccountPath,type WenzeProfileTarget} from "@/app/lib/wenze-public-profile-intent";
+import {PublicProfileNotice} from "./public-profile-notice";
 
 const IndividualArticleManager=lazy(()=>import("./individual-article-manager").then(module=>({default:module.IndividualArticleManager})));
 const PublicProfileOnboarding=lazy(()=>import("./public-profile-onboarding").then(module=>({default:module.PublicProfileOnboarding})));
@@ -75,7 +76,8 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  type SavedDraft={draft_ref:string;revision:number;fields:Fields;photos:{ref:string;url:string}[];step?:number;updated_at?:string;selling_terms?:SellingTerms};
  const [drafts,setDrafts]=useState<SavedDraft[]>([]);
  const [onboarding,setOnboarding]=useState<{owner:PublicProfileOwner;target:WenzeProfileTarget}|null>(null);
- const profileRead=useRef<AbortController|null>(null);
+ const [profileOwner,setProfileOwner]=useState<PublicProfileOwner|null>(null);
+ const profileRead=useRef<{controller:AbortController;result:Promise<PublicProfileOwner>}|null>(null);
  const stepHeading=useRef<HTMLParagraphElement>(null);
  useEffect(()=>{if(view==="edit"&&!onboarding)stepHeading.current?.focus();},[step,view,onboarding]);
  const alive=useRef(true),lock=useRef(false),urls=useRef<string[]>([]),publication=useRef<Record<string,unknown>|null>(null);
@@ -129,7 +131,7 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
    if(context.store){hydrate(context.store);await load(context.store);}else onInventoryLoaded?.(0);
    setLoaded(true);
   });
-  return()=>{alive.current=false;profileRead.current?.abort();ownedUrls.forEach(URL.revokeObjectURL);};
+  return()=>{alive.current=false;profileRead.current?.controller.abort();ownedUrls.forEach(URL.revokeObjectURL);};
  },[managerAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
  function restoreTerms(value:SellingTerms={}){setCity(value.city??"");setCommune(value.commune??"");setQuartier(value.area??"");setPoint(value.address??"");setMode(value.fulfillment_mode??"pickup");setConsent(value.public_address_confirmed===true);setAreas((value.delivery_areas??[]).join("\n"));setFeeType(value.delivery_fee_type??"free");setFee(value.delivery_fee??"");setFeeCurrency(value.delivery_currency??"CDF");setPayments(value.payment_methods??[]);setConfirmed(false);}
  function sellingTerms():SellingTerms{return {city,commune,area:quartier,fulfillment_mode:mode,payment_methods:payments,public_address_confirmed:mode!=="delivery"&&consent,...(mode!=="delivery"?{address:point}:{}),...(mode!=="pickup"?{delivery_areas:areas.split("\n").map(v=>v.trim()).filter(Boolean),delivery_fee_type:feeType,delivery_currency:feeCurrency,...(feeType==="fixed"&&fee?{delivery_fee:fee}:{})}:{})};}
@@ -142,21 +144,30 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
   setStore(current);setDraft(value);setBaseline(null);setEditing(null);setFields(blank);setPhotos([]);
   restoreTerms();setStep(0);setView("edit");setUncertain(false);publication.current=null;
  }
- async function readProfile() {
-  const controller=new AbortController();
-  profileRead.current=controller;
-  try {
-   const response=await publicProfileRequest(binding,"",{signal:controller.signal});
-   const owner:PublicProfileOwner=await response.json();
-   controller.signal.throwIfAborted();
-   return owner;
-  } catch(error) {
-   if(alive.current&&error instanceof PublicProfileError&&error.status===401)announcePersonalSessionChange();
-   throw error;
-  } finally {
-   if(profileRead.current===controller)profileRead.current=null;
+ const readProfile=useCallback(async (interactive=true)=>{
+  if(!profileRead.current||profileRead.current.controller.signal.aborted){
+   const controller=new AbortController();
+   const result=publicProfileRequest(binding,"",{signal:controller.signal})
+    .then(response=>response.json()).then((owner:PublicProfileOwner)=>{
+     controller.signal.throwIfAborted();
+     if(!owner?.account_ref||!Array.isArray(owner.missing_requirements))throw new Error("public profile unavailable");
+     if(alive.current)setProfileOwner(owner);
+     return owner;
+    }).finally(()=>{if(profileRead.current?.controller===controller)profileRead.current=null;});
+   profileRead.current={controller,result};
   }
- }
+  try {
+   return await profileRead.current.result;
+  } catch(error) {
+   if(interactive&&alive.current&&error instanceof PublicProfileError&&error.status===401)announcePersonalSessionChange();
+   throw error;
+  }
+ },[binding]);
+ const showProfileNotice=managed?.status==="active"||items.some(item=>item.status==="active");
+ useEffect(()=>{
+  if(!showProfileNotice||profileOwner||new URLSearchParams(location.search).has("profile_return"))return;
+  void readProfile(false).catch(()=>{});
+ },[showProfileNotice,profileOwner,readProfile]);
  async function start(){
   await guard(async()=>{
    const owner=await readProfile().catch(()=>null);
@@ -169,8 +180,9 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
    await createDraft();
   });
  }
- async function completeProfile(){
+ async function completeProfile(owner:PublicProfileOwner){
   if(!onboarding)return;
+  setProfileOwner(owner);
   setOnboarding(null);
   if(onboarding.target.kind==="new")await guard(createDraft);
  }
@@ -363,7 +375,7 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  </div>}
  {onboarding?<div className="qs-profile-onboarding"><Suspense fallback={<p role="status">{t.loading}</p>}>
   <PublicProfileOnboarding binding={binding} locale={locale} owner={onboarding.owner} busy={busy}
-   onVerify={accountRef=>void verifyProfile(accountRef)} onComplete={()=>void completeProfile()} onCancel={cancelOnboarding}
+   onVerify={accountRef=>void verifyProfile(accountRef)} onComplete={owner=>void completeProfile(owner)} onCancel={cancelOnboarding}
    onPrepareDraft={onboarding.target.kind==="new"?()=>{setOnboarding(null);void guard(createDraft);}:undefined}
    onUnauthorized={announcePersonalSessionChange}/>
  </Suspense></div>:articleRef&&!managed?<section className="iam"><a className="iam-back" href={articleWorkspaceHref(locale,returnList)}>← {managerText.back}</a>
@@ -371,6 +383,8 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  </section>:!articleRef&&!loaded?<button disabled={busy} onClick={()=>window.location.reload()}>{t.retry}</button>:<>
  {photoItem&&<WenzeListingPhotos key={photoItem.public_ref} item={photoItem} base={storePath} locale={locale} onClose={()=>{setPhotoItem(null);void guard(()=>load());}}/>}
  {view==="list"&&managed&&store?<section ref={listWorkspace} tabIndex={-1}>
+  {showProfileNotice&&profileOwner&&<PublicProfileNotice owner={profileOwner} locale={locale} articleRef={managed.public_ref}
+   onDismiss={()=>listWorkspace.current?.focus({preventScroll:true})}/>}
   <Suspense fallback={<p role="status">{managerText.loading}</p>}><IndividualArticleManager item={managed} locale={locale} storeRef={store.public_ref}
    activityPath={`${storePath}/products/${enc(managed.public_ref)}/activity`} publicHref={articlePublicHref(managed)}
    location={articleLocation(managed)}
@@ -379,6 +393,8 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
    refreshItem={()=>void guard(()=>load())} onEdit={()=>editManaged(managed)} onAction={(kind,returnFocus)=>action(managed,kind,returnFocus)} onPhotos={()=>setPhotoItem(managed)}/></Suspense>
  </section>:view==="list"?<section className="qs-workspace" ref={listWorkspace} tabIndex={-1}>
  {(!embedded||!heading)&&createAction}
+ {showProfileNotice&&profileOwner&&<PublicProfileNotice owner={profileOwner} locale={locale}
+  onDismiss={()=>listWorkspace.current?.focus({preventScroll:true})}/>}
  <nav className="qs-tabs qs-primary-filters" aria-label={a.filter}>{articleFilters.map(key=><button type="button" key={key} aria-pressed={filter===key} disabled={busy} onClick={()=>selectFilter(key)}>{filterLabel(key)}</button>)}</nav>
  <label className="qs-filter-select">{a.filter}<select value={filter} disabled={busy} onChange={event=>selectFilter(readArticleFilter(event.currentTarget.value))}>{articleFilters.map(key=><option key={key} value={key}>{filterLabel(key)}</option>)}</select></label>
  <div className="qs-workspace-columns"><div className="qs-workspace-results">

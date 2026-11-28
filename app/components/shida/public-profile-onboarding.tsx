@@ -7,7 +7,7 @@ type Props = {
   binding: string;
   owner: PublicProfileOwner;
   busy: boolean;
-  onComplete: () => void;
+  onComplete: (owner: PublicProfileOwner) => void;
   onVerify: (accountRef: string) => void;
   onCancel: () => void;
   onPrepareDraft?: () => void;
