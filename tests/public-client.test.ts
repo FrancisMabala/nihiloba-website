@@ -146,6 +146,16 @@ describe("SHIDA public client", () => {
     const parsed=await getWenzeProduct("dress-test");expect(parsed.condition).toBe("used");expect(parsed.store?.name).toBe("Mado");expect(parsed.fulfillment).toEqual({methods:["delivery"],delivery:{fee_type:"free",fee:"0",currency:"USD",areas:["Gombe"]}});expect(parsed.buy_url).toBe("https://wa.me/product");expect(parsed.variants[0].buy_url).toBe("https://wa.me/variant-m");expect(parsed.variants[1]).toMatchObject({label:"L",available_stock:0,is_available:false,buy_url:null});
   });
 
+  it("retains exact booleans for advertised-price checkout and keeps older data absent",async()=>{
+    const product={public_ref:"WNP_capability",name:"Synthetic item",price:"40",currency:"USD",price_negotiable:true,images:[],public_detail_url:"https://nihiloba.com/shida/wenze/products/WNP_capability"};
+    for(const flag of [true,false,undefined,"true"]){
+      vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({...product,advertised_price_checkout_available:flag}))));
+      const parsed=await getWenzeProduct("WNP_capability");
+      if(typeof flag==="boolean")expect(parsed.advertised_price_checkout_available).toBe(flag);
+      else expect(parsed).not.toHaveProperty("advertised_price_checkout_available");
+    }
+  });
+
   it("keeps legacy Wenze responses neutral without inventing pickup support",async()=>{const legacyStore={public_ref:"WNZ-LEGACY",slug:"legacy",name:"Legacy",description:null,category:null,country_code:"CD",city:"Kinshasa",area:null,commune:null,quartier:null,address:null,landmark:null,public_detail_url:"https://nihiloba.com/shida/wenze/legacy",whatsapp_url:null};vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({items:[legacyStore],count:1}))));expect((await getWenzeStores()).items[0]).toMatchObject({store_type:null,fulfillment:{methods:[],delivery:null}})});
 
   it("parses service marketplace DTOs, availability and filters without retaining private fields", async () => {

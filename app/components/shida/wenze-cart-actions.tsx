@@ -15,9 +15,10 @@ type Props = {
   disabled?: boolean;
   negotiationUrl?: string | null;
   compact?: boolean;
+  allowAdvertisedPrice?: boolean;
 };
 
-export function WenzeCartActions({ locale, productReference, variantReference = null, disabled = false, negotiationUrl, compact = false }: Props) {
+export function WenzeCartActions({ locale, productReference, variantReference = null, disabled = false, negotiationUrl, compact = false, allowAdvertisedPrice = false }: Props) {
   const cart = useOptionalCart();
   const loading = cart?.loading ?? false;
   const [pending, setPending] = useState<"add" | "buy" | null>(null);
@@ -27,7 +28,8 @@ export function WenzeCartActions({ locale, productReference, variantReference = 
   const cartPath = wenzeCartPath(locale);
   const negotiation = safePublicActionUrl(negotiationUrl);
 
-  if (negotiation) return <a className="button button-primary wenze-buy-button" href={negotiation} target="_blank" rel="noopener noreferrer">{t.negotiate}</a>;
+  const offer = negotiation ? <a className={`button ${allowAdvertisedPrice?"button-secondary":"button-primary"} wenze-buy-button`} href={negotiation} target="_blank" rel="noopener noreferrer">{t.negotiate}</a> : null;
+  if (offer && !allowAdvertisedPrice) return offer;
 
   async function submit(mode: "add" | "buy") {
     if (pending || disabled || loading) return;
@@ -44,7 +46,8 @@ export function WenzeCartActions({ locale, productReference, variantReference = 
   return <div className={compact ? "wenze-cart-actions wenze-cart-actions-compact" : "wenze-cart-actions"}>
     <div className="wenze-cart-action-buttons">
       <button className="button button-primary" type="button" disabled={disabled || loading || pending !== null} onClick={() => void submit("add")}>{pending === "add" ? t.adding : t.add}</button>
-      {!compact && <button className="button button-secondary" type="button" disabled={disabled || loading || pending !== null} onClick={() => void submit("buy")}>{pending === "buy" ? t.adding : t.buyNow}</button>}
+      {!compact && <button className="button button-secondary" type="button" disabled={disabled || loading || pending !== null} onClick={() => void submit("buy")}>{pending === "buy" ? t.adding : allowAdvertisedPrice ? t.buyAdvertised : t.buyNow}</button>}
+      {offer}
     </div>
     {added && <p className="wenze-cart-action-status" role="status">{t.added} · <Link href={cartPath}>{t.viewCart}</Link></p>}
     {error && <p className="wenze-cart-action-error" role="alert">{error}</p>}

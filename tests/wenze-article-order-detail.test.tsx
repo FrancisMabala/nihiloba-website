@@ -21,7 +21,7 @@ beforeEach(()=>{
  vi.stubGlobal('location',location);
  vi.stubGlobal('window',{location});
  fixtures.request.mockReset().mockImplementation(async (path:string)=>{
-  if(path===detail)return {shop_reference:'WNZ_fixture',reference:'SH-SO-fixture'};
+  if(path===detail)return {shop_reference:'WNZ_fixture',reference:'SH-SO-fixture',source:'fixed',bucket:'in_progress',status_label:'Confirmed',allowed_actions:[],items:[]};
   if(path.includes('catalog-imports/options'))return {stores:[],currencies:[]};
   if(path.includes('/orders?'))return {orders:[],total:0,counts:{}};
   throw Error('unexpected path');

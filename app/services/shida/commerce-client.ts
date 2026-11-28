@@ -1,6 +1,7 @@
+import {isProtectedSellerOrderRef} from '../../lib/protected-wenze-order';
 import { safePublicImageUrl, safePublicWebsiteUrl } from "../../lib/safe-public-url";
 import {testMarketplaceRequest} from "./test-marketplace-server";
-import type { CommerceCart, CommerceCartConflict, CommerceCartValidation, CommerceErrorCode, CommerceHandoff, CommerceSellerGroup } from "../../types/shida-commerce";
+import type { CommerceCart, CommerceCartConflict, CommerceCartValidation, CommerceCheckoutConfirmation, CommerceErrorCode, CommerceHandoff, CommerceSellerGroup } from "../../types/shida-commerce";
 
 const DEFAULT_API_BASE_URL = "https://api.nihiloba.com";
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -56,6 +57,7 @@ function parseCart(value: unknown): CommerceCart {
     const method = group.fulfillment_method;
     if (method != null && method !== "pickup" && method !== "delivery") throw new CommerceApiError("malformed_response", 502);
     return {
+      ...(group.payment_method==="cash"?{payment_method:"cash" as const}:{}),
       available_methods: Array.isArray(group.available_methods) ? group.available_methods.filter((v):v is "pickup"|"delivery"=>v==="pickup"||v==="delivery") : [],
       delivery_areas: Array.isArray(group.delivery_areas) ? group.delivery_areas.filter((v):v is string=>typeof v==="string") : [],
       store_reference: text(group.store_reference, true)!, store_name: text(group.store_name, true)!, subtotal: text(group.subtotal, true)!, currency: text(group.currency),
@@ -170,9 +172,10 @@ export async function createCommerceHandoff(token: string): Promise<CommerceHand
 export async function setCommerceFulfillment(token:string,store:string,fields:Record<string,unknown>):Promise<CommerceCart>{
  return enrichCart(cartFromEnvelope(await backendRequest(`/api/v1/carts/${encodeURIComponent(token)}/fulfillments/${encodeURIComponent(store)}`,{method:"PUT",body:JSON.stringify(fields)})));
 }
-export async function confirmCommerceWeb(token:string,session:string,origin:string,key:string):Promise<{reference:string;created:boolean;whatsapp_url:string|null}>{
+export async function confirmCommerceWeb(token:string,session:string,origin:string,key:string):Promise<CommerceCheckoutConfirmation>{
  const data=record(await backendRequest(`/api/v1/carts/${encodeURIComponent(token)}/confirm-web`,{method:"POST",headers:{Cookie:`shida_dashboard_session=${session}`,Origin:origin},body:JSON.stringify({idempotency_key:key})}));
  let whatsapp:string|null=null;
  if(typeof data.whatsapp_url==="string"){const url=new URL(data.whatsapp_url);if(url.protocol==="https:"&&url.hostname==="wa.me"&&!url.username&&!url.password)whatsapp=url.toString();}
- return {reference:text(data.reference,true)!,created:data.created===true,whatsapp_url:whatsapp};
+ const references=Array.isArray(data.seller_references)?[...new Set(data.seller_references.filter(isProtectedSellerOrderRef))]:[];
+ return {reference:text(data.reference,true)!,created:data.created===true,whatsapp_url:whatsapp,...(references.length?{seller_references:references}:{})};
 }

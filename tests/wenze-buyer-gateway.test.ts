@@ -31,3 +31,15 @@ it('rejects cross-site requests and stale session bindings',async()=>{expect((aw
 it('bounds bodies and hides upstream diagnostic errors',async()=>{const path='stores/WNZ_fixture/review';expect((await PUT(req(path,'PUT',{comment:'x'.repeat(17000)}),context(path))).status).toBe(413);fetcher.mockResolvedValue(Response.json({detail:'private database path'},{status:500}));const response=await POST(req(path+'/withdraw','POST',{expected_revision:2}),context(path+'/withdraw'));expect(response.status).toBe(500);expect(await response.text()).not.toContain('database');});
 it('clears expired cookies',async()=>{fetcher.mockResolvedValue(Response.json({},{status:401}));expect((await GET(req('saved'),context('saved'))).status).toBe(401);expect(jar.size).toBe(0);});
 it('public reviews never forward buyer credentials and validate pagination',async()=>{const ctx={params:Promise.resolve({store:'WNZ_fixture'})};await publicReviews(new Request('https://nihiloba.com/api/shida/wenze-reviews/WNZ_fixture?page=2',{headers:{Cookie:'private=secret'}}),ctx);expect(fetcher.mock.calls[0][1]?.headers).toBeUndefined();expect(String(fetcher.mock.calls[0][0])).toContain('/api/public/shida/wenze/stores/WNZ_fixture/reviews?page=2');expect((await publicReviews(new Request('https://nihiloba.com/api/shida/wenze-reviews/WNZ_fixture?page=1&page=2'),ctx)).status).toBe(400);});
+
+it('requires the Personal binding and forwards an exact participant-order detail read',async()=>{
+ const path='orders/SH-SO-SYNTHETIC';
+ expect((await GET(req(path,'GET',undefined,{'X-Shida-Session':'stale'}),context(path))).status).toBe(401);
+ expect(fetcher).not.toHaveBeenCalled();
+ fetcher.mockResolvedValueOnce(Response.json({detail:'private'}, {status:404}));
+ const response=await GET(req(path),context(path));
+ expect(response.status).toBe(404);
+ expect(response.headers.get('cache-control')).toContain('private, no-store');
+ expect(String(fetcher.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/personal/wenze-buyer/'+path);
+ expect(await response.json()).toEqual({detail:'wenze_buyer_unavailable'});
+});

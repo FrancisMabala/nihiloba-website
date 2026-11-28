@@ -1,16 +1,35 @@
 'use client';
 import Image from 'next/image';
+import {useRouter,useSearchParams} from 'next/navigation';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {SpaceIcon,type SpaceIconName} from './account-space-icon';
 import type {MarketplaceLocale} from './marketplace-account-copy';
 import {transactionText} from '../../lib/transactions-copy';
 import {isOverview,transactionDetail,transactionAmount,transactionLink,transactionStatus,type Transaction,type TransactionCategory,type TransactionOverview} from '../../lib/personal-transactions';
+import {readProtectedWenzeOrder} from '../../lib/protected-wenze-order';
+import {leaveWork,WenzeLeaveDialog} from '../../lib/wenze-work';
 import './transactions-design.css';
 const WenzeR6Workspace=lazy(()=>import('./wenze-r6-workspace').then(module=>({default:module.WenzeR6Workspace})));
 const WenzeSelectedOrder=lazy(()=>import('./wenze-buyer-orders').then(module=>({default:module.WenzeSelectedOrder})));
 const RestaurantCustomerOrders=lazy(()=>import('./restaurant-customer-orders').then(module=>({default:module.RestaurantCustomerOrders})));
 const icons:Record<Transaction['kind'],SpaceIconName>={wenze:'shop',negotiated:'shop',food:'restaurant',food_receipt:'receipts',reservation:'restaurant',application:'management',posted:'requests',service:'requests',booking:'tool',bill:'receipts',hotel:'home',transport:'orders',housing:'home',visit:'home'};
-export function PersonalTransactions({binding,locale,initialRole='customer'}:{binding:string;locale:MarketplaceLocale;initialRole?:'customer'|'seller'}){
+type TransactionsProps={binding:string;locale:MarketplaceLocale;initialRole?:'customer'|'seller'};
+export function PersonalTransactions(props:TransactionsProps){
+ const router=useRouter(),query=useSearchParams();
+ const detail=query?readProtectedWenzeOrder(query):undefined;
+ if(detail===undefined)return <TransactionsOverview {...props}/>;
+ const {locale,binding,initialRole='customer'}=props;
+ const back=`${locale==='en'?'':'/'+locale}/shida/space/?view=transactions&role=${detail?.role??initialRole}`;
+ const backText=transactionText(locale,'previous'),loading=transactionText(locale,'loading');
+ const leave=()=>{void leaveWork().then(allowed=>{if(allowed)router.push(back);});};
+ if(detail===null)return <section><a href={back}>← {backText}</a><p role="alert">{transactionText(locale,'failed')}</p></section>;
+ return <Suspense fallback={<p role="status">{loading}</p>}>
+  {detail.role==='seller'?<><WenzeLeaveDialog locale={locale}/><WenzeR6Workspace key={binding+':'+detail.store+':'+detail.reference} context="personal" locale={locale} initialView="orders" initialStore={detail.store} initialOrder={detail.reference} ordersOnly detailBack={leave}/></>
+   :<section><a href={back}>← {backText}</a><WenzeSelectedOrder key={binding+':'+detail.reference} binding={binding} reference={detail.reference} locale={locale} exactReference/></section>}
+ </Suspense>;
+}
+
+function TransactionsOverview({binding,locale,initialRole='customer'}:TransactionsProps){
  const t=(key:Parameters<typeof transactionText>[1])=>transactionText(locale,key),prefix=locale==='en'?'':`/${locale}`;
  const [role,setRole]=useState<'customer'|'seller'>(initialRole),[selection,setSelected]=useState<{binding:string;item:Transaction}|null>(null);
  const selected=selection?.binding===binding?selection.item:null;

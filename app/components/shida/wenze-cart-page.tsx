@@ -9,7 +9,8 @@ import { useState } from "react";
 type Locale = "en"|"fr"|"ln"|"sw";
 import { safePublicImageUrl, safePublicWebsiteUrl } from "../../lib/safe-public-url";
 import { acceptCartPriceChanges, CartClientError, createCartHandoff, validateCart } from "../../services/shida/cart-browser-client";
-import type { CommerceCartConflict, CommerceCartItem } from "../../types/shida-commerce";
+import {isProtectedSellerOrderRef,protectedWenzeOrderHref} from "../../lib/protected-wenze-order";
+import type { CommerceCartConflict, CommerceCartItem, CommerceCheckoutConfirmation } from "../../types/shida-commerce";
 import { CartIcon } from "../icons";
 import { useCart } from "./cart-provider";
 import { MarketplaceImage } from "./marketplace-image";
@@ -27,8 +28,7 @@ export function formatCommerceMoney(amount: string | null, currency: string | nu
 export function WenzeCartPage({ locale }: { locale: Locale }) {
   const {request,confirmation}=useConfirmation(locale);
   const [checkoutBusy,setCheckoutBusy]=useState(false);
-  const [orderWhatsApp,setOrderWhatsApp]=useState<string|null>(null);
-  const [confirmed,setConfirmed]=useState<string|null>(null);
+  const [confirmed,setConfirmed]=useState<CommerceCheckoutConfirmation|null>(null);
   const { cart, loading, error: restoreError, update, remove, clear, replace, refresh } = useCart();
   const [pendingItem, setPendingItem] = useState<string | null>(null);
   const [pendingAction, setPendingAction] = useState<"clear" | "validate" | "accept" | null>(null);
@@ -80,7 +80,15 @@ export function WenzeCartPage({ locale }: { locale: Locale }) {
     finally { setPendingAction(null); }
   }
 
-  if(confirmed)return <section className="wenze-cart-page">{confirmation}<div className="container wenze-cart-empty" role="status"><h1>{{en:"Order placed",fr:"Commande enregistrée",ln:"Commande ebombami",sw:"Agizo limehifadhiwa"}[locale]}</h1><p>{confirmed}</p><p>{{en:"Your order is saved. Arrange payment with the seller.",fr:"Votre commande est enregistrée. Le paiement reste à convenir avec le vendeur.",ln:"Commande ebombami. Yokana na moteki mpo na kofuta.",sw:"Agizo limehifadhiwa. Kubaliana na muuzaji kuhusu malipo."}[locale]}</p><Link className="button button-primary" href={`${locale==="en"?"":`/${locale}`}/shida/wenze/orders/#${encodeURIComponent(confirmed)}`}>{{en:"Track my orders",fr:"Suivre mes commandes",ln:"Landa bacommande na ngai",sw:"Fuatilia maagizo yangu"}[locale]}</Link>{orderWhatsApp&&<><p><a className="button button-secondary" href={orderWhatsApp}>{{en:"View my orders on WhatsApp",fr:"Voir mes commandes sur WhatsApp",ln:"Tala bacommande na WhatsApp",sw:"Angalia maagizo kwenye WhatsApp"}[locale]}</a></p><p>{{en:"Press Send in WhatsApp using the same SHIDA account. Opening this link does not send a message.",fr:"Appuyez sur Envoyer dans WhatsApp avec le même compte SHIDA. Ouvrir le lien n’envoie aucun message.",ln:"Finá Kotinda na WhatsApp na compte SHIDA moko. Kofungola lien etindaka message te.",sw:"Bonyeza Tuma kwenye WhatsApp kwa akaunti hiyo hiyo ya SHIDA. Kufungua kiungo hakutumi ujumbe."}[locale]}</p></>}</div></section>;
+  if(confirmed){
+   const legacyTracking=confirmed.whatsapp_url;
+   const participantReferences=!legacyTracking?(confirmed.seller_references??[]).filter(isProtectedSellerOrderRef):[];
+   const trackLabel={en:"Track my orders",fr:"Suivre mes commandes",ln:"Landa bacommande na ngai",sw:"Fuatilia maagizo yangu"}[locale];
+   const tracking=participantReferences.length?
+    participantReferences.map(reference=><p key={reference}><Link className="button button-primary" href={protectedWenzeOrderHref(locale,{role:"customer",reference})}>{trackLabel}{participantReferences.length>1?` · ${reference}`:""}</Link></p>):
+    <Link className="button button-primary" href={`${locale==="en"?"":`/${locale}`}/shida/wenze/orders/#${encodeURIComponent(confirmed.reference)}`}>{trackLabel}</Link>;
+   return <section className="wenze-cart-page">{confirmation}<div className="container wenze-cart-empty" role="status"><h1>{{en:"Order placed",fr:"Commande enregistrée",ln:"Commande ebombami",sw:"Agizo limehifadhiwa"}[locale]}</h1><p>{confirmed.reference}</p><p>{{en:"Your order is saved. Arrange payment with the seller.",fr:"Votre commande est enregistrée. Le paiement reste à convenir avec le vendeur.",ln:"Commande ebombami. Yokana na moteki mpo na kofuta.",sw:"Agizo limehifadhiwa. Kubaliana na muuzaji kuhusu malipo."}[locale]}</p>{tracking}{legacyTracking&&<><p><a className="button button-secondary" href={legacyTracking}>{{en:"View my orders on WhatsApp",fr:"Voir mes commandes sur WhatsApp",ln:"Tala bacommande na WhatsApp",sw:"Angalia maagizo kwenye WhatsApp"}[locale]}</a></p><p>{{en:"Press Send in WhatsApp using the same SHIDA account. Opening this link does not send a message.",fr:"Appuyez sur Envoyer dans WhatsApp avec le même compte SHIDA. Ouvrir le lien n’envoie aucun message.",ln:"Finá Kotinda na WhatsApp na compte SHIDA moko. Kofungola lien etindaka message te.",sw:"Bonyeza Tuma kwenye WhatsApp kwa akaunti hiyo hiyo ya SHIDA. Kufungua kiungo hakutumi ujumbe."}[locale]}</p></>}</div></section>;
+  }
   if (loading) return <section className="wenze-cart-page">{confirmation}<div className="container marketplace-state" role="status"><p>{t.loading}</p></div></section>;
   if (!cart || cart.item_count === 0) return <section className="wenze-cart-page">{confirmation}<div className="container wenze-cart-empty"><CartIcon/><h1>{t.title}</h1><p>{restoreError ? commerceErrorMessage(locale, restoreError) : t.empty}</p>{restoreError&&<button className="button button-secondary" type="button" onClick={() => void refresh()}>{t.retry}</button>}<Link className="button button-primary" href={shoppingPath}>{t.continueShopping}</Link></div></section>;
 
@@ -106,7 +114,7 @@ export function WenzeCartPage({ locale }: { locale: Locale }) {
     </div>
     <aside className="wenze-cart-summary"><p className="wenze-cart-eyebrow">{t.nextStep}</p><h2>{t.summary}</h2><dl><div><dt>{t.subtotal}</dt><dd>{formatCommerceMoney(cart.product_subtotal,cart.currency,locale)}</dd></div><div><dt>{t.delivery}</dt><dd>{!fulfillmentChosen||cart.delivery_total==null?t.pendingDelivery:formatCommerceMoney(cart.delivery_total,cart.currency,locale)}</dd></div>{fulfillmentChosen&&cart.grand_total!=null&&<div className="wenze-cart-grand-total"><dt>{t.total}</dt><dd>{formatCommerceMoney(cart.grand_total,cart.currency,locale)}</dd></div>}</dl>
       {(conflicts.length>0||error)&&<div className="wenze-cart-conflicts" role="alert"><h3>{t.conflicts}</h3>{error&&<p>{error}</p>}{globalConflicts.map((conflict,index)=><p key={`${conflict.code}-${index}`}>{commerceErrorMessage(locale,conflict.code)}</p>)}{priceChanges.length>0&&<p>{t.priceReview}</p>}{priceChanges.length>0&&!hasBlockingConflict&&<button className="button button-secondary" type="button" onClick={() => void acceptPrices()} disabled={checkoutBusy||pendingItem!==null||pendingAction!==null}>{t.acceptPrices}</button>}</div>}
-      <WenzeWebCheckout onBusy={setCheckoutBusy} onConflict={async()=>{try{const result=await validateCart();replace(result.cart);setConflicts(result.conflicts);}catch(caught){setError(message(caught));}}} locale={locale} cart={cart} replace={replace} disabled={pendingAction!==null||pendingItem!==null||conflicts.length>0} onComplete={(reference,whatsapp)=>{setOrderWhatsApp(whatsapp);setConfirmed(reference);replace(null);}}/>
+      <WenzeWebCheckout onBusy={setCheckoutBusy} onConflict={async()=>{try{const result=await validateCart();replace(result.cart);setConflicts(result.conflicts);}catch(caught){setError(message(caught));}}} locale={locale} cart={cart} replace={replace} disabled={pendingAction!==null||pendingItem!==null||conflicts.length>0} onComplete={result=>{setConfirmed(cart.seller_groups.some(group=>group.payment_method==="cash")?{...result,whatsapp_url:null}:result);replace(null);}}/>
       <button className="button button-secondary wenze-cart-handoff" type="button" onClick={() => void handoff()} disabled={checkoutBusy||pendingItem!==null||pendingAction!==null||conflicts.length>0}>{pendingAction==="validate"?t.validating:t.continueWhatsApp}</button><p className="wenze-cart-handoff-help">{t.handoffHelp}</p>
     </aside>
   </div></section></div>;

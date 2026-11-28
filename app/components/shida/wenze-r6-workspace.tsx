@@ -1,4 +1,5 @@
 "use client";
+import {hasScopedSellerOrderPayload} from '@/app/lib/wenze-protected-order-payload';
 import {isMatchingArticleOrder} from '@/app/lib/individual-article-manager';
 import {ordersText} from '@/app/lib/wenze-orders-copy';
 import {readOrderLocation,writeOrderLocation} from "@/app/lib/wenze-order-location";
@@ -65,7 +66,10 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
   const jobPath = `${base}/catalog-imports/${enc(job?.import_ref ?? "")}`;
   const itemPath = `${jobPath}/items/${enc(item?.item_ref ?? "")}`;
   function scopedOrder(value:unknown):Order{
-    if(detailBack&&!isMatchingArticleOrder(value,initialOrder,initialStore))throw new DashboardApiError('unavailable',404);
+    if(detailBack){
+      if(!isMatchingArticleOrder(value,initialOrder,initialStore))throw new DashboardApiError('unavailable',404);
+      if(!hasScopedSellerOrderPayload(value))throw new DashboardApiError('malformed_order',502);
+    }
     return value as Order;
   }
   async function guarded(work: () => Promise<void>) {
@@ -79,9 +83,15 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
         try {
           if (order) setOrder(scopedOrder(await request(`${base}/orders/${enc(order.reference)}?language=${locale}`)));
           if (job) { const latest = await request(jobPath) as Job; setJob(latest); if(latest.publication_runs.length)setPublication(latest.publication_runs[0]); if (item) setItem(await request(itemPath) as ImportItem); if (publication) setPublication(await request(`${jobPath}/publication-runs/${enc(publication.run_ref)}`) as Run); }
-        } catch { clearPrivate(); setError("unavailable"); }
+        } catch (refreshError) {
+          clearPrivate();
+          setError(detailBack&&refreshError instanceof DashboardApiError&&refreshError.kind==="malformed_order"?"error":"unavailable");
+        }
       } else if (caught instanceof DashboardApiError && [401, 403, 404].includes(caught.status)) { clearPrivate(); setError("unavailable"); }
-      else setError("error");
+      else {
+        if(detailBack&&caught instanceof DashboardApiError&&caught.kind==="malformed_order")clearPrivate();
+        setError("error");
+      }
     } finally { orderLock.current=false;if (alive.current) setBusy(false); }
   }
   function clearPrivate() { setOrders([]); setJobs([]); setReceipt(null); setOrder(null); setJob(null); setItem(null); setDraft(null); setReview(null); setSelection([]); setPublication(null); setFields({}); setMapping({}); setShops([]); }

@@ -1,7 +1,7 @@
-import type { CommerceCart, CommerceCartValidation, CommerceErrorPayload, CommerceHandoff } from "../../types/shida-commerce";
+import type { CommerceCart, CommerceCartValidation, CommerceCheckoutConfirmation, CommerceErrorPayload, CommerceHandoff } from "../../types/shida-commerce";
 
 export class CartClientError extends Error {
-  constructor(public readonly code: string, public readonly conflicts: CommerceErrorPayload["error"]["conflicts"] = []) {
+  constructor(public readonly code: string, public readonly conflicts: CommerceErrorPayload["error"]["conflicts"] = [], public readonly status?: number) {
     super(`Cart request failed: ${code}`);
     this.name = "CartClientError";
   }
@@ -16,7 +16,7 @@ async function cartRequest<T>(path: string, init: RequestInit = {}): Promise<T> 
   try { payload = await response.json(); } catch { throw new CartClientError("api_unavailable"); }
   if (!response.ok) {
     const error = payload && typeof payload === "object" && "error" in payload ? (payload as CommerceErrorPayload).error : null;
-    throw new CartClientError(error?.code ?? "api_unavailable", error?.conflicts ?? []);
+    throw new CartClientError(error?.code ?? "api_unavailable", error?.conflicts ?? [], response.status);
   }
   return payload as T;
 }
@@ -29,3 +29,7 @@ export async function deleteAllCartItems(expectedVersion?: number): Promise<Comm
 export async function validateCart(): Promise<CommerceCartValidation> { return cartRequest<CommerceCartValidation>("/api/shida/cart/validate/", { method: "POST" }); }
 export async function acceptCartPriceChanges(): Promise<CommerceCart> { return (await cartRequest<{ cart: CommerceCart }>("/api/shida/cart/accept-price-changes/", { method: "POST" })).cart; }
 export async function createCartHandoff(): Promise<CommerceHandoff> { return cartRequest<CommerceHandoff>("/api/shida/cart/handoff/", { method: "POST" }); }
+
+export function confirmCartCheckout(binding:string,key:string):Promise<CommerceCheckoutConfirmation>{
+  return cartRequest("/api/shida/cart/confirm/", {method:"POST",signal:AbortSignal.timeout(15000),headers:{"X-Shida-Session":binding},body:JSON.stringify({idempotency_key:key})});
+}

@@ -27,6 +27,15 @@ describe("commerce API client", () => {
     vi.stubGlobal("fetch", mockBackend({ cart })); const restored = await getCommerceCart(token); expect(restored.item_count).toBe(2);
   });
 
+  it("preserves only the server-selected cash method without inferring it from historical terms",async()=>{
+    for(const payment_method of ["cash","card",undefined]){
+      vi.stubGlobal("fetch",mockBackend({cart:{...cart,seller_groups:[{...cart.seller_groups[0],payment_method,payment_methods:["cash"]}]}}));
+      const group=(await getCommerceCart("opaque-fixture")).seller_groups[0];
+      if(payment_method==="cash")expect(group.payment_method).toBe("cash");
+      else expect(group).not.toHaveProperty("payment_method");
+    }
+  });
+
   it("adds products and exact variants with backend version control", async () => {
     const fetchMock = mockBackend({ cart }); vi.stubGlobal("fetch", fetchMock);
     await addCommerceCartItem("cart-token", "WNP-PRODUCT", "WNV-SIZE-42", 1, 7);

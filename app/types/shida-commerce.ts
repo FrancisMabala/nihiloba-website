@@ -21,6 +21,7 @@ export type CommerceCartItem = {
 export type CommerceSellerGroup = {
   available_methods?: ("pickup"|"delivery")[];
   delivery_areas?: string[];
+  payment_method?: "cash";
   store_reference: string;
   store_name: string;
   subtotal: string;
@@ -92,4 +93,11 @@ export type CommerceErrorPayload = {
     code: CommerceErrorCode;
     conflicts?: CommerceCartConflict[];
   };
+};
+
+export type CommerceCheckoutConfirmation={
+  reference:string;
+  created:boolean;
+  whatsapp_url:string|null;
+  seller_references?:string[];
 };
