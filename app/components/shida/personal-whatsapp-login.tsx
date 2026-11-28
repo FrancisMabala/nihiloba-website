@@ -29,7 +29,7 @@ type State = "eligibility_required" | "idle" | "creating" | "pending" | "code" |
 type Challenge = { challenge_ref: string; whatsapp_url?: string; expires_at: string };
 
 // In-place authentication deliberately leaves the complete local URL, filters and language intact.
-export function PersonalWhatsAppLogin({ locale, onAuthenticated, registration = false, heading, expectedPhone, returnTo, initialChallenge, initialUncertain=false }: { locale: keyof typeof personalLoginCopy; onAuthenticated: () => void; registration?: boolean; heading?: string; expectedPhone?:string; returnTo?:string; initialChallenge?:ResumedChallenge|null; initialUncertain?:boolean }) {
+export function PersonalWhatsAppLogin({ locale, onAuthenticated, registration = false, heading, expectedPhone, returnTo, initialChallenge, initialUncertain=false, whatsappOnly=false, onCancelled }: { locale: keyof typeof personalLoginCopy; onAuthenticated: () => void; registration?: boolean; heading?: string; expectedPhone?:string; returnTo?:string; initialChallenge?:ResumedChallenge|null; initialUncertain?:boolean; whatsappOnly?:boolean; onCancelled?:()=>void }) {
   const pathname = usePathname();
   const currentLocation=useSyncExternalStore(subscribeLocation,locationSnapshot,serverLocationSnapshot);
   const registrationDestination=registrationReturnPath(returnTo??currentLocation,pathname);
@@ -148,12 +148,15 @@ export function PersonalWhatsAppLogin({ locale, onAuthenticated, registration = 
         }
         if (target) await loginRequest(target, "DELETE", undefined, undefined, registration);
       });
-      if (alive.current && current === epoch.current) setState("cancelled");
+      if (alive.current && current === epoch.current) {
+        setState("cancelled");
+        onCancelled?.();
+      }
     } catch { if (alive.current && current === epoch.current) setState("uncertain"); }
   }
   const busy = state === "creating" || state === "exchanging";
   return <section className="candidate-login candidate-private-panel" lang={locale}>
-    <h2>{registration?t.title:state==="code"||state==="exchanging"?design.verifyTitle:design.title}</h2><p>{registration?t.help:state==="code"||state==="exchanging"?design.verifyHelp:state==="idle"?design.intro:t.help}</p>{!registration&&!["pending","code","exchanging","creating","uncertain"].includes(state)&&<><PasskeyLogin locale={locale} onAuthenticated={onAuthenticated}/><EmailLogin locale={locale} onAuthenticated={onAuthenticated}/></>}{registration && <><label htmlFor={eligibilityId} className="registration-consent"><input id={eligibilityId} type="checkbox" checked={eligible} onChange={event => setEligible(event.target.checked)}/><span>{registrationEligibility[locale]}</span></label><p>{registrationFlowCopy[locale].scope}</p></>}
+    <h2>{registration?t.title:state==="code"||state==="exchanging"?design.verifyTitle:(whatsappOnly?heading:undefined)??design.title}</h2><p>{registration?t.help:state==="code"||state==="exchanging"?design.verifyHelp:state==="idle"&&!whatsappOnly?design.intro:t.help}</p>{!registration&&!whatsappOnly&&!["pending","code","exchanging","creating","uncertain"].includes(state)&&<><PasskeyLogin locale={locale} onAuthenticated={onAuthenticated}/><EmailLogin locale={locale} onAuthenticated={onAuthenticated}/></>}{registration && <><label htmlFor={eligibilityId} className="registration-consent"><input id={eligibilityId} type="checkbox" checked={eligible} onChange={event => setEligible(event.target.checked)}/><span>{registrationEligibility[locale]}</span></label><p>{registrationFlowCopy[locale].scope}</p></>}
     {state !== "idle" && (registration || state !== "code") && <p role="status" aria-live="polite">{state === "eligibility_required" ? residenceCopy[locale].ageError : t[state]}</p>}
     {state === "pending" && challenge && <>{challenge.whatsapp_url?<a className="button button-primary" href={challenge.whatsapp_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.open}</a>:<p>{registrationResumeCopy[locale].pending}</p>}<button className="button button-secondary" type="button" onClick={() => void cancel()}>{challenge.whatsapp_url?t.cancel:design.restart}</button></>}
     {(state === "code" || state === "exchanging") && <form className="candidate-form" onSubmit={verify}>
@@ -164,7 +167,8 @@ export function PersonalWhatsAppLogin({ locale, onAuthenticated, registration = 
       <button className="button button-secondary" type="button" disabled={busy} onClick={() => void cancel()}>{design.restart}</button>
     </form>}
     {state === "uncertain" ? <button className="button button-secondary" type="button" onClick={() => void cancel(true)}>{t.reset}</button> : !["pending", "code", "exchanging"].includes(state) && <button className="button button-secondary auth-method" type="button" disabled={busy || registration && !eligible} onClick={() => void start()}>{state === "idle"&&!registration ? <><SpaceIcon name="whatsapp"/>{design.whatsapp}<span aria-hidden="true">›</span></> : state === "idle"?t.start:busy ? t[state] : t.retry}</button>}
-    {!registration && process.env.NEXT_PUBLIC_SHIDA_WEB_REGISTRATION_ENABLED === "true" && <p className="login-register">{r.noAccount} <a href={`${locale === "en" ? "" : `/${locale}`}/shida/register/?returnTo=${encodeURIComponent(registrationDestination)}`}>{r.signup}</a></p>}
-    {!registration&&<p><a href={`${locale==='en'?'':`/${locale}`}/shida/space?view=recovery`}>{mySpaceCopy[locale].lost}</a></p>}
+    {onCancelled && !busy && !["pending","code","uncertain"].includes(state) && <button className="button button-secondary" type="button" onClick={() => void cancel()}>{t.cancel}</button>}
+    {!registration && !whatsappOnly && process.env.NEXT_PUBLIC_SHIDA_WEB_REGISTRATION_ENABLED === "true" && <p className="login-register">{r.noAccount} <a href={`${locale === "en" ? "" : `/${locale}`}/shida/register/?returnTo=${encodeURIComponent(registrationDestination)}`}>{r.signup}</a></p>}
+    {!registration&&!whatsappOnly&&<p><a href={`${locale==='en'?'':`/${locale}`}/shida/space?view=recovery`}>{mySpaceCopy[locale].lost}</a></p>}
   </section>;
 }

@@ -5,6 +5,7 @@ import {individualSellingCopy} from '../../app/lib/individual-selling-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
 import {personalSpaceMobileCopy} from '../../app/lib/personal-space-mobile-copy';
 import {quickSellCopy} from '../../app/lib/quick-sell-copy';
+import {completePublicProfile} from './public-profile-fixture';
 test.beforeEach(async({page})=>{if(process.env.SHIDA_BROWSER_BASE?.startsWith('http://127.0.0.1:'))await page.route('**/shida/space**',async route=>{if(route.request().resourceType()!=='document')return route.continue();const response=await route.fetch(),headers={...response.headers()};delete headers['content-security-policy'];await route.fulfill({response,headers});});});
 async function selectArticleFilter(page:Page,width:number,value:string,label:string){
  if(width<=767)await page.locator('.qs-filter-select select').selectOption(value);
@@ -67,6 +68,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,390,7
   const req=route.request(),path=new URL(req.url()).pathname.replace(/\/$/,'');const respond=(json:unknown,status=200)=>route.fulfill({json,status});if(path.endsWith('/personal/job-offer'))return respond({rows:[]});
   if(path.endsWith('/personal/meda/listings'))return respond({items:[],has_more:false,total:0});
   if(path.endsWith('/employment/session'))return respond(signedIn?{binding:'a'.repeat(64),user:{display_name:'Synthetic seller'}}:{},signedIn?200:401);
+  if(path.endsWith('/personal/public-profile'))return respond(completePublicProfile());
   if(path.endsWith('/quick-sell')){if(req.method()==='GET')return respond({store});store={public_ref:'WNZ_QUICK',selling_mode:'individual',revision:1,name:'Vente rapide',city:req.postDataJSON().city??'',delivery_areas:[],order_ready:false};return respond(store);}
   if(path.endsWith('/stores'))return respond({stores:[...(store?[store]:[]),{public_ref:'WNZ_BOUTIQUE',name:'Synthetic existing boutique',selling_mode:'store'}],product_categories:[{code:'shoes_accessories',labels:{en:'Shoes',fr:'Chaussures',ln:'Sapato',sw:'Viatu'}}],categories:[],currencies:['CDF','USD']});
   if(path.endsWith('/quick-sell-drafts/WFW_QUICK')){if(req.method()==='DELETE'){saved=null;return respond({status:'cancelled'});}saved={...req.postDataJSON(),draft_ref:'WFW_QUICK',revision:Number(req.postDataJSON().expected_revision)+1,photos:[{ref:'WCU_QUICK',url:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9h0AAAAASUVORK5CYII='}]};return respond(saved);}
@@ -112,6 +114,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [390,1440]
  await page.route('**/api/shida/**',async route=>{const req=route.request(),path=new URL(req.url()).pathname.replace(/\/$/,'');const reply=(json:unknown,status=200)=>route.fulfill({json,status});if(path.endsWith('/personal/job-offer'))return reply({rows:[]});
   if(path.endsWith('/personal/meda/listings'))return reply({items:[],has_more:false,total:0});
  if(path.endsWith('/employment/session'))return reply({binding:'a'.repeat(64),user:{display_name:'Synthetic seller'}});
+ if(path.endsWith('/personal/public-profile'))return reply(completePublicProfile());
  const store={public_ref:'WNZ_DIALOG',selling_mode:'individual',revision:1,name:'Vente rapide'};
  if(path.endsWith('/quick-sell'))return reply({store});
  if(path.endsWith('/stores'))return reply({stores:[store],product_categories:[],categories:[],currencies:['CDF']});

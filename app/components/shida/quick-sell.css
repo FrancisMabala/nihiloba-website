@@ -77,3 +77,21 @@
  .qs .qs-listing-controls,.qs .qs-draft-controls{grid-column:2;min-width:0;justify-content:flex-start;flex-wrap:wrap}
  .qs .qs-supporting>.qs-orders-link{width:auto}
 }
+.qs .qs-profile-onboarding {
+  max-width: 44rem;
+  min-width: 0;
+}
+.qs-profile-onboarding .public-profile-settings {
+  border: 1px solid #dedfd4;
+  border-radius: 16px;
+  padding: clamp(14px, 3vw, 24px);
+  background: #fffefa;
+}
+.qs-profile-onboarding .public-profile-form {
+  padding: 0;
+  margin-top: 14px;
+  border: 0;
+}
+.qs .qs-profile-onboarding label.public-profile-check {
+  display: grid;
+}

@@ -1,6 +1,7 @@
 import {test,expect,type BrowserContext} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {completePublicProfile} from './public-profile-fixture';
 const route='/fr/shida/space/?view=listings';
 async function signIn(context:BrowserContext,account:string) {
  await context.addCookies([{name:'nihiloba_personal_session',value:'activities-acceptance-'+account+'-session',domain:'127.0.0.1',path:'/'}]);
@@ -43,6 +44,7 @@ test('first publishing choices open the forms',async({page,context})=>{
  await signIn(context,'many');
  // Exercise production browser-origin validation against the loopback acceptance host.
  await page.route('http://127.0.0.1:3047/api/shida/**',async r=>{
+   if(new URL(r.request().url()).pathname.endsWith('/personal/public-profile/'))return r.fulfill({json:completePublicProfile()});
    if(r.request().method()==='GET')return r.continue();
    const response=await r.fetch({headers:{...r.request().headers(),origin:'https://nihiloba.com'}});
    expect(response.status(),new URL(r.request().url()).pathname).toBeLessThan(400);

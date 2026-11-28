@@ -1,10 +1,11 @@
 "use client";
 import Image from "next/image";
+import {useRouter} from "next/navigation";
 import {lazy,Suspense,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {useWenzeApi,DashboardApiError} from "@/app/lib/wenze-seller-api";
 import {sellerText} from "@/app/lib/wenze-seller-copy";
 import {individualSellingCopy} from "@/app/lib/individual-selling-copy";
-import {quickSellCopy} from "@/app/lib/quick-sell-copy";
+import {quickSellCopy,sellProfileCopy} from "@/app/lib/quick-sell-copy";
 import type {WenzeLocale} from "@/app/lib/wenze-copy";
 import {useWorkDraft,WenzeLeaveDialog,leaveWork} from "@/app/lib/wenze-work";
 import {useConfirmation} from "./confirmation-dialog";
@@ -21,8 +22,13 @@ import {QuickListingActions} from "./quick-listing-actions";
 import {articleManagerCopy} from "@/app/lib/individual-article-manager-copy";
 import {articleWorkspaceHref,readArticleListLocation} from "@/app/lib/individual-article-manager";
 import {articleFilters,matchesArticleFilter,readArticleFilter,type ArticleFilter} from "@/app/lib/quick-sell-listing";
+import {PublicProfileError,publicProfileRequest,type PublicProfileOwner} from "@/app/lib/public-profile-browser";
+import {publicProfileCopy} from "@/app/lib/public-profile-copy";
+import {announcePersonalSessionChange} from "@/app/lib/personal-session-browser";
+import {clearWenzeProfileIntent,prepareWenzeProfileVerification,readWenzeProfileIntent,wenzeProfileAccountPath,type WenzeProfileTarget} from "@/app/lib/wenze-public-profile-intent";
 
 const IndividualArticleManager=lazy(()=>import("./individual-article-manager").then(module=>({default:module.IndividualArticleManager})));
+const PublicProfileOnboarding=lazy(()=>import("./public-profile-onboarding").then(module=>({default:module.PublicProfileOnboarding})));
 
 type SellingTerms={city?:string;commune?:string;area?:string;address?:string;public_address_confirmed?:boolean;fulfillment_mode?:string;payment_methods?:string[];delivery_areas?:string[];delivery_fee_type?:string;delivery_fee?:string;delivery_currency?:string};
 type Store={public_ref:string;revision:number;city:string;commune:string|null;quartier:string|null;address:string|null;fulfillment_mode:string|null;delivery_fee_type:string|null;delivery_fee:string|null;delivery_currency:string|null;delivery_areas:string[];order_ready:boolean;name:string;selling_mode?:string};
@@ -33,7 +39,9 @@ const root="wenze/contexts/personal",enc=encodeURIComponent;
 const bytes=(file:File)=>new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.readAsDataURL(file);});
 
 export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categoriesNav,articleRef}:{locale:WenzeLocale;embedded?:boolean;onInventoryLoaded?:(total:number)=>void;heading?:ReactNode;categoriesNav?:ReactNode;articleRef?:string}){
- const a=articleListingCopy[locale],mobile=personalSpaceMobileCopy[locale],w=listingWorkspaceCopy[locale],d=draftUX[locale],c=individualSellingCopy[locale],l=listingCopy[locale],t=quickSellCopy[locale],{request}=useWenzeApi(),{request:confirm,confirmation}=useConfirmation(locale);
+ const a=articleListingCopy[locale],mobile=personalSpaceMobileCopy[locale],w=listingWorkspaceCopy[locale],d=draftUX[locale],c=individualSellingCopy[locale],l=listingCopy[locale],t=quickSellCopy[locale],{request,binding}=useWenzeApi(),{request:confirm,confirmation}=useConfirmation(locale);
+ const profileText=sellProfileCopy[locale];
+ const router=useRouter();
  const managerText=articleManagerCopy[locale];
  const listWorkspace=useRef<HTMLElement>(null);
  const confirmationTrigger=useRef<HTMLElement|null>(null);
@@ -67,8 +75,10 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  const [filter,setFilter]=useState(()=>readArticleFilter(typeof window==='undefined'?null:new URLSearchParams(location.search).get('article_status'))),[photoItem,setPhotoItem]=useState<Item|null>(null);
  type SavedDraft={draft_ref:string;revision:number;fields:Fields;photos:{ref:string;url:string}[];step?:number;updated_at?:string;selling_terms?:SellingTerms};
  const [drafts,setDrafts]=useState<SavedDraft[]>([]);
+ const [onboarding,setOnboarding]=useState<{owner:PublicProfileOwner;target:WenzeProfileTarget}|null>(null);
+ const profileRead=useRef<AbortController|null>(null);
  const stepHeading=useRef<HTMLParagraphElement>(null);
- useEffect(()=>{if(view==="edit")stepHeading.current?.focus();},[step,view]);
+ useEffect(()=>{if(view==="edit"&&!onboarding)stepHeading.current?.focus();},[step,view,onboarding]);
  const alive=useRef(true),lock=useRef(false),urls=useRef<string[]>([]),publication=useRef<Record<string,unknown>|null>(null);
  const storePath=`${root}/stores/${enc(store?.public_ref??"")}`;
  const [baseline,setBaseline]=useState<string|null>(null);
@@ -111,6 +121,7 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
     }catch(error){
      if(alive.current)setManagerError(error instanceof DashboardApiError&&[401,403,404].includes(error.status)?'unavailable':'failed');
     }
+    if(alive.current)setLoaded(true);
     return;
    }
    const [context,options]=await Promise.all([request(`${root}/quick-sell`),request(`${root}/stores`)]) as [{store:Store|null},{product_categories:{code:string;labels:Record<WenzeLocale,string>}[]}];
@@ -119,16 +130,97 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
    if(context.store){hydrate(context.store);await load(context.store);}else onInventoryLoaded?.(0);
    setLoaded(true);
   });
-  return()=>{alive.current=false;ownedUrls.forEach(URL.revokeObjectURL);};
+  return()=>{alive.current=false;profileRead.current?.abort();ownedUrls.forEach(URL.revokeObjectURL);};
  },[managerAttempt]); // eslint-disable-line react-hooks/exhaustive-deps
  function restoreTerms(value:SellingTerms={}){setCity(value.city??"");setCommune(value.commune??"");setQuartier(value.area??"");setPoint(value.address??"");setMode(value.fulfillment_mode??"pickup");setConsent(value.public_address_confirmed===true);setAreas((value.delivery_areas??[]).join("\n"));setFeeType(value.delivery_fee_type??"free");setFee(value.delivery_fee??"");setFeeCurrency(value.delivery_currency??"CDF");setPayments(value.payment_methods??[]);setConfirmed(false);}
  function sellingTerms():SellingTerms{return {city,commune,area:quartier,fulfillment_mode:mode,payment_methods:payments,public_address_confirmed:mode!=="delivery"&&consent,...(mode!=="delivery"?{address:point}:{}),...(mode!=="pickup"?{delivery_areas:areas.split("\n").map(v=>v.trim()).filter(Boolean),delivery_fee_type:feeType,delivery_currency:feeCurrency,...(feeType==="fixed"&&fee?{delivery_fee:fee}:{})}:{})};}
  async function saveProgress(nextStep=step){if(!draft)return;const saved=await send(`${storePath}/quick-sell-drafts/${enc(draft.draft_ref)}`,{expected_revision:draft.revision,fields,upload_refs:photos.map(p=>p.ref),step:nextStep,selling_terms:sellingTerms()},"PUT") as {draft_ref:string;revision:number};if(alive.current){setDraft(saved);setBaseline(currentSnapshot);}}
  async function advance(nextStep:number){await guard(async()=>{await saveProgress(nextStep);if(alive.current){setStep(nextStep);setConfirmed(false);}});}
- async function start(){await guard(async()=>{const current=store??await send(`${root}/quick-sell`,{}) as Store;const value=await send(`${root}/stores/${enc(current.public_ref)}/drafts`,{}) as {draft_ref:string;revision:number};if(!alive.current)return;setStore(current);setDraft(value);setBaseline(null);setEditing(null);setFields(blank);setPhotos([]);restoreTerms();setStep(0);setView("edit");setUncertain(false);publication.current=null;});}
+ async function createDraft(){
+  const current=store??await send(`${root}/quick-sell`,{}) as Store;
+  const value=await send(`${root}/stores/${enc(current.public_ref)}/drafts`,{}) as {draft_ref:string;revision:number};
+  if(!alive.current)return;
+  setStore(current);setDraft(value);setBaseline(null);setEditing(null);setFields(blank);setPhotos([]);
+  restoreTerms();setStep(0);setView("edit");setUncertain(false);publication.current=null;
+ }
+ async function readProfile() {
+  const controller=new AbortController();
+  profileRead.current=controller;
+  try {
+   const response=await publicProfileRequest(binding,"",{signal:controller.signal});
+   const owner:PublicProfileOwner=await response.json();
+   controller.signal.throwIfAborted();
+   return owner;
+  } catch(error) {
+   if(alive.current&&error instanceof PublicProfileError&&error.status===401)announcePersonalSessionChange();
+   throw error;
+  } finally {
+   if(profileRead.current===controller)profileRead.current=null;
+  }
+ }
+ async function start(){
+  await guard(async()=>{
+   const owner=await readProfile().catch(()=>null);
+   if(!alive.current)return;
+   if(!owner){setNotice(profileText.recheck);return;}
+   if(owner.missing_requirements.length){
+    setOnboarding({owner,target:{kind:"new",reference:null}});
+    return;
+   }
+   await createDraft();
+  });
+ }
+ async function completeProfile(){
+  if(!onboarding)return;
+  setOnboarding(null);
+  if(onboarding.target.kind==="new")await guard(createDraft);
+ }
+ function cancelOnboarding(){setOnboarding(null);}
+ async function verifyProfile(accountRef:string){
+  if(!onboarding||onboarding.owner.account_ref!==accountRef)return;
+  await guard(async()=>{
+   const {target}=onboarding;
+   if(target.kind==="draft"){
+    if(draft?.draft_ref!==target.reference)throw new Error("draft changed");
+    await saveProgress();
+   }
+   if(!alive.current)return;
+   const list=readArticleListLocation(new URLSearchParams(location.search));
+   if(!prepareWenzeProfileVerification(accountRef,target,list)){
+    setNotice(profileText.recheck);
+    return;
+   }
+   router.push(wenzeProfileAccountPath(locale));
+  });
+ }
+ async function openProfileBlock(target:WenzeProfileTarget){
+  const owner=await readProfile().catch(()=>null);
+  if(!alive.current)return;
+  if(owner?.missing_requirements.length)setOnboarding({owner,target});
+  else setNotice(owner?profileText.required:profileText.recheck);
+ }
  function change(key:keyof Fields,value:string){setFields(old=>({...old,[key]:value}));}
  async function upload(files:FileList|null){if(!files||!draft)return;const selected=Array.from(files);if(photos.length+selected.length>5||selected.some(file=>file.size>8*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))){setNotice(t.uploadHelp);return;}await guard(async()=>{for(const file of selected){const value=await send(`${storePath}/uploads`,{target_type:"product_draft",target_ref:draft.draft_ref,content_base64:await bytes(file)}) as {upload_ref:string};if(!alive.current)return;const url=URL.createObjectURL(file);urls.current.push(url);setPhotos(old=>[...old,{ref:value.upload_ref,url}]);}});}
- async function publish(){if(!store||!draft||!confirmed)return;await guard(async()=>{publication.current??={...fields,individual_terms:sellingTerms(),mode:"detailed",...draft,expected_revision:draft.revision,stock_quantity:1,upload_refs:photos.map(p=>p.ref)};const payload={...publication.current};delete payload.revision;try{await send(`${storePath}/products`,payload);}catch(error){if(alive.current)setUncertain(!(error instanceof DashboardApiError)||error.status>=500);if(error instanceof DashboardApiError&&error.status<500)publication.current=null;throw error;}if(!alive.current)return;setUncertain(false);listView();setDraft(null);publication.current=null;setNotice(`${t.published}. ${t.publishedHelp}`);await load();});}
+ async function publish(){
+  if(!store||!draft||!confirmed)return;
+  await guard(async()=>{
+   publication.current??={...fields,individual_terms:sellingTerms(),mode:"detailed",...draft,expected_revision:draft.revision,stock_quantity:1,upload_refs:photos.map(p=>p.ref)};
+   const payload={...publication.current};delete payload.revision;
+   try {
+    await send(`${storePath}/products`,payload);
+   } catch(error) {
+    if(alive.current)setUncertain(!(error instanceof DashboardApiError)||error.status>=500);
+    if(error instanceof DashboardApiError&&error.status<500)publication.current=null;
+    if(error instanceof DashboardApiError&&error.missingProfileRequirements){
+     await openProfileBlock({kind:"draft",reference:draft.draft_ref});
+     return;
+    }
+    throw error;
+   }
+   if(!alive.current)return;
+   setUncertain(false);listView();setDraft(null);publication.current=null;setNotice(`${t.published}. ${t.publishedHelp}`);await load();
+  });
+ }
  function action(item:Item,kind:ArticleAction,returnFocus:()=>HTMLElement|null){
   const title=kind==="sold"?t.sold:kind==="archive"?l.archive:kind==="restore"?l.restore:kind==="hide"?a.hide:a.show;
   const path=`${storePath}/products/${enc(item.public_ref)}/${kind==="sold"?"sold":`lifecycle/${kind}`}`;
@@ -136,7 +228,13 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
   confirmationTrigger.current=returnFocus();
   confirm({title,returnFocus,description:kind==="sold"?t.soldHelp:item.name,confirmLabel:title,severity:kind==="archive"?"warning":"normal",errorMessage:error=>error instanceof DashboardApiError&&error.status===409?t.conflict:t.failed,onConfirm:async()=>{
    if(lock.current)throw new Error("busy");lock.current=true;setBusy(true);
-   try{if(!completed){await send(path,body);completed=true;}await load();}finally{lock.current=false;if(alive.current)setBusy(false);}
+   try{
+    if(!completed){await send(path,body);completed=true;}
+    await load();
+   }catch(error){
+    if(!(error instanceof DashboardApiError)||!error.missingProfileRequirements)throw error;
+    await openProfileBlock({kind:"product",reference:item.public_ref});
+   }finally{lock.current=false;if(alive.current)setBusy(false);}
   }});
  }
  function editItem(item:Item){
@@ -186,7 +284,42 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  const pageOffset=Math.min(offset,Math.max(0,Math.floor((collection.length-1)/20)*20));
  const visible=collection.slice(pageOffset,pageOffset+20),visibleDrafts=visible.flatMap(row=>row.kind==="draft"?[row.value]:[]),visibleItems=visible.flatMap(row=>row.kind==="item"?[row.value]:[]);
  const routed=useRef(false);
- useEffect(()=>{if(articleRef||!loaded||routed.current||!embedded)return;const target=new URLSearchParams(window.location.search).get('item');if(!target)return;routed.current=true;
+ async function resumeProfileReturn(){
+  await guard(async()=>{
+   const url=new URL(location.href);
+   const item=url.searchParams.get("item");
+   const intent=readWenzeProfileIntent("return");
+   function clearReturn(discardTarget:boolean){
+    clearWenzeProfileIntent();
+    url.searchParams.delete("profile_return");
+    if(discardTarget)url.searchParams.delete("item");
+    history.replaceState({...history.state},"",url);
+   }
+   if(!intent||url.searchParams.getAll("profile_return").length!==1||item!==(intent.target.reference??"new")){
+    clearReturn(true);
+    setNotice(profileText.expired);
+    return;
+   }
+   const owner=await readProfile().catch(()=>null);
+   if(!alive.current)return;
+   if(!owner){setNotice(profileText.recheck);return;}
+   if(owner.account_ref!==intent.accountRef){
+    clearReturn(true);
+    setNotice(publicProfileCopy[locale].changed);
+    return;
+   }
+   clearReturn(false);
+   if(intent.target.kind==="new"){
+    if(owner.missing_requirements.length)setOnboarding({owner,target:intent.target});
+    else await createDraft();
+   } else if(intent.target.kind==="draft"){
+    const saved=drafts.find(entry=>entry.draft_ref===intent.target.reference);
+    if(saved)resumeDraft(saved);
+    else setNotice(profileText.expired);
+   }
+  });
+ }
+ useEffect(()=>{if(!loaded||busy||routed.current||!embedded)return;const query=new URLSearchParams(window.location.search);const target=query.get('item');if(query.get('profile_return')==='wenze'){routed.current=true;void resumeProfileReturn();return;}if(articleRef||!target)return;routed.current=true;
  if(target==='new'){void start();return}
  const saved=drafts.find(d=>d.draft_ref===target);if(saved){resumeDraft(saved);return;}
  const item=items.find(r=>r.public_ref===target);if(item){
@@ -196,7 +329,7 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
    target?.focus({preventScroll:true});target?.scrollIntoView({block:'center'});
   });
  }
- },[loaded,items,drafts,embedded]); // eslint-disable-line react-hooks/exhaustive-deps
+ },[loaded,busy,items,drafts,embedded]); // eslint-disable-line react-hooks/exhaustive-deps
  useEffect(()=>{const sync=()=>{const q=new URLSearchParams(location.search);setFilter(readArticleFilter(q.get('article_status')));setOffset(Math.max(0,Number(q.get('article_page'))||0)*20);};window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[]);
  function rememberList(){history.replaceState({...history.state,shidaArticles:{path:location.pathname+location.search,scrollY:scrollY}},'');}
  useEffect(()=>{if(!loaded||view!=='list')return;const saved=history.state?.shidaArticles;if(saved?.path===location.pathname+location.search){const id=requestAnimationFrame(()=>scrollTo(0,Number(saved.scrollY)||0));return()=>cancelAnimationFrame(id);}},[loaded,view,filter,offset,items.length,drafts.length]);
@@ -209,11 +342,21 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  const createAction=<button className="button button-primary qs-create" type="button" aria-label={t.title} disabled={busy||!loaded} onClick={()=>void start()}><span aria-hidden="true">＋ </span>{t.title}</button>;
  return <section className={`qs container${embedded?" qs-embedded":""}`} lang={locale} onClickCapture={event=>{if(!articleRef&&view==='list'&&(event.target as HTMLElement).closest('a'))rememberList();}}><WenzeLeaveDialog locale={locale} onSave={view==="edit"&&!editing?async()=>{if(busy||uncertain)throw new Error("busy");await saveProgress();await load(store,0);setFilter("drafts");}:undefined}/>{confirmation}{!embedded&&<header><p className="qs-eyebrow">WENZE · {t.individual}</p><h1>{view==="edit"?t.title:l.title}</h1><p>{t.intro}</p><nav><a href={link("wenze")} onClick={async e=>{e.preventDefault();if(await leaveWork())window.location.assign(link("wenze"));}}>Wenze</a><a href={link("space")} onClick={async e=>{e.preventDefault();if(await leaveWork())window.location.assign(link("space"));}}>{({en:"My Space",fr:"Mon espace",ln:"Esika na ngai",sw:"Nafasi yangu"})[locale]}</a><a href={link("seller/wenze")} onClick={async e=>{e.preventDefault();if(await leaveWork())window.location.assign(link("seller/wenze"));}}>{t.shop}</a></nav></header>}
 
- {embedded&&heading&&<header className="qs-embedded-heading">{heading}{view==='list'&&createAction}</header>}
+ {embedded&&heading&&<header className="qs-embedded-heading">{heading}{view==='list'&&!onboarding&&createAction}</header>}
  {categoriesNav}
 
  <p className="qs-status" role="status" aria-live="polite">{busy?t.loading:notice}</p>
- {articleRef&&!managed?<section className="iam"><a className="iam-back" href={articleWorkspaceHref(locale,returnList)}>← {managerText.back}</a>
+ {!onboarding&&view==='list'&&notice===profileText.recheck&&<div className="qs-actions">
+  <button type="button" disabled={busy} onClick={()=>void (new URLSearchParams(location.search).get("profile_return")==="wenze"?resumeProfileReturn():start())}>{t.retry}</button>
+  {!articleRef&&!new URLSearchParams(location.search).has("profile_return")&&
+   <button type="button" disabled={busy} onClick={()=>void guard(createDraft)}>{profileText.draftOnly}</button>}
+ </div>}
+ {onboarding?<div className="qs-profile-onboarding"><Suspense fallback={<p role="status">{t.loading}</p>}>
+  <PublicProfileOnboarding binding={binding} locale={locale} owner={onboarding.owner} busy={busy}
+   onVerify={accountRef=>void verifyProfile(accountRef)} onComplete={()=>void completeProfile()} onCancel={cancelOnboarding}
+   onPrepareDraft={onboarding.target.kind==="new"?()=>{setOnboarding(null);void guard(createDraft);}:undefined}
+   onUnauthorized={announcePersonalSessionChange}/>
+ </Suspense></div>:articleRef&&!managed?<section className="iam"><a className="iam-back" href={articleWorkspaceHref(locale,returnList)}>← {managerText.back}</a>
   {managerError?<p role="alert">{managerText[managerError]} {managerError==='failed'&&<button type="button" onClick={()=>{setManagerError(null);retryManager(value=>value+1);}}>{managerText.retry}</button>}</p>:<h1>{managerText.loading}</h1>}
  </section>:!articleRef&&!loaded?<button disabled={busy} onClick={()=>window.location.reload()}>{t.retry}</button>:<>
  {photoItem&&<WenzeListingPhotos key={photoItem.public_ref} item={photoItem} base={storePath} locale={locale} onClose={()=>{setPhotoItem(null);void guard(()=>load());}}/>}

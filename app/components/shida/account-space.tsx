@@ -30,6 +30,11 @@ import './account-settings-design.css';
 import './activities-design.css';
 const AccountRecovery=lazy(()=>import('./account-recovery').then(module=>({default:module.AccountRecovery})));
 import {securityText} from '../../lib/account-security-copy';
+import {publicProfileCopy} from '../../lib/public-profile-copy';
+import {sellProfileCopy} from '../../lib/quick-sell-copy';
+import {articleWorkspaceHref} from '../../lib/individual-article-manager';
+import {clearWenzeProfileIntent,continueWenzeProfileIntent,readWenzeProfileIntent,wenzeProfileReturnPath,type WenzeProfileIntent} from '../../lib/wenze-public-profile-intent';
+const PublicProfileSettings=lazy(()=>import('./public-profile-settings').then(module=>({default:module.PublicProfileSettings})));
 const AccountSecurity=lazy(()=>import('./account-security').then(module=>({default:module.AccountSecurity})));
 const AccountRecoveryReview=lazy(()=>import('./account-recovery-review').then(module=>({default:module.AccountRecoveryReview})));
 const AccountDeletionAdmin=lazy(()=>import('./account-deletion-admin').then(module=>({default:module.AccountDeletionAdmin})));
@@ -53,6 +58,11 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
  const requestedView=resolveSpaceView(initialView,inbox);
  const [session,setSession]=useState<PersonalSession|null>(null),[checking,setChecking]=useState(true),[attempt,setAttempt]=useState(0);
  const [securityResult,setSecurityResult]=useState<'deleted'|'logout'|null>(null);
+ const [phoneVerification,setPhoneVerification]=useState<{accountRef:string; phase:'active'|'completed'|'cancelled'}|null>(null);
+ const [sellerReturn,setSellerReturn]=useState<WenzeProfileIntent|'expired'|null>(null);
+ const [sellerReturnError,setSellerReturnError]=useState(false);
+ const profileCopy=publicProfileCopy[locale];
+ const sellerProfileCopy=sellProfileCopy[locale];
  const n=accountNavigationCopy[locale];
  const [activityRevision,setActivityRevision]=useState(0);
  const activityData=usePersonalActivityData(session?.binding??null,1,activityRevision,requestedView==='overview'||requestedView==='management',requestedView==='manage'||requestedView==='profiles',requestedView==='overview');
@@ -60,6 +70,33 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
  // Personal listings is also the entry point for a first listing or draft.
  const hasListings=true;
  const view=!initialView&&requestedView==='overview'&&individualOnly?'listings':requestedView;
+ useEffect(()=>{
+  if(view!=='settings')return;
+  const query=new URLSearchParams(window.location.search);
+  let live=true;
+  queueMicrotask(()=>{
+   if(!live)return;
+   setSellerReturn(query.get('profile_return')==='wenze'?readWenzeProfileIntent('verify')??'expired':null);
+   setSellerReturnError(false);
+  });
+  return()=>{live=false;};
+ },[view]);
+ function finishSellerReturn(cancel=false){
+  if(!sellerReturn||sellerReturn==='expired')return;
+  if(cancel&&sellerReturn.target.kind==='new')clearWenzeProfileIntent();
+  else if(!continueWenzeProfileIntent(sellerReturn)){setSellerReturnError(true);return;}
+  setSellerReturn(null);
+  setPhoneVerification(null);
+  router.push(wenzeProfileReturnPath(locale,sellerReturn,cancel));
+ }
+ function dismissProfileReturn(){
+  clearWenzeProfileIntent();
+  setSellerReturn(null);
+  setPhoneVerification(null);
+  if(new URLSearchParams(location.search).has('profile_return')){
+   router.replace(`${base}/?view=settings#public-profile`);
+  }
+ }
  useEffect(()=>{
   let alive=true,generation=0,controller:AbortController|undefined;
   const load=async(clear=false)=>{
@@ -107,7 +144,25 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
    {view==='receipts'&&<><p className="space-intro">{t.receiptNote}</p>{rows([[t.bills,`${prefix}/shida/service-bills`,'receipts']])}</>}
    {(view==='management'||view==='overview')&&<>{view==='overview'&&<p className="space-overview-slogan" lang="ln">Misala na yo nyonso, na esika moko!</p>}{checking?<p role="status">{t.loading}</p>:session?<PersonalActivities overview={view==='overview'} key={session.binding} locale={locale} current={activityData} onRetry={()=>setActivityRevision(v=>v+1)}/>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>}</>}
    {!session&&securityResult&&<p role="status">{securityText(locale,securityResult)}</p>}
-   {view==='settings'&&session&&<div className="account-settings-cards"><AccountSecurity key={'security:'+session.binding} binding={session.binding} locale={locale} onCompleted={setSecurityResult}/></div>}
+   {view==='settings'&&(sellerReturn==='expired'?<section className="space-security">
+     <p role="alert">{sellerProfileCopy.expired}</p>
+     <a href={articleWorkspaceHref(locale,{filter:'all',page:0})}>{sellerProfileCopy.leave}</a>
+    </section>:phoneVerification?.phase==='active'?<section id="public-profile" className="public-profile-reauth" aria-label={profileCopy.verify}>
+     <p>{sellerReturn?sellerProfileCopy.verifyReturn:profileCopy.verifyHelp}</p>
+     <PersonalWhatsAppLogin locale={locale} whatsappOnly heading={profileCopy.verify}
+      onCancelled={()=>{setPhoneVerification({...phoneVerification,phase:'cancelled'});setAttempt(value=>value+1);}}
+      onAuthenticated={()=>{setPhoneVerification({...phoneVerification,phase:'completed'});setAttempt(value=>value+1);}}/>
+    </section>:checking?<p role="status">{t.loading}</p>:session?<div className="account-settings-cards">
+     {sellerReturnError&&<p role="alert">{sellerProfileCopy.expired} <a href={articleWorkspaceHref(locale,{filter:'all',page:0})}>{sellerProfileCopy.leave}</a></p>}
+     <PublicProfileSettings key={'public-profile:'+session.binding} binding={session.binding} locale={locale} privateName={session.user.display_name}
+      verificationAccount={phoneVerification?.accountRef??sellerReturn?.accountRef??null}
+      verificationCompleted={phoneVerification?.phase==='completed'}
+      onVerify={accountRef=>setPhoneVerification({accountRef,phase:'active'})}
+      onResume={dismissProfileReturn}
+      onUnauthorized={()=>setSession(null)}
+      completion={sellerReturn?{onComplete:()=>finishSellerReturn(),onCancel:()=>finishSellerReturn(true)}:undefined}/>
+     {!sellerReturn&&<AccountSecurity key={'security:'+session.binding} binding={session.binding} locale={locale} onCompleted={setSecurityResult}/>}
+    </div>:<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(value=>value+1)}/>)}
 
    </Suspense>
   </div>

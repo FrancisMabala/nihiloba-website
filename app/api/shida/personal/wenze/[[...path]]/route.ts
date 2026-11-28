@@ -2,6 +2,7 @@ import {cookies} from 'next/headers';
 import {personalRequestOrigin} from '../../../../../lib/personal-request-origin';
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding,clearEmploymentToken} from '../../../employment/route-utils';
 import {wenzeRouteAllowed} from '../../../../../lib/wenze-seller-contract';
+import {profileIncompleteRequirements} from '../../../../../lib/public-profile-browser';
 export const dynamic='force-dynamic';
 const fail=(status:number,detail='service_unavailable')=>Response.json({detail},{status,headers:PRIVATE_HEADERS});
 async function handle(request:Request,context:{params:Promise<{path?:string[]}>}){
@@ -31,7 +32,14 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   const target=new URL(`/api/dashboard/wenze/contexts/${encodeURIComponent(actor.public_ref)}/${parts.join('/')}`,base.origin);target.search=query.toString();
   const response=await fetch(target,{method:request.method,headers:{...headers,...(body?{'Content-Type':'application/json'}:{}),...(key?{'Idempotency-Key':key}:{})},body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(40000)});
   if(response.status===401)await clearEmploymentToken();
-  if(!response.ok){const value=await response.json().catch(()=>null);return fail(response.status>=400&&response.status<600?response.status:502,typeof value?.detail==='string'&&/^[a-z][a-z0-9_]{1,100}$/.test(value.detail)?value.detail:undefined);}
+  if(!response.ok){
+   const detail=(await response.json().catch(()=>null))?.detail;
+   const publication=request.method==='POST'&&parts[0]==='stores'&&parts[2]==='products'&&
+    (parts.length===3||parts.length===6&&parts[4]==='lifecycle'&&['show','restore'].includes(parts[5]));
+   const missing=response.status===409&&publication?profileIncompleteRequirements(detail):null;
+   if(missing)return Response.json({detail:{code:'public_profile_incomplete',missing_requirements:missing}},{status:409,headers:PRIVATE_HEADERS});
+   return fail(response.status>=400&&response.status<600?response.status:502,typeof detail==='string'&&/^[a-z][a-z0-9_]{1,100}$/.test(detail)?detail:undefined);
+  }
   if(parts.at(-1)==='pdf'||parts.at(-1)?.endsWith('.csv')||parts.at(-1)==='template'||parts.includes('artifacts'))return new Response(await response.arrayBuffer(),{headers:{...PRIVATE_HEADERS,'Content-Type':response.headers.get('content-type')??'application/octet-stream','Content-Disposition':response.headers.get('content-disposition')??'attachment; filename=wenze-report','X-Content-Type-Options':'nosniff'}});
   return Response.json(await response.json(),{headers:PRIVATE_HEADERS});
  }catch{return fail(503);}

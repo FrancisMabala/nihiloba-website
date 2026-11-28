@@ -1,6 +1,7 @@
 "use client";
 import {createContext,useContext,useMemo,useRef,useEffect,type ReactNode} from 'react';
-export class DashboardApiError extends Error {constructor(public kind:string,public status:number,public detail?:string){super(kind);}}
+import {profileIncompleteRequirements,type ProfileRequirement} from './public-profile-browser';
+export class DashboardApiError extends Error {constructor(public kind:string,public status:number,public detail?:string,public missingProfileRequirements?:ProfileRequirement[]){super(kind);}}
 type Api={binding:string;request:(path:string,init?:RequestInit)=>Promise<unknown>;download:(path:string)=>Promise<void>;file:(path:string,init?:RequestInit)=>Promise<File>};
 const Context=createContext<Api|null>(null);
 export function personalWenzePath(path:string){
@@ -25,7 +26,12 @@ export function WenzeApiProvider({binding,onUnauthorized,children}:{binding:stri
    // 200 response can still represent a committed sale.
    if(!supplied&&!response.ok&&response.status<500)pending.delete(slot);
    if(response.status===401)failed.current();
-   if(!response.ok){const data=await response.json().catch(()=>null);throw new DashboardApiError(response.status===409?'conflict':response.status===422?'validation':'unavailable',response.status,typeof data?.detail==='string'?data.detail:undefined);}
+   if(!response.ok){
+    const detail=(await response.json().catch(()=>null))?.detail;
+    const missing=response.status===409?profileIncompleteRequirements(detail):null;
+    throw new DashboardApiError(response.status===409?'conflict':response.status===422?'validation':'unavailable',
+     response.status,missing?'public_profile_incomplete':typeof detail==='string'?detail:undefined,missing??undefined);
+   }
    return {response,complete:()=>!supplied&&pending.delete(slot)};
   }
   return {binding,file:async(path,init)=>{const {response,complete}=await fetchPrivate(path,init);const blob=await response.blob();complete();return new File([blob],downloadName(response,'wenze.pdf'),{type:response.headers.get('content-type')??'application/pdf'});},request:async(path,init)=>{const {response,complete}=await fetchPrivate(path,init);const data=await response.json();complete();return data;},download:async(path)=>{const {response,complete}=await fetchPrivate(path);const blob=await response.blob();complete();const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download=downloadName(response,'wenze-report');link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}};

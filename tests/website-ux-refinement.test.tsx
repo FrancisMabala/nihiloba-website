@@ -38,7 +38,7 @@ for(const locale of ["en","fr","ln","sw"] as const){
    expect(html).toContain(`<p class="market-empty-status" role="status">${text[market]}</p>`);
    expect(html.split(text[market])).toHaveLength(2);
    expect(html).not.toContain(text.generic);
-   expect(html).toContain(`href="${base}/wenze/sell/"`);
+   expect(html).toContain(`href="${base}/wenze/sell/?item=new"`);
    expect(html).toContain(`href="${base}/seller/wenze/"`);
   });
  }
