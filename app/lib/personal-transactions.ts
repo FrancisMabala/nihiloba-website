@@ -1,3 +1,4 @@
+import type {SharedPublicProfile} from "./shared-public-profile";
 import {isProtectedSellerOrderRef} from './protected-wenze-order';
 import {proposalCopy} from './wenze-individual-proposal-copy';
 import {articleWorkspaceHref} from './individual-article-manager';
@@ -10,7 +11,7 @@ import {progressText} from '../components/shida/wenze-order-timeline';
 import {reservationCopy} from './restaurant-reservation-copy';
 export type TransactionCategory='all'|'orders'|'requests'|'documents';
 export type TransactionKind='wenze'|'negotiated'|'food'|'food_receipt'|'reservation'|'application'|'posted'|'service'|'booking'|'bill'|'hotel'|'transport'|'housing'|'visit';
-export type Transaction={id:string;individual_proposal?:true;conversation_available?:true;merchant_name?:string;fulfillment_method?:string|null;role?:'customer'|'seller';store_reference?:string|null;details?:Record<string,string|number>;kind:TransactionKind;category:Exclude<TransactionCategory,'all'>;reference:string|null;related_reference:string|null;title:string;status:string;date:string|null;amount:string|null;currency:string|null};
+export type Transaction={id:string;individual_proposal?:true;conversation_available?:true;merchant_name?:string|null;counterparty_profile?:SharedPublicProfile|null;fulfillment_method?:string|null;role?:'customer'|'seller';store_reference?:string|null;details?:Record<string,string|number>;kind:TransactionKind;category:Exclude<TransactionCategory,'all'>;reference:string|null;related_reference:string|null;title:string;status:string;date:string|null;amount:string|null;currency:string|null};
 export type TransactionOverview={counts:Record<TransactionCategory,number>;items:Transaction[];documents:Transaction[];page:number;page_size:number;has_more:boolean};
 export function transactionProposalHref(row:Transaction,locale:MarketplaceLocale){
  if(row.individual_proposal!==true||!isProposalRef(row.reference)||!isProposalProduct(row.related_reference))return null;
@@ -63,7 +64,7 @@ const reference=(value:unknown)=>value===null||(typeof value==='string'&&/^[A-Za
 function isTransaction(value:unknown):value is Transaction{
  if(!value||typeof value!=='object')return false;
  const r=value as Transaction;
- if(r.merchant_name!==undefined&&typeof r.merchant_name!=='string')return false;
+ if(r.merchant_name!=null&&typeof r.merchant_name!=='string')return false;
  if(r.role!==undefined&&!['customer','seller'].includes(r.role))return false;
  if(r.store_reference!==undefined&&!reference(r.store_reference))return false;
  if(r.role==='seller'&&(!r.store_reference||!['wenze','negotiated'].includes(r.kind)))return false;

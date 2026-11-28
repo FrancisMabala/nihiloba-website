@@ -1,0 +1,35 @@
+.shared-profile-identity {
+  display: inline-flex;
+  align-items: center;
+  gap: .625rem;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+.shared-profile-photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 0 0 2rem;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #eef1e7;
+  color: #203f34;
+}
+.shared-profile-photo svg { width: 60%; height: 60%; }
+.shared-profile-photo img:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.shared-profile-text { display: grid; gap: .125rem; min-width: 0; }
+.shared-profile-expanded .shared-profile-photo { flex-basis: 3rem; width: 3rem; height: 3rem; }
+.shared-profile-report { margin-block: .625rem; max-width: 28rem; }
+.shared-profile-report form { display: grid; gap: .625rem; margin-block-start: .5rem; }
+.shared-profile-report label { display: grid; gap: .25rem; }
+.shared-profile-report :is(button, summary, select, textarea) { min-height: 44px; max-width: 100%; }

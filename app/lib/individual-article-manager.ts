@@ -1,3 +1,4 @@
+import type {SharedPublicProfile} from "./shared-public-profile";
 import {exactQueryRef,isConversationRef,type ConversationBucket} from './wenze-conversation';
 import {isProtectedSellerOrderRef} from './protected-wenze-order';
 import {readArticleFilter,type ArticleFilter} from './quick-sell-listing';
@@ -67,6 +68,7 @@ export function articleActivityQuery(locale:WenzeLocale,{section,offset}:Article
 
 export type ArticleMoney={amount:string;currency:'CDF'|'USD'};
 type ActivityEntry={
+ counterparty_profile?:SharedPublicProfile|null;
  reference:string|null;source:'fixed'|'negotiable';status:string;status_label:string;
  created_at:string|null;updated_at:string|null;buyer_public_name:string|null;
 };

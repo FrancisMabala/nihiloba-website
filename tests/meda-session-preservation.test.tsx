@@ -13,7 +13,15 @@ const session={binding:'a'.repeat(64),user:{display_name:'Synthetic'}};
 beforeEach(()=>{harness.effects=[];harness.states=[];harness.restore.mockReset().mockResolvedValue(session);harness.unconfirmed=false;target=new EventTarget();vi.stubGlobal('window',target);vi.stubGlobal('document',Object.assign(new EventTarget(),{hidden:false}));});
 afterEach(()=>{if(stop)stop();stop=undefined;vi.unstubAllGlobals();});
 for(const component of ['buyer','account'] as const)describe(`${component} Personal session refresh`,()=>{
- async function mount(){if(component==='buyer')WenzeBuyerProvider({locale:'fr',children:null});else AccountSpace({locale:'fr',initialView:'listings'});stop=harness.effects[component==='buyer'?1:0]();await vi.waitFor(()=>expect(harness.states[0]).toHaveBeenCalledWith(session));harness.states[0].mockClear();return harness.states[0];}
+ async function mount(){
+  if(component==='buyer')WenzeBuyerProvider({locale:'fr',children:null});
+  else AccountSpace({locale:'fr',initialView:'listings'});
+  const cleanups=harness.effects.map(effect=>effect());
+  stop=()=>{for(const cleanup of cleanups.reverse())cleanup?.();};
+  await vi.waitFor(()=>expect(harness.states[0]).toHaveBeenCalledWith(session));
+  harness.states[0].mockClear();
+  return harness.states[0];
+ }
  it.each([new TypeError('offline'),new PersonalSessionError(503)])('retains the mounted identity after a transient focus failure %s',async error=>{
   const set=await mount();harness.restore.mockRejectedValueOnce(error);target.dispatchEvent(new Event('focus'));await vi.waitFor(()=>expect(harness.restore).toHaveBeenCalledTimes(2));await Promise.resolve();expect(set).not.toHaveBeenCalledWith(null);
  });

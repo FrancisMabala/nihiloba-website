@@ -9,7 +9,7 @@ async function handle(request: Request, context: Context) {
   const path = ((await context.params).path ?? []).join("/");
   const reference = "SCT_[A-Za-z0-9_-]{1,100}";
   const allowed = request.method === "GET" ? path === "" || path === "questions" || new RegExp(`^questions/${reference}$`).test(path) || new RegExp(`^${reference}$`).test(path)
-    : request.method === "POST" && (path === "" || path === "shop-report" || path === "apartment-report" || path === "questions" || new RegExp(`^questions/${reference}/(reply|close|reopen|read)$`).test(path) || new RegExp(`^${reference}/(reply|close|reopen|read)$`).test(path));
+    : request.method === "POST" && (path === "" || path === "shop-report" || path === "apartment-report" || path === "profile-report" || path === "questions" || new RegExp(`^questions/${reference}/(reply|close|reopen|read)$`).test(path) || new RegExp(`^${reference}/(reply|close|reopen|read)$`).test(path));
   const query = new URL(request.url).searchParams;
   const validQuery = !query.size || (request.method === "GET" && ["", "questions"].includes(path)
     && [...query.keys()].every(key=>key==="page" || (path==="" && key==="status"))
@@ -44,7 +44,12 @@ async function handle(request: Request, context: Context) {
       headers: { Accept: "application/json", "Content-Type": "application/json", Cookie: `shida_dashboard_session=${token}`, ...(origin ? {Origin: origin} : {}) },
     });
     if (!response.ok) return fail(response.status >= 400 && response.status < 600 ? response.status : 502);
-    return Response.json(await response.json(), {headers: PRIVATE_HEADERS});
+    const data = await response.json();
+    if (path === "profile-report") {
+      if (data?.status !== "persisted" || typeof data.reference !== "string" || !/^SCT_[A-Za-z0-9_-]{1,100}$/.test(data.reference)) return fail(502);
+      return Response.json({reference: data.reference, status: data.status}, {headers: PRIVATE_HEADERS});
+    }
+    return Response.json(data, {headers: PRIVATE_HEADERS});
   } catch { return fail(503); }
 }
 export const GET = handle;

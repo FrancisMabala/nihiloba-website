@@ -6,7 +6,7 @@ import {
   getApartments,
   getHotel,
   getHotels,
-  getWenzeProduct, getWenzeStore, getWenzeStores,
+  getWenzeProduct, getWenzeSeller, getWenzeStore, getWenzeStores,
   getService, getServiceAvailability, getServiceProvider, getServiceReviews, getServices, parseServiceSearchParams, serviceSearchQuery,
   getJob, getJobEmployer, getJobs, jobSearchQuery, parseJobSearchParams,
   parseApartmentSearchParams,
@@ -39,6 +39,29 @@ const hotel = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SHIDA public client", () => {
+  it("reads the exact current public seller with bounded pagination and neutral legacy names", async () => {
+    const reference = "PPR_" + "e".repeat(32);
+    const profile = {profile_ref: reference, display_name: "Published seller", introduction: null, public_city: null,
+      member_since: "2026-04", verification: {}, avatar: {url: "https://provider.invalid/private"}, account_ref: "USR_private"};
+    const item = {public_ref: "WNP_public", name: "Available bicycle", images: [], variants: [], price_negotiable: false,
+      public_detail_url: "https://nihiloba.com/shida/wenze/products/WNP_public",
+      store: {public_ref: "WNZ_public", selling_mode: "individual", name: "Private registration",
+        public_detail_url: "https://nihiloba.com/shida/wenze/WNZ_public"}, seller_profile: profile};
+    const fetchMock = vi.fn().mockResolvedValueOnce(Response.json({profile, items: [item], next_cursor: "next"}))
+      .mockResolvedValueOnce(Response.json({detail: "public_profile_unavailable"}, {status: 404}));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await getWenzeSeller(reference, "cursor with +");
+    expect(fetchMock).toHaveBeenCalledWith("https://api.nihiloba.com/api/public/shida/wenze/sellers/" + reference + "?page_size=20&cursor=cursor+with+%2B",
+      expect.objectContaining({cache: "no-store", redirect: "error", headers: {}}));
+    expect(response.profile).toEqual({profile_ref: reference, display_name: "Published seller", introduction: null,
+      public_city: null, member_since: "2026-04", verification: {}, avatar: null});
+    expect(response.items[0].store?.name).toBe("Individual seller");
+    expect(response.items[0].seller_profile).toEqual(response.profile);
+    await expect(getWenzeSeller(reference, "missing")).rejects.toMatchObject({kind: "not-found"});
+    await expect(getWenzeSeller("USR_not_profile")).rejects.toMatchObject({kind: "not-found"});
+    await expect(getWenzeSeller(reference, "x".repeat(513))).rejects.toMatchObject({kind: "malformed"});
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
   it("parses apartment and hotel collections", async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(new Response(JSON.stringify(apartmentCollection), { status: 200 }))

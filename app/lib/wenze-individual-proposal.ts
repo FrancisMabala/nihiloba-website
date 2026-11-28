@@ -1,3 +1,4 @@
+import type {SharedPublicProfile} from "./shared-public-profile";
 import {isProtectedSellerOrderRef} from './protected-wenze-order';
 import type {WenzeLocale} from './wenze-copy';
 
@@ -12,6 +13,7 @@ export type ProposalEvent={
  agreed_amount:ProposalMoney|null;note:string|null;created_at:string;
 };
 export type ProposalSummary={
+ counterparty_profile?:SharedPublicProfile|null;
  reference:string;product_ref:string;variant_ref:string|null;store_ref:string;thread_ref:string;
  status:ProposalStatus;status_label:string;viewer_role:ProposalRole;revision:number;
  pending_offer_by:ProposalRole|null;current_event_ref:string;

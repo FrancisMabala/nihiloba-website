@@ -1,4 +1,6 @@
 'use client';
+import {SharedProfileIdentity} from "./shared-public-profile";
+import {PublicProfileReport} from "./public-profile-report";
 
 import {useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {wenzeConversationCopy} from '../../lib/wenze-conversation-copy';
@@ -79,7 +81,8 @@ export function WenzeConversationList({binding,locale,role,product,store,section
   {!page&&!failure&&<p role="status">{t.loading}</p>}
   {page&&page.items.length===0&&<p>{t.empty}</p>}
   {!!page?.items.length&&<ol>{page.items.map(row=><li key={row.thread_ref} data-current={selected===row.thread_ref}>
-   {link(row,<><strong>{participant(locale,role)}{!product&&row.product_title&&' · '+row.product_title}</strong><time dateTime={row.last_activity_at}>{time(locale,row.last_activity_at)}</time>
+   {link(row,<><SharedProfileIdentity value={row.counterparty_profile} fallback={participant(locale,role)} locale={locale}
+      binding={binding} source={{kind:"wenze_thread",reference:row.thread_ref}}/>{!product&&row.product_title&&' · '+row.product_title}<time dateTime={row.last_activity_at}>{time(locale,row.last_activity_at)}</time>
     <span className="wzc-status">{conversationStatus(locale,row.status)}{row.current_amount&&' · '+displayProposalMoney(row.current_amount,locale)}</span>
     {!!row.unread_count&&<span className="wzc-unread">{t.unread} <span>{row.unread_count}</span></span>}
     {row.preview&&<p>{row.preview}</p>}</>)}
@@ -287,7 +290,9 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
  const p=proposalCopy[locale];
  return <section className="wzc-detail" aria-label={t.title}>
   {back}
-  <header><h2>{participant(locale,role)}</h2>{detail&&<><p>{detail.product_title}</p><p className="wzc-status">{conversationStatus(locale,detail.status)} · {detail.order_ref??detail.proposal_ref??detail.inquiry_ref}</p></>}</header>
+  <header><h2><SharedProfileIdentity value={detail?.counterparty_profile} fallback={participant(locale,role)} locale={locale}
+    binding={binding} source={detail?{kind:"wenze_thread",reference:detail.thread_ref}:undefined}/></h2>{detail&&<><p>{detail.product_title}</p><p className="wzc-status">{conversationStatus(locale,detail.status)} · {detail.order_ref??detail.proposal_ref??detail.inquiry_ref}</p></>}</header>
+  {detail&&<PublicProfileReport value={detail.counterparty_profile} binding={binding} locale={locale} source={{kind:"wenze_thread",reference:detail.thread_ref}}/>}
   {failure&&<p role="alert">{failure} <button type="button" onClick={refresh}>{t.retry}</button></p>}
   {!failure&&!detail&&<p role="status">{t.loading}</p>}
   {detail&&<>

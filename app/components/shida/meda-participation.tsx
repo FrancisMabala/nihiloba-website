@@ -1,4 +1,5 @@
 'use client';
+import type {SharedPublicProfile} from "../../lib/shared-public-profile";
 import {useEffect,useId,useRef,useState,type FormEvent,type Dispatch,type SetStateAction} from 'react';
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
 import {medaCopy,type MedaLocale} from '../../lib/meda-copy';
@@ -8,7 +9,7 @@ import type {MedaListing} from './meda-listing-form';
 export type MedaMessage={reference:string;body:string;mine:boolean;created_at:string;event?:{kind?:string;values?:AgreementValues;handover?:{contact:string;address:string}}};
 export type AgreementValues={objects:Objects;price:string;currency:string;free_transport:boolean;collection:string;destination:string;conditions:string;estimated_arrival?:string;inclusions?:string};
 export type MedaProposal={reference:string;version:number;status:'proposed'|'accepted'|'declined';values:AgreementValues;can_decide:boolean;can_revise:boolean};
-export type MedaEnquiry={reference:string;revision:number;status:'open'|'closed';listing:MedaListing;listing_snapshot?:MedaListing|null;listing_changed?:boolean;proposal?:MedaProposal|null;role:string;can_reply:boolean;unread:number;messages?:MedaMessage[];older?:string|null;participant_label?:string;agreement?:{version:number;values?:AgreementValues;acknowledged?:boolean;confirmed?:boolean;mutual?:boolean};objects?:Objects;handover?:{contact:string;address:string}[]};
+export type MedaEnquiry={counterparty_profile?:SharedPublicProfile|null;reference:string;revision:number;status:'open'|'closed';listing:MedaListing;listing_snapshot?:MedaListing|null;listing_changed?:boolean;proposal?:MedaProposal|null;role:string;can_reply:boolean;unread:number;messages?:MedaMessage[];older?:string|null;participant_label?:string;agreement?:{version:number;values?:AgreementValues;acknowledged?:boolean;confirmed?:boolean;mutual?:boolean};objects?:Objects;handover?:{contact:string;address:string}[]};
 export type MedaCall=(path:string,body?:object)=>Promise<MedaEnquiry>;
 export type Objects={photos:string[];contents:string;weight_kg:string|number|null;packages:number|null;dimensions_cm:string};
 export const emptyObjects:Objects={photos:[],contents:'',weight_kg:null,packages:null,dimensions_cm:''};

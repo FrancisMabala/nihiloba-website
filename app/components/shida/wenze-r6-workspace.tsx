@@ -41,7 +41,7 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
  const [clarify,setClarify]=useState(false);
  const [distinct,setDistinct]=useState<Record<string,number>>({});
  const {confirm,confirmation}=useWenzeConfirm(locale);
- const {request,download}=useWenzeApi();
+ const {request,download,binding}=useWenzeApi();
  const [receipt,setReceipt]=useState<Receipt|null>(null);
  const send = (path: string, data: unknown, method = "POST") => request(path, { method, body: JSON.stringify(data) });
  useEffect(()=>{void open(initialView);},[initialView]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -177,7 +177,7 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
   return <section className={`wz-r6 ${view==="imports"?"wp-import":""}`}>{confirmation}{!ordersOnly&&!initialStore&&<nav className="wz-actions">{button("orders", () => open("orders"))}{button("imports", () => open("imports"))}</nav>}
     {view && <>{view!=="orders"&&<>{!initialStore&&<h2>{t(view)}</h2>}{busy && <p role="status">{t("loading")}</p>}{error && <p role="alert">{error==="oversize"?bulk.oversize:t(error)}</p>}</>}
     <label hidden={ordersOnly||!!initialStore}>{t("allStores")}<select disabled={busy} value={shop} onChange={async e => { const value = e.target.value; if(!await leaveWork())return; setDraft(null);setMapping({}); setShop(value); setReceipt(null); setOrder(null); setJob(null); setItem(null); setReview(null); setPublication(null); void guarded(() => view === "orders" ? loadOrders(0, bucket, value) : loadJobs(0, value)); }}><option value="">{t("allStores")}</option>{shops.map(row => <option key={row.public_ref} value={row.public_ref}>{row.name}</option>)}</select></label>
-    {view === "orders" && <WenzeOrdersView conversationLink={conversationLink} orderingUnavailable={orderingUnavailable} noOrderHistory={noOrderHistory} onCheckout={onCheckout} onShop={onShop} locale={locale} orders={orders} order={detailBack&&order?{...order,buyer_name:'-'}:order} counts={counts} bucket={bucket} search={search} searched={appliedSearch} busy={busy} error={error} action={action} receipt={receipt} pages={pages}
+    {view === "orders" && <WenzeOrdersView personalBinding={context==="personal"?binding:undefined} conversationLink={conversationLink} orderingUnavailable={orderingUnavailable} noOrderHistory={noOrderHistory} onCheckout={onCheckout} onShop={onShop} locale={locale} orders={orders} order={detailBack&&order?{...order,buyer_name:'-'}:order} counts={counts} bucket={bucket} search={search} searched={appliedSearch} busy={busy} error={error} action={action} receipt={receipt} pages={pages}
       onSearchChange={setSearch} onSearch={()=>void guarded(()=>loadOrders(0))}
       onClear={()=>{setSearch("");void guarded(()=>loadOrders(0,bucket,shop,""));}}
       onFilter={key=>{setBucket(key);void guarded(()=>loadOrders(0,key));}}

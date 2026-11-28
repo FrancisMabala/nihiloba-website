@@ -1,4 +1,7 @@
 'use client';
+import {SharedProfileIdentity} from "./shared-public-profile";
+import {profileOrderSource,usesSharedCounterparty} from "../../lib/shared-public-profile";
+import {sharedProfileCopy} from "../../lib/shared-public-profile-copy";
 import Image from 'next/image';
 import {useRouter,useSearchParams} from 'next/navigation';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
@@ -20,6 +23,17 @@ const WenzeSelectedOrder=lazy(()=>import('./wenze-buyer-orders').then(module=>({
 const RestaurantCustomerOrders=lazy(()=>import('./restaurant-customer-orders').then(module=>({default:module.RestaurantCustomerOrders})));
 const icons:Record<Transaction['kind'],SpaceIconName>={wenze:'shop',negotiated:'shop',food:'restaurant',food_receipt:'receipts',reservation:'restaurant',application:'management',posted:'requests',service:'requests',booking:'tool',bill:'receipts',hotel:'home',transport:'orders',housing:'home',visit:'home'};
 type TransactionsProps={binding:string;locale:MarketplaceLocale;initialRole?:'customer'|'seller'};
+export function TransactionCounterparty({item,locale,binding}:{
+ item:Transaction;locale:MarketplaceLocale;binding:string;
+}){
+ if((item.kind==="wenze"||item.kind==="negotiated")&&usesSharedCounterparty(item)){
+  const role=item.role==="seller"?"seller":"buyer";
+  return <><SharedProfileIdentity value={item.counterparty_profile} locale={locale}
+   fallback={sharedProfileCopy[locale][role==="seller"?"buyer":"seller"]} binding={binding}
+   source={item.reference?profileOrderSource(item.reference,role):undefined}/> · </>;
+ }
+ return item.merchant_name&&item.merchant_name!==item.title?<>{item.merchant_name} · </>:null;
+}
 export function PersonalTransactions(props:TransactionsProps){
  const router=useRouter(),query=useSearchParams();
  const selectedConversation=query?readPersonalConversation(query):undefined;
@@ -83,7 +97,7 @@ function TransactionsOverview({binding,locale,initialRole='customer'}:Transactio
   const action=item.role==='seller'?(inquiry?'viewRequest':'viewSale'):item.kind==='bill'?'viewBill':item.kind==='food_receipt'?'viewReceipt':item.category==='orders'?'viewOrder':['booking','reservation','hotel','visit'].includes(item.kind)?'viewReservation':'viewRequest';
   const date=item.date&&Number.isFinite(Date.parse(item.date))?new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(item.date)):'—';
   const tone=['completed','delivered','collected','accepted','confirmed','hired'].includes(item.status.toLowerCase())?'positive':['pending','awaiting_agreement','submitted','open'].includes(item.status.toLowerCase())?'waiting':['preparing','in_progress','in_review'].includes(item.status.toLowerCase())?'progress':'neutral';
-  return <article className="tx-row" key={item.id} data-kind={item.kind}><span className="tx-icon"><SpaceIcon name={icons[item.kind]}/></span><div className="tx-identity"><strong>{item.title||t(item.kind)}</strong><span className={`tx-status tx-status-${tone}`}>{inquiry?t('inquiry'):transactionStatus(item,locale)}</span><small>{item.merchant_name&&item.merchant_name!==item.title&&<>{item.merchant_name} · </>}<time dateTime={item.date??undefined}>{date}</time></small></div><div className="tx-date">{item.currency&&item.amount!==null&&<strong>{transactionAmount(item,locale)}</strong>}</div>{proposalHref?<a className="tx-action" href={proposalHref}>{t('viewRequest')}</a>:['hotel','transport','housing','visit'].includes(item.kind)?<details className="tx-detail"><summary className="tx-action">{t('review')}</summary><div>{Object.entries(item.details??{}).map(([name,value])=><p key={name}>{t(name as Parameters<typeof t>[0])}: {transactionDetail(name,value,locale)}</p>)}<p>{t('chatManagement')}</p></div></details>:item.role==='seller'?<button className="tx-action" onClick={()=>select(item)}>{t(action)}</button>:item.reference&&['wenze','food'].includes(item.kind)?<button className="tx-action" aria-pressed={selected?.id===item.id} onClick={()=>select(item)}>{t(action)}</button>:<a className="tx-action" href={transactionLink(item,locale)} aria-label={`${t(action)} — ${item.title||t(item.kind)}${item.reference?' · '+item.reference:''}`}>{t(action)}</a>}{item.conversation_available&&item.reference&&<a className="tx-action" href={orderConversationHref(locale,item.role==='seller'?'seller':'buyer',item.reference,item.role==='seller'?item.store_reference??undefined:undefined)}>{chat.title}</a>}</article>;
+  return <article className="tx-row" key={item.id} data-kind={item.kind}><span className="tx-icon"><SpaceIcon name={icons[item.kind]}/></span><div className="tx-identity"><strong>{item.title||t(item.kind)}</strong><span className={`tx-status tx-status-${tone}`}>{inquiry?t('inquiry'):transactionStatus(item,locale)}</span><small><TransactionCounterparty item={item} locale={locale} binding={binding}/><time dateTime={item.date??undefined}>{date}</time></small></div><div className="tx-date">{item.currency&&item.amount!==null&&<strong>{transactionAmount(item,locale)}</strong>}</div>{proposalHref?<a className="tx-action" href={proposalHref}>{t('viewRequest')}</a>:['hotel','transport','housing','visit'].includes(item.kind)?<details className="tx-detail"><summary className="tx-action">{t('review')}</summary><div>{Object.entries(item.details??{}).map(([name,value])=><p key={name}>{t(name as Parameters<typeof t>[0])}: {transactionDetail(name,value,locale)}</p>)}<p>{t('chatManagement')}</p></div></details>:item.role==='seller'?<button className="tx-action" onClick={()=>select(item)}>{t(action)}</button>:item.reference&&['wenze','food'].includes(item.kind)?<button className="tx-action" aria-pressed={selected?.id===item.id} onClick={()=>select(item)}>{t(action)}</button>:<a className="tx-action" href={transactionLink(item,locale)} aria-label={`${t(action)} — ${item.title||t(item.kind)}${item.reference?' · '+item.reference:''}`}>{t(action)}</a>}{item.conversation_available&&item.reference&&<a className="tx-action" href={orderConversationHref(locale,item.role==='seller'?'seller':'buyer',item.reference,item.role==='seller'?item.store_reference??undefined:undefined)}>{chat.title}</a>}</article>;
  }
  return <div className={`tx-overview ${selected&&role==='customer'?'tx-has-selection':''}`} aria-busy={!data&&!failed}>
   <nav className="tx-filters tx-roles" aria-label={t('intro')}>{(['customer','seller'] as const).map(value=><button key={value} aria-pressed={role===value} onClick={()=>navigate(value,'orders')}>{t(value==='seller'?'sellerRole':'customerRole')}</button>)}</nav>

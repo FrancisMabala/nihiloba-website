@@ -1,4 +1,6 @@
 'use client';
+import {SharedProfileIdentity} from "./shared-public-profile";
+import {profileOrderSource} from "../../lib/shared-public-profile";
 
 import Image from 'next/image';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type MouseEvent,type ReactNode} from 'react';
@@ -141,7 +143,8 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
     <ul className="iam-activity">{data.items.map((row,index)=><li key={row.reference??index}>
      <strong>{t.order}{row.reference&&` · ${row.reference}`}</strong>
      <span className="iam-state">{row.status_label}</span>
-     <p>{row.buyer_public_name??t.buyer} · {sell[row.fulfillment_method]}{row.created_at&&<> · {date(row.created_at)}</>}</p>
+     <p><SharedProfileIdentity value={row.counterparty_profile} locale={locale} fallback={t.buyer} binding={binding}
+      source={row.reference?profileOrderSource(row.reference,"seller"):undefined}/> · {sell[row.fulfillment_method]}{row.created_at&&<> · {date(row.created_at)}</>}</p>
      <dl>
       <div><dt>{t.quantity}</dt><dd>{row.article_quantity}</dd></div>
       {row.article_amount&&<div><dt>{row.article_amount_basis==='matching_lines'?t.articleAmount:t.agreedAmount}</dt><dd>{displayProposalMoney(row.article_amount,locale)}</dd></div>}
@@ -157,7 +160,8 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
     <ul className="iam-activity">{data.items.map((row,index)=><li key={row.reference??index}>
      <strong>{t.proposal}{row.reference&&` · ${row.reference}`}</strong>
      <span className="iam-state">{row.status_label}</span>
-     <p>{row.buyer_public_name??t.buyer}{(row.updated_at??row.created_at)&&<> · {date(row.updated_at??row.created_at)}</>}</p>
+     <p><SharedProfileIdentity value={row.counterparty_profile} locale={locale} fallback={t.buyer} binding={binding}
+      source={row.reference?profileOrderSource(row.reference,"seller"):undefined}/>{(row.updated_at??row.created_at)&&<> · {date(row.updated_at??row.created_at)}</>}</p>
      <dl>
       {row.advertised_amount&&<div><dt>{t.advertised}</dt><dd>{displayProposalMoney(row.advertised_amount,locale)}</dd></div>}
       {row.buyer_proposed_amount&&<div><dt>{t.offered}</dt><dd>{displayProposalMoney(row.buyer_proposed_amount,locale)}</dd></div>}

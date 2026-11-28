@@ -1,3 +1,4 @@
+import type {SharedPublicProfile} from "./shared-public-profile";
 import {isProposalProduct,isProposalRef,isProposalStore,proposalMoney,type ProposalMoney} from './wenze-individual-proposal';
 import {isProtectedSellerOrderRef} from './protected-wenze-order';
 import type {WenzeLocale} from './wenze-copy';
@@ -6,6 +7,7 @@ export type ConversationRole='buyer'|'seller';
 export type ConversationSection='inquiries'|'orders'|'all';
 export type ConversationBucket='all'|'pending'|'processed';
 export type ConversationSummary={
+ counterparty_profile?:SharedPublicProfile|null;
  thread_ref:string;role:ConversationRole;kind:'inquiry'|'negotiation'|'order';product_ref:string|null;product_title:string|null;store_ref:string;
  inquiry_ref:string|null;proposal_ref:string|null;order_ref:string|null;status:string;can_send:boolean;last_activity_at:string;preview:string|null;
  unread_count:number;current_amount:ProposalMoney|null;can_handoff?:boolean;

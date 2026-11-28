@@ -1,4 +1,7 @@
 'use client';
+import {SharedProfileIdentity} from "./shared-public-profile";
+import {PublicProfileReport} from "./public-profile-report";
+import {sharedProfileCopy} from "../../lib/shared-public-profile-copy";
 
 import Link from 'next/link';
 import {useCallback,useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
@@ -17,17 +20,17 @@ type Props={reference:string;locale:WenzeLocale;onChanged?:()=>void;conversation
 
 export function BuyerIndividualProposal({reference,locale,binding,product,store,conversationThread,onChanged,threadLink}:Props&{binding:string;product?:string;store?:string}){
  const request=useCallback<ProposalRequest>((path,init)=>requestBuyerProposal(binding,path,init),[binding]);
- return <IndividualProposal reference={reference} locale={locale} role="buyer" product={product} store={store} request={request} conversationThread={conversationThread} onChanged={onChanged} threadLink={threadLink}/>;
+ return <IndividualProposal reference={reference} locale={locale} role="buyer" binding={binding} product={product} store={store} request={request} conversationThread={conversationThread} onChanged={onChanged} threadLink={threadLink}/>;
 }
 
 export function SellerIndividualProposal({reference,locale,product,store,onChanged,conversationThread,threadLink}:Props&{product:string;store:string}){
- const {request:privateRequest}=useWenzeApi();
+ const {request:privateRequest,binding}=useWenzeApi();
  const base=`wenze/contexts/personal/stores/${encodeURIComponent(store)}/products/${encodeURIComponent(product)}/proposals`;
  const request=useCallback<ProposalRequest>((path,init)=>privateRequest(base+'/'+path,init),[base,privateRequest]);
- return <IndividualProposal reference={reference} locale={locale} role="seller" product={product} store={store} request={request} onChanged={onChanged} conversationThread={conversationThread} threadLink={threadLink}/>;
+ return <IndividualProposal reference={reference} locale={locale} role="seller" binding={binding} product={product} store={store} request={request} onChanged={onChanged} conversationThread={conversationThread} threadLink={threadLink}/>;
 }
 
-function IndividualProposal({reference,locale,role,product,store,request,onChanged,conversationThread,threadLink}:Props&ProposalScope&{request:ProposalRequest}){
+function IndividualProposal({reference,locale,role,binding,product,store,request,onChanged,conversationThread,threadLink}:Props&ProposalScope&{request:ProposalRequest;binding:string}){
  const t=proposalCopy[locale],id=useId();
  const [attempt,setAttempt]=useState(0);
  const [detail,setDetail]=useState<ProposalDetail|null>(null),[failure,setFailure]=useState<string|null>(null);
@@ -89,6 +92,9 @@ function IndividualProposal({reference,locale,role,product,store,request,onChang
   {orderLink&&<div role="status"><p>{t.orderCreated}</p><Link className="button button-primary" href={orderLink}>{t.viewOrder}</Link></div>}
   {failure&&<div role="alert"><p>{failure}</p><button type="button" onClick={refresh}>{t.retry}</button></div>}
   {!failure&&detail&&<>
+   <p><SharedProfileIdentity value={detail.counterparty_profile} fallback={sharedProfileCopy[locale][role==="buyer"?"seller":"buyer"]}
+    locale={locale} binding={binding} source={{kind:"wenze_proposal",reference:detail.reference}}/></p>
+   <PublicProfileReport value={detail.counterparty_profile} locale={locale} binding={binding} source={{kind:"wenze_proposal",reference:detail.reference}}/>
    <dl className="wenze-proposal-facts">
     <div><dt>{t.state}</dt><dd>{detail.status_label}</dd></div>
     <div><dt>{t.advertised}</dt><dd>{displayProposalMoney(detail.advertised_amount,locale)}</dd></div>
