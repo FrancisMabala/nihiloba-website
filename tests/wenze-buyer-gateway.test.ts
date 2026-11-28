@@ -43,3 +43,32 @@ it('requires the Personal binding and forwards an exact participant-order detail
  expect(String(fetcher.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/personal/wenze-buyer/'+path);
  expect(await response.json()).toEqual({detail:'wenze_buyer_unavailable'});
 });
+
+const proposal='proposals/WNR_fixture';
+it('uses exact buyer proposal reads and preserves private status and bounded conflict codes',async()=>{
+ const result=await GET(req(proposal+'?language=ln&before_revision=8&event_limit=20'),context(proposal));
+ expect(result.headers.get('cache-control')).toContain('private, no-store');
+ expect(String(fetcher.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/personal/wenze-buyer/'+proposal+'?language=ln&before_revision=8&event_limit=20');
+ fetcher.mockResolvedValueOnce(Response.json({proposal:{}},{status:201}));
+ expect((await POST(req('proposals?language=fr','POST',{product_ref:'WNP_fixture',amount:'15',idempotency_key:'proposal_fixture'}),context('proposals'))).status).toBe(201);
+ fetcher.mockResolvedValueOnce(Response.json({detail:'wenze_checkout_review_stale'},{status:409}));
+ const command={expected_revision:4,review_ref:'WOR_fixture',idempotency_key:'finalize_fixture'};
+ const response=await POST(req(proposal+'/finalize','POST',command),context(proposal+'/finalize'));
+ expect(response.status).toBe(409);
+ expect(await response.json()).toEqual({detail:'wenze_checkout_review_stale'});
+ expect(fetcher.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify(command));
+});
+it('bounds proposal routes and denies stale authentication before any forwarding',async()=>{
+ expect((await GET(req(proposal+'?language=fr&language=en'),context(proposal))).status).toBe(404);
+ expect((await GET(req(proposal+'?buyer_ref=USR_other'),context(proposal))).status).toBe(404);
+ expect((await GET(req(proposal,'GET',undefined,{'X-Shida-Session':'old'}),context(proposal))).status).toBe(401);
+ expect((await POST(req(proposal+'/messages','POST',{}),context(proposal+'/messages'))).status).toBe(404);
+ expect((await POST(req(proposal+'/finalize?language=en','POST',{}),context(proposal+'/finalize'))).status).toBe(404);
+ expect((await POST(req(proposal+'/actions','POST',{}, {Origin:'https://other.test'}),context(proposal+'/actions'))).status).toBe(403);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+it.each(['?language=de','?before_revision=0','?before_revision=-1','?before_revision=9007199254740992','?event_limit=0','?event_limit=51','?event_limit=1.9'])('rejects invalid proposal query %s at the gateway',async query=>{
+ expect((await GET(req(proposal+query),context(proposal))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+});

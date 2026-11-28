@@ -1,7 +1,11 @@
+import {isProposalProduct,isProposalRef,isProposalStore,validProposalQuery} from './wenze-individual-proposal';
+
 // Explicit Personal gateway surface, traced to the existing Wenze routes.
 const routes=[
 ["GET","stores/{store_ref}/quick-sell-drafts"],
 ["GET","stores/{store_ref}/products/{product_ref}/activity"],
+["GET","stores/{store_ref}/products/{product_ref}/proposals/{proposal_ref}"],
+["POST","stores/{store_ref}/products/{product_ref}/proposals/{proposal_ref}/actions"],
 ["PUT","stores/{store_ref}/quick-sell-drafts/{draft_ref}"],
 ["DELETE","stores/{store_ref}/quick-sell-drafts/{draft_ref}"],
 ["GET","quick-sell"],
@@ -434,6 +438,10 @@ export function wenzeRouteAllowed(parts:string[],method:string,query:URLSearchPa
  if(parts.length===5&&parts[0]==='stores'&&parts[2]==='products'&&parts[4]==='activity'){
   const keys=new Set(['section','language','offset','limit']);
   return found&&[...query].every(([key,value])=>keys.has(key)&&query.getAll(key).length===1&&value.length<=16);
+ }
+ if(parts[0]==='stores'&&parts[2]==='products'&&parts[4]==='proposals'){
+  return found&&isProposalStore(parts[1])&&isProposalProduct(parts[3])&&isProposalRef(parts[5])
+   &&validProposalQuery(query,method==='GET'?'read':'localized');
  }
  const keys=new Set(['day','payment','width','timezone','archived','status','search','offset','limit','language','store_ref','bucket','expected_review_version','variant_ref','tracking_state','unit','low_stock_state','cursor','item_ref','movement_kind','reason','date_from','date_to','period','top_limit','low_stock_limit','frequency']);
  if(method==='GET'&&parts[2]==='purchase-costs'){keys.add('missing');keys.add('currency');}

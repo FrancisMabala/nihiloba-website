@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type MouseEvent,type ReactNode} from 'react';
+import {SellerIndividualProposal} from './wenze-proposal-view';
 import {SpaceIcon} from './account-space-icon';
 import {ArticleStatus,QuickListingMenu,type ArticleAction} from './quick-listing-card';
 import {DashboardApiError,useWenzeApi} from '../../lib/wenze-seller-api';
@@ -38,7 +39,8 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
  const [totals,setTotals]=useState<{orders?:number;inquiries?:number}>({});
  const visibility=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null),panel=useRef<HTMLDivElement>(null),focusPanel=useRef(false);
  const detailChanged=useRef(false);
- const {section,offset}=position;
+ const {section,offset,proposal}=position;
+ const proposalSelected=proposal!==undefined;
  const activityQuery=articleActivityQuery(locale,position);
  const key=`${activityPath}:${activityQuery}:${attempt}`;
  const data=result?.key===key?result.data:null,failed=failure?.key===key?failure:null;
@@ -50,6 +52,7 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
  const date=(value:string|null)=>value?<time dateTime={value}>{dateText(value)}</time>:null;
 
  useEffect(()=>{
+  if(proposalSelected)return;
   let active=true;
   void request(`${activityPath}?${activityQuery}`).then(value=>{
    if(!active)return;
@@ -60,9 +63,9 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
    if(active)setFailure({key,denied:error instanceof DashboardApiError&&[401,403,404].includes(error.status)});
   });
   return()=>{active=false;};
- },[request,activityPath,activityQuery,item.public_ref,key,section,offset]);
+ },[request,activityPath,activityQuery,item.public_ref,key,section,offset,proposalSelected]);
  const refreshAfterDetail=useCallback((next:ArticleLocation)=>{
-  if(next.order||!detailChanged.current)return;
+  if(next.order||next.proposal!==undefined||!detailChanged.current)return;
   detailChanged.current=false;
   refreshItem();
   setAttempt(value=>value+1);
@@ -81,7 +84,7 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
  },[position]);
 
  async function navigate(next:ArticleLocation){
-  if(next.section===section&&next.offset===offset&&next.order===position.order)return false;
+  if(next.section===section&&next.offset===offset&&next.order===position.order&&next.proposal===proposal)return false;
   if(!await leaveWork())return false;
   refreshAfterDetail(next);
   focusPanel.current=true;
@@ -94,8 +97,8 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
   event.preventDefault();
   void navigate(next);
  }
- function detail(reference:string,label:string){
-  const next={...position,order:reference};
+ function detail(reference:string,label:string,individual=false){
+  const next=individual?{...position,order:null,proposal:reference}:{...position,order:reference};
   return <a href={url(next)} onClick={event=>click(event,next)} aria-label={`${label} · ${reference}`}>{label}</a>;
  }
 
@@ -114,7 +117,8 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
   [paymentText(locale,'title'),paymentLabels?.length?paymentLabels.join(' · '):t.missing],
   [t.negotiable,item.price_negotiable==='yes'?t.yes:item.price_negotiable==='no'?t.no:t.missing],
  ];
- const returnToActivity=()=>{void navigate({...position,order:null});};
+ const activityPosition={section,offset,order:null};
+ const returnToActivity=()=>{void navigate(activityPosition);};
 
  return <section className="iam" aria-labelledby="iam-title">
   <a className="iam-back" href={back} onClick={event=>{
@@ -145,6 +149,11 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
    })}
   </nav>
   <div className="iam-panel" ref={panel} tabIndex={-1}>
+   {proposalSelected&&<>
+    <a href={url(activityPosition)} onClick={event=>click(event,activityPosition)}>← {t.backToSection}</a>
+    {proposal?<SellerIndividualProposal key={proposal} reference={proposal} locale={locale} product={item.public_ref} store={storeRef} onChanged={()=>{detailChanged.current=true;}}/>:<p role="alert">{t.unavailable}</p>}
+   </>}
+   {!proposalSelected&&<>
    {position.order&&(failed||orderMissing)&&<a href={url({...position,order:null})} onClick={event=>click(event,{...position,order:null})}>← {t.backToSection}</a>}
    {failed&&<p role="alert">{failed.denied?t.unavailable:t.activityFailed} {!failed.denied&&<button type="button" onClick={()=>setAttempt(value=>value+1)}>{t.retry}</button>}</p>}
    {!failed&&!data&&<p role="status">{t.loading}</p>}
@@ -156,7 +165,7 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
       {data.attention.length?<ul className="iam-activity">{data.attention.map((row,index)=><li key={`${row.kind}:${row.reference??index}`}>
        <strong>{row.kind==='order'?t.order:t.proposal}{row.reference&&` · ${row.reference}`}</strong>
        <span>{row.status_label} {date(row.activity_at)}</span>
-       {row.reference&&detail(row.reference,row.kind==='order'?t.viewOrder:t.viewProposal)}
+       {row.reference&&detail(row.reference,row.kind==='order'?t.viewOrder:t.viewProposal,row.individual_proposal)}
       </li>)}</ul>:<p>{t.noAttention}</p>}
      </section>
      <dl className="iam-summary">
@@ -196,13 +205,14 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
       {row.buyer_proposed_amount&&<div><dt>{t.offered}</dt><dd>{money(row.buyer_proposed_amount)}</dd></div>}
       {row.seller_counter_amount&&<div><dt>{t.countered}</dt><dd>{money(row.seller_counter_amount)}</dd></div>}
      </dl>
-     {row.reference&&detail(row.reference,t.viewProposal)}
+     {row.reference&&detail(row.reference,t.viewProposal,row.individual_proposal)}
     </li>)}</ul>
    </section>}
    {!position.order&&data&&data.section!=='overview'&&(offset>0||data.next_offset!==null)&&<nav className="iam-paging" aria-label={t.pagination}>
     {offset>0&&<button type="button" onClick={()=>navigate({...position,offset:Math.max(0,offset-articlePageSize)})}>{t.previous}</button>}
     {data.next_offset!==null&&<button type="button" onClick={()=>navigate({...position,offset:data.next_offset!})}>{t.next}</button>}
    </nav>}
+   </>}
   </div>
  </section>;
 }

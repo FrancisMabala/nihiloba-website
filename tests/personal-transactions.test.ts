@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {isOverview,transactionAmount,transactionLink,transactionStatus,type Transaction} from '../app/lib/personal-transactions';
+import {isOverview,transactionAmount,transactionLink,transactionProposalHref,transactionStatus,type Transaction} from '../app/lib/personal-transactions';
 const row:Transaction={id:'food:ROD_example',kind:'food',category:'orders',reference:'ROD_example',related_reference:null,title:'Example kitchen',date:null,amount:null,currency:null,status:'preparing'};
 describe('transaction projection',()=>{
  it('rejects partial counts and malformed records instead of asserting zero',()=>{
@@ -50,4 +50,17 @@ it('requires an authorized store reference for personal-selling rows',()=>{
  expect(isOverview({...overview,items:[{...sale,store_reference:null}]})).toBe(false);
  expect(isOverview({...overview,items:[{...sale,kind:'food'}]})).toBe(false);
  expect(isOverview({...overview,items:[{...sale,role:'administrator'}]})).toBe(false);
+});
+
+it('projects marked proposals as Requests and keeps historical negotiations in Orders',()=>{
+ const legacy:Transaction={...row,kind:'negotiated',reference:'WNR_legacy',related_reference:'WNP_item'};
+ expect(isOverview({...overview,items:[legacy]})).toBe(true);
+ expect(transactionProposalHref(legacy,'en')).toBeNull();
+ const marked:Transaction={...legacy,category:'requests',individual_proposal:true,role:'customer'};
+ const data={...overview,items:[marked],counts:{all:1,orders:0,requests:1,documents:0}};
+ expect(isOverview(data)).toBe(true);
+ expect(transactionProposalHref(marked,'en')).toBe('/shida/space/?view=transactions&role=customer&proposal_ref=WNR_legacy');
+ expect(transactionProposalHref({...marked,role:'seller',store_reference:'WNZ_item'},'fr')).toBe('/fr/shida/space/?view=listings&tab=article&item=WNP_item&article_section=inquiries&article_proposal=WNR_legacy');
+ expect(isOverview({...data,items:[{...marked,related_reference:'WNR_wrong'}]})).toBe(false);
+ expect(isOverview({...data,items:[{...marked,category:'orders'}]})).toBe(false);
 });

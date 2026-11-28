@@ -1,3 +1,6 @@
+import {proposalCopy} from './wenze-individual-proposal-copy';
+import {articleWorkspaceHref} from './individual-article-manager';
+import {buyerProposalHref,isProposalProduct,isProposalRef} from './wenze-individual-proposal';
 import type {MarketplaceLocale} from '../components/shida/marketplace-account-copy';
 import {transactionText,transactionStatusText} from './transactions-copy';
 import {applicationStatus} from './personal-activity';
@@ -6,8 +9,12 @@ import {progressText} from '../components/shida/wenze-order-timeline';
 import {reservationCopy} from './restaurant-reservation-copy';
 export type TransactionCategory='all'|'orders'|'requests'|'documents';
 export type TransactionKind='wenze'|'negotiated'|'food'|'food_receipt'|'reservation'|'application'|'posted'|'service'|'booking'|'bill'|'hotel'|'transport'|'housing'|'visit';
-export type Transaction={id:string;merchant_name?:string;fulfillment_method?:string|null;role?:'customer'|'seller';store_reference?:string|null;details?:Record<string,string|number>;kind:TransactionKind;category:Exclude<TransactionCategory,'all'>;reference:string|null;related_reference:string|null;title:string;status:string;date:string|null;amount:string|null;currency:string|null};
+export type Transaction={id:string;individual_proposal?:true;merchant_name?:string;fulfillment_method?:string|null;role?:'customer'|'seller';store_reference?:string|null;details?:Record<string,string|number>;kind:TransactionKind;category:Exclude<TransactionCategory,'all'>;reference:string|null;related_reference:string|null;title:string;status:string;date:string|null;amount:string|null;currency:string|null};
 export type TransactionOverview={counts:Record<TransactionCategory,number>;items:Transaction[];documents:Transaction[];page:number;page_size:number;has_more:boolean};
+export function transactionProposalHref(row:Transaction,locale:MarketplaceLocale){
+ if(row.individual_proposal!==true||!isProposalRef(row.reference)||!isProposalProduct(row.related_reference))return null;
+ return row.role==='seller'?articleWorkspaceHref(locale,{filter:'all',page:0},row.related_reference,{section:'inquiries',offset:0,order:null,proposal:row.reference}):buyerProposalHref(locale,row.reference);
+}
 export function transactionLink(row:Transaction,locale:MarketplaceLocale){
  const prefix=locale==='en'?'':`/${locale}`,ref=encodeURIComponent(row.reference??'');
  if(row.kind==='wenze'||row.kind==='negotiated')return `${prefix}/shida/wenze/orders${ref?'#'+ref:''}`;
@@ -18,6 +25,19 @@ export function transactionLink(row:Transaction,locale:MarketplaceLocale){
  return `${prefix}/shida/service-requests?${row.kind==='booking'?'booking':'request'}=${ref}`;
 }
 export function transactionStatus(row:Transaction,locale:MarketplaceLocale){
+ if(row.individual_proposal){
+  const t=proposalCopy[locale];
+  switch(row.status){
+   case 'pending':case 'awaiting_agreement':return progressText(locale,'awaiting_agreement');
+   case 'counter_offered':return t.countered;
+   case 'accepted':case 'accepted_unreserved':return t.accepted;
+   case 'declined':case 'rejected':return t.declined;
+   case 'cancelled':return t.cancelled;
+   case 'expired':return t.expired;
+   case 'converted':return t.converted;
+   default:return t.title;
+  }
+ }
  if(row.status==='ready'&&row.fulfillment_method==='delivery')return transactionText(locale,'readyDelivery');
  if(row.status==='ready'&&row.fulfillment_method==='pickup')return progressText(locale,'ready');
  if(row.kind==='food')return workText(locale,row.status);
@@ -46,7 +66,8 @@ function isTransaction(value:unknown):value is Transaction{
  if(r.role!==undefined&&!['customer','seller'].includes(r.role))return false;
  if(r.store_reference!==undefined&&!reference(r.store_reference))return false;
  if(r.role==='seller'&&(!r.store_reference||!['wenze','negotiated'].includes(r.kind)))return false;
- return typeof r.id==='string'&&r.id.length>0&&Object.hasOwn(categories,r.kind)&&categories[r.kind]===r.category&&typeof r.title==='string'&&typeof r.status==='string'&&reference(r.reference)&&reference(r.related_reference)&&(r.date===null||(typeof r.date==='string'&&Number.isFinite(Date.parse(r.date))))&&(r.amount===null||(typeof r.amount==='string'&&/^\d+(\.\d+)?$/.test(r.amount)))&&(r.currency===null||(typeof r.currency==='string'&&/^[A-Z]{3}$/.test(r.currency)))&&(r.details===undefined||!!r.details&&typeof r.details==='object'&&!Array.isArray(r.details)&&Object.entries(r.details).every(([key,value])=>['check_in','check_out','guests','rooms','visit_date','visit_time'].includes(key)&&(typeof value==='string'||typeof value==='number'&&Number.isFinite(value))));
+ if(r.individual_proposal!==undefined&&(r.individual_proposal!==true||r.kind!=='negotiated'||!isProposalRef(r.reference)||!isProposalProduct(r.related_reference)||!r.role))return false;
+ return typeof r.id==='string'&&r.id.length>0&&Object.hasOwn(categories,r.kind)&&(r.individual_proposal?'requests':categories[r.kind])===r.category&&typeof r.title==='string'&&typeof r.status==='string'&&reference(r.reference)&&reference(r.related_reference)&&(r.date===null||(typeof r.date==='string'&&Number.isFinite(Date.parse(r.date))))&&(r.amount===null||(typeof r.amount==='string'&&/^\d+(\.\d+)?$/.test(r.amount)))&&(r.currency===null||(typeof r.currency==='string'&&/^[A-Z]{3}$/.test(r.currency)))&&(r.details===undefined||!!r.details&&typeof r.details==='object'&&!Array.isArray(r.details)&&Object.entries(r.details).every(([key,value])=>['check_in','check_out','guests','rooms','visit_date','visit_time'].includes(key)&&(typeof value==='string'||typeof value==='number'&&Number.isFinite(value))));
 }
 export function isOverview(value:unknown):value is TransactionOverview{
  if(!value||typeof value!=='object')return false;

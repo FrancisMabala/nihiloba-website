@@ -6,6 +6,7 @@ import {marketplaceDiscoveryCopy} from "../../lib/marketplace-discovery-copy";
 import {wenzeCartCopy} from "./wenze-cart-copy";
 import { safePublicActionUrl } from "../../lib/safe-public-url";
 import type { WenzeProductVariant } from "../../types/shida-public";
+import {WenzeProposalEntry,type ProposalEntryTerms} from "./wenze-proposal-entry";
 import { WenzeCartActions } from "./wenze-cart-actions";
 
 export const WENZE_VARIANT_CHIP_LIMIT = 8;
@@ -27,7 +28,7 @@ export function variantPurchaseUrl(variant: WenzeProductVariant | null) {
     : null;
 }
 
-export function WenzeVariantSelector({ variants, type, l: locale, productReference, priceNegotiable = false, allowAdvertisedPrice = false, directUnavailable = false }: { variants: WenzeProductVariant[]; type: string | null; l: Locale; productReference?: string; priceNegotiable?: boolean; allowAdvertisedPrice?: boolean; directUnavailable?: boolean }) {
+export function WenzeVariantSelector({ variants, type, l: locale, productReference, priceNegotiable = false, allowAdvertisedPrice = false, directUnavailable = false, proposalTerms }: { variants: WenzeProductVariant[]; type: string | null; l: Locale; productReference?: string; priceNegotiable?: boolean; allowAdvertisedPrice?: boolean; directUnavailable?: boolean; proposalTerms?: ProposalEntryTerms }) {
   const [selected, setSelected] = useState("");
   const t = labels[locale];
   const available = (variant: WenzeProductVariant) => variant.is_available && variant.available_stock !== 0;
@@ -40,7 +41,9 @@ export function WenzeVariantSelector({ variants, type, l: locale, productReferen
         ? <div className="wenze-variant-chips">{variants.map((variant) => <button type="button" key={variant.public_ref} disabled={!available(variant)} aria-pressed={selectedVariant?.public_ref === variant.public_ref} onClick={() => setSelected(variant.public_ref)}>{variant.label}{!available(variant) && <small>{t.sold}</small>}</button>)}</div>
         : <select aria-label={variantTypeLabel(type, locale)} value={selectedVariant?.public_ref ?? ""} onChange={(event) => setSelected(event.target.value)}><option value="">—</option>{variants.map((variant) => <option key={variant.public_ref} value={variant.public_ref} disabled={!available(variant)}>{variant.label}{!available(variant) ? ` — ${t.sold}` : ""}</option>)}</select>}
     </fieldset>
-    {priceNegotiable
+    {proposalTerms?<>{allowAdvertisedPrice&&productReference&&<WenzeCartActions locale={locale} productReference={productReference} variantReference={selectedVariant?.public_ref??null} disabled={!selectedVariant} allowAdvertisedPrice/>}
+      <WenzeProposalEntry terms={proposalTerms} variant={selectedVariant?.public_ref} locale={locale} disabled={!selectedVariant}/>
+      {!selectedVariant&&<p className="wenze-variant-prompt" role="status">{t.choose}</p>}</>:priceNegotiable
       ? allowAdvertisedPrice&&productReference
         ? <><WenzeCartActions locale={locale} productReference={productReference} variantReference={selectedVariant?.public_ref??null} disabled={!selectedVariant} negotiationUrl={purchaseUrl} allowAdvertisedPrice/>{!selectedVariant&&<p className="wenze-variant-prompt" role="status">{t.choose}</p>}</>
         : purchaseUrl

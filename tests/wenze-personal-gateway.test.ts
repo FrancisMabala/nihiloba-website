@@ -61,3 +61,31 @@ it('denies activity writes, unsupported path variations and stale bindings',asyn
  expect((await GET(req(articleActivity,'GET',undefined,{'X-Shida-Session':'stale'}),context(articleActivity))).status).toBe(401);
  expect(fetcher).not.toHaveBeenCalled();
 });
+
+const sellerProposal='stores/WNZ_fixture/products/WNP_fixture/proposals/WNR_fixture';
+it('uses resolved Personal authority for the exact seller proposal read and keyed action',async()=>{
+ const get=await GET(req(sellerProposal+'?language=sw&before_revision=4'),context(sellerProposal));
+ expect(get.status).toBe(200);
+ expect(get.headers.get('cache-control')).toContain('private, no-store');
+ expect(String(fetcher.mock.calls[1][0])).toBe('https://backend.test/api/dashboard/wenze/contexts/USR_self/'+sellerProposal+'?language=sw&before_revision=4');
+ const post=sellerProposal+'/actions',body={action:'counter',amount:'18',expected_revision:2,idempotency_key:'counter_fixture'};
+ expect((await POST(req(post+'?language=ln','POST',body,{'Idempotency-Key':'counter_fixture'}),context(post))).status).toBe(200);
+ expect(fetcher.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify(body));
+});
+it('denies noncanonical seller proposal paths, unsupported queries and buyer-only finalize',async()=>{
+ expect((await GET(req(sellerProposal+'?language=fr&language=en'),context(sellerProposal))).status).toBe(404);
+ expect((await GET(req(sellerProposal+'?actor=buyer'),context(sellerProposal))).status).toBe(404);
+ expect((await GET(req(sellerProposal.replace('WNR','WNP')),context(sellerProposal.replace('WNR','WNP')))).status).toBe(404);
+ expect((await POST(req(sellerProposal+'/finalize','POST',{}),context(sellerProposal+'/finalize'))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+it.each(['?language=de','?before_revision=0','?before_revision=-1','?before_revision=9007199254740992','?event_limit=0','?event_limit=51','?event_limit=1.9'])('rejects invalid proposal query %s at the gateway',async query=>{
+ expect((await GET(req(sellerProposal+query),context(sellerProposal))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+it.each(['stores/ART_fake/products/WNP_fixture/proposals/WNR_fixture','stores/WNZ_fixture/products/P_other/proposals/WNR_fixture'])('requires the canonical seller proposal scope %s',async path=>{
+ expect((await GET(req(path),context(path))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+});

@@ -47,6 +47,17 @@ describe('article activity workspaces',()=>{
   expect(isArticleActivity(page,item,location)).toBe(true);
   expect(isArticleActivity({...page,items:[row]},item,location)).toBe(false);
  });
+ it('routes marked negotiations exclusively to the article proposal detail',()=>{
+  const location={section:'inquiries',offset:0,order:null} as const;
+  const reference='WNR_Article';
+  const inquiry={...row,reference,source:'negotiable',inquiry_type:'price_proposal',advertised_amount:null,buyer_proposed_amount:null,seller_counter_amount:null};
+  const legacy={...result,section:'inquiries',items:[inquiry],total:1,offset:0,next_offset:null};
+  const marked={...legacy,items:[{...inquiry,individual_proposal:true}]};
+  if(!isArticleActivity(marked,item,location)||!isArticleActivity(legacy,item,location))throw Error('invalid fixture');
+  expect(canOpenArticleOrder(legacy,reference)).toBe(true);
+  expect(canOpenArticleOrder(marked,reference)).toBe(false);
+  expect(isArticleActivity({...legacy,items:[{...inquiry,reference:order,individual_proposal:true}]},item,location)).toBe(false);
+ });
  it.each(['fr','en','ln','sw'] as const)('has complete manager copy in %s',locale=>{
   expect(Object.keys(articleManagerCopy[locale])).toEqual(Object.keys(articleManagerCopy.en));
   expect(Object.values(articleManagerCopy[locale]).every(value=>value.trim())).toBe(true);

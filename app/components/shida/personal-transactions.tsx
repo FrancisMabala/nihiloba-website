@@ -5,10 +5,13 @@ import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 import {SpaceIcon,type SpaceIconName} from './account-space-icon';
 import type {MarketplaceLocale} from './marketplace-account-copy';
 import {transactionText} from '../../lib/transactions-copy';
-import {isOverview,transactionDetail,transactionAmount,transactionLink,transactionStatus,type Transaction,type TransactionCategory,type TransactionOverview} from '../../lib/personal-transactions';
+import {isOverview,transactionDetail,transactionAmount,transactionLink,transactionProposalHref,transactionStatus,type Transaction,type TransactionCategory,type TransactionOverview} from '../../lib/personal-transactions';
+import {readBuyerProposal} from '../../lib/wenze-individual-proposal';
+import {proposalCopy} from '../../lib/wenze-individual-proposal-copy';
 import {readProtectedWenzeOrder} from '../../lib/protected-wenze-order';
 import {leaveWork,WenzeLeaveDialog} from '../../lib/wenze-work';
 import './transactions-design.css';
+const BuyerProposal=lazy(()=>import('./wenze-proposal-view').then(module=>({default:module.BuyerIndividualProposal})));
 const WenzeR6Workspace=lazy(()=>import('./wenze-r6-workspace').then(module=>({default:module.WenzeR6Workspace})));
 const WenzeSelectedOrder=lazy(()=>import('./wenze-buyer-orders').then(module=>({default:module.WenzeSelectedOrder})));
 const RestaurantCustomerOrders=lazy(()=>import('./restaurant-customer-orders').then(module=>({default:module.RestaurantCustomerOrders})));
@@ -17,12 +20,17 @@ type TransactionsProps={binding:string;locale:MarketplaceLocale;initialRole?:'cu
 export function PersonalTransactions(props:TransactionsProps){
  const router=useRouter(),query=useSearchParams();
  const detail=query?readProtectedWenzeOrder(query):undefined;
- if(detail===undefined)return <TransactionsOverview {...props}/>;
+ const proposal=query?readBuyerProposal(query):undefined;
+ if(detail===undefined&&proposal===undefined)return <TransactionsOverview {...props}/>;
  const {locale,binding,initialRole='customer'}=props;
  const back=`${locale==='en'?'':'/'+locale}/shida/space/?view=transactions&role=${detail?.role??initialRole}`;
  const backText=transactionText(locale,'previous'),loading=transactionText(locale,'loading');
+ if(proposal!==undefined){
+  const href=(locale==='en'?'':'/'+locale)+'/shida/space/?view=transactions&role=customer&category=requests';
+  return <section><a href={href}>← {backText}</a>{proposal?<Suspense fallback={<p role="status">{loading}</p>}><BuyerProposal key={binding+':'+proposal} binding={binding} locale={locale} reference={proposal}/></Suspense>:<p role="alert">{proposalCopy[locale].unavailable}</p>}</section>;
+ }
  const leave=()=>{void leaveWork().then(allowed=>{if(allowed)router.push(back);});};
- if(detail===null)return <section><a href={back}>← {backText}</a><p role="alert">{transactionText(locale,'failed')}</p></section>;
+ if(!detail)return <section><a href={back}>← {backText}</a><p role="alert">{transactionText(locale,'failed')}</p></section>;
  return <Suspense fallback={<p role="status">{loading}</p>}>
   {detail.role==='seller'?<><WenzeLeaveDialog locale={locale}/><WenzeR6Workspace key={binding+':'+detail.store+':'+detail.reference} context="personal" locale={locale} initialView="orders" initialStore={detail.store} initialOrder={detail.reference} ordersOnly detailBack={leave}/></>
    :<section><a href={back}>← {backText}</a><WenzeSelectedOrder key={binding+':'+detail.reference} binding={binding} reference={detail.reference} locale={locale} exactReference/></section>}
@@ -61,20 +69,21 @@ function TransactionsOverview({binding,locale,initialRole='customer'}:Transactio
  }
  function filter(value:TransactionCategory){navigate(role,value);}
  function row(item:Transaction){
-  const inquiry=item.kind==='negotiated'&&item.status==='awaiting_agreement';
+  const proposalHref=transactionProposalHref(item,locale);
+  const inquiry=!item.individual_proposal&&item.kind==='negotiated'&&item.status==='awaiting_agreement';
   const action=item.role==='seller'?(inquiry?'viewRequest':'viewSale'):item.kind==='bill'?'viewBill':item.kind==='food_receipt'?'viewReceipt':item.category==='orders'?'viewOrder':['booking','reservation','hotel','visit'].includes(item.kind)?'viewReservation':'viewRequest';
   const date=item.date&&Number.isFinite(Date.parse(item.date))?new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(item.date)):'—';
   const tone=['completed','delivered','collected','accepted','confirmed','hired'].includes(item.status.toLowerCase())?'positive':['pending','awaiting_agreement','submitted','open'].includes(item.status.toLowerCase())?'waiting':['preparing','in_progress','in_review'].includes(item.status.toLowerCase())?'progress':'neutral';
-  return <article className="tx-row" key={item.id} data-kind={item.kind}><span className="tx-icon"><SpaceIcon name={icons[item.kind]}/></span><div className="tx-identity"><strong>{item.title||t(item.kind)}</strong><span className={`tx-status tx-status-${tone}`}>{inquiry?t('inquiry'):transactionStatus(item,locale)}</span><small>{item.merchant_name&&item.merchant_name!==item.title&&<>{item.merchant_name} · </>}<time dateTime={item.date??undefined}>{date}</time></small></div><div className="tx-date">{item.currency&&item.amount!==null&&<strong>{transactionAmount(item,locale)}</strong>}</div>{['hotel','transport','housing','visit'].includes(item.kind)?<details className="tx-detail"><summary className="tx-action">{t('review')}</summary><div>{Object.entries(item.details??{}).map(([name,value])=><p key={name}>{t(name as Parameters<typeof t>[0])}: {transactionDetail(name,value,locale)}</p>)}<p>{t('chatManagement')}</p></div></details>:item.role==='seller'?<button className="tx-action" onClick={()=>select(item)}>{t(action)}</button>:item.reference&&['wenze','food'].includes(item.kind)?<button className="tx-action" aria-pressed={selected?.id===item.id} onClick={()=>select(item)}>{t(action)}</button>:<a className="tx-action" href={transactionLink(item,locale)} aria-label={`${t(action)} — ${item.title||t(item.kind)}${item.reference?' · '+item.reference:''}`}>{t(action)}</a>}</article>;
+  return <article className="tx-row" key={item.id} data-kind={item.kind}><span className="tx-icon"><SpaceIcon name={icons[item.kind]}/></span><div className="tx-identity"><strong>{item.title||t(item.kind)}</strong><span className={`tx-status tx-status-${tone}`}>{inquiry?t('inquiry'):transactionStatus(item,locale)}</span><small>{item.merchant_name&&item.merchant_name!==item.title&&<>{item.merchant_name} · </>}<time dateTime={item.date??undefined}>{date}</time></small></div><div className="tx-date">{item.currency&&item.amount!==null&&<strong>{transactionAmount(item,locale)}</strong>}</div>{proposalHref?<a className="tx-action" href={proposalHref}>{t('viewRequest')}</a>:['hotel','transport','housing','visit'].includes(item.kind)?<details className="tx-detail"><summary className="tx-action">{t('review')}</summary><div>{Object.entries(item.details??{}).map(([name,value])=><p key={name}>{t(name as Parameters<typeof t>[0])}: {transactionDetail(name,value,locale)}</p>)}<p>{t('chatManagement')}</p></div></details>:item.role==='seller'?<button className="tx-action" onClick={()=>select(item)}>{t(action)}</button>:item.reference&&['wenze','food'].includes(item.kind)?<button className="tx-action" aria-pressed={selected?.id===item.id} onClick={()=>select(item)}>{t(action)}</button>:<a className="tx-action" href={transactionLink(item,locale)} aria-label={`${t(action)} — ${item.title||t(item.kind)}${item.reference?' · '+item.reference:''}`}>{t(action)}</a>}</article>;
  }
  return <div className={`tx-overview ${selected&&role==='customer'?'tx-has-selection':''}`} aria-busy={!data&&!failed}>
   <nav className="tx-filters tx-roles" aria-label={t('intro')}>{(['customer','seller'] as const).map(value=><button key={value} aria-pressed={role===value} onClick={()=>navigate(value,'orders')}>{t(value==='seller'?'sellerRole':'customerRole')}</button>)}</nav>
   {role==='seller'&&<p className="space-intro">{t('sellerIntro')}</p>}
   {selected&&role==='seller'&&<section><button onClick={()=>{setSelected(null);setAttempt(n=>n+1);}}>{t('previous')}</button><Suspense fallback={<p role="status">{t('loading')}</p>}><WenzeR6Workspace key={selected.id} ordersOnly context="personal" locale={locale} initialView="orders" initialStore={selected.store_reference??undefined} initialOrder={selected.reference??undefined}/></Suspense></section>}
   <div className="tx-master-detail"><div className="tx-master">
-  {role==='customer'?<TransactionSummary locale={locale} counts={data?.counts} category={category} onSelect={filter}/>:null}
+  {role==='customer'?<TransactionSummary locale={locale} counts={data?.counts} category={category} onSelect={filter}/>:category==='requests'||!!data?.counts.requests?<nav className="tx-filters" aria-label={t('intro')}>{(['orders','requests'] as const).map(value=><button key={value} aria-pressed={value===category} onClick={()=>filter(value)}>{t(value)}</button>)}</nav>:null}
   {failed?<section className="tx-message" role="alert"><p>{t('failed')}</p><button onClick={()=>setAttempt(n=>n+1)}>{t('retry')}</button></section>:!data?<p className="tx-message" role="status">{t('loading')}</p>:data.counts.all===0?<section className="tx-empty">{role==='customer'&&<Image unoptimized src="/images/shida/transactions-empty.svg" alt="" width="210" height="103"/>}<h2>{t(role==='seller'?'sellerEmpty':'empty')}</h2><a className="tx-explore" href={role==='seller'?`${prefix}/shida/space/?view=listings`:`${prefix}/shida/`}>{t(role==='seller'?'myListings':'explore')}</a></section>:<>
-   <section aria-label={t('recent')}><div className="tx-heading"><h2>{role==='seller'?t('sales'):t(category)}</h2><label>{t('sort')}<select value={sort} onChange={e=>{setSort(e.target.value);setPage(1);}}><option value="recent">{t('newest')}</option><option value="oldest">{t('oldest')}</option></select></label></div>{data.items.length?<div className="tx-list">{data.items.map(row)}</div>:<p className="tx-message">{t(category==='documents'?'noDocuments':category==='requests'?'noRequests':'noOrders')}</p>}
+   <section aria-label={t('recent')}><div className="tx-heading"><h2>{role==='seller'&&category==='orders'?t('sales'):t(category)}</h2><label>{t('sort')}<select value={sort} onChange={e=>{setSort(e.target.value);setPage(1);}}><option value="recent">{t('newest')}</option><option value="oldest">{t('oldest')}</option></select></label></div>{data.items.length?<div className="tx-list">{data.items.map(row)}</div>:<p className="tx-message">{t(category==='documents'?'noDocuments':category==='requests'?'noRequests':'noOrders')}</p>}
    {(page>1||data.has_more)&&<nav className="tx-pagination" aria-label={t('page')}><button disabled={page===1} onClick={()=>setPage(n=>n-1)}>{t('previous')}</button><span>{t('page')} {page}</span><button disabled={!data.has_more} onClick={()=>setPage(n=>n+1)}>{t('next')}</button></nav>}</section>
    {category==='documents'&&<p className="tx-note">{t('documentNote')}</p>}
   </>}
