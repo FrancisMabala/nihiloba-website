@@ -24,7 +24,8 @@ async function install(page: Page, missing: ProfileRequirement[], switchOnVerify
     draft_ref: draftRef, revision: 1, fields: {name: "Draft Bicycle", category: "other_misc", price: "50", currency: "USD"},
     step: 3, photos: [], selling_terms: {city: "Kinshasa", payment_methods: ["cash"]},
   };
-  const counts = {profileReads: 0, drafts: 0, attempts: 0, saves: 0, productReads: 0, activityReads: 0, lifecycleWrites: 0};
+  const counts = {profileReads: 0, drafts: 0, attempts: 0, saves: 0, productReads: 0, activityReads: 0, lifecycleWrites: 0,
+    activityRequests: [] as string[]};
   await page.addInitScript(() => { window.open = () => null; });
   await page.route("**/api/shida/**", async route => {
     const request = route.request(), method = request.method();
@@ -79,6 +80,7 @@ async function install(page: Page, missing: ProfileRequirement[], switchOnVerify
     }
     if (path.endsWith("/products/" + productRef + "/activity")) {
       counts.activityReads++;
+      counts.activityRequests.push(method + " " + path + new URL(request.url()).search);
       return json({section: "overview", product_ref: productRef, counts: {orders: 0, orders_in_progress: 0,
         orders_action_required: 0, price_proposals: 0, price_proposals_open: 0, price_proposals_action_required: 0}, attention: []});
     }
@@ -108,7 +110,13 @@ for (const scenario of ["accepted", "different actor", "wrong target", "expired 
     await page.goto(base + "&item=" + productRef + "&profile_return=wenze");
     if (scenario === "accepted") {
       await expect(page.getByRole("heading", {name: "Return Test Bicycle"})).toBeVisible();
-      await expect.poll(() => counts.activityReads).toBe(1);
+      await expect.poll(() => counts.activityReads).toBeGreaterThan(0);
+      // Next development StrictMode repeats the mount effect. Both reads must
+      // retain the exact authorized product scope; retries/polling are bounded.
+      expect(counts.activityReads).toBeLessThanOrEqual(2);
+      expect([...new Set(counts.activityRequests)]).toEqual([
+        "GET /api/shida/personal/wenze/stores/WNZ_TEST/products/" + productRef + "/activity?section=overview&language=en",
+      ]);
       expect(counts.productReads).toBe(1);
       await expect(page).toHaveURL(new RegExp("item=" + productRef + "$"));
     } else {
