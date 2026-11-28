@@ -1,5 +1,6 @@
 'use client';
 import Image from 'next/image';
+import {useSearchParams} from 'next/navigation';
 import {medaCopy} from '../../lib/meda-copy';
 import {medaDiscoveryCopy} from '../../lib/meda-discovery-copy';
 import {MedaListingRow} from './meda-discovery';
@@ -159,7 +160,7 @@ function Manager({locale,binding,offer,kind}:Props&{offer:string;kind:string}){
 
 }
 export function PersonalListings(props:Props) {
- const query = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
+ const query = useSearchParams();
  if(query.get('tab')==='meda'&&query.has('meda_view')&&query.get('meda_view')!=='mine')return <><a href={missionQuery('listings',{})}>{listingCopy[props.locale].all}</a><MedaMarketplace locale={props.locale} embedded/></>;
  const offer = query.get('offer');
  if (offer) return <Manager key={JSON.stringify([props.binding,offer])} {...props} offer={offer} kind={query.get('kind') || 'manage'}/>;

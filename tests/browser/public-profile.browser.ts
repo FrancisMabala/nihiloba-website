@@ -37,6 +37,7 @@ async function fixture(page: Page, switchOnVerify = false) {
     if (path.endsWith("/employment/session")) return suspended
       ? json({}, 401) : json({binding, user: {display_name: "Private account name"}});
     if (path.endsWith("/personal/security/navigation")) return json({});
+    if (path.endsWith("/personal/auth/passkey/capabilities") && method === "GET") return json({enabled: true});
     if (path.endsWith("/personal/public-profile") || path.includes("/personal/public-profile/avatar")) {
       if (suspended || request.headers()["x-shida-session"] !== binding) return json({}, 401);
       if (method === "GET") return path.endsWith(assetRef)
@@ -148,7 +149,7 @@ for (const [locale, width] of [["fr", 320], ["en", 1440], ["ln", 390], ["sw", 43
 
     await panel.getByRole("button", {name: t.withdraw, exact: true}).click();
     await panel.getByRole("button", {name: t.confirmWithdraw}).click();
-    await expect(panel.getByRole("status")).toContainText(t.withdrawn);
+    await expect(panel.getByRole("status").filter({hasText: t.withdrawn})).toHaveText(t.withdrawn);
     expect(writes.at(-1)?.ifMatch).toBe('"' + profileRef + ':2"');
   });
 }
