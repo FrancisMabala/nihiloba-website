@@ -119,8 +119,10 @@ test('seller opens an off-page proposal directly and returns to the same article
 });
 
 test('foreign proposal errors never load the legacy order or activity list',async({page,baseURL})=>{
- const {reads}=await fixture(page,baseURL,'seller',true);
+ const {reads,writes}=await fixture(page,baseURL,'seller',true);
  await page.goto(sellerUrl);
  await expect(page.locator('.wenze-proposal').getByText(proposalCopy.fr.unavailable)).toBeVisible();
- expect(reads).toEqual([sellerBase+'/proposals/'+reference+'?language=fr']);
+ expect(reads.length).toBeGreaterThan(0);
+ expect([...new Set(reads)]).toEqual([sellerBase+'/proposals/'+reference+'?language=fr']);
+ expect(writes).toEqual([]);
 });

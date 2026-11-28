@@ -15,3 +15,4 @@
 .wenze-proposal-form :is(input,textarea,select){box-sizing:border-box;width:100%;min-width:0;padding:8px;border:1px solid #a8b9ad;border-radius:6px;background:white;font:inherit}
 .wenze-proposal-form textarea{min-height:70px}
 .wenze-proposal-form button{justify-self:start}
+.wz-checkout-dialog:has(.wenze-proposal-form)>header>button{flex-shrink:0;white-space:nowrap}
