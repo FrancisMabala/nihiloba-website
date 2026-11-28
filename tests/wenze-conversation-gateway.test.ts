@@ -8,6 +8,12 @@ const context=(path:string)=>({params:Promise.resolve({path:path?path.split('/')
 function req(path:string,method='GET',body?:object,headers:Record<string,string>={}){
  return new Request('https://nihiloba.com/api/shida/personal/wenze-conversations/'+path,{method,headers:{Origin:'https://nihiloba.com','X-Shida-Session':personalSessionBinding(token),'Content-Type':'application/json',...headers},...(body?{body:JSON.stringify(body)}:{})});
 }
+function streamedHandoff(body:ReadableStream<Uint8Array>,signal?:AbortSignal){
+ const url='https://nihiloba.com/api/shida/personal/wenze-conversations/MSG_item/whatsapp/';
+ const headers={Origin:'https://nihiloba.com','X-Shida-Session':personalSessionBinding(token)};
+ const init={method:'POST',headers,body,duplex:'half' as const,signal};
+ return new Request(url,init);
+}
 beforeEach(()=>{jar.set(PERSONAL_SESSION_COOKIE,token);vi.stubEnv('SHIDA_API_BASE_URL','https://backend.test');vi.stubGlobal('fetch',fetcher);fetcher.mockReset();fetcher.mockImplementation(async()=>Response.json({items:[],next_cursor:null}));});
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();jar.clear();});
 
@@ -66,4 +72,47 @@ it('fails closed on upstream redirects, unsafe destinations and private error de
  const failed=await POST(req(path,'POST'),context(path));
  expect(failed.status).toBe(503);
  expect(await failed.json()).toEqual({detail:'wenze_whatsapp_unavailable'});
+});
+
+it('forwards a non-null, zero-byte request stream as a bodyless handoff',async()=>{
+ const stream=new ReadableStream<Uint8Array>({start(controller){controller.close();}});
+ const request=streamedHandoff(stream);
+ expect(request.body).not.toBeNull();
+ fetcher.mockResolvedValueOnce(Response.json({
+  whatsapp_url:'https://wa.me/15550102030?text=SHIDA+WENZE+WCH_'+'a'.repeat(32),
+  expires_at:new Date(Date.now()+60000).toISOString(),
+ }));
+ const response=await POST(request,context('MSG_item/whatsapp'));
+ expect(response.status).toBe(200);
+ expect(response.headers.get('cache-control')).toContain('private, no-store');
+ expect(fetcher).toHaveBeenCalledTimes(1);
+ expect(fetcher.mock.calls[0][1]).toMatchObject({method:'POST',body:undefined,redirect:'manual'});
+});
+
+it.each(['{}',' ','\n'])('rejects any streamed handoff bytes without calling Backend (%j)',async body=>{
+ const cancel=vi.fn();
+ const stream=new ReadableStream<Uint8Array>({
+  start(controller){
+   controller.enqueue(new Uint8Array());
+   controller.enqueue(new TextEncoder().encode(body));
+  },
+  cancel,
+ });
+ const response=await POST(streamedHandoff(stream),context('MSG_item/whatsapp'));
+ expect(response.status).toBe(422);
+ expect(cancel).toHaveBeenCalledOnce();
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('rejects an interrupted handoff stream without calling Backend',async()=>{
+ const abort=new AbortController(),cancel=vi.fn();
+ let readStarted=()=>{};
+ const reading=new Promise<void>(resolve=>{readStarted=resolve;});
+ const stream=new ReadableStream<Uint8Array>({pull:readStarted,cancel},{highWaterMark:0});
+ const respond=POST(streamedHandoff(stream,abort.signal),context('MSG_item/whatsapp'));
+ await reading;
+ abort.abort();
+ expect((await respond).status).toBe(422);
+ expect(cancel).toHaveBeenCalledOnce();
+ expect(fetcher).not.toHaveBeenCalled();
 });

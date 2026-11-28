@@ -6,6 +6,25 @@ export const dynamic='force-dynamic';
 const fail=(status:number,detail='wenze_conversation_unavailable')=>Response.json({detail},{status,headers:PRIVATE_HEADERS});
 const errors=new Set(['wenze_conversation_unavailable','wenze_conversation_closed','wenze_idempotency_conflict','wenze_conversation_invalid']);
 const handoffErrors=new Set(['personal_account_required','wenze_whatsapp_unavailable','rate_limit_exceeded']);
+async function hasEmptyHandoffBody(request:Request){
+ // Next can represent a bodyless POST as an empty stream. Reject the first byte.
+ if(!request.body)return !request.signal.aborted;
+ if(request.bodyUsed||request.body.locked)return false;
+ const reader=request.body.getReader();
+ const signal=AbortSignal.any([request.signal,AbortSignal.timeout(12000)]);
+ const cancel=()=>{void reader.cancel().catch(()=>{});};
+ signal.addEventListener('abort',cancel,{once:true});
+ try{
+  if(signal.aborted){cancel();return false;}
+  while(!signal.aborted){
+   const {done,value}=await reader.read();
+   if(done)return !signal.aborted;
+   if(value.byteLength){cancel();return false;}
+  }
+  return false;
+ }catch{return false;}
+ finally{signal.removeEventListener('abort',cancel);reader.releaseLock();}
+}
 async function handle(request:Request,context:{params:Promise<{path?:string[]}>}){
  const path=((await context.params).path??[]).join('/');
  const query=new URL(request.url).searchParams;
@@ -17,7 +36,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const handoff=path.endsWith('/whatsapp');
  let body:string|undefined;
  if(handoff){
-  if(request.body!==null)return fail(422);
+  if(!await hasEmptyHandoffBody(request))return fail(422);
  }else if(request.method!=='GET'){
   if(!request.headers.get('content-type')?.startsWith('application/json'))return fail(415);
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
