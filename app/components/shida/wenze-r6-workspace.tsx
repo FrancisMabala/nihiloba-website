@@ -1,4 +1,6 @@
 "use client";
+import {isMatchingArticleOrder} from '@/app/lib/individual-article-manager';
+import {ordersText} from '@/app/lib/wenze-orders-copy';
 import {readOrderLocation,writeOrderLocation} from "@/app/lib/wenze-order-location";
 import {wenzeActionConfirmation} from "@/app/lib/wenze-action-confirmation";
 import bulkCopy from "@/app/lib/wenze-bulk-copy.json";
@@ -30,7 +32,7 @@ const enc = encodeURIComponent;
 
 const bytes = (file: File) => new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = reject; reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.readAsDataURL(file); });
 
-export function WenzeR6Workspace({ context, locale, initialView, initialStore, initialOrder, ordersOnly=false, orderingUnavailable=false, noOrderHistory=false, onCheckout, onShop, onCreate, onProducts }: { onCreate?:()=>void; onProducts?:()=>void; orderingUnavailable?:boolean; noOrderHistory?:boolean; onCheckout?:()=>void; onShop?:()=>void; initialOrder?:string; ordersOnly?:boolean; context: string; locale: WenzeLocale; initialView:string; initialStore?:string }) {
+export function WenzeR6Workspace({ context, locale, initialView, initialStore, initialOrder, detailBack, onDetailMutation, ordersOnly=false, orderingUnavailable=false, noOrderHistory=false, onCheckout, onShop, onCreate, onProducts }: { onCreate?:()=>void; onProducts?:()=>void; orderingUnavailable?:boolean; noOrderHistory?:boolean; onCheckout?:()=>void; onShop?:()=>void; initialOrder?:string; detailBack?:()=>void; onDetailMutation?:()=>void; ordersOnly?:boolean; context: string; locale: WenzeLocale; initialView:string; initialStore?:string }) {
  const bulk=bulkCopy[locale];
  const fileInput=useRef<HTMLInputElement>(null);
  const photoInput=useRef<HTMLInputElement>(null);
@@ -62,6 +64,10 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const jobPath = `${base}/catalog-imports/${enc(job?.import_ref ?? "")}`;
   const itemPath = `${jobPath}/items/${enc(item?.item_ref ?? "")}`;
+  function scopedOrder(value:unknown):Order{
+    if(detailBack&&!isMatchingArticleOrder(value,initialOrder,initialStore))throw new DashboardApiError('unavailable',404);
+    return value as Order;
+  }
   async function guarded(work: () => Promise<void>) {
     if(orderLock.current)return;orderLock.current=true;
     setBusy(true); setError("");
@@ -71,7 +77,7 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
       if (caught instanceof DashboardApiError && caught.kind === "conflict") {
         setError("conflict"); setStale(true); setReview(null); setSelection([]);
         try {
-          if (order) setOrder(await request(`${base}/orders/${enc(order.reference)}?language=${locale}`) as Order);
+          if (order) setOrder(scopedOrder(await request(`${base}/orders/${enc(order.reference)}?language=${locale}`)));
           if (job) { const latest = await request(jobPath) as Job; setJob(latest); if(latest.publication_runs.length)setPublication(latest.publication_runs[0]); if (item) setItem(await request(itemPath) as ImportItem); if (publication) setPublication(await request(`${jobPath}/publication-runs/${enc(publication.run_ref)}`) as Run); }
         } catch { clearPrivate(); setError("unavailable"); }
       } else if (caught instanceof DashboardApiError && [401, 403, 404].includes(caught.status)) { clearPrivate(); setError("unavailable"); }
@@ -92,6 +98,14 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
   async function open(which: string) {
     setView(which); setReceipt(null); setOrder(null); setJob(null); setItem(null); setPublication(null); setReview(null); setFields({}); setStale(false); setOffset(0);
     await guarded(async () => {
+      // The article manager already selected a row from its authorized activity read.
+      // Reauthorize the exact legacy detail and never fall back to a store-wide order list.
+      if(detailBack){
+        if(!initialOrder||!initialStore)throw new DashboardApiError('unavailable',404);
+        const selected=scopedOrder(await request(`${base}/orders/${enc(initialOrder)}?language=${locale}`));
+        if(alive.current)setOrder(selected);
+        return;
+      }
       const data = await request(`${base}/catalog-imports/options?language=${locale}`) as typeof options & { stores: Shop[] };
       if (!alive.current) return;
       setShops(data.stores); setOptions({ ...data, currencies: data.currencies?.length ? data.currencies : ["CDF", "USD"] });
@@ -145,20 +159,25 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
     if(key)next[key]=col;
     return next;
   });
+  if(detailBack&&!order)return <section className="wz-r6">
+    <button type="button" onClick={detailBack}>← {ordersText(locale,'back')}</button>
+    <p role={error?'alert':'status'}>{t(error||'loading')}</p>
+    {error&&error!=='unavailable'&&<button type="button" onClick={()=>void open('orders')}>{ordersText(locale,'retry')}</button>}
+  </section>;
   return <section className={`wz-r6 ${view==="imports"?"wp-import":""}`}>{confirmation}{!ordersOnly&&!initialStore&&<nav className="wz-actions">{button("orders", () => open("orders"))}{button("imports", () => open("imports"))}</nav>}
     {view && <>{view!=="orders"&&<>{!initialStore&&<h2>{t(view)}</h2>}{busy && <p role="status">{t("loading")}</p>}{error && <p role="alert">{error==="oversize"?bulk.oversize:t(error)}</p>}</>}
     <label hidden={ordersOnly||!!initialStore}>{t("allStores")}<select disabled={busy} value={shop} onChange={async e => { const value = e.target.value; if(!await leaveWork())return; setDraft(null);setMapping({}); setShop(value); setReceipt(null); setOrder(null); setJob(null); setItem(null); setReview(null); setPublication(null); void guarded(() => view === "orders" ? loadOrders(0, bucket, value) : loadJobs(0, value)); }}><option value="">{t("allStores")}</option>{shops.map(row => <option key={row.public_ref} value={row.public_ref}>{row.name}</option>)}</select></label>
-    {view === "orders" && <WenzeOrdersView orderingUnavailable={orderingUnavailable} noOrderHistory={noOrderHistory} onCheckout={onCheckout} onShop={onShop} locale={locale} orders={orders} order={order} counts={counts} bucket={bucket} search={search} searched={appliedSearch} busy={busy} error={error} action={action} receipt={receipt} pages={pages}
+    {view === "orders" && <WenzeOrdersView orderingUnavailable={orderingUnavailable} noOrderHistory={noOrderHistory} onCheckout={onCheckout} onShop={onShop} locale={locale} orders={orders} order={detailBack&&order?{...order,buyer_name:'-'}:order} counts={counts} bucket={bucket} search={search} searched={appliedSearch} busy={busy} error={error} action={action} receipt={receipt} pages={pages}
       onSearchChange={setSearch} onSearch={()=>void guarded(()=>loadOrders(0))}
       onClear={()=>{setSearch("");void guarded(()=>loadOrders(0,bucket,shop,""));}}
       onFilter={key=>{setBucket(key);void guarded(()=>loadOrders(0,key));}}
       onRetry={()=>void guarded(()=>loadOrders())}
       onOpen={row=>void guarded(async()=>{listScroll.current=window.scrollY;const selected=await request(`${base}/orders/${enc(row.reference)}?language=${locale}`) as Order;if(shop&&selected.shop_reference!==shop)throw new DashboardApiError('unavailable',404);if(alive.current){rememberOrders(offset,bucket,appliedSearch,selected.reference);setOrder(selected);setAction("");setFields({});setStale(false);}})}
-      onBack={()=>void guarded(async()=>{setReceipt(null);setOrder(null);setAction("");setFields({});setStale(false);await loadOrders(offset,bucket,shop,appliedSearch);requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,listScroll.current)));})}
+      onBack={detailBack??(()=>void guarded(async()=>{setReceipt(null);setOrder(null);setAction("");setFields({});setStale(false);await loadOrders(offset,bucket,shop,appliedSearch);requestAnimationFrame(()=>requestAnimationFrame(()=>window.scrollTo(0,listScroll.current)));}))}
       onAction={key=>{setAction(key);setFields({});}} onCancelAction={()=>{setAction("");setFields({});}}
       onReceipt={()=>{if(order)void guarded(async()=>setReceipt(await send(`${base}/orders/${enc(order.reference)}/receipt`,{}) as Receipt));}} onCloseReceipt={()=>setReceipt(null)}
       updates={order&&<WenzeOrderUpdates key={`${base}:${order.reference}`} locale={locale} identity={`${base}:${order.reference}`} load={()=>request(`${base}/orders/${enc(order.reference)}/updates`)} read={()=>send(`${base}/orders/${enc(order.reference)}/updates/read`,{})}/>}
-      actionForm={order&&<form onSubmit={e=>{e.preventDefault();if(stale||!order.allowed_actions.includes(action))return;void guarded(async()=>{const result=await send(`${base}/orders/${enc(order.reference)}/actions?language=${locale}`,{action,action_revision:order.action_revision,...fields}) as Order;if(alive.current){setOrder(result);setAction("");setFields({});}});}}>{action==="counter"&&field("counter_price")}{action==="cancelled"&&field("reason")}{action==="verify_handoff"&&field("pickup_token")}{action==="delivery_timeframe"&&field("timeframe",["today","tomorrow","2_3_days","custom"])}{fields.timeframe==="custom"&&field("timeframe_detail")}{reviewAgain}<button disabled={busy||stale||!order.allowed_actions.includes(action)}>{t("confirm")} · {t(action==="cancelled"?"cancelOrder":action)}</button></form>}
+      actionForm={order&&<form onSubmit={e=>{e.preventDefault();if(stale||!order.allowed_actions.includes(action))return;void guarded(async()=>{const result=await send(`${base}/orders/${enc(order.reference)}/actions?language=${locale}`,{action,action_revision:order.action_revision,...fields});if(alive.current){onDetailMutation?.();setOrder(scopedOrder(result));setAction("");setFields({});}});}}>{action==="counter"&&field("counter_price")}{action==="cancelled"&&field("reason")}{action==="verify_handoff"&&field("pickup_token")}{action==="delivery_timeframe"&&field("timeframe",["today","tomorrow","2_3_days","custom"])}{fields.timeframe==="custom"&&field("timeframe_detail")}{reviewAgain}<button disabled={busy||stale||!order.allowed_actions.includes(action)}>{t("confirm")} · {t(action==="cancelled"?"cancelOrder":action)}</button></form>}
     />}
     {view === "imports" && <><p className="wz-import-instruction">{bulk.intro}</p><ol className="wz-import-steps">{[bulk.file,bulk.review,bulk.publish].map((label,i)=><li key={label} aria-current={(!job?0:review||publication?2:1)===i?"step":undefined}><b>{i+1}</b>{label}</li>)}</ol>
     {!job ? <><section className="wp-import-upload"><div className="wb-upload-actions">{fileControl}

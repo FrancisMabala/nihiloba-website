@@ -45,7 +45,7 @@ describe('individual article states',()=>{
  });
  it('renders independent pending and hidden badges and the primary management action',()=>{
   const item={...active,visible:false,available_stock:0,quick_sell_state:'pending',name:'Article synthétique',price:'50',currency:'USD',condition:'used'};
-  const html=renderToStaticMarkup(createElement(QuickListingCard,{item,locale:'fr',location:'Kinshasa',href:'/fr/shida/wenze/produits/WNP_TEST',onManage:vi.fn(),busy:false,onAction:vi.fn(),onPhotos:vi.fn()}));
+  const html=renderToStaticMarkup(createElement(QuickListingCard,{item,locale:'fr',location:'Kinshasa',href:'/fr/shida/wenze/produits/WNP_TEST',manageHref:"/fr/shida/space/?view=listings&tab=article&item=WNP_TEST",onEdit:vi.fn(),busy:false,onAction:vi.fn(),onPhotos:vi.fn()}));
   expect(html).toContain('Masqué');
   expect(html).toContain('Transactions en cours');
   expect(html).toContain('Gérer');

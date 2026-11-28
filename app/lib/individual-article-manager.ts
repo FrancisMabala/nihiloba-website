@@ -1,0 +1,87 @@
+import {readArticleFilter,type ArticleFilter} from './quick-sell-listing';
+import type {WenzeLocale} from './wenze-copy';
+
+export const articleSections=['overview','orders','inquiries'] as const;
+export type ArticleSection=(typeof articleSections)[number];
+export type ArticleLocation={section:ArticleSection;offset:number;order:string|null};
+export type ArticleListLocation={filter:ArticleFilter;page:number};
+export const articlePageSize=20;
+export const isArticleRef=(value:string|null):value is string=>!!value&&/^WNP_[A-Za-z0-9_-]{1,120}$/.test(value);
+export const isSellerOrderRef=(value:unknown):value is string=>typeof value==='string'&&/^(?:SH-SO-|WNR_)[A-Za-z0-9_-]{1,100}$/.test(value);
+function index(raw:string|null,maximum:number){
+ const number=raw&&/^\d{1,6}$/.test(raw)?Number(raw):0;
+ return number<=maximum?number:0;
+}
+export function readArticleLocation(query:URLSearchParams):ArticleLocation{
+ const section=articleSections.find(value=>value===query.get('article_section'))??'overview';
+ const raw=query.get('article_order');
+ return {section,offset:section==='overview'?0:index(query.get('article_offset'),10000),order:isSellerOrderRef(raw)?raw:null};
+}
+export function readArticleListLocation(query:URLSearchParams):ArticleListLocation{
+ return {filter:readArticleFilter(query.get('article_status')),page:index(query.get('article_page'),500)};
+}
+export function articleWorkspaceHref(locale:WenzeLocale,list:ArticleListLocation,product?:string,position?:ArticleLocation){
+ const query=new URLSearchParams({view:'listings',tab:'article'});
+ if(list.filter!=='all')query.set('article_status',list.filter);
+ if(list.page)query.set('article_page',String(list.page));
+ if(product){
+  query.set('item',product);
+  if(position?.section&&position.section!=='overview')query.set('article_section',position.section);
+  if(position?.offset&&position.section!=='overview')query.set('article_offset',String(position.offset));
+  if(position?.order)query.set('article_order',position.order);
+ }
+ return `${locale==='en'?'':'/'+locale}/shida/space/?${query}`;
+}
+export function articleActivityQuery(locale:WenzeLocale,{section,offset}:ArticleLocation){
+ const params=new URLSearchParams({section,language:locale});
+ if(section!=='overview'){params.set('offset',String(offset));params.set('limit',String(articlePageSize));}
+ return params.toString();
+}
+
+export type ArticleMoney={amount:string;currency:'CDF'|'USD'};
+type ActivityEntry={
+ reference:string|null;source:'fixed'|'negotiable';status:string;status_label:string;
+ created_at:string|null;updated_at:string|null;buyer_public_name:string|null;
+};
+export type ArticleAttention={kind:'order'|'price_proposal';reference:string|null;status_label:string;activity_at:string|null};
+const countFields=['orders','orders_in_progress','orders_action_required','price_proposals','price_proposals_open','price_proposals_action_required'] as const;
+export type ArticleOverview={section:'overview';product_ref:string;counts:Record<(typeof countFields)[number],number>;attention:ArticleAttention[]};
+type ArticlePage<K extends ArticleSection,T>={section:K;product_ref:string;items:T[];total:number;offset:number;limit:number;next_offset:number|null};
+export type ArticleOrder=ActivityEntry&{
+ fulfillment_method:'pickup'|'delivery';article_quantity:number;article_amount:ArticleMoney|null;
+ article_amount_basis:'matching_lines'|'negotiated_agreed';seller_order_total:ArticleMoney|null;
+};
+export type ArticleInquiry=ActivityEntry&{
+ source:'negotiable';inquiry_type:'price_proposal';advertised_amount:ArticleMoney|null;
+ buyer_proposed_amount:ArticleMoney|null;seller_counter_amount:ArticleMoney|null;
+};
+export type ArticleActivity=ArticleOverview|ArticlePage<'orders',ArticleOrder>|ArticlePage<'inquiries',ArticleInquiry>;
+
+const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
+export function isMatchingArticleOrder(value:unknown,orderRef?:string,storeRef?:string){
+ return !!orderRef&&!!storeRef&&record(value)&&value.reference===orderRef&&value.shop_reference===storeRef;
+}
+const count=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0;
+const text=(value:unknown):value is string=>typeof value==='string'&&value.length>0;
+const nullableText=(value:unknown)=>value===null||text(value);
+const reference=(value:unknown)=>value===null||isSellerOrderRef(value);
+const date=(value:unknown)=>value===null||text(value)&&Number.isFinite(Date.parse(value));
+const money=(value:unknown)=>value===null||record(value)&&typeof value.amount==='string'&&/^\d+(?:\.\d+)?$/.test(value.amount)&&(value.currency==='CDF'||value.currency==='USD');
+const entry=(value:unknown):value is Record<string,unknown>=>record(value)&&reference(value.reference)&&(value.source==='fixed'||value.source==='negotiable')&&text(value.status)&&text(value.status_label)&&date(value.created_at)&&date(value.updated_at)&&nullableText(value.buyer_public_name);
+const attention=(value:unknown)=>record(value)&&(value.kind==='order'||value.kind==='price_proposal')&&reference(value.reference)&&text(value.status_label)&&date(value.activity_at);
+const order=(value:unknown)=>entry(value)&&(value.fulfillment_method==='pickup'||value.fulfillment_method==='delivery')&&count(value.article_quantity)&&value.article_quantity>0&&money(value.article_amount)&&money(value.seller_order_total)&&(value.source==='fixed'?value.article_amount_basis==='matching_lines':value.article_amount_basis==='negotiated_agreed');
+const inquiry=(value:unknown)=>entry(value)&&value.source==='negotiable'&&value.inquiry_type==='price_proposal'&&money(value.advertised_amount)&&money(value.buyer_proposed_amount)&&money(value.seller_counter_amount);
+
+export function isArticleActivity(value:unknown,product:string,position:ArticleLocation):value is ArticleActivity{
+ if(!record(value)||value.product_ref!==product||value.section!==position.section)return false;
+ if(value.section==='overview'){
+  const counts=value.counts;
+  return record(counts)&&countFields.every(key=>count(counts[key]))&&Array.isArray(value.attention)&&value.attention.length<=5&&value.attention.every(attention);
+ }
+ return Array.isArray(value.items)&&value.items.length<=articlePageSize&&value.items.every(value.section==='orders'?order:inquiry)
+  &&count(value.total)&&value.offset===position.offset&&value.limit===articlePageSize
+  &&(value.next_offset===null||value.next_offset===position.offset+articlePageSize&&value.next_offset<=10000&&value.next_offset<value.total);
+}
+export function canOpenArticleOrder(data:ArticleActivity,reference:string){
+ return data.section==='overview'?data.attention.some(row=>row.reference===reference):data.items.some(row=>row.reference===reference);
+}

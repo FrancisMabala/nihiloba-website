@@ -20,6 +20,7 @@ import {MissionPeople} from './mission-people';
 import {SpaceIcon} from './account-space-icon';
 import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
 import {PersonalEmployerPhoto} from './personal-employer-photo';
+import {isArticleRef} from '../../lib/individual-article-manager';
 import {QuickSell} from './quick-sell';
 import {listingCopy} from '../../lib/wenze-listings-copy';
 import './mission-management.css';
@@ -162,6 +163,8 @@ export function PersonalListings(props:Props) {
  if(query.get('tab')==='meda'&&query.has('meda_view')&&query.get('meda_view')!=='mine')return <><a href={missionQuery('listings',{})}>{listingCopy[props.locale].all}</a><MedaMarketplace locale={props.locale} embedded/></>;
  const offer = query.get('offer');
  if (offer) return <Manager key={JSON.stringify([props.binding,offer])} {...props} offer={offer} kind={query.get('kind') || 'manage'}/>;
+ const article=query.get('item');
+ if(query.get('tab')==='article'&&isArticleRef(article))return <QuickSell key={article} locale={props.locale} embedded articleRef={article}/>;
  const initial = query.get('tab');
  return <Catalogue {...props} initial={filters.find(key => key === initial) || 'all'}/>;
 }

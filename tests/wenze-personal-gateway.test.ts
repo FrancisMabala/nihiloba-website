@@ -43,3 +43,21 @@ it.each(['stores/WNZ_fixture/labels/pdf','stores/WNZ_fixture/pos/receipts/WRC_fi
  expect(response.status).toBe(200);expect(response.headers.get('content-type')).toBe('application/pdf');expect(await response.text()).toBe('%PDF-1.4 fixture');
  if(!isPost)expect(String(fetcher.mock.calls[1][0])).toContain('width=58');
 });
+
+const articleActivity='stores/WNZ_fixture/products/WNP_fixture/activity';
+it('forwards only exact GET article activity through resolved Personal authority',async()=>{
+ const result=await GET(req(articleActivity+'?section=orders&language=sw&offset=20&limit=20'),context(articleActivity));
+ expect(result.status).toBe(200);
+ expect(result.headers.get('cache-control')).toContain('private, no-store');
+ expect(String(fetcher.mock.calls[1][0])).toBe('https://backend.test/api/dashboard/wenze/contexts/USR_self/'+articleActivity+'?section=orders&language=sw&offset=20&limit=20');
+});
+it.each(['?section=orders&section=inquiries','?bucket=all','?buyer_ref=USR_other','?actor_ref=USR_other'])('rejects unsupported or repeated article activity query %s',async query=>{
+ expect((await GET(req(articleActivity+query),context(articleActivity))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+it('denies activity writes, unsupported path variations and stale bindings',async()=>{
+ expect((await POST(req(articleActivity,'POST',{}),context(articleActivity))).status).toBe(404);
+ expect((await GET(req(articleActivity+'/private'),context(articleActivity+'/private'))).status).toBe(404);
+ expect((await GET(req(articleActivity,'GET',undefined,{'X-Shida-Session':'stale'}),context(articleActivity))).status).toBe(401);
+ expect(fetcher).not.toHaveBeenCalled();
+});
