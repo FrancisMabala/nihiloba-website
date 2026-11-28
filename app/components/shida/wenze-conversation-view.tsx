@@ -1,0 +1,242 @@
+'use client';
+
+import {useCallback,useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {wenzeConversationCopy} from '../../lib/wenze-conversation-copy';
+import {proposalCopy} from '../../lib/wenze-individual-proposal-copy';
+import {displayProposalMoney} from '../../lib/wenze-individual-proposal';
+import {conversationBody,isConversationDetail,isConversationPage,isConversationRead,isConversationSend,isConversationSummary,type ConversationBucket,type ConversationDetail,type ConversationRole,type ConversationScope,type ConversationSection,type ConversationSummary} from '../../lib/wenze-conversation';
+import {r6Text} from '../../lib/wenze-r6-copy';
+import {transactionStatusText} from '../../lib/transactions-copy';
+import {DashboardApiError} from '../../lib/wenze-seller-api';
+import type {WenzeLocale} from '../../lib/wenze-copy';
+import {requestConversation} from '../../services/shida/wenze-conversation-client';
+import './wenze-conversation.css';
+
+type Base={binding:string;locale:WenzeLocale;role:ConversationRole;product?:string;store?:string};
+const words=(locale:WenzeLocale)=>wenzeConversationCopy[locale];
+const participant=(locale:WenzeLocale,role:ConversationRole)=>words(locale)[role==='buyer'?'seller':'buyer'];
+const time=(locale:WenzeLocale,value:string)=>new Intl.DateTimeFormat(locale==='ln'?'fr-CD':locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(value));
+const denied=(error:unknown)=>error instanceof DashboardApiError&&[401,403,404].includes(error.status);
+export const buckets=['all','pending','processed'] as const;
+export function bucketLabel(locale:WenzeLocale,bucket:ConversationBucket){
+ const t=words(locale);
+ return bucket==='all'?t.all:bucket==='pending'?t.waiting:t.handled;
+}
+export function conversationStatus(locale:WenzeLocale,status:string){
+ const p=proposalCopy[locale];
+ switch(status){
+  case 'ready':case 'preparing':case 'out_for_delivery':return r6Text(locale,status);
+  case 'counter_offered':return p.countered;
+  case 'accepted_unreserved':return p.accepted;
+  case 'cancelled':return p.cancelled;
+  case 'declined':return p.declined;
+  case 'expired':return p.expired;
+  case 'converted':return p.converted;
+  default:return transactionStatusText(locale,status);
+ }
+}
+
+export function WenzeConversationList({binding,locale,role,product,store,section,bucket,selected,changed,link}:{section:ConversationSection;bucket:ConversationBucket;selected?:string|null;changed:number;link:(row:ConversationSummary,content:ReactNode)=>ReactNode}&Base){
+ const t=words(locale);
+ const scope=JSON.stringify({binding,locale,role,product,store,section,bucket});
+ const [loaded,setLoaded]=useState<{scope:string;items:ConversationSummary[];next:string|null;extended:boolean}|null>(null);
+ const [failure,setFailure]=useState(''),[attempt,setAttempt]=useState(0),[moreBusy,setMoreBusy]=useState(false);
+ const live=useRef(true),generation=useRef(0);
+ useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
+ const page=loaded?.scope===scope?loaded:null;
+ const get=useCallback(async(before?:string,signal?:AbortSignal)=>{
+  const value=await requestConversation(binding,locale,'',{role,section,bucket,...(product?{product_ref:product}:{}),...(before?{before}:{})},undefined,signal);
+  if(!isConversationPage(value,{role,product,store},section)||before&&value.next_cursor===before)throw Error('conversation_list');
+  return value;
+ },[binding,locale,role,product,store,section,bucket]);
+ useEffect(()=>{
+  const epoch=++generation.current,controller=new AbortController();
+  let listening=true;
+  void get(undefined,AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])).then(result=>{
+   if(listening&&generation.current===epoch){setLoaded(current=>{
+    if(current?.scope!==scope||!current.extended)return {scope,items:result.items,next:result.next_cursor,extended:false};
+    const first=result.items.map(row=>row.thread_ref);
+    return {...current,items:[...result.items,...current.items.filter(row=>!first.includes(row.thread_ref))]};
+   });setFailure('');}
+  }).catch(error=>{if(listening&&generation.current===epoch){if(denied(error))setLoaded(null);setFailure(denied(error)?t.unavailable:t.failed);}});
+  return()=>{listening=false;controller.abort();};
+ },[scope,get,t,attempt,changed]);
+ async function more(){
+  if(!page?.next||moreBusy)return;
+  const before=page.next,epoch=generation.current;
+  setMoreBusy(true);
+  try{
+   const result=await get(before);
+   if(live.current&&epoch===generation.current)setLoaded(current=>current?.scope===scope&&current.next===before
+    ?{scope,items:[...current.items,...result.items.filter(item=>!current.items.some(row=>row.thread_ref===item.thread_ref))],next:result.next_cursor,extended:true}:current);
+  }catch{if(live.current&&epoch===generation.current)setFailure(t.failed);}
+  finally{if(live.current)setMoreBusy(false);}
+ }
+ return <>
+  {failure&&<p role="alert">{failure} <button type="button" onClick={()=>{setFailure('');setAttempt(n=>n+1);}}>{t.retry}</button></p>}
+  {!page&&!failure&&<p role="status">{t.loading}</p>}
+  {page&&page.items.length===0&&<p>{t.empty}</p>}
+  {!!page?.items.length&&<ol>{page.items.map(row=><li key={row.thread_ref} data-current={selected===row.thread_ref}>
+   {link(row,<><strong>{participant(locale,role)}{!product&&row.product_title&&' · '+row.product_title}</strong><time dateTime={row.last_activity_at}>{time(locale,row.last_activity_at)}</time>
+    <span className="wzc-status">{conversationStatus(locale,row.status)}{row.current_amount&&' · '+displayProposalMoney(row.current_amount,locale)}</span>
+    {!!row.unread_count&&<span className="wzc-unread">{t.unread} <span>{row.unread_count}</span></span>}
+    {row.preview&&<p>{row.preview}</p>}</>)}
+  </li>)}</ol>}
+  {page?.next&&<button type="button" disabled={moreBusy} onClick={()=>void more()}>{t.more}</button>}
+ </>;
+}
+
+type Locator={thread?:string;source?:ConversationScope['source']};
+export function WenzeConversationView({binding,locale,role,product,store,thread,source,back,controls,onRead}:{back?:ReactNode;controls?:(detail:ConversationDetail,refresh:()=>void)=>ReactNode;onRead?:()=>void}&Base&Locator){
+ const t=words(locale);
+ const [detail,setDetail]=useState<ConversationDetail|null>(null),[failure,setFailure]=useState(''),[attempt,setAttempt]=useState(0);
+ const [olderBusy,setOlderBusy]=useState(false),[olderError,setOlderError]=useState(false);
+ const [body,setBody]=useState(''),[sending,setSending]=useState(false),[sendError,setSendError]=useState(''),[readError,setReadError]=useState(false);
+ const [generation,setGeneration]=useState(0);
+ const [visible,setVisible]=useState<string|null>(null),[readRetry,setReadRetry]=useState(0);
+ const active=useRef(true),epoch=useRef(0),inFlight=useRef(false),readInFlight=useRef(false),lastRead=useRef('');
+ const loadedThread=useRef<string|null>(null),readNotice=useRef(onRead);
+ const composer=useRef<HTMLTextAreaElement>(null),hasLoadedOlder=useRef(false);
+ const cursorNode=useRef<HTMLLIElement>(null),scrollbox=useRef<HTMLOListElement>(null),scrollMode=useRef<'bottom'|'preserve'|null>('bottom');
+ const preserve=useRef<{height:number;top:number}|null>(null);
+ const retry=useRef<{body:string;key:string}|null>(null);
+ const kind=source?.kind,reference=source?.reference;
+ useEffect(()=>{active.current=true;return()=>{active.current=false;};},[]);
+ useEffect(()=>{readNotice.current=onRead;},[onRead]);
+ const load=useCallback(async(signal:AbortSignal)=>{
+  let selected=thread;
+  const scope:ConversationScope={role,product,store,source:kind&&reference?{kind,reference}:undefined};
+  if(!selected&&scope.source){
+   const match=scope.source;
+   const value=match.kind==='order'
+    ?await requestConversation(binding,locale,'open-order',{}, {order_ref:match.reference,...(product?{product_ref:product}:{})},signal)
+    :await requestConversation(binding,locale,'resolve',{source:match.kind,reference:match.reference},undefined,signal);
+   if(!isConversationSummary(value,match.kind==='order'?scope:{...scope,product:undefined}))throw Error('conversation_locator');
+   selected=value.thread_ref;
+  }
+  if(!selected)throw Error('conversation_locator');
+  const value=await requestConversation(binding,locale,selected,product?{product_ref:product}:{},undefined,signal);
+  if(!isConversationDetail(value,{...scope,thread:selected}))throw Error('conversation_detail');
+  return value;
+ },[binding,kind,locale,product,reference,role,store,thread]);
+ useEffect(()=>{
+  const current=++epoch.current,controller=new AbortController();
+  hasLoadedOlder.current=false;
+  let listening=true;
+  void load(AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])).then(value=>{
+   if(!listening||epoch.current!==current)return;
+   loadedThread.current=value.thread_ref;
+   setDetail(value);setGeneration(current);setReadError(false);setFailure('');
+  }).catch(error=>{if(listening&&epoch.current===current){if(denied(error)||error instanceof Error&&error.message.startsWith('conversation_')){loadedThread.current=null;setDetail(null);}setFailure(denied(error)?t.unavailable:t.failed);}});
+  return()=>{listening=false;controller.abort();};
+ },[load,attempt,t]);
+ const refresh=useCallback(()=>{setFailure('');setAttempt(n=>n+1);},[]);
+ useEffect(()=>{
+  const focus=()=>{
+   const box=scrollbox.current;
+   const readingEarlier=hasLoadedOlder.current||!!box&&box.scrollTop+box.clientHeight+2<box.scrollHeight;
+   if(document.visibilityState==='visible'&&!readingEarlier&&document.activeElement!==composer.current)refresh();
+  };
+  window.addEventListener('focus',focus);
+  return()=>window.removeEventListener('focus',focus);
+ },[refresh]);
+ useEffect(()=>{
+  const box=scrollbox.current;
+  if(box&&scrollMode.current==='bottom')box.scrollTop=box.scrollHeight;
+  if(box&&scrollMode.current==='preserve'&&preserve.current)box.scrollTop=preserve.current.top+box.scrollHeight-preserve.current.height;
+  scrollMode.current=null;
+ },[detail]);
+ const through=detail?.read_through;
+ useEffect(()=>{
+  const node=cursorNode.current;
+  if(!node||!through)return;
+  let intersecting=false;
+  const onVisibility=()=>setVisible(intersecting&&document.visibilityState==='visible'&&document.hasFocus()?through:null);
+  const observer=new IntersectionObserver(entries=>{intersecting=entries.some(entry=>entry.isIntersecting);onVisibility();},{threshold:0.1});
+  observer.observe(node);
+  document.addEventListener('visibilitychange',onVisibility);
+  window.addEventListener('focus',onVisibility);
+  window.addEventListener('blur',onVisibility);
+  return()=>{observer.disconnect();document.removeEventListener('visibilitychange',onVisibility);window.removeEventListener('focus',onVisibility);window.removeEventListener('blur',onVisibility);};
+ },[generation,through]);
+ const threadRef=detail?.thread_ref,unread=detail?.unread_count;
+ useEffect(()=>{
+  if(!through||visible!==through||!threadRef||!unread||lastRead.current===through||readInFlight.current||epoch.current!==generation)return;
+  if(document.visibilityState!=='visible'||!document.hasFocus())return;
+  readInFlight.current=true;
+  void requestConversation(binding,locale,threadRef+'/read',{}, {through}).then(value=>{
+   if(!isConversationRead(value))throw Error('conversation_read');
+   if(active.current&&epoch.current===generation){
+    lastRead.current=through;setReadError(false);
+    setDetail(current=>current?.thread_ref===threadRef&&current.read_through===through?{...current,unread_count:value.unread_count}:current);
+    readNotice.current?.();
+   }
+  }).catch(()=>{if(active.current&&epoch.current===generation)setReadError(true);}).finally(()=>{
+   readInFlight.current=false;
+   if(active.current&&epoch.current!==generation)setReadRetry(value=>value+1);
+  });
+ },[binding,generation,locale,readRetry,threadRef,through,unread,visible]);
+ async function older(){
+  if(!detail?.next_cursor||olderBusy)return;
+  const {next_cursor:before,thread_ref:target}=detail,current=epoch.current;
+  setOlderBusy(true);setOlderError(false);
+  try{
+   const result=await requestConversation(binding,locale,target,{before,...(product?{product_ref:product}:{})});
+   if(!isConversationDetail(result,{role,thread:target,product,store,source})||result.next_cursor===before)throw Error('conversation_page');
+   if(!active.current||current!==epoch.current)return;
+   hasLoadedOlder.current=true;
+   const box=scrollbox.current;
+   if(box){preserve.current={height:box.scrollHeight,top:box.scrollTop};scrollMode.current='preserve';}
+   setDetail(previous=>previous?.next_cursor===before
+    ?{...previous,timeline:[...result.timeline.filter(row=>!previous.timeline.some(item=>item.reference===row.reference)),...previous.timeline],next_cursor:result.next_cursor}:previous);
+  }catch{if(active.current&&current===epoch.current)setOlderError(true);}
+  finally{if(active.current)setOlderBusy(false);}
+ }
+ async function submit(event:FormEvent){
+  event.preventDefault();
+  if(!detail?.can_send||inFlight.current)return;
+  const normalized=conversationBody(body);
+  if(!normalized){setSendError(t.invalidMessage);return;}
+  if(retry.current?.body!==normalized)retry.current={body:normalized,key:crypto.randomUUID()};
+  const key=retry.current.key,target=detail.thread_ref;
+  const current=()=>active.current&&loadedThread.current===target&&retry.current?.key===key;
+  inFlight.current=true;setSending(true);setSendError('');
+  try{
+   const value=await requestConversation(binding,locale,target+'/messages',{}, {body:normalized,idempotency_key:key});
+   if(!isConversationSend(value,role,target,key))throw Error('conversation_send');
+   if(current()){setBody('');retry.current=null;scrollMode.current='bottom';refresh();readNotice.current?.();}
+  }catch(error){if(current()){setSendError(denied(error)?t.unavailable:t.sendFailed);}}
+  finally{inFlight.current=false;if(active.current)setSending(false);}
+ }
+ const p=proposalCopy[locale];
+ return <section className="wzc-detail" aria-label={t.title}>
+  {back}
+  <header><h2>{participant(locale,role)}</h2>{detail&&<><p>{detail.product_title}</p><p className="wzc-status">{conversationStatus(locale,detail.status)} · {detail.order_ref??detail.proposal_ref??detail.inquiry_ref}</p></>}</header>
+  {failure&&<p role="alert">{failure} <button type="button" onClick={refresh}>{t.retry}</button></p>}
+  {!failure&&!detail&&<p role="status">{t.loading}</p>}
+  {detail&&<>
+   {controls?.(detail,refresh)}
+   <button type="button" onClick={refresh}>{t.refresh}</button>
+   {detail.next_cursor&&<button type="button" disabled={olderBusy} onClick={()=>void older()}>{t.older}</button>}
+   {olderError&&<p role="alert">{t.failed}</p>}
+   {detail.timeline.length?<ol className="wzc-timeline" ref={scrollbox} tabIndex={0} aria-label={t.title}>
+    {detail.timeline.map(item=><li key={item.reference} ref={item.reference===through?cursorNode:undefined} data-own={item.actor_role===role} data-event={item.type!=='message'}>
+     <strong>{item.type==='order_event'?p.orderCreated:item.type==='proposal_event'?p[item.event as 'accepted']:item.actor_role===role?t.you:participant(locale,role)}</strong>
+     {item.amount&&<p>{displayProposalMoney(item.amount,locale)}</p>}
+     {item.body&&<p>{item.body}</p>}
+     <time dateTime={item.created_at}>{time(locale,item.created_at)}</time>
+    </li>)}
+   </ol>:<p>{t.empty}</p>}
+   {readError&&<p role="alert">{t.readFailed} <button type="button" onClick={()=>setReadRetry(n=>n+1)}>{t.retry}</button></p>}
+   {detail.can_send&&<form className="wzc-composer" onSubmit={event=>void submit(event)}>
+    <label>{t.message}<textarea ref={composer} value={body} maxLength={1000} required rows={2} readOnly={sending} onChange={event=>{
+     const value=event.currentTarget.value;
+     setBody(value);
+     if(retry.current?.body!==conversationBody(value))setSendError('');
+    }}/></label>
+    <button type="submit" className="button button-primary" disabled={sending||!conversationBody(body)}>{sendError?t.retry:t.send}</button>
+    {sendError&&<p role="alert">{sendError}</p>}
+   </form>}
+  </>}
+ </section>;
+}

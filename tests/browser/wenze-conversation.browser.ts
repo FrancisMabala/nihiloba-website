@@ -1,0 +1,275 @@
+import {expect,test,type Page} from '@playwright/test';
+import {inquiryContextHash} from '../../app/lib/wenze-conversation';
+import {wenzeConversationCopy} from '../../app/lib/wenze-conversation-copy';
+
+const product='WNP_THREAD_FIXTURE',store='WNZ_THREAD_FIXTURE',thread='MSG_THREAD_FIXTURE',inquiry='WNI_THREAD_FIXTURE',order='SH-SO-THREAD-FIXTURE';
+const secondThread='MSG_OTHER_FIXTURE';
+const backend='/api/shida/personal/wenze-conversations/',at='2026-11-28T10:00:00Z',earlier='2026-11-28T09:00:00Z',later='2026-11-28T11:00:00Z';
+const buyer='/shida/space/?view=transactions&role=customer&category=requests&thread_ref='+thread;
+const seller='/fr/shida/space/?view=listings&tab=article&item='+product+'&article_section=inquiries&article_offset=20&article_bucket=pending&article_thread='+thread;
+const article={public_ref:product,revision:3,status:'active',visible:'true',quick_sell_state:'available',name:'Article synthétique',price:'40.00',currency:'USD',condition:'used',category:'other',price_negotiable:'yes',available_stock:1,committed_quantity:0,photos:[],individual_terms:{city:'Kinshasa',commune:'Gombe',fulfillment_mode:'pickup_and_delivery',payment_methods:['cash']}};
+
+async function fixture(page:Page,baseURL:string|undefined,role:'buyer'|'seller',foreign=false,holdSend=false,holdRead=false){
+ if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use the approved loopback Website');
+ const query:string[]=[],commands:Record<string,unknown>[]=[],readCursors:string[]=[],actorReads:string[]=[];
+ const counterpart=role==='buyer'?'seller':'buyer';
+ const old={reference:'WMS_OLD',type:'message',actor_role:counterpart,created_at:earlier,body:'Earlier message',event:null,amount:null};
+ const initial={reference:'WMS_RECEIVED',type:'message',actor_role:counterpart,created_at:at,body:'Question about collection',event:null,amount:null};
+ const evt={reference:order,type:'order_event',actor_role:'system',created_at:earlier,body:null,event:'registered',amount:null};
+ let unread=1,sent=false,promoted=false,changedActor=false,release=()=>{},releaseRead=()=>{},newMessage=false;
+ const pending=new Promise<void>(resolve=>{release=resolve;});
+ const pendingRead=new Promise<void>(resolve=>{releaseRead=resolve;});
+ const tied={...initial,reference:'WMS_TIED',body:'Tied timestamp sibling'};
+ const incoming={...initial,reference:'WMS_NEW',created_at:later,body:'New unread message'};
+ let mine={...initial,reference:'WMS_REPLY',actor_role:role,created_at:later,body:'I can collect tomorrow'};
+ const other={...initial,reference:'WMS_OTHER',body:'Other thread only'};
+ const summary=()=>({thread_ref:thread,role,kind:promoted?'order':'inquiry',product_ref:product,product_title:article.name,store_ref:store,
+  inquiry_ref:inquiry,proposal_ref:null,order_ref:promoted?order:null,status:promoted?'confirmed':'open',can_send:true,last_activity_at:sent?later:at,preview:sent?mine.body:initial.body,unread_count:unread,current_amount:null});
+ const alternate=()=>({...summary(),thread_ref:secondThread,inquiry_ref:'WNI_OTHER_FIXTURE',preview:other.body,unread_count:0});
+ await page.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url()),path=url.pathname.endsWith('/')?url.pathname:url.pathname+'/';
+  const respond=(json:unknown,status=200)=>route.fulfill({json,status});
+  if(url.origin!==new URL(baseURL).origin)return route.abort();
+  if(!path.startsWith('/api/'))return route.continue();
+  if(path.endsWith('/employment/session/'))return respond({binding:(changedActor?'b':'a').repeat(64),user:{display_name:'Synthetic participant'}});
+  if(path.endsWith('/security/navigation/'))return respond({markets:['wenze'],organization_management:false});
+  if(path.endsWith('/quick-sell/'))return respond({store:{public_ref:store,selling_mode:'individual',city:'Kinshasa'}});
+  if(path.endsWith('/products/'+product+'/'))return respond(article);
+  if(path.endsWith('/products/'+product+'/activity/'))return respond({section:'inquiries',product_ref:product,items:[],total:0,offset:20,limit:20,next_offset:null});
+  if(path===backend){
+   query.push(path+url.search);return respond({items:role==='seller'||url.searchParams.get('section')!=='orders'?[...(changedActor?[alternate()]:[summary(),alternate()])]:[],next_cursor:null});
+  }
+  if(path===backend+'open-order/'){
+   const body=request.postDataJSON();
+   if(body.order_ref!==order)return respond({},404);
+   promoted=true;return respond(summary());
+  }
+  if(path===backend+secondThread+'/'){
+   actorReads.push(request.headers()['x-shida-session']);
+   return respond({...alternate(),timeline:[other],next_cursor:null,read_through:other.reference});
+  }
+  if(path===backend+thread+'/'){
+   query.push(path+url.search);
+   if(foreign||changedActor)return respond({detail:'wenze_conversation_unavailable'},404);
+   if(url.searchParams.has('before'))return respond({...summary(),timeline:[old],next_cursor:null,read_through:old.reference});
+   return respond({...summary(),timeline:[...(promoted?[evt]:[]),initial,...(sent?[mine]:[]),...(holdRead&&!newMessage?[tied]:[]),...(newMessage?[incoming]:[])],next_cursor:'opaque.earlier',read_through:newMessage?incoming.reference:sent?mine.reference:initial.reference});
+  }
+  if(path===backend+thread+'/read/'){
+   const body=request.postDataJSON();readCursors.push(body.through);
+   if(holdRead&&body.through===initial.reference){await pendingRead;return respond({unread_count:0}).catch(()=>{});}
+   unread=0;return respond({unread_count:0});
+  }
+  if(path===backend+thread+'/messages/'){
+   const body=request.postDataJSON();commands.push(body);
+   if(holdSend){await pending;return respond({created:true,message:mine,unread_count:unread,thread_ref:thread,idempotency_key:body.idempotency_key},201).catch(()=>{});}
+   if(!sent){sent=true;return respond({},503);}
+   if(body.body!==mine.body)mine={...mine,body:body.body};
+   return respond({created:false,message:mine,unread_count:unread,thread_ref:thread,idempotency_key:body.idempotency_key});
+  }
+  if(path.endsWith('/transactions/'))return respond({counts:{all:0,orders:0,requests:0,documents:0},items:[],documents:[],page:1,page_size:10,has_more:false});
+  return respond({},404);
+ });
+ return {query,commands,readCursors,actorReads,release,releaseRead,receive:()=>{newMessage=true;unread=1;},switchActor:()=>{changedActor=true;}};
+}
+
+test('buyer history stays chronological and ambiguous retry reuses the same command',async({page,baseURL})=>{
+ const seen=await fixture(page,baseURL,'buyer'),t=wenzeConversationCopy.en;
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(buyer);
+ const chat=page.locator('.wzc-detail');
+ await chat.getByRole('button',{name:t.older,exact:true}).click();
+ await expect(chat.locator('.wzc-timeline li').first()).toContainText('Earlier message');
+ await chat.getByLabel(t.message,{exact:true}).fill('I can collect tomorrow');
+ await chat.getByRole('button',{name:t.send,exact:true}).click();
+ await expect(chat.getByRole('alert')).toContainText(t.sendFailed);
+ await chat.getByRole('button',{name:t.retry,exact:true}).click();
+ await expect(chat.getByText('I can collect tomorrow',{exact:true})).toHaveCount(1);
+ expect(seen.commands).toHaveLength(2);
+ expect(seen.commands[0]).toEqual(seen.commands[1]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+for(const width of [320,1440])test('off-page seller thread and exact article return at '+width,async({page,baseURL})=>{
+ const seen=await fixture(page,baseURL,'seller'),t=wenzeConversationCopy.fr;
+ await page.setViewportSize({width,height:900});
+ await page.goto(seller);
+ await page.bringToFront();
+ const chat=page.locator('.wzc-detail');
+ await expect(chat.getByText('Question about collection',{exact:true})).toBeVisible();
+ await chat.getByText('Question about collection',{exact:true}).scrollIntoViewIfNeeded();
+ await expect.poll(()=>seen.readCursors.includes('WMS_RECEIVED')).toBe(true);
+ const list=page.locator('.wzc-list');
+ if(width===320)await expect(list).toBeHidden();else await expect(list).toBeVisible();
+ expect(seen.query.some(path=>path.includes('/'+thread+'/?product_ref='+product))).toBe(true);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await chat.getByRole('link',{name:t.back}).click();
+ await expect(page).toHaveURL(/article_offset=20&article_bucket=pending$/);
+ await expect(list).toBeVisible();
+});
+
+test('exact order opens the same earlier inquiry thread and unauthorized links reveal no composer',async({page,baseURL})=>{
+ const seen=await fixture(page,baseURL,'buyer');
+ await page.goto('/shida/space/?view=transactions&role=customer&category=orders&conversation_order='+order);
+ const chat=page.locator('.wzc-detail');
+ await expect(chat.getByText('Question about collection',{exact:true})).toBeVisible();
+ expect(seen.query.some(path=>path.includes('/'+thread+'/'))).toBe(true);
+ await page.unroute('**/*');
+ await fixture(page,baseURL,'buyer',true);
+ await page.goto(buyer);
+ await expect(chat.getByRole('alert')).toContainText(wenzeConversationCopy.en.unavailable);
+ await expect(chat.getByRole('textbox')).toHaveCount(0);
+});
+
+
+test('editing an ambiguous draft gets a new key and focus does not replace earlier history',async({page,baseURL})=>{
+ const seen=await fixture(page,baseURL,'buyer'),t=wenzeConversationCopy.en;
+ await page.goto(buyer);
+ const chat=page.locator('.wzc-detail'),draft=chat.getByLabel(t.message,{exact:true});
+ await chat.getByRole('button',{name:t.older,exact:true}).click();
+ await expect(chat.getByText('Earlier message',{exact:true})).toBeVisible();
+ await draft.fill('I can collect tomorrow');
+ await chat.getByRole('button',{name:t.send,exact:true}).click();
+ await expect(chat.getByRole('alert')).toContainText(t.sendFailed);
+ await expect(draft).toHaveValue('I can collect tomorrow');
+ await draft.fill('I can collect later');
+ await draft.focus();
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect(draft).toBeFocused();
+ await expect(chat.getByText('Earlier message',{exact:true})).toBeVisible();
+ await chat.getByRole('button',{name:t.send,exact:true}).click();
+ await expect(chat.getByText('I can collect later',{exact:true})).toBeVisible();
+ expect(seen.commands[0].idempotency_key).not.toBe(seen.commands[1].idempotency_key);
+});
+
+test('a delayed old-thread send cannot reach a new thread or a different bound actor',async({page,baseURL})=>{
+ const seen=await fixture(page,baseURL,'buyer',false,true),t=wenzeConversationCopy.en;
+ await page.setViewportSize({width:1440,height:900});
+ await page.goto(buyer+'&conversation_list=1');
+ const chat=page.locator('.wzc-detail');
+ await chat.getByLabel(t.message,{exact:true}).fill('I can collect tomorrow');
+ await chat.getByRole('button',{name:t.send,exact:true}).click();
+ await expect.poll(()=>seen.commands.length).toBe(1);
+ await page.locator('.wzc-list').getByRole('link').filter({hasText:'Other thread only'}).click();
+ await expect(chat.getByText('Other thread only',{exact:true})).toBeVisible();
+ expect(seen.readCursors).not.toContain('WMS_OTHER');
+ seen.switchActor();
+ await page.evaluate(()=>window.dispatchEvent(new Event('shida-personal-session-changed')));
+ await expect.poll(()=>seen.actorReads.includes('b'.repeat(64))).toBe(true);
+ await expect(chat.getByText('Other thread only',{exact:true})).toBeVisible();
+ seen.release();
+ await expect(chat.getByText('I can collect tomorrow',{exact:true})).toHaveCount(0);
+ await expect(chat.getByLabel(t.message,{exact:true})).toHaveValue('');
+ expect(seen.commands).toHaveLength(1);
+});
+
+
+test('a stale read cannot clear a newer cursor or strand its read request',async({page,baseURL})=>{
+ const seen=await fixture(page,baseURL,'buyer',false,false,true),t=wenzeConversationCopy.en;
+ await page.addInitScript(()=>{
+  const seen:string[]=[];
+  Object.assign(window,{observedMessages:seen});
+  const Native=window.IntersectionObserver;
+  window.IntersectionObserver=class extends Native{
+   observe(target:Element){if(target.closest('.wzc-timeline'))seen.push(target.textContent??'');super.observe(target);}
+  };
+ });
+ await page.goto(buyer);
+ await page.bringToFront();
+ const chat=page.locator('.wzc-detail');
+ await chat.getByText('Question about collection',{exact:true}).scrollIntoViewIfNeeded();
+ await expect.poll(()=>seen.readCursors).toEqual(['WMS_RECEIVED']);
+ const observed=await page.evaluate(()=>Object.getOwnPropertyDescriptor(window,'observedMessages')?.value as string[]);
+ expect(observed.some(label=>label.includes('Question about collection'))).toBe(true);
+ expect(observed.some(label=>label.includes('Tied timestamp sibling'))).toBe(false);
+ seen.receive();
+ await chat.getByRole('button',{name:t.refresh,exact:true}).click();
+ await chat.getByText('New unread message',{exact:true}).scrollIntoViewIfNeeded();
+ seen.releaseRead();
+ await expect.poll(()=>seen.readCursors).toEqual(['WMS_RECEIVED','WMS_NEW']);
+});
+
+async function checkoutFixture(page:Page,baseURL:string|undefined,linked:boolean,requiresReview=false){
+ if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use the approved loopback Website');
+ let release=()=>{};
+ const pending=new Promise<void>(resolve=>{release=resolve;});
+ const writes:Record<string,unknown>[]=[],verified:string[]=[];
+ const priceChange={code:'price_changed',item_reference:'CI_THREAD',current_value:'42.00'};
+ let accepted=false;
+ const item={reference:'CI_THREAD',product_reference:product,name:'Checkout item',variant:null,quantity:1,unit_price:'40.00',line_total:'40.00',currency:'USD',image:null,product_url:null};
+ const cart={reference:'C_THREAD',status:'active',currency:'USD',version:8,item_count:1,seller_count:1,product_subtotal:'40.00',delivery_total:'0.00',grand_total:'40.00',expires_at:'2099-01-01',seller_groups:[{store_reference:store,store_name:'Synthetic seller',subtotal:'40.00',currency:'USD',payment_method:'cash',fulfillment_method:'pickup',available_methods:['pickup'],delivery_fee:'0.00',delivery_fee_status:'known',items:[item]}]};
+ await page.route('**/*',async route=>{
+  const req=route.request(),url=new URL(req.url()),path=url.pathname.replace(/\/$/,'');
+  const respond=(json:unknown,status=200)=>route.fulfill({json,status});
+  if(url.origin!==new URL(baseURL).origin)return route.abort();
+  if(!path.startsWith('/api/'))return route.continue();
+  if(path.endsWith('/employment/session'))return respond({binding:'a'.repeat(64),user:{display_name:'Synthetic participant'}});
+  if(path.endsWith('/security/navigation'))return respond({markets:['wenze'],organization_management:false});
+  if(path.endsWith('/cart'))return respond({cart});
+  if(path.endsWith('/cart/fulfillment'))return respond({cart});
+  if(path.endsWith('/cart/validate'))return respond({cart,valid:!requiresReview||accepted,conflicts:requiresReview&&!accepted?[priceChange]:[]});
+  if(path.endsWith('/cart/accept-price-changes')){
+   accepted=true;cart.version=9;cart.product_subtotal=cart.grand_total='42.00';
+   item.unit_price=item.line_total='42.00';return respond({cart});
+  }
+  if(path.endsWith('/'+thread)||path.endsWith('/'+secondThread)){verified.push(path);return respond({
+   thread_ref:path.endsWith(thread)?thread:secondThread,role:'buyer',kind:'inquiry',product_ref:product,product_title:item.name,store_ref:store,
+   inquiry_ref:inquiry,proposal_ref:null,order_ref:null,status:'open',can_send:true,last_activity_at:at,preview:null,unread_count:0,current_amount:null});}
+  if(path.endsWith('/cart/confirm')){
+   writes.push(req.postDataJSON());
+   if(writes.length===1){
+    if(requiresReview)return respond({error:{code:'cart_conflict',conflicts:[priceChange]}},409);
+    await pending;if(!linked)return respond({},503);
+   }
+   return respond({reference:'SH-ORDER-SYNTHETIC',seller_references:[order],created:true,whatsapp_url:null},201);
+  }
+  return respond({},404);
+ });
+ return {writes,verified,release};
+}
+for(const linked of [false,true])test('checkout freezes original context and ignores a delayed success after a fragment change ('+linked+')',async({page,baseURL})=>{
+ const original=linked?inquiryContextHash(thread,product):'',newHash=inquiryContextHash(secondThread,product);
+ const {writes,release}=await checkoutFixture(page,baseURL,linked);
+ await page.goto('/shida/wenze/cart/'+original);
+ const checkout=page.locator('.wenze-web-checkout');
+ await checkout.getByRole('combobox').selectOption('pickup');
+ await checkout.getByRole('button',{name:'Save choice',exact:true}).click();
+ await checkout.getByRole('button',{name:'Place order',exact:true}).click();
+ await expect.poll(()=>writes.length).toBe(1);
+ await page.evaluate(value=>{window.location.hash=value;},newHash);
+ await expect(checkout.getByText(wenzeConversationCopy.en.checkoutChanged,{exact:true})).toBeVisible();
+ release();
+ await expect(checkout.getByRole('button',{name:'Place order',exact:true})).toBeDisabled();
+ await expect(page).toHaveURL(/MSG_OTHER_FIXTURE/);
+ await checkout.getByRole('button',{name:wenzeConversationCopy.en.restoreCheckout}).click();
+ await checkout.getByRole('button',{name:'Place order',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Order placed',exact:true})).toBeVisible();
+ expect(writes).toHaveLength(2);
+ expect(writes[1]).toEqual(writes[0]);
+ if(linked)expect(writes[0]).toMatchObject({inquiry_thread_ref:thread,inquiry_cart_version:8});
+ else expect(Object.keys(writes[0])).toEqual(['idempotency_key']);
+});
+
+for(const linked of [false,true])test('a definite price conflict permits explicit re-review with a fresh key ('+linked+')',async({page,baseURL})=>{
+ const {writes,verified}=await checkoutFixture(page,baseURL,linked,true);
+ await page.goto('/shida/wenze/cart/'+(linked?inquiryContextHash(thread,product):''));
+ const checkout=page.locator('.wenze-web-checkout');
+ await checkout.getByRole('combobox').selectOption('pickup');
+ await checkout.getByRole('button',{name:'Save choice',exact:true}).click();
+ await checkout.getByRole('button',{name:'Place order',exact:true}).click();
+ const review=checkout.getByRole('button',{name:wenzeConversationCopy.en.reviewCheckoutAgain});
+ await expect(review).toBeDisabled();
+ await page.getByRole('button',{name:/Accept.*price/i}).click();
+ await expect(review).toBeEnabled();
+ await expect(checkout.getByRole('button',{name:'Place order',exact:true})).toBeDisabled();
+ const checksBefore=verified.length;
+ await review.click();
+ await checkout.getByRole('button',{name:'Place order',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Order placed',exact:true})).toBeVisible();
+ expect(writes).toHaveLength(2);
+ expect(writes[1].idempotency_key).not.toBe(writes[0].idempotency_key);
+ if(linked){
+  expect(verified.length).toBeGreaterThan(checksBefore);
+  expect(writes[0]).toMatchObject({inquiry_thread_ref:thread,inquiry_cart_version:8});
+  expect(writes[1]).toMatchObject({inquiry_thread_ref:thread,inquiry_cart_version:9});
+ }
+});

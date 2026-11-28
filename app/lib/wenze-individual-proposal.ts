@@ -26,7 +26,7 @@ export type ProposalReview={
  item_amount:ProposalMoney;delivery_fee_status:'known'|'pending';delivery_fee:ProposalMoney|null;total:ProposalMoney|null;
 };
 export type ProposalConversion={created:boolean;proposal_reference:string;thread_ref:string;order_ref:string;master_reference:string;status:'confirmed'};
-export type ProposalScope={role:ProposalRole;reference?:string;product?:string;store?:string;variant?:string|null};
+export type ProposalScope={role:ProposalRole;reference?:string;thread?:string;product?:string;store?:string;variant?:string|null};
 const statuses=['pending','counter_offered','accepted_unreserved','declined','cancelled','expired','converted'] as const;
 const latestKind={
  pending:'proposed',counter_offered:'countered',accepted_unreserved:'accepted',declined:'declined',
@@ -54,12 +54,18 @@ export const proposalAmount=(input:string)=>{
  const value=input.trim().replace(',','.');
  return /^\d{1,12}(?:\.\d{1,2})?$/.test(value)&&/[1-9]/.test(value)?value:null;
 };
-export const displayProposalMoney=(value:ProposalMoney)=>`${value.amount} ${value.currency}`;
+export function displayProposalMoney(value:ProposalMoney,locale?:WenzeLocale){
+ const [whole,fraction]=value.amount.split('.');
+ if(!locale)return value.amount+' '+value.currency;
+ const formatter=new Intl.NumberFormat(locale==='ln'?'fr-CD':locale);
+ const separator=formatter.formatToParts(1.1).find(part=>part.type==='decimal')?.value??'.';
+ return formatter.format(BigInt(whole))+(fraction?separator+fraction:'')+' '+value.currency;
+}
 
 function isProposalSummary(input:unknown,scope:ProposalScope):input is ProposalSummary{
  if(!isRecord(input)||!isProposalRef(input.reference)||!isProposalProduct(input.product_ref)||!isProposalStore(input.store_ref)
   ||input.viewer_role!==scope.role||scope.reference!==undefined&&input.reference!==scope.reference
-  ||scope.product!==undefined&&input.product_ref!==scope.product||scope.store!==undefined&&input.store_ref!==scope.store
+  ||scope.thread!==undefined&&input.thread_ref!==scope.thread||scope.product!==undefined&&input.product_ref!==scope.product||scope.store!==undefined&&input.store_ref!==scope.store
   ||scope.variant!==undefined&&input.variant_ref!==scope.variant)return false;
  const advertised=input.advertised_amount,current=input.current_amount,agreed=input.agreed_amount,status=input.status;
  if(!proposalMoney(advertised)||!sameCurrency(current,advertised.currency)||!optionalMoney(agreed,advertised.currency))return false;

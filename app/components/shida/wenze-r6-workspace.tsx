@@ -15,7 +15,7 @@ import {posText} from "@/app/lib/wenze-pos-copy";
 import {useWenzeConfirm} from "./wenze-confirm";
 import { useWorkDraft, leaveWork } from "@/app/lib/wenze-work";
 import { sellerText } from "@/app/lib/wenze-seller-copy";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useWenzeApi, DashboardApiError } from "@/app/lib/wenze-seller-api";
 import { r6Text } from "@/app/lib/wenze-r6-copy";
 import { wenzeCopy, type WenzeLocale, type WenzeKey } from "@/app/lib/wenze-copy";
@@ -33,7 +33,7 @@ const enc = encodeURIComponent;
 
 const bytes = (file: File) => new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onerror = reject; reader.onload = () => resolve(String(reader.result).split(",")[1]); reader.readAsDataURL(file); });
 
-export function WenzeR6Workspace({ context, locale, initialView, initialStore, initialOrder, detailBack, onDetailMutation, ordersOnly=false, orderingUnavailable=false, noOrderHistory=false, onCheckout, onShop, onCreate, onProducts }: { onCreate?:()=>void; onProducts?:()=>void; orderingUnavailable?:boolean; noOrderHistory?:boolean; onCheckout?:()=>void; onShop?:()=>void; initialOrder?:string; detailBack?:()=>void; onDetailMutation?:()=>void; ordersOnly?:boolean; context: string; locale: WenzeLocale; initialView:string; initialStore?:string }) {
+export function WenzeR6Workspace({ context, locale, initialView, initialStore, initialOrder, detailBack, onDetailMutation, conversationLink, ordersOnly=false, orderingUnavailable=false, noOrderHistory=false, onCheckout, onShop, onCreate, onProducts }: { onCreate?:()=>void; onProducts?:()=>void; orderingUnavailable?:boolean; noOrderHistory?:boolean; onCheckout?:()=>void; onShop?:()=>void; initialOrder?:string; detailBack?:()=>void; onDetailMutation?:()=>void; conversationLink?:(order:Order)=>ReactNode; ordersOnly?:boolean; context: string; locale: WenzeLocale; initialView:string; initialStore?:string }) {
  const bulk=bulkCopy[locale];
  const fileInput=useRef<HTMLInputElement>(null);
  const photoInput=useRef<HTMLInputElement>(null);
@@ -177,7 +177,7 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
   return <section className={`wz-r6 ${view==="imports"?"wp-import":""}`}>{confirmation}{!ordersOnly&&!initialStore&&<nav className="wz-actions">{button("orders", () => open("orders"))}{button("imports", () => open("imports"))}</nav>}
     {view && <>{view!=="orders"&&<>{!initialStore&&<h2>{t(view)}</h2>}{busy && <p role="status">{t("loading")}</p>}{error && <p role="alert">{error==="oversize"?bulk.oversize:t(error)}</p>}</>}
     <label hidden={ordersOnly||!!initialStore}>{t("allStores")}<select disabled={busy} value={shop} onChange={async e => { const value = e.target.value; if(!await leaveWork())return; setDraft(null);setMapping({}); setShop(value); setReceipt(null); setOrder(null); setJob(null); setItem(null); setReview(null); setPublication(null); void guarded(() => view === "orders" ? loadOrders(0, bucket, value) : loadJobs(0, value)); }}><option value="">{t("allStores")}</option>{shops.map(row => <option key={row.public_ref} value={row.public_ref}>{row.name}</option>)}</select></label>
-    {view === "orders" && <WenzeOrdersView orderingUnavailable={orderingUnavailable} noOrderHistory={noOrderHistory} onCheckout={onCheckout} onShop={onShop} locale={locale} orders={orders} order={detailBack&&order?{...order,buyer_name:'-'}:order} counts={counts} bucket={bucket} search={search} searched={appliedSearch} busy={busy} error={error} action={action} receipt={receipt} pages={pages}
+    {view === "orders" && <WenzeOrdersView conversationLink={conversationLink} orderingUnavailable={orderingUnavailable} noOrderHistory={noOrderHistory} onCheckout={onCheckout} onShop={onShop} locale={locale} orders={orders} order={detailBack&&order?{...order,buyer_name:'-'}:order} counts={counts} bucket={bucket} search={search} searched={appliedSearch} busy={busy} error={error} action={action} receipt={receipt} pages={pages}
       onSearchChange={setSearch} onSearch={()=>void guarded(()=>loadOrders(0))}
       onClear={()=>{setSearch("");void guarded(()=>loadOrders(0,bucket,shop,""));}}
       onFilter={key=>{setBucket(key);void guarded(()=>loadOrders(0,key));}}

@@ -2,6 +2,10 @@
 
 import Image from 'next/image';
 import {lazy,Suspense,useCallback,useEffect,useRef,useState,type MouseEvent,type ReactNode} from 'react';
+import {WenzeConversationList,WenzeConversationView,buckets,bucketLabel} from './wenze-conversation-view';
+import {WenzeConversationWorkspace} from './wenze-conversation-workspace';
+import {wenzeConversationCopy} from '../../lib/wenze-conversation-copy';
+import {protectedWenzeOrderHref} from '../../lib/protected-wenze-order';
 import {SellerIndividualProposal} from './wenze-proposal-view';
 import {SpaceIcon} from './account-space-icon';
 import {ArticleStatus,QuickListingMenu,type ArticleAction} from './quick-listing-card';
@@ -30,7 +34,8 @@ const money=(value:ArticleMoney)=>`${value.amount} ${value.currency}`;
 
 export function IndividualArticleManager({item,storeRef,activityPath,locale,publicHref,location,fulfillment,payments,busy,refreshItem,onEdit,onPhotos,onAction}:Props){
  const t=articleManagerCopy[locale],labels=articleListingCopy[locale],sell=quickSellCopy[locale],state=articleListingState(item);
- const {request}=useWenzeApi();
+ const {binding,request}=useWenzeApi(),chat=wenzeConversationCopy[locale];
+ const [chatChanged,setChatChanged]=useState(0);
  const [position,setPosition]=useState(()=>readArticleLocation(query()));
  const [list]=useState(()=>readArticleListLocation(query()));
  const [attempt,setAttempt]=useState(0),[result,setResult]=useState<{key:string;data:ArticleActivity}|null>(null);
@@ -39,7 +44,8 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
  const [totals,setTotals]=useState<{orders?:number;inquiries?:number}>({});
  const visibility=useRef<HTMLButtonElement>(null),heading=useRef<HTMLHeadingElement>(null),panel=useRef<HTMLDivElement>(null),focusPanel=useRef(false);
  const detailChanged=useRef(false);
- const {section,offset,proposal}=position;
+ const {section,offset,proposal,thread,conversationOrder,bucket='all'}=position;
+ const chatSelected=thread!==undefined||conversationOrder!==undefined;
  const proposalSelected=proposal!==undefined;
  const activityQuery=articleActivityQuery(locale,position);
  const key=`${activityPath}:${activityQuery}:${attempt}`;
@@ -65,7 +71,7 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
   return()=>{active=false;};
  },[request,activityPath,activityQuery,item.public_ref,key,section,offset,proposalSelected]);
  const refreshAfterDetail=useCallback((next:ArticleLocation)=>{
-  if(next.order||next.proposal!==undefined||!detailChanged.current)return;
+  if(next.order||next.proposal!==undefined||next.thread!==undefined||next.conversationOrder!==undefined||!detailChanged.current)return;
   detailChanged.current=false;
   refreshItem();
   setAttempt(value=>value+1);
@@ -84,7 +90,7 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
  },[position]);
 
  async function navigate(next:ArticleLocation){
-  if(next.section===section&&next.offset===offset&&next.order===position.order&&next.proposal===proposal)return false;
+  if(url(next)===url(position)&&next.thread===thread&&next.conversationOrder===conversationOrder&&next.proposal===proposal)return false;
   if(!await leaveWork())return false;
   refreshAfterDetail(next);
   focusPanel.current=true;
@@ -117,7 +123,54 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
   [paymentText(locale,'title'),paymentLabels?.length?paymentLabels.join(' · '):t.missing],
   [t.negotiable,item.price_negotiable==='yes'?t.yes:item.price_negotiable==='no'?t.no:t.missing],
  ];
- const activityPosition={section,offset,order:null};
+ const activityPosition={section,offset,order:null,bucket};
+ const activityBack=<a className="wzc-back" href={url(activityPosition)} onClick={event=>click(event,activityPosition)}>← {chat.back}</a>;
+ const conversationSource=conversationOrder?{kind:'order' as const,reference:conversationOrder}:position.order?{kind:'order' as const,reference:position.order}:proposal?{kind:'proposal' as const,reference:proposal}:undefined;
+ const selectedChat=thread||conversationOrder? <WenzeConversationView key={[binding,thread,conversationOrder,proposal,position.order].join(':')} binding={binding} locale={locale} role="seller" product={item.public_ref} store={storeRef}
+  thread={thread??undefined} source={conversationSource} back={activityBack}
+  onRead={()=>setChatChanged(value=>value+1)} controls={(summary,refresh)=><>
+   {summary.order_ref&&<div className="wzc-detail-actions"><a href={protectedWenzeOrderHref(locale,{role:'seller',store:storeRef,reference:summary.order_ref})}>{chat.details}</a></div>}
+   {!summary.order_ref&&summary.proposal_ref&&<SellerIndividualProposal key={summary.proposal_ref+':'+summary.status+':'+(summary.current_amount?.amount??'')} reference={summary.proposal_ref} locale={locale} product={item.public_ref} store={storeRef} conversationThread={summary.thread_ref}
+    onChanged={()=>{detailChanged.current=true;setChatChanged(value=>value+1);refresh();}}/>}
+  </>}/>:<section className="wzc-detail">{activityBack}<p role="alert">{chat.unavailable}</p></section>;
+ const pairedChat=section!=='overview'&&!position.order&&!proposalSelected||chatSelected;
+ const contextualRecords=<>
+   {!position.order&&data?.section==='orders'&&<section className="iam-records">
+    <h2>{t.orders}</h2>
+    {data.items.length===0&&<p>{data.total?t.outOfPage:t.noOrders}</p>}
+    <ul className="iam-activity">{data.items.map((row,index)=><li key={row.reference??index}>
+     <strong>{t.order}{row.reference&&` · ${row.reference}`}</strong>
+     <span className="iam-state">{row.status_label}</span>
+     <p>{row.buyer_public_name??t.buyer} · {sell[row.fulfillment_method]}{row.created_at&&<> · {date(row.created_at)}</>}</p>
+     <dl>
+      <div><dt>{t.quantity}</dt><dd>{row.article_quantity}</dd></div>
+      {row.article_amount&&<div><dt>{row.article_amount_basis==='matching_lines'?t.articleAmount:t.agreedAmount}</dt><dd>{money(row.article_amount)}</dd></div>}
+      {row.seller_order_total&&<div><dt>{t.orderTotal}</dt><dd>{money(row.seller_order_total)}</dd></div>}
+     </dl>
+     {row.reference&&detail(row.reference,t.viewOrder)}
+     {row.reference&&row.conversation_available&&<a href={url({...activityPosition,conversationOrder:row.reference})} onClick={event=>click(event,{...activityPosition,conversationOrder:row.reference})}>{chat.title}</a>}
+    </li>)}</ul>
+   </section>}
+   {!position.order&&data?.section==='inquiries'&&<section className="iam-records">
+    <h2>{t.inquiries}</h2><p>{t.proposalHelp}</p>
+    {data.items.length===0&&<p>{data.total?t.outOfPage:t.noProposals}</p>}
+    <ul className="iam-activity">{data.items.map((row,index)=><li key={row.reference??index}>
+     <strong>{t.proposal}{row.reference&&` · ${row.reference}`}</strong>
+     <span className="iam-state">{row.status_label}</span>
+     <p>{row.buyer_public_name??t.buyer}{(row.updated_at??row.created_at)&&<> · {date(row.updated_at??row.created_at)}</>}</p>
+     <dl>
+      {row.advertised_amount&&<div><dt>{t.advertised}</dt><dd>{money(row.advertised_amount)}</dd></div>}
+      {row.buyer_proposed_amount&&<div><dt>{t.offered}</dt><dd>{money(row.buyer_proposed_amount)}</dd></div>}
+      {row.seller_counter_amount&&<div><dt>{t.countered}</dt><dd>{money(row.seller_counter_amount)}</dd></div>}
+     </dl>
+     {row.reference&&detail(row.reference,t.viewProposal,row.individual_proposal)}
+    </li>)}</ul>
+   </section>}
+   {!position.order&&data&&data.section!=='overview'&&(offset>0||data.next_offset!==null)&&<nav className="iam-paging" aria-label={t.pagination}>
+    {offset>0&&<button type="button" onClick={()=>navigate({...activityPosition,offset:Math.max(0,offset-articlePageSize)})}>{t.previous}</button>}
+    {data.next_offset!==null&&<button type="button" onClick={()=>navigate({...activityPosition,offset:data.next_offset!})}>{t.next}</button>}
+   </nav>}
+ </>;
  const returnToActivity=()=>{void navigate(activityPosition);};
 
  return <section className="iam" aria-labelledby="iam-title">
@@ -149,16 +202,32 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
    })}
   </nav>
   <div className="iam-panel" ref={panel} tabIndex={-1}>
+   {pairedChat&&section!=='overview'&&<WenzeConversationWorkspace locale={locale} selected={chatSelected} detail={selectedChat} list={<>
+    <h2>{chat.title}</h2>
+    {section==='inquiries'&&<nav className="wzc-filters" aria-label={t.inquiries}>{buckets.map(value=>{
+     const next={...activityPosition,bucket:value,offset:0};
+     return <a key={value} aria-current={bucket===value?'page':undefined} href={url(next)} onClick={event=>click(event,next)}>{bucketLabel(locale,value)}</a>;
+    })}</nav>}
+    <WenzeConversationList key={[binding,item.public_ref,section,bucket].join(':')} binding={binding} locale={locale} role="seller" product={item.public_ref} store={storeRef} section={section} bucket={bucket} selected={thread} changed={chatChanged}
+     link={(row,content)=>{const next={...activityPosition,thread:row.thread_ref};return <a className="wzc-row" aria-current={thread===row.thread_ref?'page':undefined} href={url(next)} onClick={event=>click(event,next)}>{content}</a>;}}/>
+    {bucket==='all'&&contextualRecords}
+   </>}/>}
+   {chatSelected&&section==='overview'&&selectedChat}
+   {!chatSelected&&<>
    {proposalSelected&&<>
     <a href={url(activityPosition)} onClick={event=>click(event,activityPosition)}>← {t.backToSection}</a>
-    {proposal?<SellerIndividualProposal key={proposal} reference={proposal} locale={locale} product={item.public_ref} store={storeRef} onChanged={()=>{detailChanged.current=true;}}/>:<p role="alert">{t.unavailable}</p>}
+    {proposal?<SellerIndividualProposal key={proposal} reference={proposal} locale={locale} product={item.public_ref} store={storeRef} onChanged={()=>{detailChanged.current=true;}}
+     threadLink={summary=>{const next={...activityPosition,thread:summary.thread_ref,proposal:summary.reference};return <a href={url(next)} onClick={event=>click(event,next)}>{chat.title}</a>;}}/>:<p role="alert">{t.unavailable}</p>}
    </>}
    {!proposalSelected&&<>
    {position.order&&(failed||orderMissing)&&<a href={url({...position,order:null})} onClick={event=>click(event,{...position,order:null})}>← {t.backToSection}</a>}
    {failed&&<p role="alert">{failed.denied?t.unavailable:t.activityFailed} {!failed.denied&&<button type="button" onClick={()=>setAttempt(value=>value+1)}>{t.retry}</button>}</p>}
-   {!failed&&!data&&<p role="status">{t.loading}</p>}
+   {!failed&&!data&&(!pairedChat||!!position.order)&&<p role="status">{t.loading}</p>}
    {orderMissing&&<p role="alert">{t.unavailable}</p>}
-   {activeOrder&&<Suspense fallback={<p role="status">{t.loading}</p>}><SellerDetail key={activeOrder} context="personal" locale={locale} initialView="orders" initialStore={storeRef} initialOrder={activeOrder} ordersOnly detailBack={returnToActivity} onDetailMutation={()=>{detailChanged.current=true;}}/></Suspense>}
+   {activeOrder&&<Suspense fallback={<p role="status">{t.loading}</p>}><SellerDetail key={activeOrder} context="personal" locale={locale} initialView="orders" initialStore={storeRef} initialOrder={activeOrder} ordersOnly detailBack={returnToActivity} conversationLink={order=>{
+    const next={...activityPosition,conversationOrder:order.reference};
+    return <a className="button button-secondary" href={url(next)} onClick={event=>click(event,next)}>{chat.title}</a>;
+   }} onDetailMutation={()=>{detailChanged.current=true;}}/></Suspense>}
    {!position.order&&section==='overview'&&<div className="iam-overview">
     {data?.section==='overview'&&<>
      <section className="iam-attention"><h2>{t.attention}</h2>
@@ -178,40 +247,7 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
     </section>
     <section className="iam-information"><h2>{t.saleInfo}</h2><dl>{information.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl></section>
    </div>}
-   {!position.order&&data?.section==='orders'&&<section className="iam-records">
-    <h2>{t.orders}</h2>
-    {data.items.length===0&&<p>{data.total?t.outOfPage:t.noOrders}</p>}
-    <ul className="iam-activity">{data.items.map((row,index)=><li key={row.reference??index}>
-     <strong>{t.order}{row.reference&&` · ${row.reference}`}</strong>
-     <span className="iam-state">{row.status_label}</span>
-     <p>{row.buyer_public_name??t.buyer} · {sell[row.fulfillment_method]}{row.created_at&&<> · {date(row.created_at)}</>}</p>
-     <dl>
-      <div><dt>{t.quantity}</dt><dd>{row.article_quantity}</dd></div>
-      {row.article_amount&&<div><dt>{row.article_amount_basis==='matching_lines'?t.articleAmount:t.agreedAmount}</dt><dd>{money(row.article_amount)}</dd></div>}
-      {row.seller_order_total&&<div><dt>{t.orderTotal}</dt><dd>{money(row.seller_order_total)}</dd></div>}
-     </dl>
-     {row.reference&&detail(row.reference,t.viewOrder)}
-    </li>)}</ul>
-   </section>}
-   {!position.order&&data?.section==='inquiries'&&<section className="iam-records">
-    <h2>{t.inquiries}</h2><p>{t.proposalHelp}</p>
-    {data.items.length===0&&<p>{data.total?t.outOfPage:t.noProposals}</p>}
-    <ul className="iam-activity">{data.items.map((row,index)=><li key={row.reference??index}>
-     <strong>{t.proposal}{row.reference&&` · ${row.reference}`}</strong>
-     <span className="iam-state">{row.status_label}</span>
-     <p>{row.buyer_public_name??t.buyer}{(row.updated_at??row.created_at)&&<> · {date(row.updated_at??row.created_at)}</>}</p>
-     <dl>
-      {row.advertised_amount&&<div><dt>{t.advertised}</dt><dd>{money(row.advertised_amount)}</dd></div>}
-      {row.buyer_proposed_amount&&<div><dt>{t.offered}</dt><dd>{money(row.buyer_proposed_amount)}</dd></div>}
-      {row.seller_counter_amount&&<div><dt>{t.countered}</dt><dd>{money(row.seller_counter_amount)}</dd></div>}
-     </dl>
-     {row.reference&&detail(row.reference,t.viewProposal,row.individual_proposal)}
-    </li>)}</ul>
-   </section>}
-   {!position.order&&data&&data.section!=='overview'&&(offset>0||data.next_offset!==null)&&<nav className="iam-paging" aria-label={t.pagination}>
-    {offset>0&&<button type="button" onClick={()=>navigate({...position,offset:Math.max(0,offset-articlePageSize)})}>{t.previous}</button>}
-    {data.next_offset!==null&&<button type="button" onClick={()=>navigate({...position,offset:data.next_offset!})}>{t.next}</button>}
-   </nav>}
+   </>}
    </>}
   </div>
  </section>;

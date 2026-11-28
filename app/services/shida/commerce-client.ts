@@ -172,8 +172,8 @@ export async function createCommerceHandoff(token: string): Promise<CommerceHand
 export async function setCommerceFulfillment(token:string,store:string,fields:Record<string,unknown>):Promise<CommerceCart>{
  return enrichCart(cartFromEnvelope(await backendRequest(`/api/v1/carts/${encodeURIComponent(token)}/fulfillments/${encodeURIComponent(store)}`,{method:"PUT",body:JSON.stringify(fields)})));
 }
-export async function confirmCommerceWeb(token:string,session:string,origin:string,key:string):Promise<CommerceCheckoutConfirmation>{
- const data=record(await backendRequest(`/api/v1/carts/${encodeURIComponent(token)}/confirm-web`,{method:"POST",headers:{Cookie:`shida_dashboard_session=${session}`,Origin:origin},body:JSON.stringify({idempotency_key:key})}));
+export async function confirmCommerceWeb(token:string,session:string,origin:string,key:string,inquiry?:{inquiry_thread_ref:string;inquiry_cart_version:number}):Promise<CommerceCheckoutConfirmation>{
+ const data=record(await backendRequest(`/api/v1/carts/${encodeURIComponent(token)}/confirm-web`,{method:"POST",headers:{Cookie:`shida_dashboard_session=${session}`,Origin:origin},body:JSON.stringify({idempotency_key:key,...inquiry})}));
  let whatsapp:string|null=null;
  if(typeof data.whatsapp_url==="string"){const url=new URL(data.whatsapp_url);if(url.protocol==="https:"&&url.hostname==="wa.me"&&!url.username&&!url.password)whatsapp=url.toString();}
  const references=Array.isArray(data.seller_references)?[...new Set(data.seller_references.filter(isProtectedSellerOrderRef))]:[];

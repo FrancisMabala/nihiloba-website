@@ -84,3 +84,12 @@ it('checks known pickup and delivery totals with exact decimal addition',()=>{
  expect(isProposalReview({...delivery,total:{...money,amount:'1000000000000.02'}},accepted,'delivery')).toBe(false);
  expect(isProposalReview({...pickup,delivery_fee_status:'pending',delivery_fee:null,total:null},accepted,'pickup')).toBe(false);
 });
+
+it('rejects a same-thread buyer proposal that contradicts the authorized article or store',()=>{
+ const buyer={...detail,viewer_role:'buyer' as const};
+ const target={...scope,role:'buyer' as const,thread:buyer.thread_ref};
+ expect(isProposalDetail(buyer,target)).toBe(true);
+ expect(isProposalDetail({...buyer,product_ref:'WNP_wrong'},target)).toBe(false);
+ expect(isProposalDetail({...buyer,store_ref:'WNZ_wrong'},target)).toBe(false);
+ expect(isProposalDetail({...buyer,thread_ref:'MSG_wrong'},target)).toBe(false);
+});

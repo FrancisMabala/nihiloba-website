@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import {useCallback,useEffect,useId,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useId,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {CheckoutDialog} from './wenze-checkout-dialog';
 import {deliveryLabels} from './delivery-details';
 import {useWenzeApi} from '../../lib/wenze-seller-api';
@@ -13,21 +13,21 @@ import type {WenzeLocale} from '../../lib/wenze-copy';
 import './wenze-proposal.css';
 
 type ProposalRequest=(path:string,init?:RequestInit)=>Promise<unknown>;
-type Props={reference:string;locale:WenzeLocale;onChanged?:()=>void};
+type Props={reference:string;locale:WenzeLocale;onChanged?:()=>void;conversationThread?:string;threadLink?:(summary:ProposalSummary)=>ReactNode};
 
-export function BuyerIndividualProposal({reference,locale,binding}:Props&{binding:string}){
+export function BuyerIndividualProposal({reference,locale,binding,product,store,conversationThread,onChanged,threadLink}:Props&{binding:string;product?:string;store?:string}){
  const request=useCallback<ProposalRequest>((path,init)=>requestBuyerProposal(binding,path,init),[binding]);
- return <IndividualProposal reference={reference} locale={locale} role="buyer" request={request}/>;
+ return <IndividualProposal reference={reference} locale={locale} role="buyer" product={product} store={store} request={request} conversationThread={conversationThread} onChanged={onChanged} threadLink={threadLink}/>;
 }
 
-export function SellerIndividualProposal({reference,locale,product,store,onChanged}:Props&{product:string;store:string}){
+export function SellerIndividualProposal({reference,locale,product,store,onChanged,conversationThread,threadLink}:Props&{product:string;store:string}){
  const {request:privateRequest}=useWenzeApi();
  const base=`wenze/contexts/personal/stores/${encodeURIComponent(store)}/products/${encodeURIComponent(product)}/proposals`;
  const request=useCallback<ProposalRequest>((path,init)=>privateRequest(base+'/'+path,init),[base,privateRequest]);
- return <IndividualProposal reference={reference} locale={locale} role="seller" product={product} store={store} request={request} onChanged={onChanged}/>;
+ return <IndividualProposal reference={reference} locale={locale} role="seller" product={product} store={store} request={request} onChanged={onChanged} conversationThread={conversationThread} threadLink={threadLink}/>;
 }
 
-function IndividualProposal({reference,locale,role,product,store,request,onChanged}:Props&ProposalScope&{request:ProposalRequest}){
+function IndividualProposal({reference,locale,role,product,store,request,onChanged,conversationThread,threadLink}:Props&ProposalScope&{request:ProposalRequest}){
  const t=proposalCopy[locale],id=useId();
  const [attempt,setAttempt]=useState(0);
  const [detail,setDetail]=useState<ProposalDetail|null>(null),[failure,setFailure]=useState<string|null>(null);
@@ -36,19 +36,19 @@ function IndividualProposal({reference,locale,role,product,store,request,onChang
  const [checkout,setCheckout]=useState(false);
  const [converted,setConverted]=useState<string|null>(null);
  const alive=useRef(true),olderLock=useRef(false),focusResult=useRef(false),heading=useRef<HTMLHeadingElement>(null);
- const scope:ProposalScope={role,product,store,reference};
+ const scope:ProposalScope={role,product,store,reference,thread:conversationThread};
  const encoded=encodeURIComponent(reference);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{
   let active=true;
   const controller=new AbortController();
   const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]);
-  void request(encoded+'?'+proposalDetailQuery(locale),{signal}).then(value=>{
-   if(!isProposalDetail(value,{role,product,store,reference})||converted!==null&&value.order_ref!==converted)throw Error('proposal_detail_contract');
+  void request(encoded+'?'+proposalDetailQuery(locale)+(conversationThread?'&event_limit=1':''),{signal}).then(value=>{
+   if(!isProposalDetail(value,{role,product,store,reference,thread:conversationThread})||converted!==null&&value.order_ref!==converted)throw Error('proposal_detail_contract');
    if(active){setDetail(value);setFailure(null);}
   }).catch(error=>{if(active)setFailure(proposalFailure(locale,proposalErrorCode(error)));});
   return()=>{active=false;controller.abort();};
- },[encoded,locale,product,reference,request,role,store,attempt,converted]);
+ },[encoded,locale,product,reference,request,role,store,attempt,converted,conversationThread]);
  useEffect(()=>{
   if(focusResult.current&&heading.current){focusResult.current=false;heading.current.focus();}
  },[detail,converted,failure]);
@@ -91,23 +91,26 @@ function IndividualProposal({reference,locale,role,product,store,request,onChang
   {!failure&&detail&&<>
    <dl className="wenze-proposal-facts">
     <div><dt>{t.state}</dt><dd>{detail.status_label}</dd></div>
-    <div><dt>{t.advertised}</dt><dd>{displayProposalMoney(detail.advertised_amount)}</dd></div>
-    <div><dt>{t.current}</dt><dd>{displayProposalMoney(detail.current_amount)}</dd></div>
-    {detail.agreed_amount&&<div><dt>{t.agreed}</dt><dd>{displayProposalMoney(detail.agreed_amount)}</dd></div>}
+    <div><dt>{t.advertised}</dt><dd>{displayProposalMoney(detail.advertised_amount,locale)}</dd></div>
+    <div><dt>{t.current}</dt><dd>{displayProposalMoney(detail.current_amount,locale)}</dd></div>
+    {detail.agreed_amount&&<div><dt>{t.agreed}</dt><dd>{displayProposalMoney(detail.agreed_amount,locale)}</dd></div>}
    </dl>
    {detail.status==='accepted_unreserved'&&!orderLink&&<p>{t.unreserved}</p>}
+   {!conversationThread&&threadLink?.(detail)}
    <div className="wenze-proposal-actions">
     {proposalDecisions(detail).map(action=><button key={action} type="button" onClick={()=>setDecision(action)}>{t[action]}</button>)}
     {canFinalize&&<button type="button" className="button button-primary" onClick={()=>setCheckout(true)}>{t.review}</button>}
    </div>
+   {!conversationThread&&<>
    <h3>{t.history}</h3>
    <ol className="wenze-proposal-history">{detail.events.map(event=><li key={event.reference}>
-    <strong>{t[event.kind]} · {displayProposalMoney(event.agreed_amount??event.current_amount)}</strong>
+    <strong>{t[event.kind]} · {displayProposalMoney(event.agreed_amount??event.current_amount,locale)}</strong>
     <p>{t[event.actor]} · <time dateTime={event.created_at}>{new Intl.DateTimeFormat(locale==='ln'?'fr-CD':locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(event.created_at))}</time></p>
     {event.note&&<p className="wenze-proposal-note">{event.note}</p>}
    </li>)}</ol>
    {detail.next_before_revision&&<button type="button" disabled={olderBusy} onClick={()=>void older()}>{olderBusy?t.busy:t.older}</button>}
    {olderFailure&&<p role="alert">{olderFailure}</p>}
+   </>}
    {decision&&proposalDecisions(detail).includes(decision)&&<DecisionDialog key={decision+':'+detail.revision} decision={decision} detail={detail} scope={scope} locale={locale} request={request} onClose={()=>setDecision(null)} onChanged={changed}/>}
    {checkout&&canFinalize&&<ProposalCheckout key={detail.revision} detail={detail} locale={locale} request={request} onClose={()=>setCheckout(false)} onStale={changed} onConverted={order=>{setConverted(order);changed();}}/>}
   </>}
@@ -142,7 +145,7 @@ function DecisionDialog({decision,detail,scope,locale,request,onClose,onChanged}
   }finally{lock.current=false;if(alive.current)setBusy(false);}
  }
  return <CheckoutDialog title={t[decision]} locale={locale} onClose={()=>{if(!lock.current)onClose();}}>
-  <p>{t.current}: <strong>{displayProposalMoney(detail.current_amount)}</strong></p>
+  <p>{t.current}: <strong>{displayProposalMoney(detail.current_amount,locale)}</strong></p>
   <form className="wenze-proposal-form" onSubmit={event=>void submit(event)}>
    {decision==='counter'&&<label>{t.amount} ({detail.current_amount.currency})<input required inputMode="decimal" maxLength={15} value={counter} disabled={busy||stale} onChange={event=>setCounter(event.currentTarget.value)}/></label>}
    <label>{t.note}<textarea maxLength={500} value={note} disabled={busy||stale} onChange={event=>setNote(event.currentTarget.value)}/></label>
@@ -191,9 +194,9 @@ function ProposalCheckout({detail,locale,request,onClose,onStale,onConverted}:{d
    </select></label>
    {method==='delivery'&&!review&&(['city','commune','address','quartier','area','landmark','instructions'] as const).map(field=><label key={field}>{delivery[field]}<input required={field==='city'||field==='commune'||field==='address'} maxLength={field==='instructions'||field==='address'?500:120} disabled={busy||stale} value={destination[field]} onChange={event=>setDestination(previous=>({...previous,[field]:event.target.value}))}/></label>)}
    {review&&<dl className="wenze-proposal-facts">
-    <div><dt>{t.agreed}</dt><dd>{displayProposalMoney(review.item_amount)}</dd></div>
-    <div><dt>{t.fees}</dt><dd>{review.delivery_fee_status==='pending'?t.feePending:review.delivery_fee?displayProposalMoney(review.delivery_fee):'—'}</dd></div>
-    <div><dt>{t.total}</dt><dd>{review.total?displayProposalMoney(review.total):'—'}</dd></div>
+    <div><dt>{t.agreed}</dt><dd>{displayProposalMoney(review.item_amount,locale)}</dd></div>
+    <div><dt>{t.fees}</dt><dd>{review.delivery_fee_status==='pending'?t.feePending:review.delivery_fee?displayProposalMoney(review.delivery_fee,locale):'—'}</dd></div>
+    <div><dt>{t.total}</dt><dd>{review.total?displayProposalMoney(review.total,locale):'—'}</dd></div>
    </dl>}
    {error&&<p role="alert">{error}</p>}
    {stale?<button type="button" onClick={onStale}>{t.retry}</button>:<button className="button button-primary" disabled={busy||!method}>{busy?t.busy:review?t.finalize:t.review}</button>}

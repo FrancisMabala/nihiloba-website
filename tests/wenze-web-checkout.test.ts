@@ -28,3 +28,25 @@ it.each(['cash_not_available','personal_checkout_required','self_purchase'])('pr
  expect(response.status).toBe(409);
  expect(await response.json()).toEqual({error:{code:'cart_conflict',conflicts:[{code,item_reference:null,current_value:null}]}});
 });
+
+it('forwards the paired inquiry binding and exact reviewed cart version only on authenticated final confirm',async()=>{
+ const body={idempotency_key:'checkout-test-key',inquiry_thread_ref:'MSG_inquiry',inquiry_cart_version:7};
+ expect((await POST(request(body))).status).toBe(201);
+ expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual(body);
+});
+it.each([{inquiry_thread_ref:'MSG_inquiry'},{inquiry_cart_version:7},{inquiry_thread_ref:'WNR_bad',inquiry_cart_version:7},{inquiry_thread_ref:'MSG_inquiry',inquiry_cart_version:'7'},{inquiry_thread_ref:'MSG_inquiry',inquiry_cart_version:0}])('rejects partial or invalid inquiry checkout binding %j',async input=>{
+ expect((await POST(request({idempotency_key:'checkout-test-key',...input}))).status).toBe(422);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+import {CartClientError,checkoutRequiresNewReview} from '../app/services/shida/cart-browser-client';
+it('requires a renewed review only for definite confirm-web noncommit conflicts',()=>{
+ const conflict=(code:string)=>({code,item_reference:null,current_value:null});
+ expect(checkoutRequiresNewReview(new CartClientError('cart_conflict',[conflict('price_changed')],409))).toBe(true);
+ expect(checkoutRequiresNewReview(new CartClientError('cart_conflict',[conflict('stale_cart_version'),conflict('fulfillment_required')],409))).toBe(true);
+ for(const error of [
+  new CartClientError('api_unavailable'),new CartClientError('cart_conflict',[conflict('price_changed')],503),
+  new CartClientError('wenze_conversation_binding_conflict',[],409),new CartClientError('wenze_idempotency_conflict',[],409),
+  new CartClientError('cart_conflict',[],409),new CartClientError('cart_conflict',[conflict('price_changed'),conflict('unknown')],409),
+ ])expect(checkoutRequiresNewReview(error)).toBe(false);
+});

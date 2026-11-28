@@ -1,0 +1,95 @@
+import {expect,it} from 'vitest';
+import {conversationBody,conversationRouteAllowed,isConversationDetail,isConversationPage,isConversationSend,inquiryContextHash,matchingInquiryContext,readInquiryContextHash,sameInquiryCheckoutScope} from '../app/lib/wenze-conversation';
+import {readArticleLocation,articleWorkspaceHref} from '../app/lib/individual-article-manager';
+import {readPersonalConversation} from '../app/components/shida/personal-wenze-conversation';
+import {displayProposalMoney} from '../app/lib/wenze-individual-proposal';
+
+const time='2026-11-28T10:30:00Z',later='2026-11-28T10:32:00Z';
+const summary={
+ thread_ref:'MSG_fixture',role:'seller',kind:'negotiation',product_ref:'WNP_item',product_title:'Item',store_ref:'WNZ_store',
+ inquiry_ref:'WNI_fixture',proposal_ref:'WNR_fixture',order_ref:null,status:'pending',can_send:true,last_activity_at:later,preview:'Question',unread_count:1,current_amount:{amount:'40.00',currency:'USD'},
+};
+const message={reference:'WMS_one',type:'message',actor_role:'buyer',created_at:time,body:'Question',event:null,amount:null};
+const offer={reference:'WOF_one',type:'proposal_event',actor_role:'buyer',created_at:later,body:null,event:'proposed',amount:{amount:'40.00',currency:'USD'}};
+const detail={...summary,timeline:[message,offer],next_cursor:'opaque.page',read_through:'WMS_one'};
+const scope={role:'seller',product:'WNP_item',store:'WNZ_store',thread:'MSG_fixture',source:{kind:'proposal',reference:'WNR_fixture'}} as const;
+
+it('requires exact participant, product, store and commercial context in a chronological timeline',()=>{
+ expect(isConversationDetail(detail,scope)).toBe(true);
+ expect(isConversationDetail({...detail,role:'buyer'},scope)).toBe(false);
+ expect(isConversationDetail({...detail,product_ref:'WNP_other'},scope)).toBe(false);
+ expect(isConversationDetail({...detail,proposal_ref:'WNR_other'},scope)).toBe(false);
+ expect(isConversationDetail({...detail,order_ref:'SH-SO-other'},scope)).toBe(false);
+ expect(isConversationDetail({...detail,timeline:[offer,message]},scope)).toBe(false);
+ expect(isConversationDetail({...detail,timeline:[message,message]},scope)).toBe(false);
+});
+it('requires the server read cursor to belong to an ordinary displayed message',()=>{
+ expect(isConversationDetail({...detail,read_through:'WOF_one'},scope)).toBe(false);
+ expect(isConversationDetail({...detail,read_through:'WMS_other'},scope)).toBe(false);
+ expect(isConversationDetail({...detail,timeline:[offer],read_through:null},scope)).toBe(true);
+ const tied={...message,reference:'WMS_second'};
+ expect(isConversationDetail({...detail,timeline:[message,tied,offer]},scope)).toBe(true);
+ expect(isConversationDetail({...detail,timeline:[message,{...tied,created_at:'2026-11-28T10:30:00.000001Z'},offer]},scope)).toBe(false);
+});
+it('preserves order correlation to the same thread and rejects a wrong listing section',()=>{
+ const converted={...detail,kind:'order',status:'confirmed',order_ref:'SH-SO-order'};
+ expect(isConversationDetail(converted,scope)).toBe(true);
+ expect(isConversationPage({items:[converted],next_cursor:null},scope,'orders')).toBe(true);
+ expect(isConversationPage({items:[{...converted,store_ref:'WNZ_wrong'}],next_cursor:null},scope,'orders')).toBe(false);
+ expect(isConversationPage({items:[converted],next_cursor:null},scope,'inquiries')).toBe(false);
+});
+it('keeps normalized append-only text and validates exact sender response',()=>{
+ expect(conversationBody(' first\nsecond ')).toBe('first\nsecond');
+ expect(conversationBody(' ')).toBeNull();
+ expect(conversationBody('a'.repeat(1001))).toBeNull();
+ const response={created:false,message:{...message,body:'[contact removed]'},unread_count:0,thread_ref:'MSG_fixture',idempotency_key:'send_fixture_key'};
+ const accept=(value:unknown,role:'buyer'|'seller'='buyer')=>isConversationSend(value,role,'MSG_fixture','send_fixture_key');
+ expect(accept(response)).toBe(true);
+ expect(accept({...response,created:true})).toBe(true);
+ expect(accept(response,'seller')).toBe(false);
+ expect(accept({...response,message:offer})).toBe(false);
+ expect(accept({...response,thread_ref:'MSG_other'})).toBe(false);
+ expect(accept({...response,idempotency_key:'other_fixture_key'})).toBe(false);
+});
+it('preserves article offset/filter in exact selected-thread navigation and denies conflicting refs',()=>{
+ const position=readArticleLocation(new URLSearchParams('article_section=inquiries&article_offset=20&article_bucket=pending&article_thread=MSG_fixture&article_proposal=WNR_fixture'));
+ expect(position).toEqual({section:'inquiries',offset:20,bucket:'pending',thread:'MSG_fixture',order:null,proposal:'WNR_fixture'});
+ expect(articleWorkspaceHref('fr',{filter:'all',page:0},'WNP_item',position)).toContain('article_offset=20&article_bucket=pending&article_thread=MSG_fixture');
+ expect(readArticleLocation(new URLSearchParams('article_section=inquiries&article_thread=MSG_fixture&article_chat_order=SH-SO-fixture')).thread).toBeNull();
+ expect(readPersonalConversation(new URLSearchParams('role=customer&thread_ref=MSG_fixture&proposal_ref=WNR_fixture'))).toMatchObject({role:'buyer',source:{kind:'proposal',reference:'WNR_fixture'}});
+ expect(readPersonalConversation(new URLSearchParams('role=customer&thread_ref=MSG_fixture&order_ref=SH-SO-fixture&proposal_ref=WNR_fixture'))).toBeNull();
+ expect(readPersonalConversation(new URLSearchParams('role=customer&conversation_order=SH-SO-fixture&store_ref=WNZ_store'))).toBeNull();
+});
+it('accepts only bounded gateway routes and verifies the checkout context hash format',()=>{
+ const valid=(path:string,verb:string,query:string)=>conversationRouteAllowed(path,verb,new URLSearchParams(query));
+ expect(valid('','GET','role=seller&section=orders&bucket=pending&limit=20')).toBe(true);
+ expect(valid('resolve','GET','source=proposal&reference=WNR_fixture')).toBe(true);
+ expect(valid('resolve','GET','source=proposal&reference=SH-SO-fixture')).toBe(false);
+ expect(valid('MSG_item','GET','product_ref=WNP_item&before=opaque.cursor')).toBe(true);
+ expect(valid('MSG_item','GET','role=seller')).toBe(false);
+ expect(valid('MSG_item/read','POST','language=ln')).toBe(true);
+ expect(valid('MSG_item/read','GET','language=ln')).toBe(false);
+ expect(valid('MSG_item/messages','POST','language=ln&language=fr')).toBe(false);
+ expect(readInquiryContextHash(inquiryContextHash('MSG_item','WNP_item'))).toEqual({thread:'MSG_item',product:'WNP_item'});
+ expect(readInquiryContextHash('#inquiry_thread=MSG_item&inquiry_thread=MSG_other&inquiry_product=WNP_item')).toBeNull();
+ expect(displayProposalMoney({amount:'43.00',currency:'USD'},'fr')).toBe('43,00 USD');
+ expect(displayProposalMoney({amount:'43.001',currency:'USD'},'en')).toBe('43.001 USD');
+});
+
+it('freezes absence or presence of inquiry and the exact reviewed checkout scope',()=>{
+ const bare={binding:'actor',cart:'cart',version:8,product:'WNP_item',store:'WNZ_store'};
+ const hash=inquiryContextHash('MSG_item','WNP_item'),other=inquiryContextHash('MSG_other','WNP_item');
+ const linked={...bare,thread:'MSG_item'};
+ expect(readInquiryContextHash('#photos')).toBeUndefined();
+ expect(readInquiryContextHash('#inquiry_thread=MSG_item')).toBeNull();
+ expect(matchingInquiryContext('#inquiry_thread=MSG_item','WNP_item')).toBe(false);
+ expect(matchingInquiryContext(hash,'WNP_wrong')).toBe(false);
+ expect(sameInquiryCheckoutScope(bare,bare,'')).toBe(true);
+ expect(sameInquiryCheckoutScope(bare,bare,hash)).toBe(false);
+ expect(sameInquiryCheckoutScope(linked,bare,hash)).toBe(true);
+ expect(sameInquiryCheckoutScope(linked,bare,other)).toBe(false);
+ expect(sameInquiryCheckoutScope(linked,bare,'')).toBe(false);
+ expect(sameInquiryCheckoutScope(linked,{...bare,version:9},hash)).toBe(false);
+ expect(sameInquiryCheckoutScope(linked,{...bare,store:'WNZ_other'},hash)).toBe(false);
+ expect(sameInquiryCheckoutScope(linked,{...bare,binding:'other_actor'},hash)).toBe(false);
+});
