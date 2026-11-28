@@ -30,6 +30,25 @@ const bytes=(file:File)=>new Promise<string>((resolve,reject)=>{const reader=new
 
 export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categoriesNav}:{locale:WenzeLocale;embedded?:boolean;onInventoryLoaded?:(total:number)=>void;heading?:ReactNode;categoriesNav?:ReactNode}){
  const a=articleListingCopy[locale],mobile=personalSpaceMobileCopy[locale],w=listingWorkspaceCopy[locale],d=draftUX[locale],c=individualSellingCopy[locale],l=listingCopy[locale],t=quickSellCopy[locale],{request}=useWenzeApi(),{request:confirm,confirmation}=useConfirmation(locale);
+ const listWorkspace=useRef<HTMLElement>(null);
+ const confirmationTrigger=useRef<HTMLElement|null>(null);
+ const confirming=confirmation!==null;
+ useEffect(()=>{
+  if(confirming||!confirmationTrigger.current)return;
+  const trigger=confirmationTrigger.current;
+  confirmationTrigger.current=null;
+  // Wait until the confirmation releases its modal focus and the filtered list commits.
+  const frame=requestAnimationFrame(()=>{
+   if(trigger.isConnected)return;
+   const workspace=listWorkspace.current;
+   const controls=workspace?.querySelectorAll<HTMLButtonElement|HTMLSelectElement>(
+    '.qs-primary-filters button[aria-pressed="true"], .qs-filter-select select',
+   );
+   const visible=controls&&Array.from(controls).find(control=>!control.disabled&&control.getClientRects().length>0);
+   (visible??workspace)?.focus();
+  });
+  return()=>cancelAnimationFrame(frame);
+ },[confirming]);
  const [store,setStore]=useState<Store|null>(null),[city,setCity]=useState(""),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState("");
  const [categories,setCategories]=useState<{code:string;labels:Record<WenzeLocale,string>}[]>([]),[items,setItems]=useState<Item[]>([]),[offset,setOffset]=useState(()=>{if(typeof window==='undefined')return 0;return Math.max(0,Number(new URLSearchParams(location.search).get('article_page'))||0)*20;}),[quota,setQuota]=useState<{active_products:number;active_product_limit:number}|null>(null);
  const [view,setView]=useState<"list"|"edit">("list"),[step,setStep]=useState(0),[fields,setFields]=useState<Fields>(blank),[editing,setEditing]=useState<Item|null>(null),[draft,setDraft]=useState<{draft_ref:string;revision:number}|null>(null),[photos,setPhotos]=useState<{ref:string;url:string}[]>([]);
@@ -68,9 +87,10 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  async function upload(files:FileList|null){if(!files||!draft)return;const selected=Array.from(files);if(photos.length+selected.length>5||selected.some(file=>file.size>8*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))){setNotice(t.uploadHelp);return;}await guard(async()=>{for(const file of selected){const value=await send(`${storePath}/uploads`,{target_type:"product_draft",target_ref:draft.draft_ref,content_base64:await bytes(file)}) as {upload_ref:string};if(!alive.current)return;const url=URL.createObjectURL(file);urls.current.push(url);setPhotos(old=>[...old,{ref:value.upload_ref,url}]);}});}
  async function publish(){if(!store||!draft||!confirmed)return;await guard(async()=>{publication.current??={...fields,individual_terms:sellingTerms(),mode:"detailed",...draft,expected_revision:draft.revision,stock_quantity:1,upload_refs:photos.map(p=>p.ref)};const payload={...publication.current};delete payload.revision;try{await send(`${storePath}/products`,payload);}catch(error){if(alive.current)setUncertain(!(error instanceof DashboardApiError)||error.status>=500);if(error instanceof DashboardApiError&&error.status<500)publication.current=null;throw error;}if(!alive.current)return;setUncertain(false);listView();setDraft(null);publication.current=null;setNotice(`${t.published}. ${t.publishedHelp}`);await load();});}
  function action(item:Item,kind:string,returnFocus:()=>HTMLElement|null){
-  const title=kind==="sold"?t.sold:kind==="archive"?l.archive:kind==="restore"?l.restore:kind==="hide"?t.hide:t.show;
+  const title=kind==="sold"?t.sold:kind==="archive"?l.archive:kind==="restore"?l.restore:kind==="hide"?a.hide:a.show;
   const path=`${storePath}/products/${enc(item.public_ref)}/${kind==="sold"?"sold":`lifecycle/${kind}`}`;
   const body={expected_revision:item.revision};let completed=false;
+  confirmationTrigger.current=returnFocus();
   confirm({title,returnFocus,description:kind==="sold"?t.soldHelp:item.name,confirmLabel:title,severity:kind==="archive"?"warning":"normal",errorMessage:error=>error instanceof DashboardApiError&&error.status===409?t.conflict:t.failed,onConfirm:async()=>{
    if(lock.current)throw new Error("busy");lock.current=true;setBusy(true);
    try{if(!completed){await send(path,body);completed=true;}await load();}finally{lock.current=false;if(alive.current)setBusy(false);}
@@ -88,6 +108,7 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  }
  function removeDraft(saved:SavedDraft,returnFocus:()=>HTMLElement|null){
   const path=`${storePath}/quick-sell-drafts/${enc(saved.draft_ref)}`,body={expected_revision:saved.revision};let completed=false;
+  confirmationTrigger.current=returnFocus();
   confirm({title:d.remove,returnFocus,description:d.removeHelp,confirmLabel:d.deleteDraft,cancelLabel:d.retainDraft,compactHeading:true,severity:"danger",errorMessage:error=>error instanceof DashboardApiError&&error.status===409?t.conflict:t.failed,onConfirm:async()=>{
    if(lock.current)throw new Error("busy");lock.current=true;setBusy(true);
    try{if(!completed){await send(path,body,"DELETE");completed=true;}await load(store,0);}finally{lock.current=false;if(alive.current)setBusy(false);}
@@ -139,7 +160,7 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
  <p className="qs-status" role="status" aria-live="polite">{busy?t.loading:notice}</p>
  {!loaded?<button disabled={busy} onClick={()=>window.location.reload()}>{t.retry}</button>:<>
  {photoItem&&<WenzeListingPhotos key={photoItem.public_ref} item={photoItem} base={storePath} locale={locale} onClose={()=>{setPhotoItem(null);void guard(()=>load());}}/>}
- {view==="list"?<section className="qs-workspace">
+ {view==="list"?<section className="qs-workspace" ref={listWorkspace} tabIndex={-1}>
  {(!embedded||!heading)&&createAction}
  <nav className="qs-tabs qs-primary-filters" aria-label={a.filter}>{articleFilters.map(key=><button type="button" key={key} aria-pressed={filter===key} disabled={busy} onClick={()=>selectFilter(key)}>{filterLabel(key)}</button>)}</nav>
  <label className="qs-filter-select">{a.filter}<select value={filter} disabled={busy} onChange={event=>selectFilter(readArticleFilter(event.currentTarget.value))}>{articleFilters.map(key=><option key={key} value={key}>{filterLabel(key)}</option>)}</select></label>

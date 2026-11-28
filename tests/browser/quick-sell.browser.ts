@@ -17,6 +17,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [320,360,3
  await page.setViewportSize({width,height:1000});
  await page.route('**/api/**',route=>{
   const url=new URL(route.request().url()),path=url.pathname.replace(/\/$/,'');const reply=(json:unknown)=>route.fulfill({json});if(path.endsWith('/personal/job-offer'))return reply({rows:[]});
+  if(path.endsWith('/personal/meda/listings'))return reply({items:[],has_more:false,total:0});
   if(path.endsWith('/employment/session'))return reply({binding:'a'.repeat(64),user:{display_name:'Synthetic seller'}});
   if(path.endsWith('/quick-sell'))return reply({store});
   if(path.endsWith('/stores'))return reply({stores:[store],product_categories:[]});
@@ -44,8 +45,8 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [320,360,3
  await menu.click();
  const dialog=page.getByRole('dialog',{name:'Fixture available'});
  await expect(dialog.getByRole('link',{name:l.view})).toBeVisible();
- await expect(dialog.getByRole('button',{name:t.hide,exact:true})).toBeVisible();
- await expect(dialog.getByRole('button',{name:t.show,exact:true})).toHaveCount(0);
+ await expect(dialog.getByRole('button',{name:a.hide,exact:true})).toBeVisible();
+ await expect(dialog.getByRole('button',{name:a.show,exact:true})).toHaveCount(0);
  await page.keyboard.press('Escape');await expect(menu).toBeFocused();
  await selectArticleFilter(page,width,'pending',l.pending+' (1)');
  await expect(page.locator('.qs-listing-card')).toContainText('Fixture pending');
@@ -64,6 +65,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,390,7
  await page.setViewportSize({width,height:900});
  await page.route('**/api/shida/**',async route=>{
   const req=route.request(),path=new URL(req.url()).pathname.replace(/\/$/,'');const respond=(json:unknown,status=200)=>route.fulfill({json,status});if(path.endsWith('/personal/job-offer'))return respond({rows:[]});
+  if(path.endsWith('/personal/meda/listings'))return respond({items:[],has_more:false,total:0});
   if(path.endsWith('/employment/session'))return respond(signedIn?{binding:'a'.repeat(64),user:{display_name:'Synthetic seller'}}:{},signedIn?200:401);
   if(path.endsWith('/quick-sell')){if(req.method()==='GET')return respond({store});store={public_ref:'WNZ_QUICK',selling_mode:'individual',revision:1,name:'Vente rapide',city:req.postDataJSON().city??'',delivery_areas:[],order_ready:false};return respond(store);}
   if(path.endsWith('/stores'))return respond({stores:[...(store?[store]:[]),{public_ref:'WNZ_BOUTIQUE',name:'Synthetic existing boutique',selling_mode:'store'}],product_categories:[{code:'shoes_accessories',labels:{en:'Shoes',fr:'Chaussures',ln:'Sapato',sw:'Viatu'}}],categories:[],currencies:['CDF','USD']});
@@ -108,6 +110,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [390,1440]
  const t=quickSellCopy[locale],d=draftUX[locale];let saved:Record<string,unknown>|null=null,failSave=true,failDelete=true;
  await page.setViewportSize({width,height:900});
  await page.route('**/api/shida/**',async route=>{const req=route.request(),path=new URL(req.url()).pathname.replace(/\/$/,'');const reply=(json:unknown,status=200)=>route.fulfill({json,status});if(path.endsWith('/personal/job-offer'))return reply({rows:[]});
+  if(path.endsWith('/personal/meda/listings'))return reply({items:[],has_more:false,total:0});
  if(path.endsWith('/employment/session'))return reply({binding:'a'.repeat(64),user:{display_name:'Synthetic seller'}});
  const store={public_ref:'WNZ_DIALOG',selling_mode:'individual',revision:1,name:'Vente rapide'};
  if(path.endsWith('/quick-sell'))return reply({store});

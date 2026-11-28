@@ -38,8 +38,8 @@ export function QuickListingCard({item,locale,location,href,onManage,busy,onActi
      {state.active&&<>
       <button type="button" disabled={busy} onClick={act(onManage)}>{t.edit}</button>
       <button type="button" disabled={busy} onClick={act(onPhotos)}>{l.photos}</button>
-      {state.online&&<button type="button" disabled={busy} onClick={act(()=>onAction('hide',returnFocus))}>{t.hide}</button>}
-      {state.mayShow&&<button type="button" disabled={busy} onClick={act(()=>onAction('show',returnFocus))}>{t.show}</button>}
+      {state.online&&<button type="button" disabled={busy} onClick={act(()=>onAction('hide',returnFocus))}>{a.hide}</button>}
+      {state.mayShow&&<button type="button" disabled={busy} onClick={act(()=>onAction('show',returnFocus))}>{a.show}</button>}
       {state.mayMarkSold&&<button type="button" disabled={busy} onClick={act(()=>onAction('sold',returnFocus))}>{t.sold}</button>}
       {!state.pending&&<button type="button" className="qs-context-warning" disabled={busy} onClick={act(()=>onAction('archive',returnFocus))}>{l.archive}</button>}
      </>}
