@@ -11,8 +11,10 @@ const avatar = readFileSync("public/shida-service-categories.jpeg");
 const draftRef = "WFW_PROFILE_GATE";
 const base = "/shida/space/?view=listings&tab=article";
 const challenge = "DWC_SYNTHETIC_GATE";
+const productRef = "WNP_RETURN_TEST";
+const intentKey = "shida-wenze-public-profile-intent";
 
-async function install(page: Page, missing: ProfileRequirement[], switchOnVerify = false) {
+async function install(page: Page, missing: ProfileRequirement[], switchOnVerify = false, expireOnRead = false) {
   let actor = "USR_FIRST";
   let binding = "a".repeat(64);
   let suspended = false;
@@ -22,7 +24,7 @@ async function install(page: Page, missing: ProfileRequirement[], switchOnVerify
     draft_ref: draftRef, revision: 1, fields: {name: "Draft Bicycle", category: "other_misc", price: "50", currency: "USD"},
     step: 3, photos: [], selling_terms: {city: "Kinshasa", payment_methods: ["cash"]},
   };
-  const counts = {profileReads: 0, drafts: 0, attempts: 0, saves: 0};
+  const counts = {profileReads: 0, drafts: 0, attempts: 0, saves: 0, productReads: 0, activityReads: 0, lifecycleWrites: 0};
   await page.addInitScript(() => { window.open = () => null; });
   await page.route("**/api/shida/**", async route => {
     const request = route.request(), method = request.method();
@@ -32,7 +34,14 @@ async function install(page: Page, missing: ProfileRequirement[], switchOnVerify
     if (path.endsWith("/personal/security/navigation")) return json({markets: ["wenze"]});
     if (path.endsWith("/personal/public-profile")) {
       if (suspended || request.headers()["x-shida-session"] !== binding) return json({}, 401);
-      if (method === "GET") { counts.profileReads++; return json(owner); }
+      if (method === "GET") {
+        counts.profileReads++;
+        if (expireOnRead) await page.evaluate(key => {
+          const intent = JSON.parse(sessionStorage.getItem(key)!);
+          sessionStorage.setItem(key, JSON.stringify({...intent, expiresAt: Date.now() - 1}));
+        }, intentKey);
+        return json(owner);
+      }
       owner = {...completePublicProfile(actor), revision: owner.revision + 1, display_name: request.postDataJSON().display_name};
       return json(owner);
     }
@@ -63,6 +72,17 @@ async function install(page: Page, missing: ProfileRequirement[], switchOnVerify
       return json({draft_ref: saved.draft_ref, revision: saved.revision});
     }
     if (path.endsWith("/quick-sell-drafts")) return json({drafts: actor === "USR_FIRST" ? [saved] : []});
+    if (path.endsWith("/products/" + productRef)) {
+      counts.productReads++;
+      return json({public_ref: productRef, name: "Return Test Bicycle", revision: 1, status: "active",
+        visible: "false", available_stock: 1, committed_quantity: 0, photos: [], price: "50", currency: "USD"});
+    }
+    if (path.endsWith("/products/" + productRef + "/activity")) {
+      counts.activityReads++;
+      return json({section: "overview", product_ref: productRef, counts: {orders: 0, orders_in_progress: 0,
+        orders_action_required: 0, price_proposals: 0, price_proposals_open: 0, price_proposals_action_required: 0}, attention: []});
+    }
+    if (path.includes("/lifecycle/")) { counts.lifecycleWrites++; return json({}); }
     if (path.endsWith("/products")) {
       if (method === "GET") return json({products: []});
       counts.attempts++;
@@ -72,6 +92,32 @@ async function install(page: Page, missing: ProfileRequirement[], switchOnVerify
     return json({}, 404);
   });
   return counts;
+}
+
+for (const scenario of ["accepted", "different actor", "wrong target", "expired during read"] as const) {
+  test("validates product return before loading its manager: " + scenario, async ({page}) => {
+    const counts = await install(page, [], false, scenario === "expired during read");
+    await page.addInitScript(({key, target, scenario}) => {
+      if (sessionStorage.getItem(key)) return;
+      sessionStorage.setItem(key, JSON.stringify({
+        accountRef: scenario === "different actor" ? "USR_OTHER" : "USR_FIRST",
+        target: {kind: "product", reference: scenario === "wrong target" ? "WNP_OTHER" : target},
+        phase: "return", list: {filter: "all", page: 0}, expiresAt: Date.now() + 300000,
+      }));
+    }, {key: intentKey, target: productRef, scenario});
+    await page.goto(base + "&item=" + productRef + "&profile_return=wenze");
+    if (scenario === "accepted") {
+      await expect(page.getByRole("heading", {name: "Return Test Bicycle"})).toBeVisible();
+      await expect.poll(() => counts.activityReads).toBe(1);
+      expect(counts.productReads).toBe(1);
+      await expect(page).toHaveURL(new RegExp("item=" + productRef + "$"));
+    } else {
+      await expect(page.locator(".qs-status")).toHaveText(scenario === "different actor" ? sellProfileCopy.en.accountChanged : sellProfileCopy.en.expired);
+      await expect(page).not.toHaveURL(/item=|profile_return=/);
+      expect(counts).toMatchObject({productReads: 0, activityReads: 0});
+    }
+    expect(counts).toMatchObject({attempts: 0, lifecycleWrites: 0});
+  });
 }
 
 test("complete sellers enter the four-step article form after one initial owner read", async ({page}) => {

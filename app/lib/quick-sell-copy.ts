@@ -15,6 +15,7 @@ export const sellProfileCopy = {
     recheck: "Could not check your public profile. Try again.",
     required: "Complete your public profile to publish this item.",
     expired: "This return has expired. Open your items to continue.",
+    accountChanged: "You signed in to a different account. Choose an item from this account to continue.",
     leave: "Back to my items",
   },
   fr: {
@@ -26,6 +27,7 @@ export const sellProfileCopy = {
     recheck: "Impossible de vérifier votre profil public. Réessayez.",
     required: "Complétez votre profil public pour publier cet article.",
     expired: "Ce retour a expiré. Ouvrez vos articles pour continuer.",
+    accountChanged: "Vous êtes connecté à un autre compte. Choisissez un article de ce compte pour continuer.",
     leave: "Revenir à mes articles",
   },
   ln: {
@@ -37,6 +39,7 @@ export const sellProfileCopy = {
     recheck: "Tokoki kotala profil na yo te. Meká lisusu.",
     required: "Tondisá profil na yo mpo obimisa eloko oyo.",
     expired: "Ntango ya kozonga esili. Fungolá biloko na yo mpo okoba.",
+    accountChanged: "Okoti na konti mosusu. Poná eloko ya konti oyo mpo okoba.",
     leave: "Zongá na biloko na ngai",
   },
   sw: {
@@ -48,6 +51,7 @@ export const sellProfileCopy = {
     recheck: "Hatukuweza kukagua wasifu wako wa umma. Jaribu tena.",
     required: "Kamilisha wasifu wako wa umma ili uchapishe bidhaa hii.",
     expired: "Muda wa kurejea umekwisha. Fungua bidhaa zako ili uendelee.",
+    accountChanged: "Umeingia kwa akaunti tofauti. Chagua bidhaa ya akaunti hii ili uendelee.",
     leave: "Rudi kwenye bidhaa zangu",
   },
 } as const;

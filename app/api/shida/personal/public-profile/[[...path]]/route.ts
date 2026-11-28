@@ -122,6 +122,29 @@ async function handle(request: Request, context: Context) {
 
   try {
     const headers = new Headers({Accept: image ? "image/jpeg" : "application/json", Cookie: "shida_dashboard_session=" + token, Origin: origin});
+    const base = new URL(process.env.SHIDA_API_BASE_URL ?? "https://api.nihiloba.com");
+    if (base.protocol !== "https:" || base.username || base.password) return fail(503);
+    let contentType: string | undefined;
+    if (method === "PUT" || upload) {
+      contentType = request.headers.get("content-type") ?? "";
+      if (upload ? !PUBLIC_PROFILE_IMAGE_TYPES.includes(contentType)
+        : !/^application\/json(?:;\s*charset=utf-8)?$/i.test(contentType)) return fail(415, upload ? "avatar_type_invalid" : "invalid_input");
+    }
+    if (upload) {
+      if (Number(request.headers.get("content-length")) > PUBLIC_PROFILE_IMAGE_LIMIT) return fail(413, "avatar_too_large");
+      // Validate the canonical owner session before reading the large body. The
+      // subsequent upload still authorizes independently after this read ends.
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12000)]);
+      const admission = await fetch(new URL(API, base.origin), {
+        method: "GET", headers: new Headers(headers), cache: "no-store", redirect: "manual", signal,
+      });
+      if (admission.status !== 200) {
+        void admission.body?.cancel().catch(() => {});
+        if (admission.status === 401) return fail(401, "session_required");
+        return fail(admission.status === 409 ? 409 : 503);
+      }
+      if (!projectOwner(decode(await boundedBytes(admission, 16384, signal)))) return fail(502);
+    }
     const readSignal = AbortSignal.any([request.signal, AbortSignal.timeout(upload ? 30000 : 12000)]);
     let body: ArrayBuffer | undefined;
     if (method === "DELETE") {
@@ -130,10 +153,7 @@ async function handle(request: Request, context: Context) {
           !await boundedBytes(request, 0, readSignal)) return fail(422, "invalid_input");
       headers.set("If-Match", match);
     }
-    if (method === "PUT" || upload) {
-      const contentType = request.headers.get("content-type") ?? "";
-      if (upload ? !PUBLIC_PROFILE_IMAGE_TYPES.includes(contentType)
-        : !/^application\/json(?:;\s*charset=utf-8)?$/i.test(contentType)) return fail(415, upload ? "avatar_type_invalid" : "invalid_input");
+    if (contentType) {
       const bytes = await boundedBytes(request, upload ? PUBLIC_PROFILE_IMAGE_LIMIT : 8192, readSignal);
       if (!bytes) return fail(413, upload ? "avatar_too_large" : "invalid_input");
       if (!upload) {
@@ -144,8 +164,6 @@ async function handle(request: Request, context: Context) {
       body = bytes;
       headers.set("Content-Type", contentType);
     }
-    const base = new URL(process.env.SHIDA_API_BASE_URL ?? "https://api.nihiloba.com");
-    if (base.protocol !== "https:" || base.username || base.password) return fail(503);
     const url = new URL(image ? "/api/assets/" + path[1] : API + (upload ? "/avatar" : ""), base.origin);
     if (upload) url.search = query.toString();
     const upstreamSignal = AbortSignal.any([request.signal, AbortSignal.timeout(upload || image ? 30000 : 12000)]);

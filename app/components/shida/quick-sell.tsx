@@ -23,7 +23,6 @@ import {articleManagerCopy} from "@/app/lib/individual-article-manager-copy";
 import {articleWorkspaceHref,readArticleListLocation} from "@/app/lib/individual-article-manager";
 import {articleFilters,matchesArticleFilter,readArticleFilter,type ArticleFilter} from "@/app/lib/quick-sell-listing";
 import {PublicProfileError,publicProfileRequest,type PublicProfileOwner} from "@/app/lib/public-profile-browser";
-import {publicProfileCopy} from "@/app/lib/public-profile-copy";
 import {announcePersonalSessionChange} from "@/app/lib/personal-session-browser";
 import {clearWenzeProfileIntent,prepareWenzeProfileVerification,readWenzeProfileIntent,wenzeProfileAccountPath,type WenzeProfileTarget} from "@/app/lib/wenze-public-profile-intent";
 
@@ -295,17 +294,28 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
     if(discardTarget)url.searchParams.delete("item");
     history.replaceState({...history.state},"",url);
    }
-   if(!intent||url.searchParams.getAll("profile_return").length!==1||item!==(intent.target.reference??"new")){
+   if(!intent||url.searchParams.getAll("profile_return").length!==1||url.searchParams.get("profile_return")!=="wenze"||
+      url.searchParams.getAll("item").length!==1||item!==(intent.target.reference??"new")){
     clearReturn(true);
     setNotice(profileText.expired);
     return;
    }
    const owner=await readProfile().catch(()=>null);
-   if(!alive.current)return;
+   if(!alive.current||location.href!==url.href)return;
+   if(JSON.stringify(readWenzeProfileIntent("return"))!==JSON.stringify(intent)){
+    clearReturn(true);
+    setNotice(profileText.expired);
+    return;
+   }
    if(!owner){setNotice(profileText.recheck);return;}
    if(owner.account_ref!==intent.accountRef){
     clearReturn(true);
-    setNotice(publicProfileCopy[locale].changed);
+    setNotice(profileText.accountChanged);
+    return;
+   }
+   if(intent.target.kind==="product"){
+    clearWenzeProfileIntent();
+    router.replace(articleWorkspaceHref(locale,intent.list,intent.target.reference));
     return;
    }
    clearReturn(false);
@@ -319,7 +329,7 @@ export function QuickSell({locale,embedded=false,onInventoryLoaded,heading,categ
    }
   });
  }
- useEffect(()=>{if(!loaded||busy||routed.current||!embedded)return;const query=new URLSearchParams(window.location.search);const target=query.get('item');if(query.get('profile_return')==='wenze'){routed.current=true;void resumeProfileReturn();return;}if(articleRef||!target)return;routed.current=true;
+ useEffect(()=>{if(!loaded||busy||routed.current||!embedded)return;const query=new URLSearchParams(window.location.search);const target=query.get('item');if(query.has('profile_return')){routed.current=true;void resumeProfileReturn();return;}if(articleRef||!target)return;routed.current=true;
  if(target==='new'){void start();return}
  const saved=drafts.find(d=>d.draft_ref===target);if(saved){resumeDraft(saved);return;}
  const item=items.find(r=>r.public_ref===target);if(item){

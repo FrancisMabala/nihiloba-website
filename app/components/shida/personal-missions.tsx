@@ -164,7 +164,7 @@ export function PersonalListings(props:Props) {
  const offer = query.get('offer');
  if (offer) return <Manager key={JSON.stringify([props.binding,offer])} {...props} offer={offer} kind={query.get('kind') || 'manage'}/>;
  const article=query.get('item');
- if(query.get('tab')==='article'&&isArticleRef(article))return <QuickSell key={article} locale={props.locale} embedded articleRef={article}/>;
+ if(query.get('tab')==='article'&&!query.has('profile_return')&&isArticleRef(article))return <QuickSell key={article} locale={props.locale} embedded articleRef={article}/>;
  const initial = query.get('tab');
  return <Catalogue {...props} initial={filters.find(key => key === initial) || 'all'}/>;
 }

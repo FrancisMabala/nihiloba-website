@@ -119,7 +119,9 @@ it("accepts an empty streamed DELETE and rejects any body bytes", async () => {
 
 it.each(["DELETE", "PUT", "POST"] as const)("cancels a hanging %s payload at the body-read deadline", async (method) => {
   const deadline = new AbortController();
-  vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal);
+  const timeout = vi.spyOn(AbortSignal, "timeout");
+  if (method === "POST") timeout.mockReturnValueOnce(new AbortController().signal);
+  timeout.mockReturnValueOnce(deadline.signal);
   const cancel = vi.fn();
   const body = new ReadableStream<Uint8Array>({cancel});
   const headers = {"If-Match": '"' + ref + ':2"', "Content-Type": method === "POST" ? "image/jpeg" : "application/json"};
@@ -127,7 +129,7 @@ it.each(["DELETE", "PUT", "POST"] as const)("cancels a hanging %s payload at the
   deadline.abort();
   expect((await response).status).toBe(503);
   expect(cancel).toHaveBeenCalledOnce();
-  expect(upstream).not.toHaveBeenCalled();
+  expect(upstream).toHaveBeenCalledTimes(method === "POST" ? 1 : 0);
 });
 
 it("cancels a body read if its client disconnects", async () => {
@@ -149,15 +151,48 @@ it("uses a fixed raw image upload target, with strict revision queries, MIME and
   const query = "?expected_revision=2&expected_profile_ref=" + ref;
   expect((await POST(request("POST", {headers: {"Content-Type": "image/svg+xml"}, body: "<svg/>", query}), context("avatar"))).status).toBe(415);
   expect((await POST(request("POST", {headers, body: new Uint8Array(PUBLIC_PROFILE_IMAGE_LIMIT + 1), query}), context("avatar"))).status).toBe(413);
-  expect(upstream).not.toHaveBeenCalled();
-  upstream.mockResolvedValueOnce(Response.json({asset_ref: asset, storage_key: "private"}, {status: 201}));
+  expect(upstream).toHaveBeenCalledTimes(1);
+  upstream.mockResolvedValueOnce(Response.json(owner))
+    .mockResolvedValueOnce(Response.json({asset_ref: asset, storage_key: "private"}, {status: 201}));
   const result = await POST(request("POST", {headers, body: "image", query}), context("avatar"));
   expect(result.status).toBe(201);
   expect(await result.json()).toEqual({asset_ref: asset});
-  const [url, options] = upstream.mock.calls[0];
+  const [url, options] = upstream.mock.calls[2];
   expect(String(url)).toBe("https://profile-backend.invalid/api/dashboard/personal/public-profile/avatar" + query);
   expect(new Headers(options?.headers).get("content-type")).toBe("image/png");
   expect(new TextDecoder().decode(options?.body as ArrayBuffer)).toBe("image");
+});
+
+it.each([401, 409, 302])("does not open the upload body when owner admission returns %s", async status => {
+  const command = streamed("POST", new ReadableStream<Uint8Array>(), {"Content-Type": "image/jpeg"});
+  const read = vi.spyOn(command.body!, "getReader");
+  upstream.mockResolvedValueOnce(new Response(null, {status}));
+  const response = await POST(command, context("avatar"));
+  expect(response.status).toBe(status === 302 ? 503 : status);
+  expect(read).not.toHaveBeenCalled();
+  expect(upstream).toHaveBeenCalledTimes(1);
+  const [target, options] = upstream.mock.calls[0];
+  expect(String(target)).toBe("https://profile-backend.invalid/api/dashboard/personal/public-profile");
+  expect(options).toMatchObject({method: "GET", redirect: "manual", cache: "no-store"});
+  expect(new Headers(options?.headers).get("origin")).toBe("https://nihiloba.com");
+  expect(new Headers(options?.headers).get("cookie")).toBe("shida_dashboard_session=" + token);
+});
+
+it.each(["deadline", "disconnect"])("does not open the upload body when owner preflight is interrupted by %s", async cause => {
+  const controller = new AbortController();
+  if (cause === "deadline") vi.spyOn(AbortSignal, "timeout").mockReturnValueOnce(controller.signal);
+  const command = streamed("POST", new ReadableStream<Uint8Array>(), {"Content-Type": "image/jpeg"},
+    cause === "disconnect" ? controller.signal : undefined);
+  const read = vi.spyOn(command.body!, "getReader");
+  const cancel = vi.fn();
+  upstream.mockImplementationOnce(async () => {
+    queueMicrotask(() => controller.abort());
+    return new Response(new ReadableStream({cancel}));
+  });
+  expect((await POST(command, context("avatar"))).status).toBe(503);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(read).not.toHaveBeenCalled();
+  expect(upstream).toHaveBeenCalledTimes(1);
 });
 
 it("redacts upstream errors and allows only the authenticated bounded JPEG response", async () => {
