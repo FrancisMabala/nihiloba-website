@@ -1,5 +1,13 @@
+import {transactionReference} from "../wenze-individual-transaction-copy";
+
 // Only local SHIDA destinations; never accept a credential-bearing/external URL.
 export function registrationReturnPath(value: string | null, fallback: string): string {
+  // The order reference is a locator. The destination still checks participation.
+  const scanPrefix = value?.match(/^\/(?:fr\/|en\/|ln\/|sw\/)?shida\/wenze\/transaction\/?\?ref=/);
+  if (value && scanPrefix) {
+    const reference = value.slice(scanPrefix[0].length);
+    return transactionReference.exec(reference)?.[0] === reference ? value : fallback;
+  }
   // Only read-only Meda destinations. Queries never authorize an action. Avoid
   // decode/normalize-before-validation accepting encoded separators or duplicates.
   if(value && /^\/(?:fr\/|en\/|ln\/|sw\/)?shida\/(?:meda|space)\/?\?/.test(value) && !/[\\#%\s]/.test(value)) {

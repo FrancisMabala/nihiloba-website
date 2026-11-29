@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import {useEffect, useRef, useState} from "react";
+import {useEffect, useRef, useState, type ReactNode} from "react";
 import {WenzeBuyerProvider, useWenzeBuyer} from "./wenze-buyer";
 import {orderConversationHref} from "../../lib/wenze-conversation";
 import {transactionCopy, transactionReference, wenzeTransactionHref} from "../../lib/wenze-individual-transaction-copy";
@@ -17,8 +17,8 @@ type Transaction = {
   amount: string | null;
   currency: "USD" | "CDF";
   status: string;
-  payment_status: "pending" | "confirmed" | "cancelled";
-  fulfillment_status: "pending" | "received" | "cancelled" | "disputed";
+  payment_status: "pending" | "confirmed" | "cancelled" | "unrecorded";
+  fulfillment_status: "pending" | "received" | "cancelled" | "disputed" | "unrecorded";
   allowed_actions: Action[];
   qr_url: string | null;
   payment_receipt: {receipt_ref: string} | null;
@@ -36,14 +36,23 @@ function TransactionPage({locale, reference}: {locale: WenzeLocale; reference: s
   const {checking, binding, login} = useWenzeBuyer();
   const t = transactionCopy[locale];
   const valid = transactionReference.test(reference);
-  return <main className={`container ${styles.page}`}>
-    <Link href={`${locale === "en" ? "" : "/" + locale}/shida/space/?view=transactions`}>← {t.back}</Link>
-    <h1>{t.title}</h1>
+  if (valid && !checking && binding) {
+    return <TransactionDetail key={binding + ":" + reference} {...{locale, reference, binding, t}}/>;
+  }
+  return <TransactionFrame locale={locale} t={t}>
     {valid && checking && <p role="status">{t.loading}</p>}
     {valid && !checking && !binding && <button type="button" onClick={login}>{t.signIn}</button>}
-    {valid && !checking && binding && <TransactionDetail key={binding + ":" + reference} {...{locale, reference, binding, t}}/>}
     {!valid && reference && <p role="alert">{t.denied}</p>}
     {!valid && <ManualAccess locale={locale} t={t}/>}
+  </TransactionFrame>;
+}
+
+function TransactionFrame({locale, t, role, children}: {locale: WenzeLocale; t: Copy; role?: Transaction["role"]; children: ReactNode}) {
+  const history = `${locale === "en" ? "" : "/" + locale}/shida/space/?view=transactions`;
+  return <main className={`container ${styles.page}`}>
+    <Link href={role === "seller" ? history + "&role=seller" : history}>← {t.back}</Link>
+    <h1>{t.title}</h1>
+    {children}
   </main>;
 }
 
@@ -161,8 +170,10 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
     }
   }
 
-  if (error) return <><p role="alert">{t[error]}</p><button type="button" onClick={refresh}>{t.refresh}</button></>;
-  if (!view) return <p role="status">{t.loading}</p>;
+  if (error) return <TransactionFrame locale={locale} t={t}>
+    <p role="alert">{t[error]}</p><button type="button" onClick={refresh}>{t.refresh}</button>
+  </TransactionFrame>;
+  if (!view) return <TransactionFrame locale={locale} t={t}><p role="status">{t.loading}</p></TransactionFrame>;
 
   const amount = view.amount === null ? t.unknown
     : new Intl.NumberFormat(locale === "ln" ? "fr-CD" : locale, {style: "currency", currency: view.currency, currencyDisplay: "code"}).format(Number(view.amount));
@@ -171,8 +182,16 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
   const secondary = view.allowed_actions.filter(value => value === "cancel" || value === "report_issue");
   const requiresReason = action === "cancel" || action === "report_issue";
   const select = (next: Action) => {setReason(""); setAction(next); setSaved(false);};
+  const {status, payment_status: paymentStatus, fulfillment_status: fulfillmentStatus} = view;
+  const terminalLabel = status === "completed"
+    ? (paymentStatus === "unrecorded" || fulfillmentStatus === "unrecorded" ? t.historicalCompletion : t.completed)
+    : status === "cancelled" || status === "disputed" || status === "expired" || status === "rejected"
+      ? t[status] : null;
+  const receipt = paymentStatus === "confirmed" ? view.payment_receipt : null;
+  const summary = status === "completed" && paymentStatus === "confirmed" && fulfillmentStatus === "received"
+    ? view.transaction_summary : null;
 
-  return <div className={styles.grid}>
+  return <TransactionFrame locale={locale} t={t} role={view.role}><div className={styles.grid}>
     <section className={styles.card}>
       <p className={styles.reference}>{view.order_reference} · {t[view.role]}</p>
       <ul>{view.articles.map((item, index) => <li key={index}>{item.product_name}{item.variant_label ? " · " + item.variant_label : ""}{item.quantity > 1 ? " × " + item.quantity : ""}</li>)}</ul>
@@ -180,9 +199,7 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
       <p>{t.cash}</p>
     </section>
     <section className={styles.card}>
-      {view.status === "completed" && <h2>{t.completed}</h2>}
-      {view.status === "disputed" && <h2>{t.disputed}</h2>}
-      {view.status === "cancelled" && <h2>{t.cancelled}</h2>}
+      {terminalLabel && <h2>{terminalLabel}</h2>}
       {saved && <p role="status">{t.saved}</p>}
       {!action && primary.map(value => <button type="button" key={value} onClick={() => select(value)}>{labels[value]}</button>)}
       {action && <form onSubmit={event => {event.preventDefault(); void submit();}}>
@@ -203,7 +220,7 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
       {!action && <div className={styles.controls}>{secondary.map(value =>
         <button type="button" key={value} onClick={() => select(value)}>{labels[value]}</button>
       )}</div>}
-      {!action && !primary.length && !secondary.length && view.status !== "completed" && view.status !== "cancelled" && view.status !== "disputed" && <p>{t.pending}</p>}
+      {!action && !primary.length && !secondary.length && !terminalLabel && <p>{t.pending}</p>}
     </section>
     {qrEnabled && <section className={styles.card}>
       <h2>{t.qr}</h2>
@@ -221,18 +238,18 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
       <h2>{t.status}</h2>
       <ol>
         <li>{t.order}</li>
-        <li>{t.payment} · {t[view.payment_status]}</li>
-        <li>{t.article} · {t[view.fulfillment_status]}</li>
+        <li>{t.payment} · {t[paymentStatus]}</li>
+        <li>{t.article} · {t[fulfillmentStatus]}</li>
       </ol>
     </section>
     <section className={styles.card}>
       <Link href={orderConversationHref(locale, view.role, reference)}>{t.chat}</Link>
     </section>
-    {(view.payment_receipt || view.transaction_summary) && <section className={styles.card}>
-      {view.payment_receipt && <p>{t.receipt} · {view.payment_receipt.receipt_ref}</p>}
-      {view.transaction_summary && <p>{t.summary} · <time dateTime={view.transaction_summary.completed_at}>
-        {new Intl.DateTimeFormat(locale === "ln" ? "fr-CD" : locale, {dateStyle: "medium"}).format(new Date(view.transaction_summary.completed_at))}
+    {(receipt || summary) && <section className={styles.card}>
+      {receipt && <p>{t.receipt} · {receipt.receipt_ref}</p>}
+      {summary && <p>{t.summary} · <time dateTime={summary.completed_at}>
+        {new Intl.DateTimeFormat(locale === "ln" ? "fr-CD" : locale, {dateStyle: "medium"}).format(new Date(summary.completed_at))}
       </time></p>}
     </section>}
-  </div>;
+  </div></TransactionFrame>;
 }

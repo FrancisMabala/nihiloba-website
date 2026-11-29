@@ -1,6 +1,36 @@
 import {expect,it} from 'vitest';
 import {registrationReturnPath} from '../app/lib/registration/return-path';
 
+it('keeps the exact Wenze scan destination through both registration return checks', () => {
+ const fallback = '/shida/space';
+ for (const locale of ['', '/en', '/fr', '/ln', '/sw']) {
+  for (const slash of ['', '/']) {
+   const path = `${locale}/shida/wenze/transaction${slash}?ref=SH-SO-012345ABCD`;
+   const signup = new URL(`${locale}/shida/register/?returnTo=${encodeURIComponent(registrationReturnPath(path, fallback))}`, 'https://example.test');
+   expect(registrationReturnPath(signup.searchParams.get('returnTo'), fallback)).toBe(path);
+  }
+ }
+});
+
+it.each([
+ '/shida/wenze/transaction/?ref=SH-SO-012345ABCD&ref=SH-SO-012345ABCD',
+ '/shida/wenze/transaction/?ref=SH-SO-012345ABCD&role=seller',
+ '/shida/wenze/transaction/?ref=SH-SO-012345ABCD&',
+ '/shida/wenze/transaction/?ref=SH-SO-012345ABCD#fragment',
+ '/shida/wenze/transaction/?ref=SH-SO-012345ABCD\n',
+ '/shida/wenze/transaction/?ref=SH-SO-012345abcd',
+ '/shida/wenze/transaction/?ref=SH-SO-%3012345ABCD',
+ '/shida/wenze/transaction/?%72ef=SH-SO-012345ABCD',
+ '/shida/wenze/transaction/?ref=SH-SO-012345ABCD?view=detail',
+ '/shida/wenze/transaction/?ref=',
+ '/shida/wenze/transactio%6e/?ref=SH-SO-012345ABCD',
+ '/shida/wenze/other/?ref=SH-SO-012345ABCD',
+ '/de/shida/wenze/transaction/?ref=SH-SO-012345ABCD',
+ '//example.test/shida/wenze/transaction/?ref=SH-SO-012345ABCD',
+])('rejects noncanonical Wenze scan return %s', path => {
+ expect(registrationReturnPath(path, '/shida/space')).toBe('/shida/space');
+});
+
 it('retains only allowlisted Meda destinations and public references in each language',()=>{
  for(const locale of ['', '/fr', '/en', '/ln', '/sw'])for(const suffix of [
   '/meda/?view=detail&ref=MED_fixture', '/space/?view=listings&tab=meda&meda_view=create',
