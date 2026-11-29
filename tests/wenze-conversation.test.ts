@@ -1,5 +1,5 @@
 import {expect,it,vi} from 'vitest';
-import {conversationBody,conversationRouteAllowed,conversationWhatsAppUrl,isConversationDetail,isConversationPage,isConversationSend,inquiryContextHash,matchingInquiryContext,readInquiryContextHash,sameInquiryCheckoutScope} from '../app/lib/wenze-conversation';
+import {conversationBody,conversationRouteAllowed,conversationWhatsAppUrl,isConversationDetail,isConversationPage,isConversationSend,isReceiptConversation,inquiryContextHash,matchingInquiryContext,readInquiryContextHash,sameInquiryCheckoutScope} from '../app/lib/wenze-conversation';
 import {wenzeConversationCopy} from '../app/lib/wenze-conversation-copy';
 import {readArticleLocation,articleWorkspaceHref} from '../app/lib/individual-article-manager';
 import {readPersonalConversation} from '../app/components/shida/personal-wenze-conversation';
@@ -15,6 +15,30 @@ const message={reference:'WMS_one',type:'message',actor_role:'buyer',created_at:
 const offer={reference:'WOF_one',type:'proposal_event',actor_role:'buyer',created_at:later,body:null,event:'proposed',amount:{amount:'40.00',currency:'USD'}};
 const detail={...summary,timeline:[message,offer],next_cursor:'opaque.page',read_through:'WMS_one'};
 const scope={role:'seller',product:'WNP_item',store:'WNZ_store',thread:'MSG_fixture',source:{kind:'proposal',reference:'WNR_fixture'}} as const;
+
+it('keeps legacy history separate from validated receipt history',()=>{
+ const order_ref='SH-SO-012345ABCD';
+ const order={...detail,kind:'order',order_ref, status:'confirmed'};
+ const registered={reference:order_ref,type:'order_event',actor_role:'system',created_at:later,body:null,event:'registered',amount:null};
+ const receipt={...registered,reference:'WRC_'+order_ref,actor_role:'seller',event:'payment_confirmed',amount:{amount:'40.00',currency:'CDF'}};
+ const page={...order,timeline:[message,registered,receipt]};
+ expect(isConversationDetail({...order,timeline:[message,registered]},scope)).toBe(true);
+ expect(isConversationDetail(page,scope)).toBe(false);
+ expect(isConversationDetail(page,scope,true)).toBe(true);
+ expect(isConversationDetail({...detail,order_ref},scope)).toBe(false);
+ expect(isReceiptConversation({kind:'negotiation',order_ref})).toBe(false);
+ expect(isReceiptConversation({kind:'order',order_ref:'SH-SO-legacy'})).toBe(false);
+ expect(isConversationDetail({...page,next_cursor:'unsafe/cursor'},scope,true)).toBe(false);
+ for(const patch of [
+  {reference:'WRC_SH-SO-FFFFFFFFFF'}, {actor_role:'buyer'}, {actor_role:'system'}, {body:'Payment'},
+  {amount:null}, {amount:{amount:'-40.00',currency:'CDF'}}, {amount:{amount:'40.000',currency:'CDF'}},
+  {amount:{amount:'40.00',currency:'EUR'}}, {amount:{amount:'40.00',currency:'USD',account:'private'}}, {actor_ref:'private'},
+ ]){
+  expect(isConversationDetail({...page,timeline:[message,{...receipt,...patch}]},scope,true)).toBe(false);
+ }
+ expect(isConversationDetail({...page,timeline:[receipt],read_through:null},scope,true)).toBe(true);
+ expect(isConversationDetail({...page,timeline:[receipt],read_through:receipt.reference},scope,true)).toBe(false);
+});
 
 it('accepts only the canonical, unexpired opaque WhatsApp handoff response',()=>{
  const url='https://wa.me/15550102030?text=SHIDA%20WENZE%20WCH_'+'a'.repeat(32);

@@ -2,6 +2,7 @@ import type {SharedPublicProfile} from "./shared-public-profile";
 import {isProposalProduct,isProposalRef,isProposalStore,proposalMoney,type ProposalMoney} from './wenze-individual-proposal';
 import {isProtectedSellerOrderRef} from './protected-wenze-order';
 import type {WenzeLocale} from './wenze-copy';
+import {transactionReference} from './wenze-individual-transaction-copy';
 
 export type ConversationRole='buyer'|'seller';
 export type ConversationSection='inquiries'|'orders'|'all';
@@ -17,6 +18,9 @@ export type ConversationItem={
  body:string|null;event:string|null;amount:ProposalMoney|null;
 };
 export type ConversationDetail=ConversationSummary&{timeline:ConversationItem[];next_cursor:string|null;read_through:string|null};
+export const paymentReceiptFragment='payment-receipt';
+export const isReceiptConversation=(summary:Pick<ConversationSummary,'kind'|'order_ref'>)=>summary.kind==='order'
+ &&summary.order_ref!==null&&transactionReference.test(summary.order_ref);
 export type ConversationScope={role:ConversationRole;product?:string;store?:string;thread?:string;source?:{kind:'inquiry'|'proposal'|'order';reference:string}};
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const text=(v:unknown):v is string=>typeof v==='string';
@@ -49,18 +53,25 @@ function compareTimes(first:string,second:string){
  const fractional=(value:string)=>(/\.(\d+)/.exec(value)?.[1]??'').padEnd(9,'0').slice(0,9);
  return Number(fractional(first))-Number(fractional(second));
 }
-function isConversationItem(v:unknown):v is ConversationItem{
+function isConversationItem(v:unknown,receiptRef?:string):v is ConversationItem{
  if(!record(v)||!date(v.created_at)||!nullableText(v.body)||!(v.amount===null||proposalMoney(v.amount)))return false;
  if(v.type==='message')return isMessageRef(v.reference)&&(v.actor_role==='buyer'||v.actor_role==='seller')&&text(v.body)&&v.event===null&&v.amount===null;
  if(v.type==='proposal_event')return key(v.reference,'WOF')&&(v.actor_role==='buyer'||v.actor_role==='seller'||v.actor_role==='system')
   &&text(v.event)&&['proposed','countered','accepted','declined','cancelled','expired','converted'].includes(v.event);
- return v.type==='order_event'&&isProtectedSellerOrderRef(v.reference)&&v.actor_role==='system'&&v.event==='registered'&&v.body===null;
+ if(v.type!=='order_event'||v.body!==null)return false;
+ if(v.event==='payment_confirmed')return receiptRef!==undefined&&v.reference===receiptRef&&v.actor_role==='seller'
+  &&proposalMoney(v.amount)&&/^[0-9]{1,16}\.[0-9]{2}$/.test(v.amount.amount)
+  &&Object.keys(v.amount).length===2&&Object.keys(v).length===7;
+ return isProtectedSellerOrderRef(v.reference)&&v.actor_role==='system'&&v.event==='registered';
 }
-export function isConversationDetail(v:unknown,scope:ConversationScope):v is ConversationDetail{
+export function isConversationDetail(v:unknown,scope:ConversationScope,includePaymentEvents=false):v is ConversationDetail{
  if(!record(v))return false;
  const {timeline,next_cursor:next,read_through:through}=v;
- if(!isConversationSummary(v,scope)||!Array.isArray(timeline)||timeline.length>50
-  ||!timeline.every((item,index)=>isConversationItem(item)&&(item.type!=='order_event'||item.reference===v.order_ref)
+ if(!isConversationSummary(v,scope)||includePaymentEvents&&!isReceiptConversation(v))return false;
+ const receiptRef=includePaymentEvents?'WRC_'+v.order_ref:undefined;
+ if(!Array.isArray(timeline)||timeline.length>50
+  ||!timeline.every((item,index)=>isConversationItem(item,receiptRef)
+   &&(item.type!=='order_event'||item.event==='payment_confirmed'||item.reference===v.order_ref)
    &&(index===0||compareTimes(item.created_at,timeline[index-1].created_at)>=0))
   ||new Set(timeline.map(item=>item.reference)).size!==timeline.length||(next!==null&&!cursor(next)))return false;
  const newest=timeline.findLast(item=>item.type==='message');
@@ -103,6 +114,7 @@ export function conversationRouteAllowed(path:string,method:string,query:URLSear
  const valid=[...query].every(([field,value])=>{
   if(query.getAll(field).length!==1)return false;
   if(field==='language')return ['fr','en','ln','sw'].includes(value);
+  if(field==='include_payment_events')return mode==='detail'&&value==='true';
   if(mode==='list'||mode==='detail'){
    if(field==='before')return cursor(value);
    if(field==='product_ref')return isProposalProduct(value);

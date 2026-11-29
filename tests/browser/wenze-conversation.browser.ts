@@ -1,6 +1,7 @@
 import {expect,test,type Page} from '@playwright/test';
 import {inquiryContextHash} from '../../app/lib/wenze-conversation';
 import {wenzeConversationCopy} from '../../app/lib/wenze-conversation-copy';
+import {transactionCopy} from '../../app/lib/wenze-individual-transaction-copy';
 
 const product='WNP_THREAD_FIXTURE',store='WNZ_THREAD_FIXTURE',thread='MSG_THREAD_FIXTURE',inquiry='WNI_THREAD_FIXTURE',order='SH-SO-THREAD-FIXTURE';
 const secondThread='MSG_OTHER_FIXTURE';
@@ -8,6 +9,90 @@ const backend='/api/shida/personal/wenze-conversations/',at='2026-11-28T10:00:00
 const buyer='/shida/space/?view=transactions&role=customer&category=requests&thread_ref='+thread;
 const seller='/fr/shida/space/?view=listings&tab=article&item='+product+'&article_section=inquiries&article_offset=20&article_bucket=pending&article_thread='+thread;
 const article={public_ref:product,revision:3,status:'active',visible:'true',quick_sell_state:'available',name:'Article synthétique',price:'40.00',currency:'USD',condition:'used',category:'other',price_negotiable:'yes',available_stock:1,committed_quantity:0,photos:[],individual_terms:{city:'Kinshasa',commune:'Gombe',fulfillment_mode:'pickup_and_delivery',payment_methods:['cash']}};
+
+const receiptOrder='SH-SO-012345ABCD';
+type ReceiptFixture='order'|'inquiry'|'negotiation'|'tampered';
+
+async function receiptFixture(page:Page,baseURL:string|undefined,kind:ReceiptFixture){
+ if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use the approved loopback Website');
+ const requests:{query:URLSearchParams;binding:string|undefined}[]=[];
+ const paid=kind==='order';
+ const summary={thread_ref:thread,role:'buyer',kind:kind==='tampered'?'inquiry':kind,product_ref:product,product_title:article.name,store_ref:store,
+  inquiry_ref:inquiry,proposal_ref:kind==='negotiation'?'WNR_RECEIPT_FIXTURE':null,order_ref:paid||kind==='tampered'?receiptOrder:null,
+  status:paid?'confirmed':kind==='negotiation'?'pending':'open',can_send:false,last_activity_at:at,preview:null,unread_count:0,
+  current_amount:kind==='negotiation'?{amount:'40.00',currency:'USD'}:null};
+ const amount={amount:'40.00',currency:'USD'};
+ const receipt={reference:'WRC_'+receiptOrder,type:'order_event',actor_role:'seller',created_at:at,body:null,event:'payment_confirmed',amount};
+ const registered={...receipt,reference:receiptOrder,actor_role:'system',created_at:earlier,event:'registered'};
+ const old={reference:'WMS_OLD',type:'message',actor_role:'seller',created_at:earlier,body:'Earlier message',event:null,amount:null};
+ await page.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'')+'/';
+  if(url.origin!==new URL(baseURL).origin)return route.abort();
+  if(!path.startsWith('/api/'))return route.continue();
+  if(path.endsWith('/employment/session/'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic buyer'}}});
+  if(path.endsWith('/security/navigation/'))return route.fulfill({json:{markets:['wenze'],organization_management:false}});
+  if(path===backend+thread+'/'){
+   expect(request.method()).toBe('GET');
+   requests.push({query:url.searchParams,binding:request.headers()['x-shida-session']});
+   const before=url.searchParams.get('before');
+   const optedIn=url.searchParams.get('include_payment_events')==='true';
+   if(before&&paid&&!optedIn)return route.fulfill({status:422,json:{}});
+   return route.fulfill({json:{...summary,timeline:before?[old]:paid?(optedIn?[receipt]:[registered]):[],
+    next_cursor:before?null:optedIn?'opaque.receipt':'opaque.legacy',read_through:before?old.reference:null}});
+  }
+  if(path.endsWith('/wenze-buyer/transactions/'+receiptOrder+'/')){
+   expect(request.method()).toBe('GET');
+   expect(request.headers()['x-shida-session']).toBe('a'.repeat(64));
+   return route.fulfill({json:{order_reference:receiptOrder,role:'buyer',articles:[],...amount,status:'confirmed',
+    payment_status:'confirmed',fulfillment_status:'pending',allowed_actions:['confirm_article'],qr_url:null,
+    payment_receipt:{receipt_ref:receipt.reference},transaction_summary:null}});
+  }
+  return route.fulfill({status:404,json:{}});
+ });
+ return requests;
+}
+
+for(const locale of ['en','fr','ln','sw'] as const)test('receipt timeline and destination on a narrow screen '+locale,async({page,baseURL})=>{
+ const queries=await receiptFixture(page,baseURL,'order');
+ const prefix=locale==='en'?'':'/'+locale,t=wenzeConversationCopy[locale];
+ await page.setViewportSize({width:320,height:720});
+ await page.goto(prefix+buyer);
+ const chat=page.locator('.wzc-detail');
+ const event=chat.getByRole('listitem').filter({hasText:t.cashReceived});
+ await expect(event.getByText(t.cashReceived)).toBeVisible();
+ await expect(event.getByText(locale==='en'||locale==='sw'?'40.00 USD':'40,00 USD')).toBeVisible();
+ expect(queries.slice(0,2).map(item=>item.query.get('include_payment_events'))).toEqual([null,'true']);
+ await chat.getByRole('button',{name:t.older}).click();
+ await expect(chat.getByText('Earlier message')).toBeVisible();
+ expect(queries.some(item=>item.query.get('before')==='opaque.receipt'&&item.query.get('include_payment_events')==='true')).toBe(true);
+ expect(queries.every(item=>item.binding==='a'.repeat(64))).toBe(true);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const receiptLink=event.getByRole('link',{name:t.paymentReceipt});
+ await expect(receiptLink).toHaveAttribute('href',new RegExp(`^${prefix}/shida/wenze/transaction/?\\?ref=${receiptOrder}#payment-receipt$`));
+ expect((await receiptLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+ await receiptLink.focus();
+ await receiptLink.press('Enter');
+ const target=page.getByRole('region',{name:transactionCopy[locale].receipt});
+ await expect(target).toHaveAttribute('id','payment-receipt');
+ await expect(target).toBeFocused();
+ await expect(target.getByRole('button',{name:transactionCopy[locale].preparePdf+': '+transactionCopy[locale].receipt})).toBeVisible();
+});
+
+for(const kind of ['inquiry','negotiation','tampered'] as const)test('legacy receipt mode stays off for '+kind,async({page,baseURL})=>{
+ const queries=await receiptFixture(page,baseURL,kind);
+ const t=wenzeConversationCopy.en;
+ await page.goto(buyer);
+ const chat=page.locator('.wzc-detail');
+ if(kind==='tampered'){
+  await expect(chat.getByRole('alert')).toContainText(t.failed);
+ }else{
+  await chat.getByRole('button',{name:t.older}).click();
+  await expect(chat.getByText('Earlier message')).toBeVisible();
+  expect(queries[1].query.get('before')).toBe('opaque.legacy');
+ }
+ expect(queries.length).toBeGreaterThan(0);
+ expect(queries.every(item=>!item.query.has('include_payment_events'))).toBe(true);
+});
 
 async function fixture(page:Page,baseURL:string|undefined,role:'buyer'|'seller',foreign=false,holdSend=false,holdRead=false,handoff?:{hold?:boolean}){
  if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use the approved loopback Website');

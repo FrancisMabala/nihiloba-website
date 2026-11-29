@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import {useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {WenzeBuyerProvider, useWenzeBuyer} from "./wenze-buyer";
-import {orderConversationHref} from "../../lib/wenze-conversation";
+import {orderConversationHref, paymentReceiptFragment} from "../../lib/wenze-conversation";
 import {transactionCopy, transactionReference, wenzeTransactionHref} from "../../lib/wenze-individual-transaction-copy";
 import type {WenzeLocale} from "../../lib/wenze-copy";
 import styles from "./wenze-individual-transaction.module.css";
@@ -84,6 +84,7 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
   const mutation = useRef<AbortController | null>(null);
   const path = `/api/shida/personal/wenze-buyer/transactions/${reference}/`;
   const qrEnabled = Boolean(view?.qr_url);
+  const receipt = view?.payment_receipt;
   const headers = {"X-Shida-Session": binding};
   const active = useRef(true);
 
@@ -188,7 +189,6 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
     ? (paymentStatus === "unrecorded" || fulfillmentStatus === "unrecorded" ? t.historicalCompletion : t.completed)
     : status === "cancelled" || status === "disputed" || status === "expired" || status === "rejected"
       ? t[status] : null;
-  const receipt = view.payment_receipt;
   const summary = status === "completed" && paymentStatus === "confirmed" && fulfillmentStatus === "received"
     ? view.transaction_summary : null;
 
@@ -266,14 +266,21 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
   </div></TransactionFrame>;
 }
 
+function focusReceiptFragment(target: HTMLElement | null) {
+  if (target && window.location.hash === "#" + paymentReceiptFragment) target.focus();
+}
+
 function TransactionDocument({kind, label, locale, reference, binding, path, t, children}: {
   kind: DocumentKind; label: string; locale: WenzeLocale; reference: string;
   binding: string; path: string; t: Copy; children: ReactNode;
 }) {
   const panel = useId();
   const [open, setOpen] = useState(false);
-  return <div className={styles.document}>
-    <h3>{label}</h3>
+  const receipt = kind === "payment-receipt";
+  return <section className={styles.document} id={receipt ? paymentReceiptFragment : undefined}
+    ref={receipt ? focusReceiptFragment : undefined} tabIndex={receipt ? -1 : undefined}
+    aria-labelledby={receipt ? panel + "-title" : undefined}>
+    <h3 id={receipt ? panel + "-title" : undefined}>{label}</h3>
     {children}
     <button type="button" aria-expanded={open} aria-controls={panel}
       aria-label={(open ? t.closePdf : t.preparePdf) + ": " + label} onClick={() => setOpen(!open)}>
@@ -282,7 +289,7 @@ function TransactionDocument({kind, label, locale, reference, binding, path, t, 
     <div id={panel} hidden={!open}>
       {open && <DocumentLinks {...{kind, label, locale, reference, binding, path, t}}/>}
     </div>
-  </div>;
+  </section>;
 }
 
 function DocumentLinks({kind, label, locale, reference, binding, path, t}: {

@@ -25,6 +25,36 @@ it('forwards exact bounded contextual list and detail under authenticated Person
  expect(fetcher.mock.calls[0][1]?.headers).toMatchObject({Cookie:'shida_dashboard_session='+token});
  expect((await GET(req('MSG_item?before=opaque_page'),context('MSG_item'))).status).toBe(200);
 });
+it('accepts only true on a bound detail GET and preserves its mode and cursor',async()=>{
+ const path='MSG_item';
+ for(const [target,query] of [[path,'false'],[path,'1'],[path,'True'],
+  [path,'true&include_payment_events=true'],['','true&role=buyer'],['resolve','true&source=inquiry&reference=WNI_item'],
+  [path,'true&before=unsafe/cursor']]){
+  expect((await GET(req(target+'?include_payment_events='+query),context(target))).status).toBe(404);
+ }
+ expect((await POST(req(path+'/read?include_payment_events=true','POST',{through:'WMS_one'}),context(path+'/read'))).status).toBe(404);
+ const query='?include_payment_events=true&before=opaque_page&product_ref=WNP_item';
+ expect((await GET(req(path+query,'GET',undefined,{'X-Shida-Session':'stale'}),context(path))).status).toBe(401);
+ expect(fetcher).not.toHaveBeenCalled();
+ const order_ref='SH-SO-012345ABCD',at='2026-11-28T10:30:00Z';
+ const receipt={reference:'WRC_'+order_ref,type:'order_event',actor_role:'seller',created_at:at,event:'payment_confirmed',body:null,amount:{amount:'10.00',currency:'USD'}};
+ const detail={thread_ref:path,role:'buyer',kind:'order',order_ref,product_ref:'WNP_item',product_title:'Item',store_ref:'WNZ_store',
+  inquiry_ref:null,proposal_ref:null,status:'confirmed',can_send:true,last_activity_at:at,preview:null,unread_count:0,current_amount:null,
+  next_cursor:'opaque_older',read_through:null,timeline:[receipt]};
+ fetcher.mockResolvedValueOnce(Response.json(detail));
+ const response=await GET(req(path+query),context(path));
+ expect(response.status).toBe(200);
+ expect(response.headers.get('cache-control')).toContain('private, no-store');
+ expect(await response.json()).toEqual(detail);
+ expect(String(fetcher.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/personal/wenze-conversations/'+path+query);
+ for(const altered of [{thread_ref:'MSG_other'},{product_ref:'WNP_other'},{next_cursor:'opaque_page'},
+  {timeline:[{...receipt,reference:'WRC_SH-SO-FFFFFFFFFF'}]}]){
+  fetcher.mockResolvedValueOnce(Response.json({...detail,...altered}));
+  const denied=await GET(req(path+query),context(path));
+  expect(denied.status).toBe(502);
+  expect(await denied.json()).toEqual({detail:'wenze_conversation_unavailable'});
+ }
+});
 it('denies stale bindings, forbidden actions, and cross-site writes without calling Backend',async()=>{
  expect((await GET(req('MSG_item','GET',undefined,{'X-Shida-Session':'stale'}),context('MSG_item'))).status).toBe(401);
  expect((await GET(req('MSG_item?actor_ref=USR_other'),context('MSG_item'))).status).toBe(404);

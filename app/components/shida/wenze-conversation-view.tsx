@@ -1,12 +1,14 @@
 'use client';
 import {SharedProfileIdentity} from "./shared-public-profile";
 import {PublicProfileReport} from "./public-profile-report";
+import Link from 'next/link';
 
 import {useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {wenzeConversationCopy} from '../../lib/wenze-conversation-copy';
 import {proposalCopy} from '../../lib/wenze-individual-proposal-copy';
 import {displayProposalMoney} from '../../lib/wenze-individual-proposal';
-import {conversationBody,isConversationDetail,isConversationPage,isConversationRead,isConversationSend,isConversationSummary,type ConversationBucket,type ConversationDetail,type ConversationRole,type ConversationScope,type ConversationSection,type ConversationSummary} from '../../lib/wenze-conversation';
+import {conversationBody,isConversationDetail,isConversationPage,isConversationRead,isConversationSend,isConversationSummary,isReceiptConversation,paymentReceiptFragment,type ConversationBucket,type ConversationDetail,type ConversationRole,type ConversationScope,type ConversationSection,type ConversationSummary} from '../../lib/wenze-conversation';
+import {wenzeTransactionHref} from '../../lib/wenze-individual-transaction-copy';
 import {r6Text} from '../../lib/wenze-r6-copy';
 import {transactionStatusText} from '../../lib/transactions-copy';
 import {DashboardApiError} from '../../lib/wenze-seller-api';
@@ -21,6 +23,9 @@ const words=(locale:WenzeLocale)=>wenzeConversationCopy[locale];
 const participant=(locale:WenzeLocale,role:ConversationRole)=>words(locale)[role==='buyer'?'seller':'buyer'];
 const time=(locale:WenzeLocale,value:string)=>new Intl.DateTimeFormat(locale==='ln'?'fr-CD':locale,{dateStyle:'short',timeStyle:'short'}).format(new Date(value));
 const denied=(error:unknown)=>error instanceof DashboardApiError&&[401,403,404].includes(error.status);
+const paymentEventsQuery={include_payment_events:'true'};
+const sameConversation=(first:ConversationSummary,second:ConversationSummary)=>first.thread_ref===second.thread_ref
+ &&first.order_ref===second.order_ref&&first.product_ref===second.product_ref&&first.store_ref===second.store_ref;
 export const buckets=['all','pending','processed'] as const;
 export function bucketLabel(locale:WenzeLocale,bucket:ConversationBucket){
  const t=words(locale);
@@ -110,6 +115,7 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
  const handoffHelpId=useId();
  const handoff=useRef<(WhatsAppTab&{controller:AbortController})|null>(null);
  const invalidatedBinding=useRef<string|null>(null);
+ const loadController=useRef<AbortController|null>(null),olderController=useRef<AbortController|null>(null);
  const active=useRef(true),epoch=useRef(0),inFlight=useRef(false),readInFlight=useRef(false),lastRead=useRef('');
  const loadedThread=useRef<string|null>(null),readNotice=useRef(onRead);
  const composer=useRef<HTMLTextAreaElement>(null),hasLoadedOlder=useRef(false);
@@ -132,6 +138,9 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
  useLayoutEffect(()=>{
   const invalidate=()=>{
    invalidatedBinding.current=binding;
+   loadController.current?.abort();
+   olderController.current?.abort();
+   setDetail(current=>current&&isReceiptConversation(current)?null:current);
    cancelHandoff();
    setHandoffStatus(null);
   };
@@ -150,6 +159,7 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
  useEffect(()=>{readNotice.current=onRead;},[onRead]);
  const load=useCallback(async(signal:AbortSignal)=>{
   let selected=thread;
+  let located:ConversationSummary|undefined;
   const scope:ConversationScope={role,product,store,source:kind&&reference?{kind,reference}:undefined};
   if(!selected&&scope.source){
    const match=scope.source;
@@ -158,22 +168,34 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
     :await requestConversation(binding,locale,'resolve',{source:match.kind,reference:match.reference},undefined,signal);
    if(!isConversationSummary(value,match.kind==='order'?scope:{...scope,product:undefined}))throw Error('conversation_locator');
    selected=value.thread_ref;
+   located=value;
   }
-  if(!selected)throw Error('conversation_locator');
-  const value=await requestConversation(binding,locale,selected,product?{product_ref:product}:{},undefined,signal);
-  if(!isConversationDetail(value,{...scope,thread:selected}))throw Error('conversation_detail');
+  if(!selected||signal.aborted)throw Error('conversation_locator');
+  const query:Record<string,string>=product?{product_ref:product}:{};
+  const detailScope={...scope,thread:selected};
+  if(!located||!isReceiptConversation(located)){
+   const legacy=await requestConversation(binding,locale,selected,query,undefined,signal);
+   if(!isConversationDetail(legacy,detailScope))throw Error('conversation_detail');
+   if(!isReceiptConversation(legacy))return legacy;
+   located=legacy;
+  }
+  if(signal.aborted||invalidatedBinding.current===binding)throw Error('conversation_detail');
+  const value=await requestConversation(binding,locale,selected,{...query,...paymentEventsQuery},undefined,signal);
+  if(!isConversationDetail(value,detailScope,true)||!sameConversation(located,value))throw Error('conversation_detail');
   return value;
  },[binding,kind,locale,product,reference,role,store,thread]);
  useEffect(()=>{
   const current=++epoch.current,controller=new AbortController();
+  loadController.current=controller;
+  olderController.current?.abort();
   hasLoadedOlder.current=false;
   let listening=true;
   void load(AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])).then(value=>{
-   if(!listening||epoch.current!==current)return;
+   if(!listening||controller.signal.aborted||epoch.current!==current)return;
    loadedThread.current=value.thread_ref;
    setDetail(value);setGeneration(current);setReadError(false);setFailure('');
-  }).catch(error=>{if(listening&&epoch.current===current){if(denied(error)||error instanceof Error&&error.message.startsWith('conversation_')){loadedThread.current=null;setDetail(null);}setFailure(denied(error)?t.unavailable:t.failed);}});
-  return()=>{listening=false;controller.abort();};
+  }).catch(error=>{if(listening&&!controller.signal.aborted&&epoch.current===current){if(denied(error)||error instanceof Error&&error.message.startsWith('conversation_')){loadedThread.current=null;setDetail(null);}setFailure(denied(error)?t.unavailable:t.failed);}});
+  return()=>{listening=false;controller.abort();olderController.current?.abort();};
  },[load,attempt,t]);
  const refresh=useCallback(()=>{setFailure('');setAttempt(n=>n+1);},[]);
  useEffect(()=>{
@@ -222,20 +244,27 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
   });
  },[binding,generation,locale,readRetry,threadRef,through,unread,visible]);
  async function older(){
-  if(!detail?.next_cursor||olderBusy)return;
+  if(!detail?.next_cursor||olderController.current||epoch.current!==generation||invalidatedBinding.current===binding)return;
   const {next_cursor:before,thread_ref:target}=detail,current=epoch.current;
+  const includePaymentEvents=isReceiptConversation(detail);
+  const controller=new AbortController();
+  olderController.current=controller;
   setOlderBusy(true);setOlderError(false);
   try{
-   const result=await requestConversation(binding,locale,target,{before,...(product?{product_ref:product}:{})});
-   if(!isConversationDetail(result,{role,thread:target,product,store,source})||result.next_cursor===before)throw Error('conversation_page');
-   if(!active.current||current!==epoch.current)return;
+   const result=await requestConversation(binding,locale,target,{before,...(product?{product_ref:product}:{}),
+    ...(includePaymentEvents?paymentEventsQuery:{})},undefined,AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]));
+   if(!isConversationDetail(result,{role,thread:target,product,store,source},includePaymentEvents)
+    ||!sameConversation(detail,result)||result.next_cursor===before)throw Error('conversation_page');
+   if(!active.current||controller.signal.aborted||current!==epoch.current)return;
    hasLoadedOlder.current=true;
    const box=scrollbox.current;
    if(box){preserve.current={height:box.scrollHeight,top:box.scrollTop};scrollMode.current='preserve';}
    setDetail(previous=>previous?.next_cursor===before
     ?{...previous,timeline:[...result.timeline.filter(row=>!previous.timeline.some(item=>item.reference===row.reference)),...previous.timeline],next_cursor:result.next_cursor}:previous);
-  }catch{if(active.current&&current===epoch.current)setOlderError(true);}
-  finally{if(active.current)setOlderBusy(false);}
+  }catch{if(active.current&&!controller.signal.aborted&&current===epoch.current)setOlderError(true);}
+  finally{
+   if(olderController.current===controller){olderController.current=null;if(active.current)setOlderBusy(false);}
+  }
  }
  async function submit(event:FormEvent){
   event.preventDefault();
@@ -311,9 +340,11 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
    {olderError&&<p role="alert">{t.failed}</p>}
    {detail.timeline.length?<ol className="wzc-timeline" ref={scrollbox} tabIndex={0} aria-label={t.title}>
     {detail.timeline.map(item=><li key={item.reference} ref={item.reference===through?cursorNode:undefined} data-own={item.actor_role===role} data-event={item.type!=='message'}>
-     <strong>{item.type==='order_event'?p.orderCreated:item.type==='proposal_event'?p[item.event as 'accepted']:item.actor_role===role?t.you:participant(locale,role)}</strong>
+     <strong>{item.type==='order_event'?(item.event==='payment_confirmed'?t.cashReceived:p.orderCreated):item.type==='proposal_event'?p[item.event as 'accepted']:item.actor_role===role?t.you:participant(locale,role)}</strong>
      {item.amount&&<p>{displayProposalMoney(item.amount,locale)}</p>}
      {item.body&&<p>{item.body}</p>}
+     {item.type==='order_event'&&item.event==='payment_confirmed'&&detail.order_ref&&
+      <p><Link className="button button-secondary" href={wenzeTransactionHref(locale,detail.order_ref)+'#'+paymentReceiptFragment}>{t.paymentReceipt}</Link></p>}
      <time dateTime={item.created_at}>{time(locale,item.created_at)}</time>
     </li>)}
    </ol>:<p>{t.empty}</p>}

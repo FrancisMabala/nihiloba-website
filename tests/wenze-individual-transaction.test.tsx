@@ -103,7 +103,7 @@ it("keeps confirmation documents for a completed transaction with recorded evide
   };
   const html = renderToStaticMarkup(<WenzeIndividualTransaction locale="en" reference={reference}/>);
   expect(html).toContain("Transaction completed");
-  expect(html).toContain("<h3>Payment receipt</h3><p>SYNTHETIC_RECEIPT</p>");
+  expect(html).toMatch(/<section[^>]*id="payment-receipt"[^>]*tabindex="-1"[^>]*aria-labelledby="([^"]+)"[^>]*><h3 id="\1">Payment receipt<\/h3><p>SYNTHETIC_RECEIPT<\/p>/i);
   expect(html).toContain("Transaction summary");
 });
 
@@ -156,6 +156,7 @@ it.each(locales)("%s gates the documents on the recorded milestones", locale => 
     expect(html).toContain(t.orderDocumentNotice);
     expect(html).toContain(t.preparePdf);
     expect(html.includes(t.receipt)).toBe(paid);
+    expect(html.includes('id="payment-receipt"')).toBe(paid);
     expect(html.includes(t.summary)).toBe(phase === "complete");
   }
 });

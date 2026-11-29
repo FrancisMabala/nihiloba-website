@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {wenzeConversationCopy} from "../../lib/wenze-conversation-copy";
 type Data={unread_count:number;updates:{event:string;created_at:string}[]};
 const words={
  en:["Order updates","Unread","Mark as read","No updates yet.","Couldn’t load updates. Try again.","Refresh","Order received","Preparing your order","Ready for pickup","Out for delivery","Order completed","Order cancelled","Order updated"],
@@ -23,7 +24,7 @@ export function WenzeOrderUpdates({locale,identity,load,read}:{locale:keyof type
  return <section style={{borderTop:"1px solid #deded3",marginTop:"1rem",paddingTop:"1rem"}} aria-label={t[0]}>
  <h3>{t[0]} {Boolean(data?.unread_count)&&<span>· {t[1]} ({data!.unread_count})</span>}</h3>
  {error&&<p role="alert">{t[4]}</p>}
- {data?.updates?.length?<ul>{data.updates.map((item,i)=><li key={`${item.created_at}-${i}`}>{label(item.event,t)} <small>{new Date(item.created_at).toLocaleString(locale)}</small></li>)}</ul>:data&&<p>{t[3]}</p>}
+ {data?.updates?.length?<ul>{data.updates.map((item,i)=><li key={`${item.created_at}-${i}`}>{item.event==="fixed_order_payment_receipt"?wenzeConversationCopy[locale].paymentReceipt:label(item.event,t)} <small>{new Date(item.created_at).toLocaleString(locale)}</small></li>)}</ul>:data&&<p>{t[3]}</p>}
  <button type="button" style={{marginRight:".5rem",marginBottom:".5rem"}} onClick={()=>setRefresh(v=>v+1)}>{t[5]}</button>
  {Boolean(data?.unread_count)&&<button type="button" disabled={busy} onClick={()=>{setBusy(true);void callbacks.current.read().then(value=>{setData(value as Data);setError(false);}).catch(()=>{setError(true);setData(null);}).finally(()=>setBusy(false));}}>{t[2]}</button>}
  </section>;

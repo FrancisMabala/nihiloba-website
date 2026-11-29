@@ -1,5 +1,5 @@
 import {cookies} from 'next/headers';
-import {conversationRouteAllowed,conversationWhatsAppUrl} from '../../../../../lib/wenze-conversation';
+import {conversationRouteAllowed,conversationWhatsAppUrl,isConversationDetail} from '../../../../../lib/wenze-conversation';
 import {personalRequestOrigin} from '../../../../../lib/personal-request-origin';
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding,clearEmploymentToken} from '../../../employment/route-utils';
 export const dynamic='force-dynamic';
@@ -34,6 +34,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const token=(await cookies()).get(PERSONAL_SESSION_COOKIE)?.value;
  if(!token||!/^[A-Za-z0-9_-]{20,256}$/.test(token)||request.headers.get('X-Shida-Session')!==personalSessionBinding(token))return fail(401);
  const handoff=path.endsWith('/whatsapp');
+ const paymentEvents=query.get('include_payment_events')==='true';
  let body:string|undefined;
  if(handoff){
   if(!await hasEmptyHandoffBody(request))return fail(422);
@@ -45,7 +46,9 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  }
  try{
   const base=new URL(process.env.SHIDA_API_BASE_URL??'https://api.nihiloba.com');if(base.protocol!=='https:'||base.username||base.password)return fail(503);
-  const response=await fetch(new URL(`/api/dashboard/personal/wenze-conversations${path?'/'+path:''}${query.size?'?'+query.toString():''}`,base.origin),{method:request.method,headers:{Accept:'application/json',Cookie:`shida_dashboard_session=${token}`,...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})},body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(12000)});
+  const timeout=AbortSignal.timeout(12000);
+  const signal=paymentEvents?AbortSignal.any([request.signal,timeout]):timeout;
+  const response=await fetch(new URL(`/api/dashboard/personal/wenze-conversations${path?'/'+path:''}${query.size?'?'+query.toString():''}`,base.origin),{method:request.method,headers:{Accept:'application/json',Cookie:`shida_dashboard_session=${token}`,...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})},body,cache:'no-store',redirect:'manual',signal});
   if(response.status===401)await clearEmploymentToken();
   if(!response.ok){
    const value=await response.json().catch(()=>null);
@@ -54,6 +57,12 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   }
   const value:unknown=await response.json();
   if(handoff&&(response.status!==200||!conversationWhatsAppUrl(value)))return fail(502);
+  if(paymentEvents){
+   const scope={thread:path,product:query.get('product_ref')??undefined};
+   if(signal.aborted||response.status!==200
+    ||!(isConversationDetail(value,{...scope,role:'buyer'},true)||isConversationDetail(value,{...scope,role:'seller'},true))
+    ||value.next_cursor!==null&&value.next_cursor===query.get('before'))return fail(502);
+  }
   return Response.json(value,{headers:PRIVATE_HEADERS,status:response.status});
  }catch{return fail(503);}
 }
