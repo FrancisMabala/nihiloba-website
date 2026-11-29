@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./tests/browser',testMatch:'batch5-customer-space.browser.ts',workers:1,timeout:90000,use:{baseURL:'http://127.0.0.1:3053',channel:'chrome',headless:true,serviceWorkers:'block',screenshot:'only-on-failure'},webServer:{command:'node node_modules/next/dist/bin/next start --hostname 127.0.0.1 -p 3053',url:'http://127.0.0.1:3053/shida',reuseExistingServer:true,timeout:120000,env:{SHIDA_API_BASE_URL:'https://batch5.fixture.invalid'}},outputDir:'test-results/batch5',reporter:'list'});

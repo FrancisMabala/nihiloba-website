@@ -51,9 +51,9 @@ function TransactionPage({locale, reference}: {locale: WenzeLocale; reference: s
 }
 
 function TransactionFrame({locale, t, role, children}: {locale: WenzeLocale; t: Copy; role?: Transaction["role"]; children: ReactNode}) {
-  const history = `${locale === "en" ? "" : "/" + locale}/shida/space/?view=transactions`;
+  const history = `${locale === "en" ? "" : "/" + locale}/shida/space/?view=customer-activity&module=wenze&type=orders`;
   return <main className={`container ${styles.page}`}>
-    <Link href={role === "seller" ? history + "&role=seller" : history}>← {t.back}</Link>
+    <Link href={role === "seller" ? `${locale === "en" ? "" : "/" + locale}/shida/space/?view=transactions&role=seller` : history}>← {t.back}</Link>
     <h1>{t.title}</h1>
     {children}
   </main>;

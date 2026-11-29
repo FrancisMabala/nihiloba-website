@@ -1,0 +1,106 @@
+'use client';
+import {useSearchParams} from 'next/navigation';
+import {useEffect,useRef,useState} from 'react';
+import type {MarketplaceLocale} from './marketplace-account-copy';
+import {SpaceIcon,type SpaceIconName} from './account-space-icon';
+import {customerActivityCopy,activityStatus} from '../../lib/customer-activity-copy';
+import {activityHref,activityModules,financialDocumentHref,isActivityEnvelope,type ActivityEnvelope,type ActivityModule,type ActivityRow,type ActivitySection} from '../../lib/customer-activity';
+import {transactionAmount,transactionDetail,transactionStatus} from '../../lib/personal-transactions';
+import {transactionText} from '../../lib/transactions-copy';
+import {transactionCopy} from '../../lib/wenze-individual-transaction-copy';
+import {orderConversationHref} from '../../lib/wenze-conversation';
+import './customer-activity-space.css';
+
+type Props={binding:string;locale:MarketplaceLocale;mode:'activity'|'financial-history';onUnauthorized:()=>void};
+const icons:Record<Exclude<ActivityModule,'all'>,SpaceIconName>={wenze:'shop',restaurants:'restaurant',services:'tool',meda:'meda',accommodation:'home',transport:'orders'};
+const sections:ActivitySection[]=['all','payments','income','documents'];
+function dateText(date:string|null,locale:MarketplaceLocale){
+ if(!date||!Number.isFinite(Date.parse(date)))return null;
+ return new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{dateStyle:'medium'}).format(new Date(date));
+}
+function paymentText(item:ActivityRow,locale:MarketplaceLocale){
+ const t=customerActivityCopy[locale];
+ return item.payment_method==='cash'?t.paymentCash:item.payment_method==='external_mobile_money'?t.paymentMobile:item.payment_method==='external_card'?t.paymentCard:t.paymentUnknown;
+}
+function documentText(item:ActivityRow,locale:MarketplaceLocale){
+ switch(item.document_kind){
+  case 'order-confirmation':return transactionCopy[locale].orderConfirmation;
+  case 'payment-receipt':return transactionCopy[locale].receipt;
+  case 'transaction-summary':return transactionCopy[locale].summary;
+  case 'order-receipt':return transactionText(locale,'food_receipt');
+  case 'service-bill':return transactionText(locale,'bill');
+  default:return null;
+ }
+}
+function statusText(item:ActivityRow,locale:MarketplaceLocale){
+ if(['wenze','negotiated','food','reservation'].includes(item.kind)&&item.status!=='disputed')return transactionStatus(item as Parameters<typeof transactionStatus>[0],locale);
+ return activityStatus(locale,item.status);
+}
+export function CustomerActivitySpace({binding,locale,mode,onUnauthorized}:Props){
+ const params=useSearchParams();
+ const t=customerActivityCopy[locale],financial=mode==='financial-history';
+ const unauthorized=useRef(onUnauthorized);
+ useEffect(()=>{unauthorized.current=onUnauthorized;},[onUnauthorized]);
+ const [module,setModule]=useState<ActivityModule>(()=>activityModules.find(value=>value===params?.get('module'))??'all');
+ const [type,setType]=useState<'all'|'orders'|'requests'>(()=>params?.get('type')==='orders'||params?.get('type')==='requests'?params.get('type') as 'orders'|'requests':'all');
+ const [status,setStatus]=useState(()=>params?.get('status')==='ongoing'?'ongoing':'all'),[section,setSection]=useState<ActivitySection>('all');
+ const [sort,setSort]=useState<'recent'|'oldest'>('recent'),[page,setPage]=useState(1),[attempt,setAttempt]=useState(0);
+ const [result,setResult]=useState<{key:string;data:ActivityEnvelope}|null>(null),[error,setError]=useState<string|null>(null);
+ const key=[binding,locale,mode,module,type,status,section,sort,page,attempt].join(':');
+ const data=result?.key===key?result.data:null,failed=error===key;
+ useEffect(()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);let active=true;
+  const query=new URLSearchParams({module,page:String(page),page_size:'10',sort,language:locale});
+  query.set(financial?'section':'status',financial?section:status);
+  if(!financial)query.set('type',type);
+  fetch(`/api/shida/personal/transactions/${mode}/?${query}`,{credentials:'same-origin',cache:'no-store',signal:controller.signal,
+   headers:{'X-Shida-Session':binding}}).then(async response=>{
+    if(response.status===401||response.status===403){if(active)unauthorized.current();return;}
+    if(!response.ok)throw Error();
+    const value:unknown=await response.json();if(!isActivityEnvelope(value,mode))throw Error();
+    if(active)setResult({key,data:value});
+   }).catch(()=>{if(active)setError(key);}).finally(()=>clearTimeout(timer));
+  return()=>{active=false;clearTimeout(timer);controller.abort();};
+ },[binding,locale,mode,module,type,status,section,sort,page,attempt,key,financial]);
+ const changeModule=(value:ActivityModule)=>{setModule(value);setStatus('all');setPage(1);};
+ function card(item:ActivityRow){
+  const href=activityHref(item,locale),document=financial?financialDocumentHref(item,locale):null;
+  const date=dateText(item.date,locale);
+  const amount=item.amount!=null&&item.currency?transactionAmount(item as Parameters<typeof transactionAmount>[0],locale):null;
+  return <article key={item.id} className="customer-activity-card">
+   <span className="customer-activity-icon"><SpaceIcon name={icons[item.module]}/></span>
+   <div className="customer-activity-main"><span className="customer-activity-market">{t[item.module]}</span>
+    <h2>{item.title||(item.kind==='inquiry'?t.inquiry:t[item.module])}</h2>
+    {item.merchant_name&&item.merchant_name!==item.title&&<p>{item.merchant_name}</p>}
+    <p className="customer-activity-meta">{item.reference&&<span>{item.reference}</span>}{date&&<time dateTime={item.date??undefined}>{date}</time>}</p>
+    {financial&&documentText(item,locale)&&<small>{documentText(item,locale)}</small>}
+    {financial&&item.section!=='documents'&&<small>{paymentText(item,locale)}</small>}
+   </div>
+   <div className="customer-activity-side"><span className="customer-activity-status">{financial?activityStatus(locale,item.status):statusText(item,locale)}</span>
+    {amount&&<strong className="customer-activity-amount">{amount}</strong>}
+    <div className="customer-activity-actions">{href&&<a className="customer-activity-primary" href={href}>{t.view}</a>}
+     {document&&document!==href&&<a href={document}>{t.document}</a>}
+     {!financial&&item.conversation_available&&item.reference&&<a href={orderConversationHref(locale,'buyer',item.reference)}>{t.conversation}</a>}
+     {!href&&Object.keys(item.details??{}).length>0&&<details><summary>{t.details}</summary>{Object.entries(item.details??{}).filter(([name])=>['check_in','check_out','guests','rooms','visit_date','visit_time'].includes(name)).map(([name,value])=><p key={name}>{transactionText(locale,name as 'check_in'|'check_out'|'guests'|'rooms'|'visit_date'|'visit_time')}: {transactionDetail(name,value,locale)}</p>)}</details>}
+    </div>
+   </div>
+  </article>;
+ }
+ return <section className="customer-activity-space" aria-busy={!data&&!failed}>
+  <p className="customer-activity-intro">{financial?t.financialIntro:t.intro}</p>
+  {!financial&&<a className="customer-activity-saved" href={`${locale==='en'?'':`/${locale}`}/shida/wenze#saved-articles`}>{t.savedArticles} →</a>}
+  {financial&&<nav className="customer-activity-tabs" aria-label={t.section}>{sections.map(value=><button type="button" key={value} aria-pressed={section===value} onClick={()=>{setSection(value);setPage(1);}}>{t[value]}</button>)}</nav>}
+  {!financial&&<nav className="customer-activity-tabs" aria-label={t.type}>{(['all','orders','requests'] as const).map(value=><button type="button" key={value} aria-pressed={type===value} onClick={()=>{setType(value);setStatus('all');setPage(1);}}>{t[value]}</button>)}</nav>}
+  <nav className="customer-activity-tabs" aria-label={t.market}>{activityModules.map(value=><button type="button" key={value} aria-pressed={module===value} onClick={()=>changeModule(value)}>{value==='all'?t.all:t[value]}</button>)}</nav>
+  <div className="customer-activity-controls">
+   {!financial&&<label>{t.status}<select value={status} onChange={event=>{setStatus(event.target.value);setPage(1);}}><option value="all">{t.all}</option><option value="ongoing">{t.ongoing}</option>{data?.statuses?.filter(value=>value!=='ongoing').map(value=><option key={value} value={value}>{activityStatus(locale,value)}</option>)}</select></label>}
+   <label>{t.sort}<select value={sort} onChange={event=>{setSort(event.target.value as 'recent'|'oldest');setPage(1);}}><option value="recent">{t.recent}</option><option value="oldest">{t.oldest}</option></select></label>
+  </div>
+  {failed?<div role="alert" className="customer-activity-message"><p>{t.failed}</p><button type="button" onClick={()=>setAttempt(value=>value+1)}>{t.retry}</button></div>
+   :!data?<p role="status" className="customer-activity-message">{t.loading}</p>
+   :!data.items.length?<div className="customer-activity-message"><p>{financial?t.financialEmpty:t.empty}</p><a href={`${locale==='en'?'':`/${locale}`}/shida`}>{t.explore}</a></div>
+   :<div className="customer-activity-list">{data.items.map(card)}</div>}
+  {financial&&data&&<p className="customer-activity-caveat">{t.paymentCaveat} {t.noTotals}</p>}
+  {data&&(page>1||data.has_more)&&<nav className="customer-activity-pages" aria-label={t.page}><button disabled={page===1} onClick={()=>setPage(value=>value-1)}>{t.previous}</button><span>{t.page} {page}</span><button disabled={!data.has_more} onClick={()=>setPage(value=>value+1)}>{t.next}</button></nav>}
+ </section>;
+}

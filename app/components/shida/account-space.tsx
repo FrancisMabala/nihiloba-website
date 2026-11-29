@@ -21,7 +21,9 @@ import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
 import {SpaceIcon,type SpaceIconName} from './account-space-icon';
 const AccountSpaceOrders=lazy(()=>import('./account-space-orders').then(module=>({default:module.AccountSpaceOrders})));
 const PersonalTransactions=lazy(()=>import('./personal-transactions').then(module=>({default:module.PersonalTransactions})));
+const CustomerActivitySpace=lazy(()=>import('./customer-activity-space').then(module=>({default:module.CustomerActivitySpace})));
 import {PersonalActivities} from './personal-activities';
+import {OverviewFollowUp} from './overview-follow-up';
 import {universalSpaceCopy} from '../../lib/universal-space-copy';
 import {workspaceText} from '../../lib/personal-workspace-copy';
 import './account-space.css';
@@ -47,7 +49,6 @@ const MessagesSpace=lazy(()=>import('./messages-space').then(module=>({default:m
 
 import {WenzeApiProvider} from '../../lib/wenze-seller-api';
 import {usePersonalActivityData} from '../../lib/use-personal-activity-data';
-import {individualOnlyActivities} from '../../lib/personal-activities';
 import {leaveWork} from '../../lib/wenze-work';
 import {listingCopy} from '../../lib/wenze-listings-copy';
 import {resolveSpaceView,type SpaceView as View} from '../../lib/space-view';
@@ -66,10 +67,7 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
  const n=accountNavigationCopy[locale];
  const [activityRevision,setActivityRevision]=useState(0);
  const activityData=usePersonalActivityData(session?.binding??null,1,activityRevision,requestedView==='overview'||requestedView==='management',requestedView==='manage'||requestedView==='profiles',requestedView==='overview');
- const individualOnly=!activityData?.pending&&individualOnlyActivities(activityData);
- // Personal listings is also the entry point for a first listing or draft.
- const hasListings=true;
- const view=!initialView&&requestedView==='overview'&&individualOnly?'listings':requestedView;
+ const view=requestedView;
  useEffect(()=>{
   if(view!=='settings')return;
   const query=new URLSearchParams(window.location.search);
@@ -115,8 +113,8 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
  const rows=(items:[string,string,SpaceIconName][])=> <div className="space-destinations">{items.map(([label,url,icon])=><a href={url} key={url}><SpaceIcon name={icon}/><span>{label}</span></a>)}</div>;
  const orders:[string,string,SpaceIconName][]=[[t.wenzeOrders,`${bilingual}/shida/wenze/orders`,'shop'],[t.foodOrders,`${prefix}/shida/restaurant-orders`,'restaurant']];
  const requests:[string,string,SpaceIconName][]=[[t.serviceRequests,`${prefix}/shida/service-requests`,'requests'],[w('applications'),locale==='fr'?'/fr/shida/mes-candidatures':`${prefix}/shida/my-applications`,'requests'],[w('reservations'),`${prefix}/shida/restaurant-reservations`,'restaurant']];
- return <div className={`account-space${view==='manage'?' management-selector-page':''}${view==='settings'?' account-settings-page':(view==='management'||view==='overview')?' account-activities-page':view==='transactions'?' account-transactions-page':''}`} lang={locale}>
-  {view!=='manage'&&<SpaceSidebar binding={session?.binding} locale={locale} view={view==='candidate'?'job-search':view} individualOnly={individualOnly&&view!=='management'} hasListings={hasListings} onNavigate={async event=>{
+ return <div className={`account-space${view==='manage'?' management-selector-page':''}${view==='settings'?' account-settings-page':(view==='management'||view==='overview')?' account-activities-page':view==='transactions'||view==='customer-activity'?' account-transactions-page':''}`} lang={locale}>
+  {view!=='manage'&&<SpaceSidebar binding={session?.binding} locale={locale} view={view==='candidate'?'job-search':view} onNavigate={async event=>{
    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    const destination=new URL(event.currentTarget.href);
    if(destination.origin!==window.location.origin)return;
@@ -125,7 +123,7 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
   }}/>}
   <div className="space-content">
    {view==='manage'&&(checking?<p role="status">{t.loading}</p>:session?<ManagementSpaceSelector locale={locale} data={activityData} onRetry={()=>setActivityRevision(v=>v+1)}/>:<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/>)}
-   {view!=='manage'&&((view!=='management'&&view!=='listings'&&view!=='support'&&(view!=='job-offer'||apply))||checking||!session)&&<h1 className="space-page-title">{view==='job-offer'?(apply?individualApplicationCopy[locale].title:missionText(locale,'title')):(view==='candidate'||view==='job-search')?jobSearchCopy[locale].title:view==='listings'?listingCopy[locale].title:view==='overview'?universalSpaceCopy[locale].overview:view==='management'?n.activities:view==='transactions'?n.transactions:view==='settings'?n.account:view==='questions'?helpText(locale,'title'):view==='support'?accountSupportCopy[locale].title:view==='recovery'?securityText(locale,'report'):view==='profiles'?myProfilesCopy[locale].title:t[view]}</h1>}
+   {view!=='manage'&&((view!=='management'&&view!=='listings'&&view!=='support'&&(view!=='job-offer'||apply))||checking||!session)&&<h1 className="space-page-title">{view==='job-offer'?(apply?individualApplicationCopy[locale].title:missionText(locale,'title')):(view==='candidate'||view==='job-search')?jobSearchCopy[locale].title:view==='listings'?listingCopy[locale].title:view==='overview'?universalSpaceCopy[locale].overview:view==='management'?n.activities:view==='customer-activity'?n.customerActivity:view==='transactions'?n.transactions:view==='settings'?n.account:view==='questions'?helpText(locale,'title'):view==='support'?accountSupportCopy[locale].title:view==='recovery'?securityText(locale,'report'):view==='profiles'?myProfilesCopy[locale].title:t[view]}</h1>}
    <Suspense fallback={<p role="status">{t.loading}</p>}>
    {view==='job-offer'&&(checking?<p role="status">{t.loading}</p>:session?apply?<MissionApply key={session.binding+apply} locale={locale} binding={session.binding} offer={apply}/>:<PersonalOfferSpace key={session.binding} locale={locale} binding={session.binding} onUnauthorized={()=>setSession(null)}/>:<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/>)}
    {view==='listings'&&(checking?<p role="status">{t.loading}</p>:session?<WenzeApiProvider key={session.binding} binding={session.binding} onUnauthorized={()=>setSession(null)}><PersonalListings locale={locale} binding={session.binding}/></WenzeApiProvider>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>)}
@@ -138,11 +136,12 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
    {view==='support'&&(checking?<p role="status">{t.loading}</p>:session?<AccountSupport key={'support:'+session.binding} binding={session.binding} locale={locale} displayName={session.user.display_name}/>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>)}
    {view==='support'&&session&&<AccountRecoveryReview key={'recovery-review:'+session.binding} binding={session.binding} locale={locale}/>}
    {view==='support'&&session&&<AccountDeletionAdmin key={'deletion-review:'+session.binding} binding={session.binding} locale={locale}/>}
-   {view==='transactions'&&(checking?<p role="status">{t.loading}</p>:session?<WenzeApiProvider key={session.binding} binding={session.binding} onUnauthorized={()=>setSession(null)}><PersonalTransactions binding={session.binding} locale={locale} initialRole={transactionRole==='seller'?'seller':'customer'}/></WenzeApiProvider>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>)}
+   {view==='customer-activity'&&(checking?<p role="status">{t.loading}</p>:session?<CustomerActivitySpace key={'activity:'+session.binding} binding={session.binding} locale={locale} mode="activity" onUnauthorized={()=>setSession(null)}/>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>)}
+   {view==='transactions'&&(checking?<p role="status">{t.loading}</p>:session?transactionRole?<WenzeApiProvider key={session.binding} binding={session.binding} onUnauthorized={()=>setSession(null)}><PersonalTransactions binding={session.binding} locale={locale} initialRole={transactionRole==='seller'?'seller':'customer'}/></WenzeApiProvider>:<CustomerActivitySpace key={'finance:'+session.binding} binding={session.binding} locale={locale} mode="financial-history" onUnauthorized={()=>setSession(null)}/>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>)}
    {view==='orders'&&<>{rows(orders)}{session&&<AccountSpaceOrders key={session.binding} binding={session.binding} locale={locale}/>}</>}
    {view==='requests'&&rows(requests)}
    {view==='receipts'&&<><p className="space-intro">{t.receiptNote}</p>{rows([[t.bills,`${prefix}/shida/service-bills`,'receipts']])}</>}
-   {(view==='management'||view==='overview')&&<>{view==='overview'&&<p className="space-overview-slogan" lang="ln">Misala na yo nyonso, na esika moko!</p>}{checking?<p role="status">{t.loading}</p>:session?<PersonalActivities overview={view==='overview'} key={session.binding} locale={locale} current={activityData} onRetry={()=>setActivityRevision(v=>v+1)}/>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>}</>}
+   {(view==='management'||view==='overview')&&<>{view==='overview'&&<p className="space-overview-slogan" lang="ln">Misala na yo nyonso, na esika moko!</p>}{view==='overview'&&session&&!checking&&<OverviewFollowUp binding={session.binding} locale={locale} onUnauthorized={()=>setSession(null)}/>}{checking?<p role="status">{t.loading}</p>:session?<PersonalActivities overview={view==='overview'} key={session.binding} locale={locale} current={activityData} onRetry={()=>setActivityRevision(v=>v+1)}/>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>}</>}
    {!session&&securityResult&&<p role="status">{securityText(locale,securityResult)}</p>}
    {view==='settings'&&(sellerReturn==='expired'?<section className="space-security">
      <p role="alert">{sellerProfileCopy.expired}</p>

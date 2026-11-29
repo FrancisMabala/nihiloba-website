@@ -143,7 +143,7 @@ it.each(["seller", "buyer", "anonymous", "loading"] as const)("chooses Back safe
   fixture.view = role === "loading" ? null : {...order, role: role === "buyer" ? "buyer" : "seller"};
   const html = renderToStaticMarkup(<WenzeIndividualTransaction locale="fr" reference={reference}/>);
   const destination = role === "seller"
-    ? "/fr/shida/space?view=transactions&amp;role=seller" : "/fr/shida/space?view=transactions";
+    ? "/fr/shida/space?view=transactions&amp;role=seller" : "/fr/shida/space?view=customer-activity&amp;module=wenze&amp;type=orders";
   expect(html).toContain(`href="${destination}">← Retour`);
   if (role === "anonymous") {
     expect(html).toContain(`>${transactionCopy.fr.signIn}</button>`);

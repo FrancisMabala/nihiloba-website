@@ -4,7 +4,7 @@ async function signIn(context:BrowserContext,kind:string){await context.addCooki
 for(const kind of ['empty','one','many'])for(const width of [360,390,768,1024,1440])test(`normal authorized APIs ${kind} ${width}`,async({page,context})=>{
  await signIn(context,kind);await page.setViewportSize({width,height:950});
  const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
- await page.goto('/shida/space/?view=transactions');
+ await page.goto('/shida/space/?view=transactions&role=customer');
  if(kind==='empty'){
   await expect(page.getByRole('heading',{name:'No transactions yet'})).toBeVisible();
   await expect(page.locator('.tx-summary strong')).toHaveText(['0','0','0']);
@@ -29,7 +29,7 @@ for(const kind of ['empty','one','many'])for(const width of [360,390,768,1024,14
  await page.screenshot({path:`${output}/transactions-${kind}-${width}.png`,fullPage:true});
 });
 test('filters, dates, documents, keyboard and account switching',async({page,context})=>{
- await signIn(context,'many');await page.goto('/shida/space/?view=transactions');
+ await signIn(context,'many');await page.goto('/shida/space/?view=transactions&role=customer');
  const orders=page.locator('.tx-summary-orders');await orders.focus();await page.keyboard.press('Enter');
  await expect(page.locator('.tx-row')).toHaveCount(2);await expect(orders).toHaveAttribute('aria-pressed','true');
  await page.getByRole('combobox').selectOption('oldest');
@@ -41,30 +41,30 @@ test('filters, dates, documents, keyboard and account switching',async({page,con
  await expect(page.getByRole('heading',{name:'No transactions yet'})).toBeVisible();await expect(page.locator('.tx-row')).toHaveCount(0);
 });
 for(const locale of ['fr','ln','sw'])test(`localized ${locale}`,async({page,context})=>{
- await signIn(context,'many');await page.goto(`/${locale}/shida/space/?view=transactions`);await expect(page.locator('.tx-row')).toHaveCount(2);
+ await signIn(context,'many');await page.goto(`/${locale}/shida/space/?view=transactions&role=customer`);await expect(page.locator('.tx-row')).toHaveCount(2);
  await expect(page.locator('[data-kind="application"]')).toHaveCount(0);
  await expect(page.locator('.tx-overview')).not.toContainText('under_review');
 });
 test('failed and partial responses never become an empty state',async({page,context})=>{
  await signIn(context,'empty');let mode='failed';
  await page.route('**/api/shida/personal/transactions/**',route=>mode==='failed'?route.fulfill({status:503,json:{detail:'unavailable'}}):mode==='partial'?route.fulfill({json:{counts:{orders:0},items:[]}}):route.continue());
- await page.goto('/shida/space/?view=transactions');await expect(page.locator('.tx-overview').getByRole('alert')).toBeVisible();await expect(page.getByRole('heading',{name:'No transactions yet'})).toHaveCount(0);
+ await page.goto('/shida/space/?view=transactions&role=customer');await expect(page.locator('.tx-overview').getByRole('alert')).toBeVisible();await expect(page.getByRole('heading',{name:'No transactions yet'})).toHaveCount(0);
  mode='partial';await page.getByRole('button',{name:'Try again'}).click();await expect(page.locator('.tx-overview').getByRole('alert')).toBeVisible();await expect(page.locator('.tx-summary strong')).toHaveText(['—','—','—']);
  mode='normal';await page.getByRole('button',{name:'Try again'}).click();await expect(page.getByRole('heading',{name:'No transactions yet'})).toBeVisible();
 });
 test('real pagination, failed next page and retry',async({page,context})=>{
  await signIn(context,'pages');let fail=true;
  await page.route('**/api/shida/personal/transactions/**',route=>new URL(route.request().url()).searchParams.get('page')==='2'&&fail?route.fulfill({status:503,json:{detail:'unavailable'}}):route.continue());
- await page.goto('/shida/space/?view=transactions');await expect(page.locator('.tx-row')).toHaveCount(10);
+ await page.goto('/shida/space/?view=transactions&role=customer');await expect(page.locator('.tx-row')).toHaveCount(10);
  await expect(page.locator('.tx-summary strong')).toHaveText(['12','0','0']);
  await page.getByRole('button',{name:'Next',exact:true}).click();await expect(page.locator('.tx-overview').getByRole('alert')).toBeVisible();await expect(page.locator('.tx-row')).toHaveCount(0);
  fail=false;await page.getByRole('button',{name:'Try again'}).click();await expect(page.locator('.tx-row')).toHaveCount(2);await expect(page.getByRole('button',{name:'Next',exact:true})).toBeDisabled();
  await page.getByRole('button',{name:'Previous',exact:true}).click();await expect(page.locator('.tx-row')).toHaveCount(10);
 });
 test('existing service bill and reservation detail routes resolve through normal APIs',async({page,context})=>{
- await signIn(context,'many');await page.goto('/shida/space/?view=transactions');await page.locator('.tx-summary-documents').click();const billResponse=page.waitForResponse(r=>r.url().includes('/api/shida/personal/services/transactions/customer/')&&r.status()!==308);await page.locator('.tx-row[data-kind="bill"] a').click();const billResult=await billResponse;expect(billResult.status(),await billResult.text()).toBe(200);
+ await signIn(context,'many');await page.goto('/shida/space/?view=transactions&role=customer');await page.locator('.tx-summary-documents').click();const billResponse=page.waitForResponse(r=>r.url().includes('/api/shida/personal/services/transactions/customer/')&&r.status()!==308);await page.locator('.tx-row[data-kind="bill"] a').click();const billResult=await billResponse;expect(billResult.status(),await billResult.text()).toBe(200);
  await expect(page.locator('#main-content')).toContainText('42.00');
- await page.goto('/shida/space/?view=transactions');await page.locator('.tx-summary-requests').click();await page.locator('.tx-row[data-kind="reservation"] a').click();
+ await page.goto('/shida/space/?view=transactions&role=customer');await page.locator('.tx-summary-requests').click();await page.locator('.tx-row[data-kind="reservation"] a').click();
  await expect(page.locator('.transaction-card')).toHaveCount(1);await expect(page.locator('.transaction-card')).toContainText('Acceptance Garden Kitchen');
 });
 
@@ -72,7 +72,7 @@ for(const width of [360,1440])test(`summary navigation and state evidence ${widt
  await signIn(context,'many');await page.setViewportSize({width,height:950});
  let release!:()=>void;const pending=new Promise<void>(resolve=>{release=resolve;});
  await page.route('**/api/shida/personal/transactions/**',async route=>{await pending;await route.continue();});
- await page.goto('/shida/space/?view=transactions');
+ await page.goto('/shida/space/?view=transactions&role=customer');
  await expect(page.locator('.tx-overview [role="status"]')).toContainText('Loading');
  await expect(page.locator('.tx-summary strong')).toHaveText(['—','—','—']);
  await page.screenshot({path:`${output}/transactions-loading-${width}.png`,fullPage:true});
@@ -92,7 +92,7 @@ for(const width of [360,1440])test(`summary navigation and state evidence ${widt
 
 for (const width of [360, 1440]) for (const kind of ['food', 'wenze']) test(`shared selected order ${kind} ${width}`, async ({page, context}) => {
  await signIn(context, 'many'); await page.setViewportSize({width, height:950});
- await page.goto('/shida/space/?view=transactions');
+ await page.goto('/shida/space/?view=transactions&role=customer');
  const trigger=page.locator(`.tx-row[data-kind="${kind}"] button`);
  await trigger.click();
  await expect(page.locator('.tx-selected')).toBeFocused();
@@ -109,7 +109,7 @@ for (const width of [360, 1440]) for (const kind of ['food', 'wenze']) test(`sha
 
 test('restaurant receipt retries its canonical endpoint without fetching handover secrets',async({page,context})=>{
  await signIn(context,'many');
- await page.goto('/shida/space/?view=transactions');
+ await page.goto('/shida/space/?view=transactions&role=customer');
  await page.locator('.tx-summary-documents').click();
  const receiptHref=await page.locator('.tx-row[data-kind="food_receipt"] a').getAttribute('href');
  expect(receiptHref).toBeTruthy();
@@ -134,7 +134,7 @@ test('preparing restaurant order requests cancellation, retains failures and ret
   attempts++;keys.push(route.request().postDataJSON().operation_key);
   await route.fulfill({status:503,json:{detail:'temporary_failure'}});
  });
- await page.goto('/shida/space/?view=transactions');
+ await page.goto('/shida/space/?view=transactions&role=customer');
  await page.locator('.tx-row[data-kind="food"] button').click();
  const cancel=page.locator('.tx-selected button').filter({hasText:/^Request cancellation$/});
  await cancel.click();
@@ -152,7 +152,7 @@ test('preparing restaurant order requests cancellation, retains failures and ret
 
 for(const width of [360,1440])test(`personal listing sale and boutique isolation ${width}`,async({page,context})=>{
  await signIn(context,'seller');await page.setViewportSize({width,height:920});
- await page.goto('/fr/shida/space/?view=transactions');await page.getByRole('button',{name:'Mes ventes personnelles'}).click();
+ await page.goto('/fr/shida/space/?view=transactions&role=customer');await page.getByRole('button',{name:'Mes ventes personnelles'}).click();
  await expect(page.locator('.tx-row')).toHaveCount(1);await expect(page.locator('.tx-row')).toContainText('Wooden chair');
  await expect(page.locator('.tx-row')).not.toContainText('Long-sleeve shirt');
  await page.screenshot({path:`${output}/personal-sale-${width}.png`,fullPage:true});
