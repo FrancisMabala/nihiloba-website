@@ -9,6 +9,8 @@ const fixture = vi.hoisted(() => ({
   state: 0,
   effects: [] as (() => (() => void) | undefined)[],
   setView: vi.fn(),
+  setError: vi.fn(),
+  showQr: false,
   documentPanel: false,
   openDocument: false,
   documentResultState: false,
@@ -27,7 +29,10 @@ vi.mock("react", async original => ({
     return "document-panel-" + fixture.state;
   },
   useState: (initial: unknown) => {
-    if (fixture.state++ === 0) return [fixture.view, fixture.setView];
+    const index = fixture.state++;
+    if (index === 0) return [fixture.view, fixture.setView];
+    if (index === 1) return [null, fixture.setError];
+    if (index === 7) return [fixture.showQr, vi.fn()];
     if (fixture.documentPanel) {
       fixture.documentPanel = false;
       fixture.documentResultState = fixture.openDocument;
@@ -64,6 +69,8 @@ beforeEach(() => {
   fixture.state = 0;
   fixture.effects = [];
   fixture.setView.mockReset();
+  fixture.setError.mockReset();
+  fixture.showQr = false;
   fixture.setDocumentResult.mockReset();
   fixture.openDocument = false;
   fixture.documentPanel = false;
@@ -248,6 +255,36 @@ it.each([
   try {
     await vi.waitFor(() => expect(fixture.setDocumentResult).toHaveBeenCalledExactlyOnceWith("failed"));
     expect(create).not.toHaveBeenCalled();
+  } finally {
+    cleanup?.();
+  }
+});
+
+it.each([401, 403])("clears the transaction when a PDF returns %s", async status => {
+  fixture.openDocument = true;
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("denied", {status})));
+  renderToStaticMarkup(<WenzeIndividualTransaction locale="en" reference={reference}/>);
+  const cleanup = fixture.effects.at(-1)?.();
+  try {
+    await vi.waitFor(() => expect(fixture.setError).toHaveBeenCalledWith("denied"));
+    expect(fixture.setView).toHaveBeenCalledWith(null);
+    expect(fixture.setDocumentResult).not.toHaveBeenCalledWith("failed");
+  } finally {
+    cleanup?.();
+  }
+});
+
+it.each([401, 403])("clears the transaction when QR access returns %s", async status => {
+  fixture.view = {...order, qr_url: "/private-qr"};
+  fixture.showQr = true;
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("denied", {status})));
+  renderToStaticMarkup(<WenzeIndividualTransaction locale="en" reference={reference}/>);
+  const qrEffect = fixture.effects[2];
+  expect(qrEffect).toBeDefined();
+  const cleanup = qrEffect();
+  try {
+    await vi.waitFor(() => expect(fixture.setError).toHaveBeenCalledWith("denied"));
+    expect(fixture.setView).toHaveBeenCalledWith(null);
   } finally {
     cleanup?.();
   }

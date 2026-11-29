@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import {useEffect, useId, useRef, useState, type ReactNode} from "react";
+import {useCallback, useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {WenzeBuyerProvider, useWenzeBuyer} from "./wenze-buyer";
 import {orderConversationHref, paymentReceiptFragment} from "../../lib/wenze-conversation";
 import {transactionCopy, transactionReference, wenzeTransactionHref, wenzeTransactionScanHref} from "../../lib/wenze-individual-transaction-copy";
@@ -90,6 +90,14 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
   const receipt = view?.payment_receipt;
   const headers = {"X-Shida-Session": binding};
   const active = useRef(true);
+  const denyAccess = useCallback(() => {
+    mutation.current?.abort();
+    setView(null);
+    setAction(null);
+    setQr(null);
+    setShowQr(false);
+    setError("denied");
+  }, []);
 
   useEffect(() => {
     active.current = true;
@@ -106,10 +114,13 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
         if (!controller.signal.aborted) setView(data);
       })
       .catch(status => {
-        if (!controller.signal.aborted) setError([401, 403, 404].includes(status) ? "denied" : "failed");
+        if (!controller.signal.aborted) {
+          if ([401, 403, 404].includes(status)) denyAccess();
+          else {setView(null); setError("failed");}
+        }
       });
     return () => controller.abort();
-  }, [binding, path, reference, revision]);
+  }, [binding, denyAccess, path, reference, revision]);
 
   useEffect(() => {
     if (!showQr || !qrEnabled) return;
@@ -117,18 +128,24 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
     let objectUrl: string | undefined;
     void fetch(path + "qr/", {headers: {"X-Shida-Session": binding}, cache: "no-store", signal: controller.signal})
       .then(async response => {
-        if (!response.ok || response.headers.get("content-type") !== "image/png") throw Error();
+        if (!response.ok) throw response.status;
+        if (response.headers.get("content-type") !== "image/png") throw Error();
         const image = await response.blob();
         if (controller.signal.aborted) return;
         objectUrl = URL.createObjectURL(image);
         setQr(objectUrl);
       })
-      .catch(() => {if (!controller.signal.aborted) setQrError(true);});
+      .catch(status => {
+        if (!controller.signal.aborted) {
+          if (status === 401 || status === 403) denyAccess();
+          else setQrError(true);
+        }
+      });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [binding, path, qrEnabled, showQr]);
+  }, [binding, denyAccess, path, qrEnabled, showQr]);
 
   function refresh() {
     setAction(null);
@@ -258,15 +275,15 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
     <section className={styles.card}>
       <h2>{t.documents}</h2>
       <TransactionDocument key={locale + ":order"} kind="order-confirmation" label={t.orderConfirmation}
-        {...{locale, reference, binding, path, t}}>
+        {...{locale, reference, binding, path, t, onAccessDenied: denyAccess}}>
         <p>{t.orderDocumentNotice}</p>
       </TransactionDocument>
       {receipt && <TransactionDocument key={locale + ":receipt"} kind="payment-receipt" label={t.receipt}
-        {...{locale, reference, binding, path, t}}>
+        {...{locale, reference, binding, path, t, onAccessDenied: denyAccess}}>
         <p>{receipt.receipt_ref}</p>
       </TransactionDocument>}
       {summary && <TransactionDocument key={locale + ":summary"} kind="transaction-summary" label={t.summary}
-        {...{locale, reference, binding, path, t}}>
+        {...{locale, reference, binding, path, t, onAccessDenied: denyAccess}}>
         <p><time dateTime={summary.completed_at}>
           {new Intl.DateTimeFormat(locale === "ln" ? "fr-CD" : locale, {dateStyle: "medium"}).format(new Date(summary.completed_at))}
         </time></p>
@@ -279,9 +296,9 @@ function focusReceiptFragment(target: HTMLElement | null) {
   if (target && window.location.hash === "#" + paymentReceiptFragment) target.focus();
 }
 
-function TransactionDocument({kind, label, locale, reference, binding, path, t, children}: {
+function TransactionDocument({kind, label, locale, reference, binding, path, t, onAccessDenied, children}: {
   kind: DocumentKind; label: string; locale: WenzeLocale; reference: string;
-  binding: string; path: string; t: Copy; children: ReactNode;
+  binding: string; path: string; t: Copy; onAccessDenied: () => void; children: ReactNode;
 }) {
   const panel = useId();
   const [open, setOpen] = useState(false);
@@ -296,14 +313,14 @@ function TransactionDocument({kind, label, locale, reference, binding, path, t, 
       {open ? t.closePdf : t.preparePdf}
     </button>
     <div id={panel} hidden={!open}>
-      {open && <DocumentLinks {...{kind, label, locale, reference, binding, path, t}}/>}
+      {open && <DocumentLinks {...{kind, label, locale, reference, binding, path, t, onAccessDenied}}/>}
     </div>
   </section>;
 }
 
-function DocumentLinks({kind, label, locale, reference, binding, path, t}: {
+function DocumentLinks({kind, label, locale, reference, binding, path, t, onAccessDenied}: {
   kind: DocumentKind; label: string; locale: WenzeLocale; reference: string;
-  binding: string; path: string; t: Copy;
+  binding: string; path: string; t: Copy; onAccessDenied: () => void;
 }) {
   const [result, setResult] = useState<{url: string} | "failed" | null>(null);
 
@@ -315,19 +332,23 @@ function DocumentLinks({kind, label, locale, reference, binding, path, t}: {
       headers: {"X-Shida-Session": binding}, credentials: "same-origin", cache: "no-store",
       redirect: "error", signal: controller.signal,
     }).then(async response => {
-      if (!response.ok || response.headers.get("content-type") !== "application/pdf") throw Error();
+      if (!response.ok) throw response.status;
+      if (response.headers.get("content-type") !== "application/pdf") throw Error();
       const blob = await response.blob();
       if (controller.signal.aborted) return;
       objectUrl = URL.createObjectURL(blob);
       setResult({url: objectUrl});
-    }).catch(() => {
-      if (!controller.signal.aborted) setResult("failed");
+    }).catch(status => {
+      if (!controller.signal.aborted) {
+        if (status === 401 || status === 403) onAccessDenied();
+        else setResult("failed");
+      }
     });
     return () => {
       controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [binding, kind, locale, path]);
+  }, [binding, kind, locale, onAccessDenied, path]);
 
   if (result === "failed") return <p role="alert">{t.failedPdf}</p>;
   if (!result) return <p role="status">{t.loadingPdf}</p>;
