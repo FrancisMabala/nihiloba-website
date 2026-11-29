@@ -246,6 +246,11 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
         <li>{t.payment} · {t[paymentStatus]}</li>
         <li>{t.article} · {t[fulfillmentStatus]}</li>
       </ol>
+      {status !== "completed" && status !== "cancelled" && status !== "disputed" &&
+       status !== "expired" && status !== "rejected" && <>
+        {paymentStatus === "pending" && <p>{t.remindCash}</p>}
+        {fulfillmentStatus === "pending" && <p>{t.remindArticle}</p>}
+      </>}
     </section>
     <section className={styles.card}>
       <Link href={orderConversationHref(locale, view.role, reference)}>{t.chat}</Link>

@@ -83,6 +83,24 @@ it.each(locales)("%s shows a historical order without claiming a confirmed hando
   expect(html).not.toContain(t.summary);
 });
 
+it.each(locales)("%s shows only the missing confirmation reminders", locale => {
+  const t = transactionCopy[locale];
+  fixture.view = {...order, status: "confirmed", payment_status: "pending", fulfillment_status: "pending"};
+  let html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
+  expect(html).toContain(t.remindCash);
+  expect(html).toContain(t.remindArticle);
+  fixture.state = 0;
+  fixture.view = {...order, status: "confirmed", payment_status: "confirmed", fulfillment_status: "pending"};
+  html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
+  expect(html).not.toContain(t.remindCash);
+  expect(html).toContain(t.remindArticle);
+  fixture.state = 0;
+  fixture.view = {...order, status: "disputed", payment_status: "confirmed", fulfillment_status: "pending"};
+  html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
+  expect(html).not.toContain(t.remindCash);
+  expect(html).not.toContain(t.remindArticle);
+});
+
 for (const status of ["expired", "rejected"] as const) {
   it.each(locales)(`%s labels ${status} orders as terminal`, locale => {
     fixture.view = {...order, status, payment_status: "cancelled", fulfillment_status: "cancelled"};
