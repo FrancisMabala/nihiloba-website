@@ -8,6 +8,7 @@ import {isProtectedSellerOrderRef} from '../../lib/protected-wenze-order';
 import {wenzeConversationCopy} from '../../lib/wenze-conversation-copy';
 import {hasProtectedBuyerOrderPayload} from '../../lib/wenze-protected-order-payload';
 import {paymentText} from "../../lib/wenze-payment-copy";
+import {transactionCopy,transactionReference,wenzeTransactionHref} from "../../lib/wenze-individual-transaction-copy";
 import {TransactionEmpty} from "./transaction-empty";
 import {useEffect,useState,useRef} from "react";
 import Link from "next/link";
@@ -72,6 +73,7 @@ export function WenzeOrderDetail({binding,order,locale,detailLoaded=false}:{bind
  <section><h2>{labels.payment}</h2>{order.payment_method==="cash"&&<p>{paymentText(locale,"cash")}</p>}<p>{t.note}</p><OrderDestination key={`${binding}:${order.reference}`} binding={binding} order={order} locale={locale} detailLoaded={detailLoaded}/>
  {order.estimates?.preparation&&<p>{t.prepare}: {order.estimates.preparation}</p>}{order.estimates?.delivery&&<p>{t.delivery}: {order.estimates.delivery}</p>}</section>
  {order.conversation_available===true&&isProtectedSellerOrderRef(order.reference)&&<Link className="button button-secondary" href={orderConversationHref(locale,'buyer',order.reference)}>{wenzeConversationCopy[locale].title}</Link>}
+ {(order.payment_method==="cash"||order.conversation_available===true)&&transactionReference.test(order.reference)&&<Link className="button button-secondary" href={wenzeTransactionHref(locale,order.reference)}>{transactionCopy[locale].title}</Link>}
  <WenzeOrderUpdates key={`${binding}:${order.reference}`} locale={locale} identity={`${binding}:${order.reference}`} load={()=>buyerRequest(`orders/${order.reference}/updates`,binding)} read={()=>buyerRequest(`orders/${order.reference}/updates/read`,binding,"POST",{})}/>
  </OrderDetailLayout></div>;
 }

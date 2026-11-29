@@ -45,6 +45,33 @@ it('requires the Personal binding and forwards an exact participant-order detail
 });
 
 const proposal='proposals/WNR_fixture';
+const transaction='transactions/SH-SO-123456ABCD';
+it('streams only the authorized transaction QR response as private PNG',async()=>{
+ const path=transaction+'/qr';
+ expect((await GET(req(path,'GET',undefined,{'X-Shida-Session':'stale'}),context(path))).status).toBe(401);
+ expect((await GET(req(path+'?action=confirm_cash'),context(path))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+ const bytes=new Uint8Array([137,80,78,71]);
+ fetcher.mockResolvedValueOnce(new Response(bytes,{headers:{'Content-Type':'image/png'}}));
+ const response=await GET(req(path),context(path));
+ expect(response.status).toBe(200);
+ expect(response.headers.get('Content-Type')).toBe('image/png');
+ expect(response.headers.get('Cache-Control')).toContain('private, no-store');
+ expect(new Uint8Array(await response.arrayBuffer())).toEqual(bytes);
+ expect(String(fetcher.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/personal/wenze-buyer/'+path);
+ expect((await GET(req(path),context(path))).status).toBe(502);
+});
+it('keeps transaction scans read only and requires origin for explicit actions',async()=>{
+ const path=transaction+'/actions';
+ expect((await GET(req(path),context(path))).status).toBe(404);
+ expect((await POST(req(transaction+'/qr','POST',{}),context(transaction+'/qr'))).status).toBe(404);
+ expect((await POST(req(path,'POST',{}, {Origin:''}),context(path))).status).toBe(403);
+ expect((await GET(req('transactions/WNR_fixture'),context('transactions/WNR_fixture'))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+ const body={action:'confirm_article'};
+ expect((await POST(req(path,'POST',body),context(path))).status).toBe(200);
+ expect(fetcher.mock.calls[0][1]?.body).toBe(JSON.stringify(body));
+});
 it('uses exact buyer proposal reads and preserves private status and bounded conflict codes',async()=>{
  const result=await GET(req(proposal+'?language=ln&before_revision=8&event_limit=20'),context(proposal));
  expect(result.headers.get('cache-control')).toContain('private, no-store');

@@ -67,6 +67,10 @@ const nextConfig: NextConfig = {
       { source: "/en/shida/my-applications/:path*", headers: privatePageHeaders },
       { source: "/fr/shida/mes-candidatures/:path*", headers: privatePageHeaders },
       { source: "/:path*", headers: securityHeaders },
+      ...["/shida/wenze/transaction", "/:lang(en|fr|ln|sw)/shida/wenze/transaction"].map(source => ({
+        source,
+        headers: [...privatePageHeaders, {key: "Referrer-Policy", value: "no-referrer"}],
+      })),
       ...["/shida/:path*", "/:lang(en|fr|ln|sw)/shida/:path*", "/api/shida/:path*"].map(source => ({
         source,
         has: [{ type: "cookie" as const, key: "nihiloba_test_marketplace_session" }],

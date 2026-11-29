@@ -46,4 +46,22 @@ describe("production architecture regressions", () => {
     expect(nextConfig.poweredByHeader).toBe(false);
     expect(nextConfig.productionBrowserSourceMaps).toBe(false);
   });
+
+  it("keeps transaction pages private and preserves the Website camera policy", async () => {
+    const rules = await nextConfig.headers!();
+    const global = rules.find(rule => rule.source === "/:path*");
+    const globalPolicy = global && "headers" in global
+      ? global.headers.find(header => header.key === "Permissions-Policy")?.value : undefined;
+    expect(globalPolicy).toContain("camera=()");
+    const transactionRules = rules.filter(rule => rule.source.endsWith("/shida/wenze/transaction"));
+    expect(transactionRules.map(rule => rule.source)).toEqual([
+      "/shida/wenze/transaction", "/:lang(en|fr|ln|sw)/shida/wenze/transaction",
+    ]);
+    for (const rule of transactionRules) {
+      const headers = new Map(("headers" in rule ? rule.headers : []).map(({key, value}) => [key, value]));
+      expect(headers.has("Permissions-Policy")).toBe(false);
+      expect(headers.get("Referrer-Policy")).toBe("no-referrer");
+      expect(headers.get("Cache-Control")).toContain("private, no-store");
+    }
+  });
 });

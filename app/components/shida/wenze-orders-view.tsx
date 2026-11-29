@@ -4,6 +4,8 @@ import {PublicProfileReport} from "./public-profile-report";
 import {profileOrderSource,usesSharedCounterparty,type SharedPublicProfile} from "../../lib/shared-public-profile";
 import {isProtectedSellerOrderRef} from '@/app/lib/protected-wenze-order';
 import {paymentText} from '@/app/lib/wenze-payment-copy';
+import Link from 'next/link';
+import {transactionCopy,transactionReference,wenzeTransactionHref} from '@/app/lib/wenze-individual-transaction-copy';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {CheckoutDialog} from './wenze-checkout-dialog';
 import {SellerWorkspaceIcon} from './seller-workspace';
@@ -28,8 +30,9 @@ export function WenzeOrdersView(p:Props){
  const amount=(value:string)=>Number.isFinite(Number(value))?new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(Number(value)):'—';
  const badge=(row:SellerOrder)=><span className={`wo-status wo-status-${['action_required','in_progress','completed','cancelled'].includes(row.bucket)?row.bucket:'all'}`}>{row.status_label}</span>;
  const actionLabel=(key:string)=>key==='completed'?c('complete'):key==='cancelled'?t('cancelOrder'):key==='preparing'?progressText(locale,key):t(key);
- const actions=order?.allowed_actions.filter(key=>supported.has(key))??[];
- const controls=<div className="wo-action-buttons">{actions.map(key=><button disabled={busy} className={key==='cancelled'||key==='decline'?'wo-destructive':key==='completed'?'wo-primary':''} key={key} onClick={()=>{setMenu(false);p.onAction(key);}}>{actionLabel(key)}</button>)}{!actions.length&&<p className="wo-muted">{c('noActions')}</p>}{order?.bucket==='completed'&&<button disabled={busy} onClick={()=>{setMenu(false);p.onReceipt();}}><SellerWorkspaceIcon name="document"/>{posText(locale,'receipt')}</button>}</div>;
+ const individualTransaction=order?.payment_method==='cash'&&transactionReference.test(order.reference);
+ const actions=order?.allowed_actions.filter(key=>supported.has(key)&&(!individualTransaction||!['cancelled','completed'].includes(key)))??[];
+ const controls=<div className="wo-action-buttons">{actions.map(key=><button disabled={busy} className={key==='cancelled'||key==='decline'?'wo-destructive':key==='completed'?'wo-primary':''} key={key} onClick={()=>{setMenu(false);p.onAction(key);}}>{actionLabel(key)}</button>)}{!actions.length&&<p className="wo-muted">{c('noActions')}</p>}{order?.bucket==='completed'&&!individualTransaction&&<button disabled={busy} onClick={()=>{setMenu(false);p.onReceipt();}}><SellerWorkspaceIcon name="document"/>{posText(locale,'receipt')}</button>}</div>;
  if(!order&&!busy&&!p.error&&p.orderingUnavailable&&p.noOrderHistory&&!p.orders.length&&p.counts.all===0)return <div className="wo-orders"><div className="wo-empty wo-unavailable"><span className="wo-empty-icon"><SellerWorkspaceIcon name="catalog"/></span><h3>{c('notReady')}</h3><p>{c('notReadyHelp')}</p>{p.onCheckout&&<button className="wo-primary" onClick={p.onCheckout}>{c('checkout')}</button>}{p.onShop&&<button className="wo-settings-link" onClick={p.onShop}>{c('shopSettings')} →</button>}</div></div>;
  return <div className="wo-orders">
  {!order?<><div className="wo-intro"><span>{c('intro')}</span><button type="button" className="wo-information" aria-label={c('about')} onClick={()=>setInfo(true)}>ⓘ</button></div>
@@ -42,6 +45,7 @@ export function WenzeOrdersView(p:Props){
   :row.buyer_name}</span><strong className="wo-amount">{amount(row.total)} {row.currency}</strong><span className="wo-fulfillment">{t(row.fulfillment_method)}</span><span className="wo-payment">{t(row.payment_verified?'paid':'unverified')}</span><span className="wo-row-status">{badge(row)}</span><time className="wo-date" dateTime={row.created_at}>{orderDate(row.created_at,locale)}</time></button></div>)}</div>{p.pages}</>:<div className="wo-empty"><span className="wo-empty-icon"><SellerWorkspaceIcon name="catalog"/></span><h3>{c(p.searched?'noSearch':'empty_'+p.bucket)}</h3>{!p.searched&&['all','action_required'].includes(p.bucket)&&<p>{c(p.bucket==='all'?'newOrders':'upToDate')}</p>}{p.searched&&<button onClick={p.onClear}>{c('clear')}</button>}</div>}</>:<>
  <button className="wo-back" disabled={busy} onClick={p.onBack}>← {c('back')}</button><header className="wo-detail-heading"><div><h2>{c('order')} {order.reference}</h2><time dateTime={order.created_at}>{orderDate(order.created_at,locale)}</time></div>{badge(order)}</header>
  {order.conversation_available===true&&isProtectedSellerOrderRef(order.reference)&&p.conversationLink?.(order)}
+ {individualTransaction&&<Link className="button button-secondary" href={wenzeTransactionHref(locale,order.reference)}>{transactionCopy[locale].title}</Link>}
  {p.error&&<p role="alert">{t(p.error)}</p>}{busy&&<p role="status">{t('loading')}</p>}
  <div className="wo-detail-grid"><div className="wo-panel wo-detail-main"><h3>{c('items')}</h3>{order.items.map((item,index)=><div className="wo-detail-item" key={index}><span className="wo-product-icon"><SellerWorkspaceIcon name="catalog"/></span><div><strong>{item.name}</strong>{item.variant&&<small>{item.variant}</small>}<small>{c('quantity')}: {item.quantity}</small>{order.source==='fixed'&&<small>{c('unit')}: {amount(item.unit_price)} {order.currency}</small>}</div>{item.line_total!=null&&<strong>{amount(item.line_total)} {order.currency}</strong>}</div>)}<p className="wo-total"><span>{c(order.source==='negotiable'?'agreed':'total')}</span><strong>{amount(order.total)} {order.currency}</strong></p>
  {usesSharedCounterparty(order)?<section className="wo-detail-section"><h3>{c("customer")}</h3>

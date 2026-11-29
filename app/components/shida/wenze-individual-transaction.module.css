@@ -1,0 +1,53 @@
+.page {
+  padding-block: 1.5rem 3rem;
+}
+.grid {
+  display: grid;
+  gap: 1rem;
+}
+.card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid #dcd6ca;
+  border-radius: 1rem;
+  background: #fbf8f2;
+  color: #18382c;
+  overflow-wrap: anywhere;
+}
+.card > :first-child { margin-top: 0; }
+.card > :last-child { margin-bottom: 0; }
+.card h2 { font-size: 1.2rem; }
+.reference { font-weight: 600; }
+.amount { font-size: 1.5rem; }
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block: .5rem;
+}
+.page button, .page input, .page select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: .45rem .75rem;
+  border: 1px solid #526b5c;
+  border-radius: .5rem;
+}
+.page button {
+  background: #173b2b;
+  color: white;
+}
+.page button:disabled { opacity: .65; }
+.page button:focus-visible, .page input:focus-visible, .page select:focus-visible, .page a:focus-visible {
+  outline: 2px solid #87511b;
+  outline-offset: 3px;
+}
+.card select { display: block; margin-block: .375rem; }
+.qr {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-block: .75rem;
+}
+@media (min-width: 760px) {
+  .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}

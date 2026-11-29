@@ -17,6 +17,8 @@ function validProposalRoute(path:string,method:string,query:URLSearchParams){
  return validProposalQuery(query,read?'read':operation&&operation!=='actions'?'none':'localized');
 }
 function buyerRouteAllowed(path:string,method:string){
+ const transaction=/^transactions\/SH-SO-[0-9A-F]{10}(?:\/(qr|actions))?$/.exec(path);
+ if(transaction)return method==='GET'&&transaction[1]!=='actions'||method==='POST'&&transaction[1]==='actions';
  if(method==='GET')return path==='saved'||path==='orders'||new RegExp(`^(orders/${ref}(/updates)?|relations/(wenze_store|wenze_product)/${ref}|stores/${ref}/review-eligibility)$`).test(path);
  if(method==='PUT')return new RegExp(`^(relations/(wenze_store|wenze_product)/${ref}|stores/${ref}/review)$`).test(path);
  if(method==='POST')return new RegExp(`^(orders/${ref}/updates/read|stores/${ref}/(review/withdraw|reviews/${ref}/report))$`).test(path);
@@ -41,7 +43,8 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  }
  try{
   const base=new URL(process.env.SHIDA_API_BASE_URL??'https://api.nihiloba.com');if(base.protocol!=='https:'||base.username||base.password)return fail(503);
-  const response=await fetch(new URL(`/api/dashboard/personal/wenze-buyer/${path}${query.size?'?'+query.toString():''}`,base.origin),{method:request.method,headers:{Accept:'application/json',Cookie:`shida_dashboard_session=${token}`,...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})},body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(12000)});
+  const qr=path.startsWith('transactions/')&&path.endsWith('/qr');
+  const response=await fetch(new URL(`/api/dashboard/personal/wenze-buyer/${path}${query.size?'?'+query.toString():''}`,base.origin),{method:request.method,headers:{Accept:qr?'image/png':'application/json',Cookie:`shida_dashboard_session=${token}`,...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})},body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(12000)});
   if(response.status===401)await clearEmploymentToken();
   if(!response.ok){
    const status=response.status>=400&&response.status<600?response.status:502;
@@ -51,6 +54,10 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
     return fail(status,detail);
    }
    return fail(status,response.status===409?'review_stale':undefined);
+  }
+  if(qr){
+   if(response.headers.get('content-type')!=='image/png'||!response.body)return fail(502);
+   return new Response(response.body,{headers:{...PRIVATE_HEADERS,'Content-Type':'image/png'}});
   }
   return Response.json(await response.json(),{headers:PRIVATE_HEADERS,...(proposal?{status:response.status}:{})});
  }catch{return fail(503);}
