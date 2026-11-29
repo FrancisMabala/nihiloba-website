@@ -144,7 +144,7 @@ export async function WenzeSellerPage({l,id,cursor}:{l:Locale;id:string;cursor?:
   const route=wenzeSellerPath(l,id);
   return <WenzeBuyerProvider locale={l}><div className="wenze-public wzp-boutique container">
     <p><Link href={marketplacePath(l,"/shida/wenze")}>{t.back}</Link></p>
-    <header className="wzp-store-heading">
+    <header className="wzp-store-heading wzp-seller-heading">
       <div className="wzp-store-identity">
         <h1>{profile.display_name}</h1>
         <SharedProfileIdentity value={profile} locale={l} fallback={t.seller} expanded showName={false}/>
