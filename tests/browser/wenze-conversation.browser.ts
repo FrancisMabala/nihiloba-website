@@ -13,7 +13,7 @@ const article={public_ref:product,revision:3,status:'active',visible:'true',quic
 const receiptOrder='SH-SO-012345ABCD';
 type ReceiptFixture='order'|'inquiry'|'negotiation'|'tampered';
 
-async function receiptFixture(page:Page,baseURL:string|undefined,kind:ReceiptFixture){
+async function receiptFixture(page:Page,baseURL:string|undefined,kind:ReceiptFixture,olderStatus?:()=>number|Promise<number>){
  if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use the approved loopback Website');
  const requests:{query:URLSearchParams;binding:string|undefined}[]=[];
  const paid=kind==='order';
@@ -37,9 +37,15 @@ async function receiptFixture(page:Page,baseURL:string|undefined,kind:ReceiptFix
    const before=url.searchParams.get('before');
    const optedIn=url.searchParams.get('include_payment_events')==='true';
    if(before&&paid&&!optedIn)return route.fulfill({status:422,json:{}});
+   if(before&&olderStatus){
+    const status=await olderStatus();
+    if(status!==200)return route.fulfill({status,json:{detail:'wenze_conversation_unavailable'}}).catch(()=>{});
+   }
    return route.fulfill({json:{...summary,timeline:before?[old]:paid?(optedIn?[receipt]:[registered]):[],
     next_cursor:before?null:optedIn?'opaque.receipt':'opaque.legacy',read_through:before?old.reference:null}});
   }
+  if(path===backend+secondThread+'/')return route.fulfill({json:{...summary,thread_ref:secondThread,kind:'inquiry',
+   order_ref:null,status:'open',timeline:[{...old,body:'New thread only'}],next_cursor:null,read_through:old.reference}});
   if(path.endsWith('/wenze-buyer/transactions/'+receiptOrder+'/')){
    expect(request.method()).toBe('GET');
    expect(request.headers()['x-shida-session']).toBe('a'.repeat(64));
@@ -51,6 +57,47 @@ async function receiptFixture(page:Page,baseURL:string|undefined,kind:ReceiptFix
  });
  return requests;
 }
+
+for(const status of [401,403,404,503] as const)test('receipt older-page access '+status,async({page,baseURL})=>{
+ let calls=0;
+ const queries=await receiptFixture(page,baseURL,'order',()=>calls++===0?status:200),t=wenzeConversationCopy.en;
+ await page.goto(buyer);
+ const chat=page.locator('.wzc-detail'),older=chat.getByRole('button',{name:t.older});
+ const event=chat.getByText(t.cashReceived),amount=chat.getByText('40.00 USD'),link=chat.getByRole('link',{name:t.paymentReceipt});
+ await expect(event).toBeVisible();
+ await older.click();
+ if(status===503){
+  await expect(chat.getByRole('alert')).toHaveText(t.failed);
+  await expect(event).toBeVisible();
+  await expect(amount).toBeVisible();
+  await expect(link).toBeVisible();
+  await older.click();
+  await expect(chat.getByText('Earlier message')).toBeVisible();
+ }else{
+  await expect(chat.getByRole('alert')).toContainText(t.unavailable);
+  for(const locator of [event,amount,link,older])await expect(locator).toHaveCount(0);
+ }
+ expect(queries.find(item=>item.query.get('before')==='opaque.receipt')).toMatchObject({binding:'a'.repeat(64)});
+ expect(queries.filter(item=>item.query.has('before')).every(item=>item.query.get('include_payment_events')==='true')).toBe(true);
+});
+
+test('receipt older-page access ignores a denial after switching threads',async({page,baseURL})=>{
+ let release=()=>{},started=()=>{};
+ const pending=new Promise<number>(resolve=>{release=()=>resolve(403);});
+ const requested=new Promise<void>(resolve=>{started=resolve;});
+ await receiptFixture(page,baseURL,'order',()=>{started();return pending;});
+ const t=wenzeConversationCopy.en,chat=page.locator('.wzc-detail');
+ await page.goto(buyer);
+ await chat.getByRole('button',{name:t.older}).click();
+ await requested;
+ try{
+  await page.evaluate(url=>history.pushState(null,'',url),buyer.replace(thread,secondThread));
+  await expect(chat.getByText('New thread only')).toBeVisible();
+ }finally{release();}
+ await expect(chat.getByText('New thread only')).toBeVisible();
+ await expect(chat.getByRole('alert')).toHaveCount(0);
+ await expect(chat.getByText(t.cashReceived)).toHaveCount(0);
+});
 
 for(const locale of ['en','fr','ln','sw'] as const)test('receipt timeline and destination on a narrow screen '+locale,async({page,baseURL})=>{
  const queries=await receiptFixture(page,baseURL,'order');

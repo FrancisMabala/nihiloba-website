@@ -249,19 +249,28 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
   const includePaymentEvents=isReceiptConversation(detail);
   const controller=new AbortController();
   olderController.current=controller;
+  const isCurrent=()=>active.current&&!controller.signal.aborted&&current===epoch.current
+   &&loadedThread.current===target&&invalidatedBinding.current!==binding;
   setOlderBusy(true);setOlderError(false);
   try{
    const result=await requestConversation(binding,locale,target,{before,...(product?{product_ref:product}:{}),
     ...(includePaymentEvents?paymentEventsQuery:{})},undefined,AbortSignal.any([controller.signal,AbortSignal.timeout(15000)]));
    if(!isConversationDetail(result,{role,thread:target,product,store,source},includePaymentEvents)
     ||!sameConversation(detail,result)||result.next_cursor===before)throw Error('conversation_page');
-   if(!active.current||controller.signal.aborted||current!==epoch.current)return;
+   if(!isCurrent())return;
    hasLoadedOlder.current=true;
    const box=scrollbox.current;
    if(box){preserve.current={height:box.scrollHeight,top:box.scrollTop};scrollMode.current='preserve';}
    setDetail(previous=>previous?.next_cursor===before
     ?{...previous,timeline:[...result.timeline.filter(row=>!previous.timeline.some(item=>item.reference===row.reference)),...previous.timeline],next_cursor:result.next_cursor}:previous);
-  }catch{if(active.current&&!controller.signal.aborted&&current===epoch.current)setOlderError(true);}
+  }catch(error){
+   if(!isCurrent())return;
+   if(includePaymentEvents&&denied(error)){
+    loadedThread.current=null;
+    setDetail(null);
+    setFailure(t.unavailable);
+   }else setOlderError(true);
+  }
   finally{
    if(olderController.current===controller){olderController.current=null;if(active.current)setOlderBusy(false);}
   }
