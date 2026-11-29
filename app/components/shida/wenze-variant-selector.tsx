@@ -32,7 +32,10 @@ export function WenzeVariantSelector({ variants, type, l: locale, productReferen
   const [selected, setSelected] = useState("");
   const t = labels[locale];
   const available = (variant: WenzeProductVariant) => variant.is_available && variant.available_stock !== 0;
-  const selectedVariant = variants.find((variant) => variant.public_ref === selected && available(variant)) ?? null;
+  const eligible = variants.filter(available);
+  const selectedVariant = eligible.length === 1 ? eligible[0]
+    : eligible.find(variant => variant.public_ref === selected) ?? null;
+  const prompt = eligible.length ? t.choose : t.sold;
   const purchaseUrl = variantPurchaseUrl(selectedVariant);
 
   return <div className="wenze-variant-selector">
@@ -43,16 +46,16 @@ export function WenzeVariantSelector({ variants, type, l: locale, productReferen
     </fieldset>
     {proposalTerms?<>{allowAdvertisedPrice&&productReference&&<WenzeCartActions locale={locale} productReference={productReference} storeReference={storeReference} variantReference={selectedVariant?.public_ref??null} disabled={!selectedVariant} allowAdvertisedPrice/>}
       <WenzeProposalEntry terms={proposalTerms} variant={selectedVariant?.public_ref} locale={locale} disabled={!selectedVariant}/>
-      {!selectedVariant&&<p className="wenze-variant-prompt" role="status">{t.choose}</p>}</>:priceNegotiable
+      {!selectedVariant&&<p className="wenze-variant-prompt" role="status">{prompt}</p>}</>:priceNegotiable
       ? allowAdvertisedPrice&&productReference
-        ? <><WenzeCartActions locale={locale} productReference={productReference} storeReference={storeReference} variantReference={selectedVariant?.public_ref??null} disabled={!selectedVariant} negotiationUrl={purchaseUrl} allowAdvertisedPrice/>{!selectedVariant&&<p className="wenze-variant-prompt" role="status">{t.choose}</p>}</>
+        ? <><WenzeCartActions locale={locale} productReference={productReference} storeReference={storeReference} variantReference={selectedVariant?.public_ref??null} disabled={!selectedVariant} negotiationUrl={purchaseUrl} allowAdvertisedPrice/>{!selectedVariant&&<p className="wenze-variant-prompt" role="status">{prompt}</p>}</>
         : purchaseUrl
         ? <WenzeCartActions locale={locale} productReference={productReference ?? "negotiation"} negotiationUrl={purchaseUrl}/>
-        : <><button className="button button-primary wenze-buy-button" type="button" disabled>{t.buy}</button><p className="wenze-variant-prompt" role="status">{selectedVariant ? t.unavailable : t.choose}</p></>
+        : <><button className="button button-primary wenze-buy-button" type="button" disabled>{t.buy}</button><p className="wenze-variant-prompt" role="status">{selectedVariant ? t.unavailable : prompt}</p></>
       : productReference
-        ? <><WenzeCartActions locale={locale} productReference={productReference} storeReference={storeReference} variantReference={selectedVariant?.public_ref ?? null} disabled={!selectedVariant}/>{!selectedVariant && <p className="wenze-variant-prompt" role="status">{t.choose}</p>}</>
+        ? <><WenzeCartActions locale={locale} productReference={productReference} storeReference={storeReference} variantReference={selectedVariant?.public_ref ?? null} disabled={!selectedVariant}/>{!selectedVariant && <p className="wenze-variant-prompt" role="status">{prompt}</p>}</>
         : purchaseUrl&&!directUnavailable
           ? <a className="button button-primary wenze-buy-button" href={purchaseUrl} target="_blank" rel="noopener noreferrer">{t.buy}</a>
-          : <><button className="button button-primary wenze-buy-button" type="button" disabled>{t.buy}</button><p className="wenze-variant-prompt" role="status">{selectedVariant ? t.unavailable : t.choose}</p></>}
+          : <><button className="button button-primary wenze-buy-button" type="button" disabled>{t.buy}</button><p className="wenze-variant-prompt" role="status">{selectedVariant ? t.unavailable : prompt}</p></>}
   </div>;
 }

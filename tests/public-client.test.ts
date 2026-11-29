@@ -6,7 +6,7 @@ import {
   getApartments,
   getHotel,
   getHotels,
-  getWenzeProduct, getWenzeSeller, getWenzeStore, getWenzeStores,
+  getWenzeDiscovery, getWenzeProduct, getWenzeProducts, getWenzeSeller, getWenzeStore, getWenzeStores,
   getService, getServiceAvailability, getServiceProvider, getServiceReviews, getServices, parseServiceSearchParams, serviceSearchQuery,
   getJob, getJobEmployer, getJobs, jobSearchQuery, parseJobSearchParams,
   parseApartmentSearchParams,
@@ -39,6 +39,25 @@ const hotel = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("SHIDA public client", () => {
+  it("uses a bounded page size for contextual Wenze product discovery", async () => {
+    const fetchMock=vi.fn().mockImplementation(()=>Promise.resolve(Response.json({items:[],count:0,has_more:false,next_cursor:null})));
+    vi.stubGlobal("fetch",fetchMock);
+    await getWenzeProducts({category:"fashion_shoes",seller_type:"shop"},5);
+    await getWenzeProducts({},500);
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.nihiloba.com/api/public/shida/wenze/products?category=fashion_shoes&seller_type=shop&page_size=5");
+    expect(fetchMock.mock.calls[1][0]).toBe("https://api.nihiloba.com/api/public/shida/wenze/products?page_size=20");
+  });
+  it("bounds organic Wenze discovery and rejects missing publication evidence", async () => {
+    const fetchMock=vi.fn().mockResolvedValueOnce(Response.json({new_products:[],discover_stores:[]}))
+      .mockResolvedValueOnce(Response.json({new_products:[{published_at:null}],discover_stores:[]}))
+      .mockResolvedValueOnce(Response.json({new_products:[],discover_stores:Array.from({length:9},()=>({}))}));
+    vi.stubGlobal("fetch",fetchMock);
+    expect(await getWenzeDiscovery({city:"Kinshasa"})).toEqual({new_products:[],discover_stores:[]});
+    expect(fetchMock.mock.calls[0][0]).toBe("https://api.nihiloba.com/api/public/shida/wenze/discovery?city=Kinshasa");
+    expect(fetchMock.mock.calls[0][1]).toEqual(expect.objectContaining({cache:"no-store",headers:{}}));
+    await expect(getWenzeDiscovery()).rejects.toMatchObject({kind:"malformed"});
+    await expect(getWenzeDiscovery()).rejects.toMatchObject({kind:"malformed"});
+  });
   it("reads the exact current public seller with bounded pagination and neutral legacy names", async () => {
     const reference = "PPR_" + "e".repeat(32);
     const profile = {profile_ref: reference, display_name: "Published seller", introduction: null, public_city: null,
@@ -162,9 +181,9 @@ describe("SHIDA public client", () => {
 
   it("parses public Wenze stores and products without retaining seller PII", async () => {
     const product={public_ref:"WNP-1",slug:"dress",name:"Dress",description:null,category:"fashion_clothing",condition:"used",price:"25",currency:"USD",price_negotiable:true,available_stock:3,has_variants:true,variant_type:"size",variants:[{public_ref:"WNV-1",label:"M",variant_type:"size",stock_quantity:2,available_stock:2,is_available:true,buy_url:"https://wa.me/variant-m"},{public_ref:"WNV-2",label:"L",variant_type:"size",stock_quantity:1,available_stock:0,is_available:false,buy_url:null}],images:[{url:"https://res.cloudinary.com/dbrxpvmzp/image/upload/wenze/a.jpg",alt:"Product",display_order:1}],public_detail_url:"https://nihiloba.com/shida/wenze/products/dress",buy_url:"https://wa.me/product",fulfillment:{methods:["delivery"],delivery:{fee_type:"free",fee:"0",currency:"USD",areas:["Gombe"]}}};
-    const store={public_ref:"WNZ-1",slug:"mado",name:"Mado",description:null,category:"fashion_clothing",store_type:"online_and_physical",country_code:"CD",city:"Kinshasa",area:"Gombe",commune:null,quartier:null,address:"Commerce 12",landmark:null,products:[product],public_detail_url:"https://nihiloba.com/shida/wenze/mado",whatsapp_url:"https://wa.me/1",order_url:"https://api.nihiloba.com/go/store-order",owner_phone:"private",owner_id:42,fulfillment:{methods:["pickup","delivery"],delivery:{fee_type:"fixed",fee:"5000",currency:"CDF",areas:["Gombe","Lingwala"]}}};
+    const store={public_ref:"WNZ-1",slug:"mado",name:"Mado",description:null,opening_hours:"Weekdays 9–17",return_exchange_terms:"Exchange within seven days",category:"fashion_clothing",store_type:"online_and_physical",country_code:"CD",city:"Kinshasa",area:"Gombe",commune:null,quartier:null,address:"Commerce 12",landmark:null,cover_image:{url:"https://res.cloudinary.com/dbrxpvmzp/image/upload/wenze/cover.jpg",alt:"Mado cover"},products:[product],public_detail_url:"https://nihiloba.com/shida/wenze/mado",whatsapp_url:"https://wa.me/1",order_url:"https://api.nihiloba.com/go/store-order",owner_phone:"private",owner_id:42,fulfillment:{methods:["pickup","delivery"],accepted_payment_methods:["cash","mobile_money"],delivery:{fee_type:"fixed",fee:"5000",currency:"CDF",areas:["Gombe","Lingwala"]}}};
     vi.stubGlobal("fetch",vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({items:[store],count:1}))).mockResolvedValueOnce(new Response(JSON.stringify(store))).mockResolvedValueOnce(new Response(JSON.stringify({...product,store}))));
-    const parsedStore=(await getWenzeStores({city:"Kinshasa",category:"fashion_clothing"})).items[0];expect(parsedStore).not.toHaveProperty("owner_phone");expect(parsedStore).not.toHaveProperty("owner_id");expect(parsedStore).toMatchObject({store_type:"online_and_physical",order_url:"https://api.nihiloba.com/go/store-order"});expect(parsedStore.fulfillment).toEqual({methods:["pickup","delivery"],delivery:{fee_type:"fixed",fee:"5000",currency:"CDF",areas:["Gombe","Lingwala"]}});
+    const parsedStore=(await getWenzeStores({city:"Kinshasa",category:"fashion_clothing"})).items[0];expect(parsedStore).not.toHaveProperty("owner_phone");expect(parsedStore).not.toHaveProperty("owner_id");expect(parsedStore).toMatchObject({store_type:"online_and_physical",opening_hours:"Weekdays 9–17",return_exchange_terms:"Exchange within seven days",order_url:"https://api.nihiloba.com/go/store-order"});expect(parsedStore.cover_image).toEqual({url:"https://res.cloudinary.com/dbrxpvmzp/image/upload/wenze/cover.jpg",alt:"Mado cover"});expect(parsedStore.fulfillment).toEqual({methods:["pickup","delivery"],accepted_payment_methods:["cash","mobile_money"],delivery:{fee_type:"fixed",fee:"5000",currency:"CDF",areas:["Gombe","Lingwala"]}});
     expect((await getWenzeStore("mado-test")).products[0].available_stock).toBe(3);
     const parsed=await getWenzeProduct("dress-test");expect(parsed.condition).toBe("used");expect(parsed.store?.name).toBe("Mado");expect(parsed.fulfillment).toEqual({methods:["delivery"],delivery:{fee_type:"free",fee:"0",currency:"USD",areas:["Gombe"]}});expect(parsed.buy_url).toBe("https://wa.me/product");expect(parsed.variants[0].buy_url).toBe("https://wa.me/variant-m");expect(parsed.variants[1]).toMatchObject({label:"L",available_stock:0,is_available:false,buy_url:null});
   });

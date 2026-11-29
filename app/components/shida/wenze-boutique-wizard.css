@@ -3,3 +3,4 @@
 .wb-approved-art{width:100%;aspect-ratio:370/260;background-image:url(/images/boutique-creation-reference.png);background-size:415.14% auto;background-position:6% 55%;background-repeat:no-repeat;margin:32px 0}
 
 .wb-create h1,.wb-create h2{font-family:Georgia,serif;font-weight:600}.wb-content h1{display:flex;align-items:center;gap:16px}.wb-content h1 svg{width:52px;height:52px;padding:10px;background:#e7efdc;border-radius:14px;flex-shrink:0}.wb-create .wb-content select,.wb-create .wb-content textarea{border-radius:9px}.wb-progress [aria-current=step]{background:#edf3e5;border-radius:24px;padding:4px}.wb-intro strong{display:block;border-top:1px solid #dfe5d7;padding-top:20px}
+.wb-field-help {margin:-8px 0 16px;color:#55666b;font-size:.875rem;line-height:1.5}

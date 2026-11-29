@@ -1,4 +1,4 @@
-export const wenzeDiscoveryKeys = ["query","city","area","category","store","condition","availability","currency","min_price","max_price","variant_type","variant_option","cursor"] as const;
+export const wenzeDiscoveryKeys = ["query","city","area","category","store","condition","availability","currency","min_price","max_price","price_type","seller_type","variant_type","variant_option","cursor"] as const;
 export type WenzeDiscoverySearch = Partial<Record<typeof wenzeDiscoveryKeys[number], string>>;
 export function parseWenzeDiscovery(raw: Record<string, string | string[] | undefined>): WenzeDiscoverySearch {
   const result: WenzeDiscoverySearch = {};

@@ -1,12 +1,29 @@
 import {test,expect,type Page} from '@playwright/test';
 import {fixture} from './wenze-checkout-fixture';
-async function setup(page:Page,status='active',locale:'en'|'fr'|'ln'|'sw'='en'){
- const f=await fixture(page,{locale});let shop={public_ref:"WNZ_fixture",name:"Boutique du Fleuve",store_type:"online_and_physical",city:"Kinshasa",category:"fashion_clothing",revision:1,catalog_ready:true,order_ready:true,status,visible:status==='active'?'true':'false',description:'Controlled shop description',area:'Gombe',commune:'Gombe',quartier:'Centre',fulfillment_mode:'pickup_and_delivery',address:'Controlled public pickup address',landmark:'Market entrance',delivery_fee_type:'fixed',delivery_fee:'1500',delivery_currency:'CDF',delivery_areas:['Gombe','Limete'],preparation_estimate:'2 hours',delivery_estimate:'1 day',profile_image_url:'/images/wenze-boutique-market.webp'};
+async function setup(page:Page,status='active',locale:'en'|'fr'|'ln'|'sw'='en',options:{draft?:boolean;staleCoverRemoval?:boolean}={}){
+ const coverFixture='/images/wenze-boutique-market.webp';
+ let detailReads=0,staleCoverRemoval=options.staleCoverRemoval===true;
+ const f=await fixture(page,{locale});let shop={public_ref:"WNZ_fixture",name:"Boutique du Fleuve",store_type:"online_and_physical",city:"Kinshasa",category:"fashion_clothing",revision:1,catalog_ready:true,order_ready:true,status,visible:status==='active'&&!options.draft?'true':'false',
+   presentation:options.draft?{required_for_publication:true,missing_required:['description'],missing_recommended:['cover_image']}:undefined,
+   cover_image_url:null as string|null,description:options.draft?'':'Controlled shop description',area:'Gombe',commune:'Gombe',quartier:'Centre',fulfillment_mode:'pickup_and_delivery',address:'Controlled public pickup address',landmark:'Market entrance',delivery_fee_type:'fixed',delivery_fee:'1500',delivery_currency:'CDF',delivery_areas:['Gombe','Limete'],preparation_estimate:'2 hours',delivery_estimate:'1 day',profile_image_url:'/images/wenze-boutique-market.webp'};
  const writes:{path:string;body:Record<string,unknown>}[]=[];let methods=['cash'];
- await page.route('**/api/**/stores/**',async route=>{const path=new URL(route.request().url()).pathname.replace(/\/$/,'');if(route.request().method()!=='GET'){const body=route.request().postDataJSON();writes.push({path,body});if(path.endsWith('/payment-preferences')){methods=body.methods;return route.fulfill({json:{revision:2,selected:methods,available:['cash','mobile_money','other'],coming_soon:['card','paypal'],online_collection_enabled:false}});}if(path.endsWith('/uploads'))return route.fulfill({json:{upload_ref:'UPLOAD_controlled'}});if(path.endsWith('/profile-photo')){shop={...shop,revision:shop.revision+1,profile_image_url:body.upload_ref?'/images/wenze-boutique-market.webp':''};return route.fulfill({json:shop});}shop={...shop,...body.fields,revision:shop.revision+1};if(path.includes('/lifecycle/')){const action=path.split('/').pop();shop={...shop,status:action==='archive'?'inactive':'active',visible:action==='show'?'true':'false'};}return route.fulfill({json:shop});}
+ await page.route('**/api/**/stores/**',async route=>{const path=new URL(route.request().url()).pathname.replace(/\/$/,'');if(route.request().method()!=='GET'){const body=route.request().postDataJSON();writes.push({path,body});if(path.endsWith('/payment-preferences')){methods=body.methods;return route.fulfill({json:{revision:2,selected:methods,available:['cash','mobile_money','other'],coming_soon:['card','paypal'],online_collection_enabled:false}});}if(path.endsWith('/uploads'))return route.fulfill({json:{upload_ref:'UPLOAD_controlled'}});
+ if(path.endsWith('/cover-photo')){
+  if(body.upload_ref===null&&staleCoverRemoval){
+   staleCoverRemoval=false;shop={...shop,revision:shop.revision+1};
+   return route.fulfill({status:409,json:{detail:'revision_conflict'}});
+  }
+  const covered=Boolean(body.upload_ref);
+  shop={...shop,revision:shop.revision+1,cover_image_url:covered?coverFixture:null,
+   presentation:shop.presentation&&{...shop.presentation,missing_recommended:covered?[]:['cover_image']}};
+  return route.fulfill({json:shop});
+ }
+ if(route.request().method()==='PATCH'&&shop.presentation&&body.fields?.description){
+  shop={...shop,presentation:{...shop.presentation,missing_required:[]}};
+ }if(path.endsWith('/profile-photo')){shop={...shop,revision:shop.revision+1,profile_image_url:body.upload_ref?'/images/wenze-boutique-market.webp':''};return route.fulfill({json:shop});}shop={...shop,...body.fields,revision:shop.revision+1};if(path.includes('/lifecycle/')){const action=path.split('/').pop();shop={...shop,status:action==='archive'?'inactive':'active',visible:action==='show'?'true':'false'};}return route.fulfill({json:shop});}
  if(path.endsWith('/stores'))return route.fulfill({json:{stores:[shop,{...shop,public_ref:'WNZ_second',name:'Second controlled shop',description:'Different shop details'}],categories:[{code:'fashion_clothing',labels:{en:'Clothing',fr:'Vêtements',ln:'Bilamba',sw:'Mavazi'}}],kinshasa_communes:['Gombe','Limete','Lemba','Matete','Kintambo','Kalamu'],currencies:['CDF','USD']}});
  if(path.endsWith('/WNZ_second'))return route.fulfill({json:{...shop,public_ref:'WNZ_second',name:'Second controlled shop',description:'Different shop details'}});
- if(path.endsWith('/WNZ_fixture'))return route.fulfill({json:shop});if(path.endsWith('/plan'))return route.fulfill({json:{plan:'pro',source:'personal_pilot',active_products:3,active_product_limit:200,free_import_allowance:20,free_import_used:0}});if(path.endsWith('/payment-preferences'))return route.fulfill({json:{revision:shop.revision,selected:methods,available:['cash','mobile_money','other'],coming_soon:['card','paypal'],online_collection_enabled:false}});return route.fallback();});return{...f,writes};
+ if(path.endsWith('/WNZ_fixture')){detailReads++;return route.fulfill({json:shop});}if(path.endsWith('/plan'))return route.fulfill({json:{plan:'pro',source:'personal_pilot',active_products:3,active_product_limit:200,free_import_allowance:20,free_import_used:0}});if(path.endsWith('/payment-preferences'))return route.fulfill({json:{revision:shop.revision,selected:methods,available:['cash','mobile_money','other'],coming_soon:['card','paypal'],online_collection_enabled:false}});return route.fallback();});return{...f,writes,detailReads:()=>detailReads};
 }
 for(const width of [360,390,768,1440])test(`shop management ${width}`,async({page})=>{
  await page.setViewportSize({width,height:1000});const f=await setup(page);await page.goto(f.url+'&view=shop');await expect(page.locator('.wz-shop-identity')).toContainText('Boutique du Fleuve');await expect(page.locator('.ws-information').first()).toContainText('Controlled shop description');await expect(page.locator('.wz-editor')).toHaveCount(0);await page.screenshot({path:`test-results/shop-evidence/details-${width}.png`,fullPage:true});
@@ -17,6 +34,34 @@ for(const width of [360,390,768,1440])test(`shop management ${width}`,async({pag
 });
 test('suspended shop has a restriction and no owner reactivation',async({page})=>{const f=await setup(page,'suspended');await page.goto(f.url+'&view=shop');await expect(page.locator('.ws-trust')).toContainText('Shop suspended');await expect(page.locator('.ws-visibility button:enabled')).toHaveCount(0);await expect(page.locator('.wz-shop-identity')).not.toContainText('Archived');await page.screenshot({path:'test-results/shop-evidence/suspended.png',fullPage:true});expect(f.writes).toHaveLength(0);});
 test('changing shop replaces details and selected context',async({page})=>{const f=await setup(page);await page.goto(f.url+'&view=shop');await page.getByRole('combobox',{name:'Shops',exact:true}).selectOption('WNZ_second');await expect(page.locator('.wz-shop-identity')).toContainText('Second controlled shop');await expect(page.locator('.ws-information').first()).toContainText('Different shop details');expect(f.writes).toHaveLength(0);});
+test('edits optional public hours and returns with shop applicability and revision checks',async({page})=>{
+ const f=await setup(page);
+ await page.goto(f.url+'&view=shop');
+ const details=page.locator('.ws-information').first();
+ const editor=page.locator('.wz-editor');
+ await details.getByRole('button',{name:'Edit presentation',exact:true}).click();
+ const hours=editor.getByRole('textbox',{name:'Opening hours',exact:true});
+ const policy=editor.getByRole('textbox',{name:'Returns and exchanges',exact:true});
+ await expect(hours).toHaveAttribute('maxlength','500');
+ await expect(policy).toHaveAttribute('maxlength','1000');
+ await hours.fill('  Tuesdays 09:00–16:00  ');
+ await policy.fill('  Bring the original receipt.  ');
+ await editor.getByRole('button',{name:'Save',exact:true}).click();
+ await expect(details).toContainText('Tuesdays 09:00–16:00');
+ await expect(details).toContainText('Bring the original receipt.');
+ expect(f.writes.at(-1)?.body).toMatchObject({
+  expected_revision:1,fields:{opening_hours:'Tuesdays 09:00–16:00',return_exchange_terms:'Bring the original receipt.'},
+ });
+ await details.getByRole('button',{name:'Edit presentation',exact:true}).click();
+ await editor.getByRole('combobox',{name:'Shop presence',exact:true}).selectOption('online_only');
+ await expect(hours).toHaveCount(0);
+ await policy.fill('');
+ await editor.getByRole('button',{name:'Save',exact:true}).click();
+ await expect(details).not.toContainText('Tuesdays 09:00–16:00');
+ await expect(details).not.toContainText('Bring the original receipt.');
+ expect(f.writes.at(-1)?.body).toMatchObject({expected_revision:2,fields:{store_type:'online_only',return_exchange_terms:''}});
+ expect(f.writes.at(-1)?.body.fields).not.toHaveProperty('opening_hours');
+});
 test('photo replacement, removal and supported payments use existing APIs',async({page})=>{
  const f=await setup(page);await page.goto(f.url+'&view=shop');
  await page.locator('.ws-upload summary').click();
@@ -114,4 +159,53 @@ for(const width of [390,1440])test('pickup quartier and independent delivery com
  await page.reload();await tab.click();await expect(commune).toHaveValue('Lemba');await expect(quartier).toHaveValue('Livulu');
  await expect(toggle).toContainText('4 communes sélectionnées');await expect(zones.locator('.ws-zone-tags button')).toHaveCount(4);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+
+for(const width of [390,1440])test(`cover ticket, revision recovery and private shop publication at ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const f=await setup(page,'active','en',{draft:true,staleCoverRemoval:true});
+ await page.goto(f.url+'&view=shop');
+
+ const completion=page.locator('.ws-boutique-completion');
+ const cover=page.getByRole('region',{name:'Cover photo'});
+ await expect(completion).toContainText('Required to publish');
+ await expect(completion).toContainText('Add a description');
+ await expect(completion.getByRole('button',{name:'Publish shop'})).toHaveCount(0);
+ await expect(page.locator('.wz-shop-identity a')).toHaveCount(0);
+
+ await cover.locator('input[type=file]').setInputFiles('public/images/wenze-boutique-market.webp');
+ await expect(cover.locator('img')).toBeVisible();
+ expect(f.writes.map(write=>write.path.slice(write.path.indexOf('/stores/')))).toEqual([
+  '/stores/WNZ_fixture/uploads','/stores/WNZ_fixture/cover-photo',
+ ]);
+ expect(f.writes[0].body).toMatchObject({target_type:'store_cover',target_ref:'WNZ_fixture',content_base64:expect.any(String)});
+ expect(f.writes[1].body).toEqual({expected_revision:1,upload_ref:'UPLOAD_controlled'});
+
+ const previousReads=f.detailReads(),remove=cover.getByRole('button',{name:'Remove',exact:true});
+ await remove.click();
+ await expect.poll(f.detailReads).toBeGreaterThan(previousReads);
+ await expect(remove).toBeEnabled();
+ await expect(cover.locator('img')).toHaveCount(1);
+ expect(f.writes.at(-1)?.body).toEqual({expected_revision:2,upload_ref:null});
+ await remove.click();
+ await expect(cover.locator('img')).toHaveCount(0);
+ expect(f.writes.at(-1)?.body).toEqual({expected_revision:3,upload_ref:null});
+
+ await page.getByRole('button',{name:'Edit presentation',exact:true}).click();
+ const editor=page.locator('.wz-editor');
+ await editor.getByRole('textbox',{name:'Description',exact:true}).fill('We sell handmade textiles and home accessories.');
+ await editor.getByRole('button',{name:'Save',exact:true}).click();
+ const publish=completion.getByRole('button',{name:'Publish shop',exact:true});
+ await expect(publish).toBeEnabled();
+ await expect(completion).toContainText('Cover photo');
+ const overflowing=await page.evaluate(()=>[...document.querySelectorAll<HTMLElement>('*')].filter(element=>element.getBoundingClientRect().right>innerWidth+1).slice(0,8).map(element=>({tag:element.tagName,className:element.className,right:Math.round(element.getBoundingClientRect().right),width:Math.round(element.getBoundingClientRect().width)})));
+ expect(overflowing).toEqual([]);
+ await publish.click();
+ await page.getByRole('dialog').getByRole('button',{name:'Show',exact:true}).click();
+ await expect(page.locator('.wz-shop-identity a')).toHaveCount(1);
+ expect(f.writes.at(-1)).toMatchObject({
+  path:expect.stringMatching(/\/stores\/WNZ_fixture\/lifecycle\/show$/),
+  body:{expected_revision:5},
+ });
 });

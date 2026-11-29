@@ -1,7 +1,8 @@
 "use client";
 import {BusinessSidebar,BusinessIdentity} from "./connected-business-workspace";
 import bulkCopy from "@/app/lib/wenze-bulk-copy.json";
-import {WenzeBoutiqueWizard} from "./wenze-boutique-wizard";
+import {marketplaceLanguagePath} from "@/app/lib/marketplace-navigation";
+import {BoutiqueCompletionNotice,boutiquePresentationCopy,boutiquePublicationCopy,WenzeBoutiqueWizard,type BoutiquePresentation} from "./wenze-boutique-wizard";
 import {boutiquePayload} from "@/app/lib/wenze-boutique-copy";
 import {ShopIcon} from "./wenze-shop-icons";
 import {WenzeProductLabels} from "./wenze-product-labels";
@@ -60,12 +61,25 @@ import { WenzeR6Workspace } from "./wenze-r6-workspace";
 type Fields = Record<string, string>;
 type Photo = { photo_ref: string; url: string };
 type Option = { option_attributes?:Record<string,string>; public_ref: string; label: string; is_available: string; available_stock: number | null; committed_quantity: number };
-type Item = { store_type?:unknown; public_ref: string; revision: number; name: string; status: string; visible: string; category: string; city?: string; description?: string; price?: string; currency?: string; condition?: string; price_negotiable?: string; variant_type?: string; available_stock?: number | null; committed_quantity?: number; photos?: Photo[]; variants?: Option[]; catalog_ready?: boolean; order_ready?: boolean; delivery_areas?: string[]; [key: string]: unknown };
+type Item = { presentation?:BoutiquePresentation|null; cover_image_url?:string|null; opening_hours?:string|null; return_exchange_terms?:string|null; store_type?:unknown; public_ref: string; revision: number; name: string; status: string; visible: string; category: string; city?: string; description?: string; price?: string; currency?: string; condition?: string; price_negotiable?: string; variant_type?: string; available_stock?: number | null; committed_quantity?: number; photos?: Photo[]; variants?: Option[]; catalog_ready?: boolean; order_ready?: boolean; delivery_areas?: string[]; [key: string]: unknown };
 type Category = { parent?: string | null; code: string; labels: Record<WenzeLocale, string> };
 type Review = { operation_ref: string; revision: number; available_stock?:number|null };
 type Plan = { plan: string; source: string; expires_at: string | null; active_products: number; active_product_limit: number; free_import_used: number; free_import_allowance: number; free_import_in_progress: boolean; support_url: string | null };
 type Allocation = ChoiceRow;
 type Editor = { multiple?:boolean; allocations?: Allocation[]; kind: string; fields: Fields; revision: number; draft_ref?: string; uploads?: string[]; review?: Review; stale?: boolean; latest?: Item };
+function boutiqueCompletion(store:Item) {
+  const missing:Parameters<typeof BoutiqueCompletionNotice>[0]["missing"]=[];
+  if(!store.description?.trim())missing.push("descriptionMissing");
+  if(typeof store.profile_image_url!=="string"||!store.profile_image_url.trim())missing.push("photoMissing");
+  if(!store.city?.trim())missing.push("cityMissing");
+  if(!store.fulfillment_mode)missing.push("methodsMissing");
+  const modes=Array.isArray(store.order_ready_methods)?store.order_ready_methods:null;
+  if((store.fulfillment_mode==="pickup"||store.fulfillment_mode==="pickup_and_delivery")&&
+    (modes?!modes.includes("pickup"):typeof store.address!=="string"||!store.address.trim()))missing.push("pickupMissing");
+  if((store.fulfillment_mode==="delivery"||store.fulfillment_mode==="pickup_and_delivery")&&
+    modes&&!modes.includes("delivery"))missing.push("deliveryMissing");
+  return missing;
+}
 const enc = encodeURIComponent;
 function writeCatalogueFilters(url:URL,query:string,status:string,offset:number){
   for(const [key,value] of [["search",query],["status",status==="active"?"":status],["offset",offset?String(offset):""]]){
@@ -129,7 +143,7 @@ export function WenzeWorkspace({locale,binding,onFlowShop}:{onFlowShop?:(name:st
     return()=>cancelAnimationFrame(frame);
   },[editorKind,editingProduct]);
   const editorFormId=useId();
-  const shopPhotoInput=useRef<HTMLInputElement>(null);
+  const shopPhotoInput=useRef<HTMLInputElement>(null),coverPhotoInput=useRef<HTMLInputElement>(null);
   const [productTab,setProductTab]=useState("details");
   const u=(key:Parameters<typeof wenzeUX>[1])=>wenzeUX(locale,key);
   useEffect(()=>{if(!editor)setEditorDirty(false);},[editor]);
@@ -303,7 +317,17 @@ export function WenzeWorkspace({locale,binding,onFlowShop}:{onFlowShop?:(name:st
     await run(async () => {
       const f = editor.fields, rev = { expected_revision: editor.revision };
       if (editor.kind === "createStore") { const created=await send(root, "POST", boutiquePayload(f)) as Item; try{sessionStorage.removeItem(boutiqueDraftKey);}catch{} setStore(created);setStores(old=>[...old.filter(row=>row.public_ref!==created.public_ref),created]);setBoutiqueCreated(true);const url=new URL(window.location.href);url.searchParams.set("store",created.public_ref);url.searchParams.set("view","today");url.searchParams.delete("product");window.history.replaceState(null,"",url); }
-      else if (editor.kind === "store") { setStore(await send(storePath, "PATCH", { ...rev, fields: Object.fromEntries(Object.entries(f).filter(([key, value]) => key !== "store_type" || value)) }) as Item); await reloadStores(); }
+      else if (editor.kind === "store") {
+        const {opening_hours,return_exchange_terms,...identity}=f;
+        const fields=Object.fromEntries(Object.entries(identity).filter(([key,value])=>key!=="store_type"||value));
+        const physical=(fields.store_type||store?.store_type)==="online_and_physical";
+        if(physical&&opening_hours!==undefined&&opening_hours.trim()!==(store?.opening_hours??"").trim())
+          fields.opening_hours=opening_hours.trim();
+        if(return_exchange_terms!==undefined&&return_exchange_terms.trim()!==(store?.return_exchange_terms??"").trim())
+          fields.return_exchange_terms=return_exchange_terms.trim();
+        setStore(await send(storePath,"PATCH",{...rev,fields}) as Item);
+        await reloadStores();
+      }
       else if (editor.kind === "fulfillment") {
         const { consent, ...fields } = f;
         setStore(await send(`${storePath}/fulfillment`, "PUT", { ...rev, public_address_confirmed: consent === "yes", fields: { ...fields, store_type: fields.fulfillment_mode === "delivery" ? "online_only" : "online_and_physical", delivery_areas: deliveryZones(fields.delivery_areas) } }) as Item);
@@ -344,20 +368,47 @@ export function WenzeWorkspace({locale,binding,onFlowShop}:{onFlowShop?:(name:st
       if (editor?.draft_ref) setEditor(old => old ? { ...old, uploads: refs } : null); else setProduct(current);
     });
   }
-  async function shopPhoto(file?:File,remove=false){
-    if(!store)return;
+  async function shopPhoto(kind:"profile"|"cover",file?:File,remove=false) {
+    if(!store||store.status!=="active")return;
+    const ticket=generation.current, reference=store.public_ref, revision=store.revision;
+    const target=kind==="cover"?"store_cover":"store_profile";
     await run(async()=>{
-      let upload_ref:string|undefined;
+      let uploadRef:string|null=null;
       if(!remove){
-        if(!file||file.size>8*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))throw new DashboardApiError("validation",422);
-        const content_base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onerror=reject;reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.readAsDataURL(file);});
-        const uploaded=await send(`${storePath}/uploads`,"POST",{target_type:"store_profile",target_ref:store.public_ref,content_base64}) as {upload_ref:string};upload_ref=uploaded.upload_ref;
+        if(!file||!file.size||file.size>8*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))
+          throw new DashboardApiError("validation",422);
+        const content=await new Promise<string>((resolve,reject)=>{
+          const reader=new FileReader();
+          reader.onerror=reject;
+          reader.onload=()=>resolve(String(reader.result).split(",")[1]);
+          reader.readAsDataURL(file);
+        });
+        if(ticket!==generation.current)return;
+        const uploaded=await send(storePath+"/uploads","POST",{target_type:target,target_ref:reference,content_base64:content}) as {upload_ref:string};
+        uploadRef=uploaded.upload_ref;
       }
-      const updated=await send(`${storePath}/profile-photo`,"PUT",{expected_revision:store.revision,upload_ref:upload_ref??null}) as Item;setStore(updated);setEditor(old=>old?.kind==="store"?{...old,revision:updated.revision}:old);setNotice(d("savedNotice"));await reloadStores();
+      if(ticket!==generation.current)return;
+      const updated=await send(storePath+"/"+kind+"-photo","PUT",{expected_revision:revision,upload_ref:uploadRef}) as Item;
+      if(ticket!==generation.current||updated.public_ref!==reference)return;
+      setStore(current=>current?.public_ref===reference?updated:current);
+      setStores(rows=>rows.map(row=>row.public_ref===reference?updated:row));
+      setEditor(old=>old?.kind==="store"?{...old,revision:updated.revision}:old);
+      setNotice(d("savedNotice"));
     });
   }
   async function lifecycle(action: string, entity: Item, path: string) {
-    await run(async () => {await confirm(t(action),d(action+"Help"),async()=>{const updated = await send(`${path}/lifecycle/${action}`, "POST", { expected_revision: entity.revision }) as Item; if (entity.public_ref.startsWith("WNP_")) setProduct(updated); else {setStore(updated);setStores(old=>old.map(row=>row.public_ref===updated.public_ref?updated:row));}setNotice(d("savedNotice"));});});
+    const ticket=generation.current;
+    await run(async()=>{await confirm(t(action),d(action+"Help"),async()=>{
+      if(ticket!==generation.current)return;
+      const updated=await send(`${path}/lifecycle/${action}`,"POST",{expected_revision:entity.revision}) as Item;
+      if(ticket!==generation.current||updated.public_ref!==entity.public_ref)return;
+      if(entity.public_ref.startsWith("WNP_"))setProduct(current=>current?.public_ref===entity.public_ref?updated:current);
+      else{
+        setStore(current=>current?.public_ref===entity.public_ref?updated:current);
+        setStores(rows=>rows.map(row=>row.public_ref===entity.public_ref?updated:row));
+      }
+      setNotice(d("savedNotice"));
+    });});
   }
   async function selectProductTab(tab:string){
     if((editorDirty||productDirty)&&!await leaveWork())return;setError("");setNotice("");setProductDirty(false);setEditorDirty(false);setProductTab(tab);
@@ -366,7 +417,7 @@ export function WenzeWorkspace({locale,binding,onFlowShop}:{onFlowShop?:(name:st
   const button = (label: string, action: () => void) => <button type="button" className={["quick","create"].includes(label)?"seller-primary":undefined} disabled={busy} onClick={action}>{t(label)}</button>;
   if(checkingSeller||sellerCheckFailed)return <main className="rst container wz-seller-setup seller-setup"><p role={sellerCheckFailed?"alert":"status"}>{sellerCheckFailed?st("sellerCheckFailed"):st("checkingSeller")}</p>{sellerCheckFailed&&<button onClick={()=>setCheckAttempt(value=>value+1)}>{st("refresh")}</button>}</main>;
   if(editor?.kind==="createStore")return <main className="container"><WenzeLeaveDialog locale={locale}/>{error&&<p role="alert">{t(error)}</p>}<WenzeBoutiqueWizard locale={locale} fields={editor.fields} change={change} categories={categories} busy={busy} onSave={save} onCancel={()=>void leaveWork().then(ok=>{if(ok){try{sessionStorage.removeItem(boutiqueDraftKey);}catch{}setEditor(null);setEditorDirty(false);}})} label={t}/></main>;
-  if(boutiqueCreated&&store)return <main className="wc-welcome"><section className="wc-card"><Image priority unoptimized src="/images/wenze-welcome-shop.svg" width={300} height={192} alt=""/><h2>{ct("welcome")}</h2><h1>{store.name}</h1><p>{ct("congrats")}<br/>{ct("firstQuestion")}</p>{error&&<p role="alert">{t(error)}</p>}<button type="button" className="seller-primary" disabled={busy} onClick={()=>void run(async()=>{await openEditor("detailed");setView("catalog");setShopTab("products");setBoutiqueCreated(false);})}>{ct("first")}</button><button type="button" className="wc-link" disabled={busy} onClick={()=>{setBoutiqueCreated(false);void navigate("today");}}>{ct("manage")}</button></section></main>;
+  if(boutiqueCreated&&store)return <main className="wc-welcome"><section className="wc-card"><Image priority unoptimized src="/images/wenze-welcome-shop.svg" width={300} height={192} alt=""/><h2>{ct("welcome")}</h2><h1>{store.name}</h1><p>{ct("congrats")}<br/>{ct("firstQuestion")}</p>{store.presentation?.required_for_publication&&store.visible==="false"&&<p>{boutiquePublicationCopy[locale].private}</p>}{error&&<p role="alert">{t(error)}</p>}<button type="button" className="seller-primary" disabled={busy} onClick={()=>void run(async()=>{await openEditor("detailed");setView("catalog");setShopTab("products");setBoutiqueCreated(false);})}>{ct("first")}</button><button type="button" className="wc-link" disabled={busy} onClick={()=>{setBoutiqueCreated(false);void navigate(store.presentation?.required_for_publication&&store.visible==="false"?"shop":"today");}}>{ct("manage")}</button></section></main>;
   if(!stores.length&&!store)return <main className="rst container wz-seller-setup seller-setup"><WenzeLeaveDialog locale={locale}/><p className="eyebrow">SHIDA / WENZE</p><h1>{st("setupTitle")}</h1><p>{st("setupNote")}</p>{error&&<p role="alert">{error.startsWith("choices:")?choiceCopy[locale][error.slice(8) as keyof typeof choiceCopy.en]:t(error)}</p>}<button className="button button-primary" onClick={()=>void openEditor("createStore")}>{t("create")}</button><label className="wz-archived-choice"><input type="checkbox" checked={archived} onChange={event=>setArchived(event.target.checked)}/>{t("archived")}</label></main>;
   const displayView=view==="sales"&&!hasPhysicalStore(store)?"orders":view;
   async function navigate(tab:string, page=0, filters:Record<string,string>={}){
@@ -433,24 +484,69 @@ export function WenzeWorkspace({locale,binding,onFlowShop}:{onFlowShop?:(name:st
       })} onChoose={()=>setView("catalog")}/>:<>
     {confirmation}{pendingCost&&<div role="status"><p>{improvements.pending}</p><button disabled={busy} onClick={()=>void run(async()=>{await savePurchaseCost(pendingCost);})}>{improvements.retry}</button></div>}{notice&&<p role="status">{notice}</p>}{error && <p role="alert">{error.startsWith("choices:")?choiceCopy[locale][error.slice(8) as keyof typeof choiceCopy.en]:t(error)}</p>}{busy && <p role="status">{t("loading")}</p>}
     {!store ? <section><h2>{t("shops")}</h2><div className="wz-actions">{canGovern && button("create", () => void openEditor("createStore"))}<label><input type="checkbox" checked={archived} onChange={event => setArchived(event.target.checked)} />{t("archived")}</label></div>{stores.length === 0 && <p>{t("empty")}</p>}<div className="wz-grid">{stores.map(row => <button className="wz-card" key={row.public_ref} onClick={() => void run(async () => { setStore(await request(`${root}/${enc(row.public_ref)}`) as Item); if(row.status==="active")await loadProducts(row, 0);else{setView("shop");setShopTab("settings");} })}><strong>{row.name}</strong><span>{row.city}</span><span>{t(row.catalog_ready ? "ready" : "setup")}</span></button>)}</div></section> : <>
-      {displayView==="shop"&&<section className="wz-shop-header"><div className="wz-shop-identity">{typeof store.profile_image_url==="string"&&store.profile_image_url?<Image unoptimized src={store.profile_image_url} alt="" width={64} height={64}/>:<span className="wz-photo-fallback">{(store.name||'').slice(0,1)}</span>}<div className="ws-shop-name"><h2>{store.name}</h2><span className="wz-status" data-state={shopState(store.status,store.visible)}>{["suspended","unknown"].includes(shopState(store.status,store.visible))?sc(shopState(store.status,store.visible)):t(shopState(store.status,store.visible))}</span></div><div className="ws-shop-metadata"><p><ShopIcon name="tag"/>{categories.find(c=>c.code===store.category)?.labels[locale]??store.category}</p><p><ShopIcon name="pin"/>{[store.city,store.commune,store.area].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")}</p><p><ShopIcon name="shop"/>{store.store_type?t(String(store.store_type)):"—"}</p></div>{shopTab==="shopDetails"&&<details className="ws-upload"><summary>{sc(store.profile_image_url?"replacePhoto":"choosePhoto")}</summary><input ref={shopPhotoInput} className="wz-visually-hidden" tabIndex={-1} aria-label={sc("photo")} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||store.status!=="active"} onChange={e=>{void shopPhoto(e.target.files?.[0]);e.target.value="";}}/><button disabled={busy||store.status!=="active"} onClick={()=>shopPhotoInput.current?.click()}>{t("upload")}</button>{!!store.profile_image_url&&<button className="ws-remove" disabled={busy||store.status!=="active"} onClick={()=>void shopPhoto(undefined,true)}>{t("remove")}</button>}<small>{sc("photoHint")}</small></details>}{store.test_shop===true&&<span>{sc("testPrivate")}</span>}{store.status==="active"&&store.visible==="true"&&store.catalog_ready&&store.test_shop!==true?<a href={`/shida/wenze/${encodeURIComponent(store.public_ref)}`} target="_blank" rel="noreferrer">{sc("view")} ↗</a>:<button type="button" disabled={busy} onClick={()=>void run(async()=>{setPrivatePreview(await request(storePath+"/preview") as typeof privatePreview);})}>{sc("privatePreview")}</button>}</div>
+      {displayView==="shop"&&<section className="wz-shop-header"><div className="wz-shop-identity">{typeof store.profile_image_url==="string"&&store.profile_image_url?<Image unoptimized src={store.profile_image_url} alt="" width={64} height={64}/>:<span className="wz-photo-fallback">{(store.name||'').slice(0,1)}</span>}<div className="ws-shop-name"><h2>{store.name}</h2><span className="wz-status" data-state={shopState(store.status,store.visible)}>{["suspended","unknown"].includes(shopState(store.status,store.visible))?sc(shopState(store.status,store.visible)):t(shopState(store.status,store.visible))}</span></div><div className="ws-shop-metadata"><p><ShopIcon name="tag"/>{categories.find(c=>c.code===store.category)?.labels[locale]??store.category}</p><p><ShopIcon name="pin"/>{[store.city,store.commune,store.area].filter(Boolean).filter((v,i,a)=>a.indexOf(v)===i).join(" · ")}</p><p><ShopIcon name="shop"/>{store.store_type?t(String(store.store_type)):"—"}</p></div>{shopTab==="shopDetails"&&<details className="ws-upload"><summary>{sc(store.profile_image_url?"replacePhoto":"choosePhoto")}</summary><input ref={shopPhotoInput} className="wz-visually-hidden" tabIndex={-1} aria-label={sc("photo")} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||store.status!=="active"} onChange={e=>{void shopPhoto("profile",e.target.files?.[0]);e.target.value="";}}/><button disabled={busy||store.status!=="active"} onClick={()=>shopPhotoInput.current?.click()}>{t("upload")}</button>{!!store.profile_image_url&&<button className="ws-remove" disabled={busy||store.status!=="active"} onClick={()=>void shopPhoto("profile",undefined,true)}>{t("remove")}</button>}<small>{sc("photoHint")}</small><small>{boutiquePresentationCopy[locale].photo}</small></details>}{store.test_shop===true&&<span>{sc("testPrivate")}</span>}{store.status==="active"&&store.visible==="true"&&store.catalog_ready&&store.test_shop!==true?<a href={marketplaceLanguagePath(`/shida/wenze/${encodeURIComponent(store.public_ref)}`,locale)} target="_blank" rel="noreferrer">{sc("view")} ↗</a>:<button type="button" disabled={busy} onClick={()=>void run(async()=>{setPrivatePreview(await request(storePath+"/preview") as typeof privatePreview);})}>{sc("privatePreview")}</button>}</div>
       {privatePreview?.public_ref===store.public_ref&&<aside className="ws-private-preview"><h3>{privatePreview.name}</h3><p>{privatePreview.city}</p><p>{privatePreview.description}</p><button onClick={()=>setPrivatePreview(null)}>{t("close")}</button></aside>}
       <nav hidden={view!=="shop"} className="wz-shop-tabs" aria-label={t("shops")}>{(displayView==="shop"?["shopDetails","fulfillment","settings"]:[]).map(tab=><button key={tab} aria-current={shopTab===tab?"page":undefined} disabled={busy} onClick={async()=>{if(!await leaveWork())return;setEditorDirty(false);setProductDirty(false);setShopTab(tab);setProduct(null);setEditor(null);setPreview(null);setPlan(null);if(tab==="fulfillment"&&store.status==="active")setEditor({kind:"fulfillment",revision:store.revision,fields:{...fieldsOf(store,["fulfillment_mode","area","commune","quartier","address","landmark","delivery_fee_type","delivery_fee","delivery_currency","delivery_areas","preparation_estimate","delivery_estimate"]),consent:store.public_address_confirmed?"yes":"no"}});}}><ShopIcon name={tab==="shopDetails"?"shop":tab==="fulfillment"?"truck":"settings"}/>{tab==="shopDetails"?sc("presentation"):tab==="settings"?d(tab):t(tab)}</button>)}</nav></section>}
 
-      {!editor&&shopTab==="shopDetails"&&<section className="ws-information"><header><h3>{sc("description")}</h3><button className="seller-primary" disabled={store.status!=="active"} onClick={()=>void openEditor("store")}>{sc("editPresentation")}</button></header><p style={{whiteSpace:"pre-wrap"}}>{store.description}</p></section>}
+      {!editor&&shopTab==="shopDetails"&&<section className="ws-information"><header><h3>{sc("description")}</h3><button className="seller-primary" disabled={store.status!=="active"} onClick={()=>void openEditor("store")}>{sc("editPresentation")}</button></header>{store.description?.trim()&&<p className="ws-description-text">{store.description}</p>}
+        {hasPhysicalStore(store)&&store.opening_hours?.trim()&&<><h4>{boutiquePublicationCopy[locale].openingHours}</h4><p className="ws-description-text">{store.opening_hours}</p></>}
+        {store.return_exchange_terms?.trim()&&<><h4>{boutiquePublicationCopy[locale].returnTerms}</h4><p className="ws-description-text">{store.return_exchange_terms}</p></>}
+        {store.status==="active"&&store.selling_mode!=="individual"&&<BoutiqueCompletionNotice key={store.public_ref} locale={locale}
+          missing={boutiqueCompletion(store)} checklist={store.presentation??undefined}
+          privateDraft={store.presentation?.required_for_publication===true&&store.visible==="false"} busy={busy}
+          onPublish={()=>void lifecycle("show",store,storePath)}/>}
+      </section>}
+      {!editor&&shopTab==="shopDetails"&&<section className="ws-information ws-shop-cover" aria-labelledby="shop-cover-title">
+        <h3 id="shop-cover-title">{boutiquePublicationCopy[locale].cover}</h3>
+        <p>{boutiquePublicationCopy[locale].coverHelp}</p>
+        {typeof store.cover_image_url==="string"&&store.cover_image_url&&<Image unoptimized src={store.cover_image_url} alt="" width={640} height={220}/>}
+        <div className="wz-actions">
+          <input ref={coverPhotoInput} className="wz-visually-hidden" tabIndex={-1} aria-label={boutiquePublicationCopy[locale].cover}
+            type="file" accept="image/jpeg,image/png,image/webp" disabled={busy||store.status!=="active"}
+            onChange={event=>{void shopPhoto("cover",event.target.files?.[0]);event.target.value="";}}/>
+          <button type="button" disabled={busy||store.status!=="active"} onClick={()=>coverPhotoInput.current?.click()}>
+            {store.cover_image_url?sc("replacePhoto"):sc("choosePhoto")}
+          </button>
+          {!!store.cover_image_url&&<button type="button" disabled={busy||store.status!=="active"}
+            onClick={()=>void shopPhoto("cover",undefined,true)}>{t("remove")}</button>}
+        </div>
+        <small>{sc("photoHint")}</small>
+      </section>}
       {!editor&&["shopDetails","fulfillment"].includes(shopTab)&&<section className="ws-information"><header><h3><ShopIcon name={shopTab==="shopDetails"?"shop":"truck"}/>{shopTab==="shopDetails"?sc("practical"):t("fulfillment")}</h3>{shopTab!=="shopDetails"&&<button disabled={store.status!=="active"} onClick={()=>void openEditor(shopTab==="shopDetails"?"store":"fulfillment")}>{t("edit")}</button>}</header><dl className="ws-facts">{(shopTab==="shopDetails"?shopFields.filter(key=>!["name","category","description"].includes(key)&&!!store[key]):["fulfillment_mode","preparation_estimate","delivery_estimate","area","commune","quartier","address","landmark","delivery_fee_type","delivery_fee","delivery_currency","delivery_areas"].filter(key=>store.fulfillment_mode==="pickup"?!["delivery_estimate","delivery_fee_type","delivery_fee","delivery_currency","delivery_areas"].includes(key):store.fulfillment_mode==="delivery"?!["area","commune","quartier","address","landmark"].includes(key):true)).map(key=><div className={key==="description"?"ws-description":undefined} key={key}><dt>{t(key==="fulfillment_mode"?"fulfillment":key)}</dt><dd>{key==="category"?(categories.find(c=>c.code===store.category)?.labels[locale]??store.category):["store_type","fulfillment_mode","delivery_fee_type"].includes(key)?(store[key]?t(String(store[key])):"—"):Array.isArray(store[key])?(store[key] as string[]).join(", "):String(store[key]??"—")}</dd></div>)}</dl></section>}
-      {shopTab==="settings"&&<><section><h3><ShopIcon name="eye"/>{sc("visibility")}</h3><div className="ws-visibility">{["active","hidden","archived"].map(state=><button key={state} aria-pressed={shopState(store.status,store.visible)===state} disabled={busy||!canChangeShopVisibility(store.status)||shopState(store.status,store.visible)===state||(store.status!=="active"&&state==="active")} onClick={()=>void lifecycle(state==="archived"?"archive":store.status!=="active"?"restore":state==="active"?"show":"hide",store,storePath)}><ShopIcon name={state==="active"?"eye":state==="hidden"?"hidden":"archive"}/><strong>{t(state)}</strong><small>{sc(state==="active"?"activeHelp":state==="hidden"?"hiddenHelp":"archiveHelp")}</small></button>)}</div>{canChangeShopVisibility(store.status)&&store.status!=="active"&&<p>{d("restoreHelp")}</p>}<details><summary>{sc("sharing")}</summary><WenzeShareShop key={store.public_ref} storeRef={store.public_ref} locale={locale}/>{canGovern&&button("shops",async()=>{if(!await leaveWork())return;setStore(null);setProduct(null);setEditor(null);setPlan(null);setView("catalog");})}</details></section></>}
+      {shopTab==="settings"&&<><section><h3><ShopIcon name="eye"/>{sc("visibility")}</h3>{store.presentation?.required_for_publication&&store.visible==="false"&&<p>{boutiquePublicationCopy[locale].private}</p>}<div className="ws-visibility">{["active","hidden","archived"].map(state=><button key={state} aria-pressed={shopState(store.status,store.visible)===state} disabled={busy||!canChangeShopVisibility(store.status)||shopState(store.status,store.visible)===state||(state==="active"&&(store.status!=="active"||(store.presentation?.required_for_publication&&store.presentation.missing_required.length>0)))} onClick={()=>void lifecycle(state==="archived"?"archive":store.status!=="active"?"restore":state==="active"?"show":"hide",store,storePath)}><ShopIcon name={state==="active"?"eye":state==="hidden"?"hidden":"archive"}/><strong>{t(state)}</strong><small>{sc(state==="active"?"activeHelp":state==="hidden"?"hiddenHelp":"archiveHelp")}</small></button>)}</div>{canChangeShopVisibility(store.status)&&store.status!=="active"&&<p>{d("restoreHelp")}</p>}<details><summary>{sc("sharing")}</summary><WenzeShareShop key={store.public_ref} storeRef={store.public_ref} locale={locale}/>{canGovern&&button("shops",async()=>{if(!await leaveWork())return;setStore(null);setProduct(null);setEditor(null);setPlan(null);setView("catalog");})}</details></section></>}
 
 
 
       {shopTab==="products"&&!editor&&(!product||createdRef!==product.public_ref)&&(!product ? <section className="wp-catalog"><p>{pc("intro")}</p><div className="wz-actions">{store.status === "active" && store.catalog_ready && <><button className="seller-primary" disabled={busy} onClick={()=>void run(()=>openEditor("quick"))}>{pc("add")}</button></>}</div><form className="wz-inline" onSubmit={event => { event.preventDefault(); void run(() => loadProducts(store, 0)); }}><label>{t("search")}<input value={search} onChange={event => setSearch(event.target.value)} /></label><label>{t("status")}<select value={filter} onChange={event => setFilter(event.target.value)}>{["active", "hidden", "archived", "all"].map(value => <option key={value} value={value}>{t(value)}</option>)}</select></label><button disabled={busy}>{t("search")}</button></form><p role="status">{!busy&&!error&&total>0&&`${total} · ${t("products")}`}</p>{!busy&&!error&&!total&&<div className="wp-empty"><h3>{pc(search||filter!=="active"?"noMatch":"empty")}</h3>{!search&&filter==="active"&&<p>{pc("emptyHelp")}</p>}</div>}{labelSelection.length>0&&<div className="wz-actions"><button onClick={()=>setBatchLabels(!batchLabels)}>{posText(locale,"labels")} ({labelSelection.length})</button></div>}{batchLabels&&labelSelection.length>0&&<WenzeProductLabels key={labelSelection.join(",")} storeRef={store.public_ref} locale={locale} productRefs={labelSelection}/>}<div className="wz-table wz-product-list"><table><thead><tr><th>{posText(locale,"labelSelect")}</th><th>{t("name")}</th><th>{t("price")}</th><th>{t("status")}</th><th>{t("available")}</th><th>{t("manage")}</th></tr></thead><tbody>{products.map(row => <tr key={row.public_ref}><td><input type="checkbox" aria-label={`${posText(locale,"labelSelect")}: ${row.name}`} checked={labelSelection.includes(row.public_ref)} onChange={event=>{setBatchLabels(false);setLabelSelection(old=>event.target.checked?[...old,row.public_ref]:old.filter(ref=>ref!==row.public_ref));}}/></td><td className="wz-product-name">{row.photos?.[0]?.url?<Image unoptimized src={row.photos[0].url} alt="" width={56} height={70}/>:<span className="wz-photo-fallback">{row.name.slice(0,1)}</span>}<span><strong>{row.name}</strong><small>{productCategories.find(c=>c.code===row.category)?.labels[locale]??categories.find(c=>c.code===row.category)?.labels[locale]}</small></span></td><td data-label={t("price")}>{new Intl.NumberFormat(locale).format(Number(row.price))} {row.currency}</td><td data-label={t("status")}><span className="wp-publication" data-state={row.status!=="active"?"archived":row.visible==="true"?"active":"hidden"}>{t(row.status !== "active" ? "archived" : row.visible === "true" ? "active" : "hidden")}</span></td><td data-label={t("available")}><span className="wp-stock-dot" data-state={row.available_stock===0?"out":row.available_stock==null?"unknown":"available"}>{row.available_stock ?? t("untracked")}</span></td><td><button onClick={()=>void run(()=>manageProduct(row))}>{t("manage")}</button></td></tr>)}</tbody></table></div><div className="wz-actions" hidden={total<=20}><button disabled={busy || offset === 0} onClick={() => void run(() => loadProducts(store, Math.max(0, offset - 20)))}>{t("previous")}</button><span>{Math.min(total, offset + 1)}–{Math.min(total, offset + 20)} / {total}</span><button disabled={busy || offset + 20 >= total} onClick={() => void run(() => loadProducts(store, offset + 20))}>{t("next")}</button></div></section> : null)}
     </>}
-    {store&&shopTab==="settings"&&<WenzePaymentPreferences key={store.public_ref} path={storePath} locale={locale} request={request} onRevision={revision=>setStore(old=>old?{...old,revision}:null)}/>}
+    {store&&shopTab==="settings"&&<WenzePaymentPreferences key={store.public_ref} path={storePath} locale={locale} request={request} onRevision={revision=>{
+      const ticket=generation.current,reference=store.public_ref;
+      setStore(old=>old?.public_ref===reference?{...old,revision}:old);
+      if(!store.presentation)return;
+      void request(storePath).then(value=>{
+        const fresh=value as Item;
+        if(ticket===generation.current&&fresh.public_ref===reference)
+          setStore(old=>old?.public_ref===reference&&old.revision<=fresh.revision?fresh:old);
+      }).catch(()=>{if(ticket===generation.current)setError("unavailable");});
+    }}/>}
     {store&&shopTab==="settings"&&<WenzeShopTrust status={store.status} locale={locale}/>}
     {plan && <section className="wz-account-access"><h2><ShopIcon name="chart"/>{d("accountAccess")}</h2>{plan.source==="personal_pilot"?<p>{d("testingAccess")}</p>:<p>{t(plan.plan)}{plan.expires_at&&` · ${t("expires")}: ${new Date(plan.expires_at).toLocaleDateString(locale)}`}</p>}<label>{t("products")} · {plan.active_products} / {plan.active_product_limit}{shopUsage(plan.active_products,plan.active_product_limit)!==null&&<><progress max={100} value={shopUsage(plan.active_products,plan.active_product_limit)??0}/><span className="ws-usage-number">{new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(shopUsage(plan.active_products,plan.active_product_limit)??0)}%</span></>}</label>{plan.plan==="free"&&<p>{t("allowance")}: {plan.free_import_used} / {plan.free_import_allowance}</p>}</section>}
     {preview&&<WenzeProductShare locale={locale} data={preview} visible={store?.status==="active"&&store?.visible==="true"&&(!product||(product.status==="active"&&product.visible==="true"))} onClose={()=>setPreview(null)}/>}
     {editor && !["quick","detailed"].includes(editor.kind) && <section className="wz-editor"><h2 ref={editorHeading} tabIndex={-1} style={{scrollMarginTop:100}}>{editor.kind==="conversion"?e.choices:editor.kind==="product"?e.edit:t(editor.kind === "createStore" ? "create" : editor.kind === "store" || editor.kind === "product" ? "edit" : editor.kind)}</h2>{editor.latest && <aside><h3>{t("current")}</h3><p>{editor.latest.name} · {editor.latest.price} {editor.latest.currency}</p><p>{editor.latest.description}</p></aside>}{editor.stale && <label><input type="checkbox" onChange={event => setEditor(old => old ? { ...old, stale: !event.target.checked } : null)} />{t("confirmFresh")}</label>}<form id={editorFormId} onChange={()=>setEditorDirty(true)} onSubmit={save}><div className={editor.kind==="fulfillment"?"ws-fulfillment-layout":"wz-fields"}>
-      {editor.kind === "store" && shopFields.map(key => input(key, key === "store_type" ? ["online_only", "online_and_physical"] : undefined, ["name", "city"].includes(key)))}
+      {editor.kind === "store" && shopFields.map(key=>key==="description"?<div key={key}>
+        <label>{t(key)}<textarea maxLength={4000} aria-describedby="shop-description-help" value={editor.fields[key]??""}
+          onChange={event=>change(key,event.target.value)}/></label>
+        <p id="shop-description-help" className="ws-description-help">{boutiquePresentationCopy[locale].description}</p>
+      </div>:input(key,key==="store_type"?["online_only","online_and_physical"]:undefined,["name","city"].includes(key)))}
+      {editor.kind==="store"&&([
+        {key:"opening_hours",label:boutiquePublicationCopy[locale].openingHours,help:boutiquePublicationCopy[locale].openingHelp,maxLength:500,
+          applicable:(editor.fields.store_type||store?.store_type)==="online_and_physical"},
+        {key:"return_exchange_terms",label:boutiquePublicationCopy[locale].returnTerms,help:boutiquePublicationCopy[locale].returnHelp,maxLength:1000,applicable:true},
+      ] as const).filter(field=>field.applicable).map(({key,label,help,maxLength})=><div key={key}>
+        <label>{label}<textarea maxLength={maxLength} aria-describedby={key+"-help"} value={editor.fields[key]??store?.[key]??""}
+          onChange={event=>change(key,event.target.value)}/></label>
+        <p id={key+"-help"} className="ws-description-help">{help}</p>
+      </div>)}
       {["product", "duplicate"].includes(editor.kind) && <>{input("name", undefined, true)}{input("price", undefined, true)}{input("currency", currencies, true)}</>}
       {editor.kind==="product"&&categoryFields()}
       {editor.kind==="product" && <><WenzeCategoryGuidance category={editor.fields.category ?? ""} locale={locale}/>{input("condition", ["new", "like_new", "used", "other", "unspecified"])}{input("description")}{input("price_negotiable", ["no", "yes"])}</>}

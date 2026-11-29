@@ -32,7 +32,7 @@ export function WenzeFulfillmentInfo({ fulfillment, locale, city, compact = fals
   const deliveryLabel = fulfillment.delivery?.fee_type === "free"
     ? t.free
     : fee
-      ? `${locale === "fr" ? "Livraison :" : "Delivery:"} ${fee}`
+      ? `${{en:"Delivery:",fr:"Livraison :",ln:"Komema:",sw:"Uwasilishaji:"}[locale]} ${fee}`
       : t.delivery;
   const areas = fulfillment.delivery?.areas ?? [];
 

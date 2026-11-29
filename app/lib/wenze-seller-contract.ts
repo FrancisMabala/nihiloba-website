@@ -28,6 +28,7 @@ const routes=[
 
  ["GET","stores/{store_ref}/today"],
  ["PUT","stores/{store_ref}/profile-photo"],
+ ["PUT","stores/{store_ref}/cover-photo"],
  [
   "GET",
   "stores"
