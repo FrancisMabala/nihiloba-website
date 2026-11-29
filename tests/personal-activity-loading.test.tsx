@@ -21,10 +21,10 @@ function finish(p:ReturnType<typeof mockReads>,index=0){
  p.release('wenze/stores/?archived=false',{stores:[]},200,index);p.release('wenze/stores/?archived=true',{stores:[]},200,index);
  p.release('restaurants/?page=1&page_size=20',{items:[],total:0,actions:[]},200,index);p.release('services/',{profiles:[]},200,index);p.release('services/capabilities/',{capabilities:['profile']},200,index);
  p.release('security/navigation/',{can_manage:false,markets:[],organization_management:false,travel_profiles:[]},200,index);
- p.release('job-offer/?kind=catalogue',{rows:[]},200,index);p.release('apartments/manage/?page=1',{items:[],has_more:false},200,index);
+ p.release('apartments/manage/?page=1',{items:[],has_more:false},200,index);
 }
 it('publishes a complete fast section while unrelated sections remain held',async()=>{
- const p=mockReads();mount();await vi.waitFor(()=>expect(p.reads.size).toBe(8));
+ const p=mockReads();mount();await vi.waitFor(()=>expect(p.reads.size).toBe(7));
  p.release('wenze/stores/?archived=false',{stores:[{public_ref:'WZ_shop',name:'Synthetic shop'}]});await Promise.resolve();expect(lifecycle.data).toBeNull();
  p.release('wenze/stores/?archived=true',{stores:[]});await vi.waitFor(()=>expect(lifecycle.data?.items[0]?.name).toBe('Synthetic shop'));
  expect(lifecycle.data).toMatchObject({pending:true,failed:false,loaded:['wenze']});
@@ -32,15 +32,15 @@ it('publishes a complete fast section while unrelated sections remain held',asyn
  finish(p);await vi.waitFor(()=>expect(lifecycle.data?.pending).toBe(false));
 });
 it('retains complete-context behavior for management consumers',async()=>{
- const p=mockReads();mount(false);await vi.waitFor(()=>expect(p.reads.size).toBe(8));p.release('restaurants/?page=1&page_size=20',{items:[],total:0,actions:[]});await new Promise(resolve=>setTimeout(resolve,0));expect(lifecycle.data).toBeNull();
+ const p=mockReads();mount(false);await vi.waitFor(()=>expect(p.reads.size).toBe(7));p.release('restaurants/?page=1&page_size=20',{items:[],total:0,actions:[]});await new Promise(resolve=>setTimeout(resolve,0));expect(lifecycle.data).toBeNull();
  finish(p);await vi.waitFor(()=>expect(lifecycle.data).toMatchObject({pending:false,failed:false}));
 });
 it('keeps failures partial and permits a fresh retry',async()=>{
- const p=mockReads();const stop=mount();await vi.waitFor(()=>expect(p.reads.size).toBe(8));p.release('services/',{},503);finish(p);await vi.waitFor(()=>expect(lifecycle.data).toMatchObject({pending:false,failed:true}));expect(lifecycle.data?.loaded).not.toContain('services');
+ const p=mockReads();const stop=mount();await vi.waitFor(()=>expect(p.reads.size).toBe(7));p.release('services/',{},503);finish(p);await vi.waitFor(()=>expect(lifecycle.data).toMatchObject({pending:false,failed:true}));expect(lifecycle.data?.loaded).not.toContain('services');
  stop?.();mount();expect(lifecycle.current).toBeNull();await vi.waitFor(()=>expect(p.reads.get('security/navigation/')?.length).toBe(2));finish(p,1);await vi.waitFor(()=>expect(lifecycle.data).toMatchObject({pending:false,failed:false}));
 });
 it('does not publish aborted old-account data after a new account mounts',async()=>{
- const p=mockReads(),stop=mount();await vi.waitFor(()=>expect(p.reads.size).toBe(8));stop?.();mount(true,'b'.repeat(64));await vi.waitFor(()=>expect(p.reads.get('security/navigation/')?.length).toBe(2));finish(p);await new Promise(resolve=>setTimeout(resolve,0));expect(lifecycle.data).toBeNull();finish(p,1);await vi.waitFor(()=>expect(lifecycle.data?.binding).toBe('b'.repeat(64)));
+ const p=mockReads(),stop=mount();await vi.waitFor(()=>expect(p.reads.size).toBe(7));stop?.();mount(true,'b'.repeat(64));await vi.waitFor(()=>expect(p.reads.get('security/navigation/')?.length).toBe(2));finish(p);await new Promise(resolve=>setTimeout(resolve,0));expect(lifecycle.data).toBeNull();finish(p,1);await vi.waitFor(()=>expect(lifecycle.data?.binding).toBe('b'.repeat(64)));
 });
 it.each(['en','fr','ln','sw'] as const)('does not show a false empty welcome while %s sections are pending',locale=>{
  const current:ActivityData={binding,items:[],options:[],failed:false,loaded:[],more:false,markets:[],business:false,pending:true,overview:{listings:[],properties:[],travel:[],seeker:undefined}};
