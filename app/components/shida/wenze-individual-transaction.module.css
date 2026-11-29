@@ -51,3 +51,24 @@
 @media (min-width: 760px) {
   .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 }
+
+.document + .document {
+  border-top: 1px solid #dcd6ca;
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.document h3 {
+  font-size: 1rem;
+  margin: 0 0 .375rem;
+}
+.document p { margin-block: .375rem .625rem; }
+.documentLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  max-width: 100%;
+  padding: .45rem .75rem;
+  border: 1px solid #526b5c;
+  border-radius: .5rem;
+  color: inherit;
+}

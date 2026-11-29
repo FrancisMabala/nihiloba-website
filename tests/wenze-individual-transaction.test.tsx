@@ -9,6 +9,11 @@ const fixture = vi.hoisted(() => ({
   state: 0,
   effects: [] as (() => (() => void) | undefined)[],
   setView: vi.fn(),
+  documentPanel: false,
+  openDocument: false,
+  documentResultState: false,
+  panelResult: null as {url: string} | null,
+  setDocumentResult: vi.fn(),
 }));
 vi.mock("../app/components/shida/wenze-buyer", () => ({
   WenzeBuyerProvider: ({children}: {children: import("react").ReactNode}) => children,
@@ -17,8 +22,23 @@ vi.mock("../app/components/shida/wenze-buyer", () => ({
 vi.mock("react", async original => ({
   ...await original<typeof import("react")>(),
   useEffect: (effect: (typeof fixture.effects)[number]) => {fixture.effects.push(effect);},
-  useState: (initial: unknown) => fixture.state++ === 0
-    ? [fixture.view, fixture.setView] : [initial, vi.fn()],
+  useId: () => {
+    fixture.documentPanel = true;
+    return "document-panel-" + fixture.state;
+  },
+  useState: (initial: unknown) => {
+    if (fixture.state++ === 0) return [fixture.view, fixture.setView];
+    if (fixture.documentPanel) {
+      fixture.documentPanel = false;
+      fixture.documentResultState = fixture.openDocument;
+      return [fixture.openDocument, vi.fn()];
+    }
+    if (fixture.documentResultState) {
+      fixture.documentResultState = false;
+      return [fixture.panelResult, fixture.setDocumentResult];
+    }
+    return [initial, vi.fn()];
+  },
 }));
 
 const reference = "SH-SO-012345ABCD";
@@ -44,6 +64,11 @@ beforeEach(() => {
   fixture.state = 0;
   fixture.effects = [];
   fixture.setView.mockReset();
+  fixture.setDocumentResult.mockReset();
+  fixture.openDocument = false;
+  fixture.documentPanel = false;
+  fixture.documentResultState = false;
+  fixture.panelResult = null;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -65,7 +90,8 @@ for (const status of ["expired", "rejected"] as const) {
     const html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
     expect(html).toContain(`<h2>${t[status]}</h2>`);
     expect(html).not.toContain(t.pending);
-    expect(html).not.toContain("<button");
+    expect(html.match(/<button\b/g)).toHaveLength(1);
+    expect(html).toContain(t.preparePdf);
   });
 }
 
@@ -77,7 +103,7 @@ it("keeps confirmation documents for a completed transaction with recorded evide
   };
   const html = renderToStaticMarkup(<WenzeIndividualTransaction locale="en" reference={reference}/>);
   expect(html).toContain("Transaction completed");
-  expect(html).toContain("Payment receipt · SYNTHETIC_RECEIPT");
+  expect(html).toContain("<h3>Payment receipt</h3><p>SYNTHETIC_RECEIPT</p>");
   expect(html).toContain("Transaction summary");
 });
 
@@ -108,5 +134,96 @@ it("after inline sign-in, reads the original scan using the bound account", asyn
     );
   } finally {
     cleanup.forEach(dispose => dispose?.());
+  }
+});
+
+
+it.each(locales)("%s gates the documents on the recorded milestones", locale => {
+  const t = transactionCopy[locale];
+  for (const phase of ["registered", "article-first", "legacy-paid", "paid", "complete"] as const) {
+    fixture.state = 0;
+    const paid = phase === "paid" || phase === "complete";
+    fixture.view = {
+      ...order,
+      status: phase === "complete" ? "completed" : "reserved",
+      payment_status: paid || phase === "legacy-paid" ? "confirmed" : "pending",
+      fulfillment_status: phase === "article-first" || phase === "complete" ? "received" : "pending",
+      payment_receipt: paid ? {receipt_ref: "SYNTHETIC_RECEIPT"} : null,
+      transaction_summary: phase === "complete" ? {completed_at: "2026-11-29T12:00:00Z"} : null,
+    };
+    const html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
+    expect(html).toContain(t.orderConfirmation);
+    expect(html).toContain(t.orderDocumentNotice);
+    expect(html).toContain(t.preparePdf);
+    expect(html.includes(t.receipt)).toBe(paid);
+    expect(html.includes(t.summary)).toBe(phase === "complete");
+  }
+});
+
+it.each(locales)("%s labels the new-tab preview and downloadable PDF accurately", locale => {
+  fixture.openDocument = true;
+  fixture.panelResult = {url: "blob:synthetic-pdf"};
+  const t = transactionCopy[locale];
+  const html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
+  expect(html).toContain('href="blob:synthetic-pdf" target="_blank" rel="noopener noreferrer"');
+  expect(html).toContain(t.previewPdf);
+  expect(html).toContain(t.downloadPdf);
+  expect(html).toContain(t.closePdf);
+  expect(html).toContain('download="wenze-order-confirmation-' + reference + '-' + locale + '.pdf"');
+});
+
+it("revokes the PDF URL when the preview effect is disposed", async () => {
+  fixture.openDocument = true;
+  const fetcher = vi.fn(async () => new Response("%PDF-synthetic", {headers: {"Content-Type": "application/pdf"}}));
+  const create = vi.fn(() => "blob:synthetic-pdf");
+  const revoke = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("URL", class extends URL {static createObjectURL = create; static revokeObjectURL = revoke;});
+  renderToStaticMarkup(<WenzeIndividualTransaction locale="ln" reference={reference}/>);
+  const documentEffect = fixture.effects.at(-1);
+  expect(documentEffect).toBeDefined();
+  const cleanup = documentEffect!();
+  await vi.waitFor(() => expect(fixture.setDocumentResult).toHaveBeenCalledWith({url: "blob:synthetic-pdf"}));
+  expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+    "/api/shida/personal/wenze-buyer/transactions/" + reference + "/documents/order-confirmation/?language=ln&disposition=inline",
+    expect.objectContaining({headers: {"X-Shida-Session": fixture.binding}, credentials: "same-origin", cache: "no-store", redirect: "error"}),
+  );
+  cleanup?.();
+  expect(revoke).toHaveBeenCalledExactlyOnceWith("blob:synthetic-pdf");
+});
+
+it("aborts a pending PDF fetch and discards a response arriving after cleanup", async () => {
+  fixture.openDocument = true;
+  let complete!: (response: Response) => void;
+  const fetcher = vi.fn<typeof fetch>(() => new Promise(resolve => {complete = resolve;}));
+  const create = vi.fn();
+  vi.stubGlobal("fetch", fetcher);
+  vi.stubGlobal("URL", class extends URL {static createObjectURL = create;});
+  renderToStaticMarkup(<WenzeIndividualTransaction locale="en" reference={reference}/>);
+  const cleanup = fixture.effects.at(-1)?.();
+  cleanup?.();
+  expect(fetcher.mock.calls[0][1]?.signal?.aborted).toBe(true);
+  complete(new Response("%PDF-synthetic", {headers: {"Content-Type": "application/pdf"}}));
+  await new Promise(resolve => setImmediate(resolve));
+  expect(create).not.toHaveBeenCalled();
+  expect(fixture.setDocumentResult).not.toHaveBeenCalled();
+});
+
+
+it.each([
+  [200, "text/html"],
+  [404, "application/pdf"],
+])("rejects document fetch with status %s and MIME %s", async (status, mime) => {
+  fixture.openDocument = true;
+  const create = vi.fn();
+  vi.stubGlobal("URL", class extends URL {static createObjectURL = create;});
+  vi.stubGlobal("fetch", vi.fn(async () => new Response("synthetic", {status, headers: {"Content-Type": mime}})));
+  renderToStaticMarkup(<WenzeIndividualTransaction locale="en" reference={reference}/>);
+  const cleanup = fixture.effects.at(-1)?.();
+  try {
+    await vi.waitFor(() => expect(fixture.setDocumentResult).toHaveBeenCalledExactlyOnceWith("failed"));
+    expect(create).not.toHaveBeenCalled();
+  } finally {
+    cleanup?.();
   }
 });

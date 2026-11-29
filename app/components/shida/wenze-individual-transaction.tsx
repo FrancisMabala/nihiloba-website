@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import {useEffect, useRef, useState, type ReactNode} from "react";
+import {useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {WenzeBuyerProvider, useWenzeBuyer} from "./wenze-buyer";
 import {orderConversationHref} from "../../lib/wenze-conversation";
 import {transactionCopy, transactionReference, wenzeTransactionHref} from "../../lib/wenze-individual-transaction-copy";
@@ -24,6 +24,7 @@ type Transaction = {
   payment_receipt: {receipt_ref: string} | null;
   transaction_summary: {completed_at: string} | null;
 };
+type DocumentKind = "order-confirmation" | "payment-receipt" | "transaction-summary";
 type Copy = (typeof transactionCopy)[WenzeLocale];
 
 export function WenzeIndividualTransaction({locale, reference}: {locale: WenzeLocale; reference: string}) {
@@ -187,7 +188,7 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
     ? (paymentStatus === "unrecorded" || fulfillmentStatus === "unrecorded" ? t.historicalCompletion : t.completed)
     : status === "cancelled" || status === "disputed" || status === "expired" || status === "rejected"
       ? t[status] : null;
-  const receipt = paymentStatus === "confirmed" ? view.payment_receipt : null;
+  const receipt = view.payment_receipt;
   const summary = status === "completed" && paymentStatus === "confirmed" && fulfillmentStatus === "received"
     ? view.transaction_summary : null;
 
@@ -245,11 +246,80 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
     <section className={styles.card}>
       <Link href={orderConversationHref(locale, view.role, reference)}>{t.chat}</Link>
     </section>
-    {(receipt || summary) && <section className={styles.card}>
-      {receipt && <p>{t.receipt} · {receipt.receipt_ref}</p>}
-      {summary && <p>{t.summary} · <time dateTime={summary.completed_at}>
-        {new Intl.DateTimeFormat(locale === "ln" ? "fr-CD" : locale, {dateStyle: "medium"}).format(new Date(summary.completed_at))}
-      </time></p>}
-    </section>}
+    <section className={styles.card}>
+      <h2>{t.documents}</h2>
+      <TransactionDocument key={locale + ":order"} kind="order-confirmation" label={t.orderConfirmation}
+        {...{locale, reference, binding, path, t}}>
+        <p>{t.orderDocumentNotice}</p>
+      </TransactionDocument>
+      {receipt && <TransactionDocument key={locale + ":receipt"} kind="payment-receipt" label={t.receipt}
+        {...{locale, reference, binding, path, t}}>
+        <p>{receipt.receipt_ref}</p>
+      </TransactionDocument>}
+      {summary && <TransactionDocument key={locale + ":summary"} kind="transaction-summary" label={t.summary}
+        {...{locale, reference, binding, path, t}}>
+        <p><time dateTime={summary.completed_at}>
+          {new Intl.DateTimeFormat(locale === "ln" ? "fr-CD" : locale, {dateStyle: "medium"}).format(new Date(summary.completed_at))}
+        </time></p>
+      </TransactionDocument>}
+    </section>
   </div></TransactionFrame>;
+}
+
+function TransactionDocument({kind, label, locale, reference, binding, path, t, children}: {
+  kind: DocumentKind; label: string; locale: WenzeLocale; reference: string;
+  binding: string; path: string; t: Copy; children: ReactNode;
+}) {
+  const panel = useId();
+  const [open, setOpen] = useState(false);
+  return <div className={styles.document}>
+    <h3>{label}</h3>
+    {children}
+    <button type="button" aria-expanded={open} aria-controls={panel}
+      aria-label={(open ? t.closePdf : t.preparePdf) + ": " + label} onClick={() => setOpen(!open)}>
+      {open ? t.closePdf : t.preparePdf}
+    </button>
+    <div id={panel} hidden={!open}>
+      {open && <DocumentLinks {...{kind, label, locale, reference, binding, path, t}}/>}
+    </div>
+  </div>;
+}
+
+function DocumentLinks({kind, label, locale, reference, binding, path, t}: {
+  kind: DocumentKind; label: string; locale: WenzeLocale; reference: string;
+  binding: string; path: string; t: Copy;
+}) {
+  const [result, setResult] = useState<{url: string} | "failed" | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    const query = new URLSearchParams({language: locale, disposition: "inline"});
+    void fetch(path + "documents/" + kind + "/?" + query, {
+      headers: {"X-Shida-Session": binding}, credentials: "same-origin", cache: "no-store",
+      redirect: "error", signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok || response.headers.get("content-type") !== "application/pdf") throw Error();
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setResult({url: objectUrl});
+    }).catch(() => {
+      if (!controller.signal.aborted) setResult("failed");
+    });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [binding, kind, locale, path]);
+
+  if (result === "failed") return <p role="alert">{t.failedPdf}</p>;
+  if (!result) return <p role="status">{t.loadingPdf}</p>;
+  const filename = ["wenze", kind, reference, locale].join("-") + ".pdf";
+  return <div className={styles.controls}>
+    <a className={styles.documentLink} href={result.url} target="_blank" rel="noopener noreferrer"
+      aria-label={t.previewPdf + ": " + label}>{t.previewPdf}</a>
+    <a className={styles.documentLink} href={result.url} download={filename}
+      aria-label={t.downloadPdf + ": " + label}>{t.downloadPdf}</a>
+  </div>;
 }

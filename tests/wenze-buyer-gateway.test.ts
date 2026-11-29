@@ -99,3 +99,93 @@ it.each(['?language=de','?before_revision=0','?before_revision=-1','?before_revi
  expect((await GET(req(proposal+query),context(proposal))).status).toBe(404);
  expect(fetcher).not.toHaveBeenCalled();
 });
+
+const documentPath = transaction + '/documents/order-confirmation';
+const pdf = '%PDF-1.4\nsynthetic document\n%%EOF';
+function pdfResponse(language = 'fr', disposition = 'inline', overrides: Record<string,string> = {}, body: BodyInit = pdf) {
+ return new Response(body, {headers: {
+  'Content-Type': 'application/pdf',
+  'Content-Language': language,
+  'Content-Disposition': disposition + '; filename="wenze-order-confirmation-SH-SO-123456ABCD-' + language + '.pdf"',
+  'Content-Length': String(pdf.length),
+  ...overrides,
+ }});
+}
+
+it.each(['fr', 'en', 'ln', 'sw'])('relays a private PDF with exact %s metadata and the browser binding', async language => {
+ const query = '?language=' + language + '&disposition=attachment';
+ fetcher.mockResolvedValueOnce(pdfResponse(language, 'attachment', {'Set-Cookie': 'discard=1'}));
+ const result = await GET(req(documentPath + query), context(documentPath));
+ expect(result.status).toBe(200);
+ expect(result.headers.get('Content-Type')).toBe('application/pdf');
+ expect(result.headers.get('Content-Language')).toBe(language);
+ expect(result.headers.get('Content-Disposition')).toBe('attachment; filename="wenze-order-confirmation-SH-SO-123456ABCD-' + language + '.pdf"');
+ expect(result.headers.get('Cache-Control')).toContain('private, no-store');
+ expect(result.headers.get('X-Content-Type-Options')).toBe('nosniff');
+ expect(result.headers.has('Set-Cookie')).toBe(false);
+ expect(await result.text()).toBe(pdf);
+ const [url, init] = fetcher.mock.calls[0];
+ expect(String(url)).toBe('https://backend.test/api/dashboard/personal/wenze-buyer/' + documentPath + query);
+ expect(init).toMatchObject({method: 'GET', redirect: 'manual', cache: 'no-store',
+  headers: {Accept: 'application/pdf', Cookie: 'shida_dashboard_session=' + token}});
+});
+
+it.each(['?language=', '?language=de', '?language=en&language=fr', '?disposition=inline&disposition=attachment',
+ '?disposition=download', '?buyer_ref=OTHER'])('rejects unsupported document query %s', async query => {
+ expect((await GET(req(documentPath + query), context(documentPath))).status).toBe(404);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+it('rejects unsupported kinds, paths, methods, non-Personal sessions and cross-site access', async () => {
+ for (const path of [transaction + '/documents/invoice', transaction + '/documents/order-confirmation/other',
+  'transactions/SH-SO-invalid/documents/order-confirmation']) {
+  expect((await GET(req(path), context(path))).status).toBe(404);
+ }
+ expect((await GET(req(transaction + '/documents%2Forder-confirmation'), {
+  params: Promise.resolve({path: ['transactions', 'SH-SO-123456ABCD', 'documents/order-confirmation']}),
+ })).status).toBe(404);
+ expect((await POST(req(documentPath, 'POST', {}), context(documentPath))).status).toBe(404);
+ expect((await GET(req(documentPath, 'GET', undefined, {'X-Shida-Session': 'stale'}), context(documentPath))).status).toBe(401);
+ expect((await GET(req(documentPath, 'GET', undefined, {'sec-fetch-site': 'cross-site'}), context(documentPath))).status).toBe(403);
+ jar.clear();
+ expect((await GET(req(documentPath), context(documentPath))).status).toBe(401);
+ expect(fetcher).not.toHaveBeenCalled();
+});
+
+const invalidPdfHeaders: Record<string, string>[] = [
+ {'Content-Type': 'text/html'}, {'Content-Type': 'application/pdf; charset=utf-8'},
+ {'Content-Disposition': 'inline; filename="unsafe.pdf"'}, {'Content-Language': 'de'},
+ {'Content-Length': '1048577'}, {'Content-Length': '4'}, {'Content-Length': '44'},
+ {'Content-Length': ''}, {'Content-Encoding': 'gzip'},
+];
+it.each(invalidPdfHeaders)('rejects PDF responses with invalid headers or body length %j', async overrides => {
+ fetcher.mockResolvedValueOnce(pdfResponse('fr', 'inline', overrides));
+ const result = await GET(req(documentPath), context(documentPath));
+ expect(result.status).toBe(502);
+ expect(await result.json()).toEqual({detail: 'wenze_buyer_unavailable'});
+});
+
+it('rejects non-PDF bytes and cancels a body that overruns its declared length', async () => {
+ fetcher.mockResolvedValueOnce(pdfResponse('fr', 'inline', {}, 'x'.repeat(pdf.length)));
+ expect((await GET(req(documentPath), context(documentPath))).status).toBe(502);
+ const cancel = vi.fn();
+ const body = new ReadableStream<Uint8Array>({
+  start(controller) {controller.enqueue(new Uint8Array(1024 * 1024 + 1));},
+  cancel,
+ });
+ fetcher.mockResolvedValueOnce(pdfResponse('fr', 'inline', {'Content-Length': String(1024 * 1024)}, body));
+ expect((await GET(req(documentPath), context(documentPath))).status).toBe(502);
+ expect(cancel).toHaveBeenCalledOnce();
+});
+
+it.each([302, 401, 403, 404, 409, 503])('sanitizes upstream PDF response %s', async status => {
+ fetcher.mockResolvedValueOnce(new Response('private upstream diagnostic', {
+  status, headers: {Location: 'https://backend.test/private'},
+ }));
+ const result = await GET(req(documentPath), context(documentPath));
+ expect(result.status).toBe(status === 302 ? 502 : status);
+ expect(result.headers.has('Location')).toBe(false);
+ expect(result.headers.get('Cache-Control')).toContain('private, no-store');
+ expect(await result.json()).toEqual({detail: 'wenze_buyer_unavailable'});
+ if (status === 401) expect(jar.size).toBe(0);
+});
