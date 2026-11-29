@@ -1,6 +1,7 @@
 'use client';
 import {SharedProfileIdentity} from "./shared-public-profile";
 import {PublicProfileReport} from "./public-profile-report";
+import {TrustBlockControl} from './trust-block-control';
 import Link from 'next/link';
 
 import {useCallback,useEffect,useId,useLayoutEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from 'react';
@@ -16,6 +17,8 @@ import {PERSONAL_SESSION_EVENT} from '../../lib/personal-session-browser';
 import {LOGIN_EVENT} from '../../lib/personal-login-browser';
 import type {WenzeLocale} from '../../lib/wenze-copy';
 import {requestConversation,requestConversationWhatsApp} from '../../services/shida/wenze-conversation-client';
+import {TrustConversationReport} from './trust-conversation-report';
+import {WenzeConversationSafety} from './wenze-conversation-safety';
 import './wenze-conversation.css';
 
 type Base={binding:string;locale:WenzeLocale;role:ConversationRole;product?:string;store?:string};
@@ -330,11 +333,12 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
   {back}
   <header><h2><SharedProfileIdentity value={detail?.counterparty_profile} fallback={participant(locale,role)} locale={locale}
     binding={binding} source={detail?{kind:"wenze_thread",reference:detail.thread_ref}:undefined}/></h2>{detail&&<><p>{detail.product_title}</p><p className="wzc-status">{conversationStatus(locale,detail.status)} · {detail.order_ref??detail.proposal_ref??detail.inquiry_ref}</p></>}</header>
-  {detail&&<PublicProfileReport value={detail.counterparty_profile} binding={binding} locale={locale} source={{kind:"wenze_thread",reference:detail.thread_ref}}/>}
+  {detail&&<><PublicProfileReport value={detail.counterparty_profile} binding={binding} locale={locale} source={{kind:"wenze_thread",reference:detail.thread_ref}}/><TrustBlockControl locale={locale} binding={binding} marketplace="wenze" contextRef={detail.thread_ref}/><TrustConversationReport locale={locale} binding={binding} marketplace="wenze" threadRef={detail.thread_ref}/></>}
   {failure&&<p role="alert">{failure} <button type="button" onClick={refresh}>{t.retry}</button></p>}
   {!failure&&!detail&&<p role="status">{t.loading}</p>}
   {detail&&<>
    {controls?.(detail,refresh)}
+   <WenzeConversationSafety key={detail.thread_ref} locale={locale} threadRef={detail.thread_ref} body={body}/>
    <div className="wzc-detail-actions">
     <button type="button" onClick={refresh}>{t.refresh}</button>
     {detail.next_cursor&&<button type="button" disabled={olderBusy} onClick={()=>void older()}>{t.older}</button>}

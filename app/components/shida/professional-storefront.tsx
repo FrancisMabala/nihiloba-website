@@ -1,6 +1,7 @@
 import {offerPrice,catalogCopy} from "../../lib/service-catalog";
 import Link from 'next/link';
 import type {PublicServiceProvider,PublicServiceSummary,ServiceReviewCollection} from '../../types/shida-public';
+import {PublicTrustReputation} from './public-trust-reputation';
 import {professionalAction,professionalBase,professionalCategory,storefrontCopy} from '../../lib/professional-storefront';
 import {servicesLocalizedPath,type ServiceLocale} from '../../lib/services-i18n';
 import {safePublicExternalUrl,safePublicImageUrl} from '../../lib/safe-public-url';
@@ -39,7 +40,7 @@ export function ProfessionalStorefront({profile,reviews,locale,labels}:{profile:
     {!profile.workplace&&profile.location.address_visibility==='public'&&(profile.location.address||profile.location.landmark)&&<details><summary>{t.publicAddress}</summary><p>{[profile.location.address,profile.location.landmark].filter(Boolean).join(' · ')}</p></details>}
     {social&&<a href={social} target="_blank" rel="noopener noreferrer">{labels.external} ↗</a>}
    </section>
-   <section id="professional-reviews" className="professional-reviews" tabIndex={-1}><h2><span aria-hidden="true">☆</span> {t.reviews}</h2>{reviews?.items.length?reviews.items.map((review,index)=><article key={index}><span aria-label={`${review.rating}/5`}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</span><p>{review.comment}</p><small>{t.reviewer}{review.created_at&&/^\d{4}-\d{2}-\d{2}$/.test(review.created_at)?` · ${new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(`${review.created_at}T12:00:00Z`))}`:''}</small></article>):<p>{reviews?t.none:labels.unavailable}</p>}</section>
+   <section id="professional-reviews" className="professional-reviews" tabIndex={-1}><h2><span aria-hidden="true">☆</span> {t.reviews}</h2>{reviews?.items.length?reviews.items.map((review,index)=><article key={index}><span aria-label={`${review.rating}/5`}>{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)}</span><p>{review.comment}</p><small>{t.reviewer}{review.created_at&&/^\d{4}-\d{2}-\d{2}$/.test(review.created_at)?` · ${new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(`${review.created_at}T12:00:00Z`))}`:''}</small></article>):<p>{reviews?t.none:labels.unavailable}</p>}<PublicTrustReputation locale={locale} marketplace="services" subject={profile.public_ref}/></section>
   </aside></div>
  </div></div>;
 }

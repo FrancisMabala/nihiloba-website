@@ -140,7 +140,6 @@ export async function ServiceProviderPage({locale,slug}:{locale:Locale;slug:stri
  const t=copy[locale];let profile;
  try{profile=await getServiceProvider(slug);}catch(error){if(error instanceof ShidaApiError&&error.kind==="not-found")notFound();if(!(error instanceof ShidaApiError))throw error;}
  if(!profile)return <MarketplaceState>{t.unavailable}</MarketplaceState>;
- // Reviews belong to the shared professional identity, not a separate product rating.
  let reviews:ServiceReviewCollection|undefined;try{if(profile.services[0])reviews=await getServiceReviews(profile.services[0].slug,1,10);}catch(error){if(!(error instanceof ShidaApiError))throw error;}
  return <ProfessionalStorefront profile={profile} reviews={reviews} locale={locale} labels={{category:value=>serviceCategoryLabel(value,locale),mode:item=>serviceMode(item,locale),duration:serviceDuration,unavailable:t.unavailable,empty:t.noProviderServices,external:t.external}}/>;
 }

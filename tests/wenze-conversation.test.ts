@@ -5,6 +5,15 @@ import {readArticleLocation,articleWorkspaceHref} from '../app/lib/individual-ar
 import {readPersonalConversation} from '../app/components/shida/personal-wenze-conversation';
 import {displayProposalMoney} from '../app/lib/wenze-individual-proposal';
 import {requestConversationWhatsApp} from '../app/services/shida/wenze-conversation-client';
+import {mentionsExternalConversation} from '../app/components/shida/wenze-conversation-safety';
+
+it('warns about explicit external messaging without flagging ordinary collection details',()=>{
+ expect(mentionsExternalConversation('Please continue at https://wa.me/243810000000')).toBe(true);
+ expect(mentionsExternalConversation('Let us talk outside SHIDA')).toBe(true);
+ expect(mentionsExternalConversation('Continuons hors de SHIDA')).toBe(true);
+ expect(mentionsExternalConversation('Meet at 10:00 near the market, call when you arrive')).toBe(false);
+ expect(mentionsExternalConversation('The package weighs 10 kg and costs 40 USD')).toBe(false);
+});
 
 const time='2026-11-28T10:30:00Z',later='2026-11-28T10:32:00Z';
 const summary={

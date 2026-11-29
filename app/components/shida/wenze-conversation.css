@@ -29,6 +29,13 @@
 .wzc-composer label{display:grid;gap:4px;min-width:0}
 .wzc-composer textarea{box-sizing:border-box;min-height:44px;max-height:9rem;resize:vertical;width:100%;padding:8px;border:1px solid #9aada2;border-radius:6px;background:#fff;color:#173f32;font:inherit;font-size:1rem}
 .wzc-composer>p{grid-column:1/-1;margin:0}
+.wzc-safety{margin:10px 0;min-width:0}
+.wzc-safety-notice{padding:12px;border:1px solid #d4dec9;border-radius:10px;background:#f4f5e9}
+.wzc-safety-notice h3{margin:0 0 6px;font:600 1rem/1.3 Georgia,serif}
+.wzc-safety-notice p{margin:6px 0;line-height:1.45}
+.wzc-safety-notice button,.wzc-safety-reminder{min-height:44px;padding:8px 12px;border:1px solid #537461;border-radius:8px;background:#fffefa;color:#153f32;font:inherit;cursor:pointer}
+.wzc-safety-reminder{font-size:.875rem}
+.wzc-safety-external{margin:8px 0;padding:10px;border-left:3px solid #af7530;border-radius:5px;background:#fff1dc;line-height:1.4}
 @media(min-width:1050px){
  .wzc-workspace{grid-template-columns:minmax(225px,.8fr) minmax(0,1.6fr);align-items:start}
  .wzc-back.wzc-mobile-back{display:none}
