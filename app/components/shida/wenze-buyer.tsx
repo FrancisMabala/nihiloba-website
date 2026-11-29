@@ -9,16 +9,44 @@ import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
 import {restaurantReviewCopy,restaurantReviewReasons} from '../../lib/restaurant-review-copy';
 
 const words={en:{save:'♡ Favourite',saved:'♥ Saved',follow:'Follow boutique',following:'Following',favourites:'My favourites',empty:'No favourites yet.',login:'Sign in to save favourites, follow boutiques or review your purchases.',close:'Close',failed:'This action is unavailable. Please try again.',check:'Checking…',eligible:'Only buyers with a completed SHIDA order from this boutique can leave a review.',shopResponse:'Boutique response',signIn:'Sign in',refresh:'Refresh'},fr:{save:'♡ Favori',saved:'♥ Enregistré',follow:'Suivre la boutique',following:'Abonné',favourites:'Mes favoris',empty:'Aucun favori pour le moment.',login:'Connectez-vous pour enregistrer des favoris, suivre des boutiques ou évaluer vos achats.',close:'Fermer',failed:'Cette action est indisponible. Réessayez.',check:'Vérification…',eligible:'Seuls les acheteurs ayant une commande SHIDA terminée dans cette boutique peuvent laisser un avis.',shopResponse:'Réponse de la boutique',signIn:'Se connecter',refresh:'Actualiser'},ln:{save:'♡ Bomba',saved:'♥ Ebombami',follow:'Landa butiki',following:'Ozali kolanda',favourites:'Biloko nalingaka',empty:'Eloko ebombami naino te.',login:'Kotá mpo na kobomba biloko, kolanda babutiki to kopesa makanisi na yo.',close:'Kanga',failed:'Esimbi te. Meka lisusu.',check:'Tozali kotala…',eligible:'Kaka basombi oyo bazwaki komande ya SHIDA na butiki oyo bakoki kopesa makanisi.',shopResponse:'Eyano ya butiki',signIn:'Kota',refresh:'Talá lisusu'},sw:{save:'♡ Hifadhi',saved:'♥ Imehifadhiwa',follow:'Fuata duka',following:'Unafuata',favourites:'Vipendwa vyangu',empty:'Bado hakuna vipendwa.',login:'Ingia ili kuhifadhi vipendwa, kufuata maduka au kutoa maoni kuhusu ununuzi wako.',close:'Funga',failed:'Imeshindikana. Jaribu tena.',check:'Inakagua…',eligible:'Wanunuzi waliokamilisha agizo la SHIDA katika duka hili pekee wanaweza kutoa maoni.',shopResponse:'Jibu la duka',signIn:'Ingia',refresh:'Onyesha upya'}};
-type Buyer={binding:string|null;checking:boolean;login:()=>void};
-const Context=createContext<Buyer>({binding:null,checking:false,login:()=>{}});
+type Buyer={binding:string|null;checking:boolean;login:()=>void;productSaved:(reference:string,binding:string)=>Promise<boolean>};
+const Context=createContext<Buyer>({binding:null,checking:false,login:()=>{},productSaved:async()=>false});
 export function useWenzeBuyer(){return useContext(Context);}
-export async function buyerRequest(path:string,binding:string,method='GET',body?:unknown){
- const response=await fetch(`/api/shida/personal/wenze-buyer/${path}/`,{method,credentials:'same-origin',cache:'no-store',headers:{'X-Shida-Session':binding,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+export async function buyerRequest(path:string,binding:string,method='GET',body?:unknown,signal?:AbortSignal){
+ const response=await fetch(`/api/shida/personal/wenze-buyer/${path}/`,{method,credentials:'same-origin',cache:'no-store',headers:{'X-Shida-Session':binding,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal});
  if(!response.ok)throw Error(String(response.status));return response.json();
 }
 export function WenzeBuyerProvider({locale,children,loginMessage}:{locale:Locale|"ln"|"sw";children:ReactNode;loginMessage?:string}){
  const [session,setSession]=useState<PersonalSession|null>(null),[checking,setChecking]=useState(true),[open,setOpen]=useState(false),[failed,setFailed]=useState(false);
  const loginPanel=useRef<HTMLElement>(null),t=locale==="ln"?{signIn:"Kota",close:"Kanga",login:"Kota mpo na kokoba",failed:"Meka lisusu."}:locale==="sw"?{signIn:"Ingia",close:"Funga",login:"Ingia ili kuendelea",failed:"Jaribu tena."}:words[locale];
+ const productBatch=useRef<{binding:string;pending:Map<string,{resolve:(saved:boolean)=>void;reject:(reason:unknown)=>void}[]>;timer:ReturnType<typeof setTimeout>|null;controller:AbortController}|null>(null);
+ const cancelProductBatch=useCallback(()=>{const batch=productBatch.current;if(!batch)return;if(batch.timer)clearTimeout(batch.timer);batch.controller.abort();for(const waiters of batch.pending.values())for(const waiter of waiters)waiter.reject(Error('session_changed'));productBatch.current=null;},[]);
+ const productSaved=useCallback((reference:string,binding:string):Promise<boolean>=>{
+  let batch=productBatch.current;
+  if(!batch||batch.binding!==binding){
+   cancelProductBatch();
+   batch={binding,pending:new Map(),timer:null,controller:new AbortController()};productBatch.current=batch;
+  }
+  return new Promise((resolve,reject)=>{
+   const waiters=batch.pending.get(reference)??[];waiters.push({resolve,reject});batch.pending.set(reference,waiters);
+   if(batch.timer)return;
+   batch.timer=setTimeout(async()=>{
+    batch.timer=null;
+    const pending=batch.pending;batch.pending=new Map();
+    try{
+     const references=[...pending.keys()],saved=new Set<string>();
+     for(let index=0;index<references.length;index+=50){
+      const result=await buyerRequest('relations/products/states',binding,'POST',{references:references.slice(index,index+50)},batch.controller.signal);
+      if(!Array.isArray(result.saved))throw Error('invalid_saved_state');
+      for(const item of result.saved)if(typeof item==='string')saved.add(item);
+     }
+     for(const [ref,entries] of pending)for(const entry of entries)entry.resolve(saved.has(ref));
+    }catch(reason){for(const entries of pending.values())for(const entry of entries)entry.reject(reason);}
+   },0);
+  });
+ },[cancelProductBatch]);
+ useEffect(()=>{if(productBatch.current&&productBatch.current.binding!==session?.binding)cancelProductBatch();},[session?.binding,cancelProductBatch]);
+ useEffect(()=>()=>cancelProductBatch(),[cancelProductBatch]);
  useEffect(()=>{if(open){loginPanel.current?.scrollIntoView({block:"center",behavior:"smooth"});loginPanel.current?.focus();}},[open]);
  useEffect(()=>{let alive=true,epoch=0;let request:AbortController|null=null;
   async function check(clear=false){const ticket=++epoch;request?.abort();const controller=new AbortController();request=controller;if(clear)setSession(null);setChecking(true);const timer=setTimeout(()=>controller.abort(),12000);
@@ -30,18 +58,19 @@ export function WenzeBuyerProvider({locale,children,loginMessage}:{locale:Locale
   void check();window.addEventListener(PERSONAL_SESSION_EVENT,changed);window.addEventListener(LOGIN_EVENT,changed);window.addEventListener(PERSONAL_PROFILE_EVENT,focus);window.addEventListener('focus',focus);window.addEventListener('storage',storage);
   return()=>{alive=false;++epoch;request?.abort();window.removeEventListener(PERSONAL_SESSION_EVENT,changed);window.removeEventListener(LOGIN_EVENT,changed);window.removeEventListener(PERSONAL_PROFILE_EVENT,focus);window.removeEventListener('focus',focus);window.removeEventListener('storage',storage);};
  },[]);
- return <Context.Provider value={{binding:session?.binding??null,checking,login:()=>setOpen(true)}}>{open&&<section ref={loginPanel} tabIndex={-1} className="wzp-buyer-login container" role="region" aria-label={t.signIn}><button className="wzp-close" onClick={()=>setOpen(false)}>{t.close}</button><p>{loginMessage??t.login}</p>{failed&&<p role="alert">{t.failed}</p>}<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>{window.dispatchEvent(new Event(PERSONAL_SESSION_EVENT));}}/></section>}{children}</Context.Provider>;
+ return <Context.Provider value={{binding:session?.binding??null,checking,login:()=>setOpen(true),productSaved}}>{open&&<section ref={loginPanel} tabIndex={-1} className="wzp-buyer-login container" role="region" aria-label={t.signIn}><button className="wzp-close" onClick={()=>setOpen(false)}>{t.close}</button><p>{loginMessage??t.login}</p>{failed&&<p role="alert">{t.failed}</p>}<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>{window.dispatchEvent(new Event(PERSONAL_SESSION_EVENT));}}/></section>}{children}</Context.Provider>;
 }
 export function WenzeRelation({locale,reference,kind,follow=false,iconOnly=false}:{locale:Locale;reference:string;kind:'wenze_store'|'wenze_product';follow?:boolean;iconOnly?:boolean}){
  const buyer=useContext(Context),t=words[locale];
  return <Relation key={`${buyer.binding}:${reference}`} buyer={buyer} t={t} reference={reference} kind={kind} follow={follow} iconOnly={iconOnly}/>;
 }
 function Relation({buyer,t,reference,kind,follow,iconOnly}:{buyer:Buyer;t:typeof words.en|typeof words.fr;reference:string;kind:string;follow:boolean;iconOnly:boolean}){
- const [enabled,setEnabled]=useState(false),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),alive=useRef(true);
+ const [enabled,setEnabled]=useState(false),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),alive=useRef(true),requestEpoch=useRef(0);
  const path=`relations/${kind}/${reference}`,relation=follow?'following':'saved';
- useEffect(()=>{alive.current=true;if(buyer.binding)void buyerRequest(path,buyer.binding).then(v=>{if(alive.current){setEnabled(v[relation]);setReady(true);}}).catch(()=>{if(alive.current)setError(true);});return()=>{alive.current=false;};},[buyer.binding,path,relation]);
- async function toggle(){if(!buyer.binding){buyer.login();return;}if(busy)return;setBusy(true);setError(false);try{if(!ready){const value=await buyerRequest(path,buyer.binding);if(alive.current){setEnabled(value[relation]);setReady(true);}return;}const value=await buyerRequest(path,buyer.binding,'PUT',{relation,enabled:!enabled});if(alive.current)setEnabled(value.enabled);}catch{if(alive.current)setError(true);}finally{if(alive.current)setBusy(false);}}
- return <div className={iconOnly?"wzp-relation wzp-relation-icon":"wzp-relation"}><button type="button" aria-pressed={ready?enabled:undefined} disabled={buyer.checking||busy||Boolean(buyer.binding&&!ready&&!error)} onClick={()=>void toggle()}>{iconOnly?<><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill={enabled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.5"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span className="wzp-visually-hidden">{enabled?t.saved:t.save}</span></>:follow?(enabled?t.following:t.follow):(enabled?t.saved:t.save)}</button>{error&&<small role="alert">{t.failed}</small>}</div>;
+ const {binding,productSaved}=buyer;
+ useEffect(()=>{alive.current=true;const epoch=++requestEpoch.current;if(binding)void (kind==='wenze_product'?productSaved(reference,binding):buyerRequest(path,binding).then(v=>Boolean(v[relation]))).then(value=>{if(alive.current&&requestEpoch.current===epoch){setEnabled(value);setReady(true);}}).catch(()=>{if(alive.current&&requestEpoch.current===epoch)setReady(false);});return()=>{alive.current=false;};},[binding,productSaved,kind,path,reference,relation]);
+ async function toggle(){if(!buyer.binding){buyer.login();return;}if(busy)return;++requestEpoch.current;setBusy(true);setError(false);try{let current=enabled;if(!ready){const value=await buyerRequest(path,buyer.binding);current=Boolean(value[relation]);if(alive.current){setEnabled(current);setReady(true);}}const value=await buyerRequest(path,buyer.binding,'PUT',{relation,enabled:!current});if(alive.current)setEnabled(value.enabled);}catch{if(alive.current)setError(true);}finally{if(alive.current)setBusy(false);}}
+ return <div className={iconOnly?"wzp-relation wzp-relation-icon":"wzp-relation"}><button type="button" aria-pressed={ready?enabled:undefined} disabled={buyer.checking||busy} onClick={()=>void toggle()}>{iconOnly?<><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill={enabled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.5"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/></svg><span className="wzp-visually-hidden">{enabled?t.saved:t.save}</span></>:follow?(enabled?t.following:t.follow):(enabled?t.saved:t.save)}</button>{error&&<small role="alert">{t.failed}</small>}</div>;
 }
 export function WenzeFavourites({locale}:{locale:Locale}){
  const buyer=useContext(Context);return <Favourites key={buyer.binding??'guest'} buyer={buyer} locale={locale}/>;

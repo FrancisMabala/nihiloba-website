@@ -53,7 +53,7 @@ function buyerRouteAllowed(path:string,method:string){
  if(transaction)return method==='GET'&&transaction[1]!=='actions'||method==='POST'&&transaction[1]==='actions';
  if(method==='GET')return path==='saved'||path==='orders'||new RegExp(`^(orders/${ref}(/updates)?|relations/(wenze_store|wenze_product)/${ref}|stores/${ref}/review-eligibility)$`).test(path);
  if(method==='PUT')return new RegExp(`^(relations/(wenze_store|wenze_product)/${ref}|stores/${ref}/review)$`).test(path);
- if(method==='POST')return new RegExp(`^(orders/${ref}/updates/read|stores/${ref}/(review/withdraw|reviews/${ref}/report))$`).test(path);
+ if(method==='POST')return path==='relations/products/states'||new RegExp(`^(orders/${ref}/updates/read|stores/${ref}/(review/withdraw|reviews/${ref}/report))$`).test(path);
  return false;
 }
 async function handle(request:Request,context:{params:Promise<{path?:string[]}>}){
@@ -85,7 +85,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   const base=new URL(process.env.SHIDA_API_BASE_URL??'https://api.nihiloba.com');if(base.protocol!=='https:'||base.username||base.password)return fail(503);
   const qr=path.startsWith('transactions/')&&path.endsWith('/qr');
   const response=await fetch(new URL(`/api/dashboard/personal/wenze-buyer/${path}${query.size?'?'+query.toString():''}`,base.origin),{method:request.method,headers:{Accept:document?'application/pdf':qr?'image/png':'application/json',...(document?{'Accept-Encoding':'identity'}:{}),Cookie:`shida_dashboard_session=${token}`,...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})},body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(12000)});
-  if(response.status===401)await clearEmploymentToken();
+  if(response.status===401&&path!=='relations/products/states')await clearEmploymentToken();
   if(!response.ok){
    const status=response.status>=400&&response.status<600?response.status:502;
    if(proposal){
