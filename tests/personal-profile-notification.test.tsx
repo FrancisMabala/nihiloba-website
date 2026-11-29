@@ -12,9 +12,13 @@ import {WenzeBuyerProvider} from '../app/components/shida/wenze-buyer';
 import {AccountSpace} from '../app/components/shida/account-space';
 import {PublicShidaAccount} from '../app/components/shida/public-account';
 const session={binding:'a'.repeat(64),user:{display_name:'Synthetic'}};
-let stop:void|(()=>void),target:EventTarget;
+let cleanups:Array<()=>void>=[],target:EventTarget;
 beforeEach(()=>{harness.effects=[];harness.states=[];harness.restore.mockReset().mockResolvedValue(session);harness.unconfirmed=false;target=new EventTarget();vi.stubGlobal('window',target);vi.stubGlobal('document',Object.assign(new EventTarget(),{hidden:false}));vi.stubGlobal('localStorage',{setItem:vi.fn()});});
-afterEach(()=>{if(stop)stop();stop=undefined;vi.unstubAllGlobals();});
+afterEach(()=>{
+ for(const cleanup of cleanups.reverse())cleanup();
+ cleanups=[];
+ vi.unstubAllGlobals();
+});
 it('announces only a profile update and stores only a random notification nonce',()=>{
  const profile=vi.fn(),identity=vi.fn();target.addEventListener(PERSONAL_PROFILE_EVENT,profile);target.addEventListener(PERSONAL_SESSION_EVENT,identity);
  announcePersonalProfileChange();expect(profile).toHaveBeenCalledTimes(1);expect(identity).not.toHaveBeenCalled();
@@ -31,7 +35,19 @@ it('ordinary profile saves use the profile emitter, never the identity emitter',
  expect(source.indexOf('announcePersonalProfileChange();')).toBeGreaterThan(source.indexOf('if(!response.ok)'));
 });
 for(const component of ['buyer','account','public'] as const)describe(`${component} profile-only refresh`,()=>{
- async function mount(){if(component==='buyer')WenzeBuyerProvider({locale:'fr',children:null});else if(component==='account')AccountSpace({locale:'fr',initialView:'listings'});else PublicShidaAccount({locale:'fr'});stop=harness.effects[component==='account'?0:1]();const set=harness.states[component==='public'?1:0];await vi.waitFor(()=>expect(set).toHaveBeenCalledWith(session));set.mockClear();return set;}
+ async function mount(){
+  if(component==='buyer')WenzeBuyerProvider({locale:'fr',children:null});
+  else if(component==='account')AccountSpace({locale:'fr',initialView:'listings'});
+  else PublicShidaAccount({locale:'fr'});
+  for(const effect of harness.effects){
+   const cleanup=effect();
+   if(cleanup)cleanups.push(cleanup);
+  }
+  const set=harness.states[component==='public'?1:0];
+  await vi.waitFor(()=>expect(set).toHaveBeenCalledWith(session));
+  set.mockClear();
+  return set;
+ }
  function signal(kind:'same-tab'|'cross-tab'){target.dispatchEvent(kind==='same-tab'?new Event(PERSONAL_PROFILE_EVENT):Object.assign(new Event('storage'),{key:PERSONAL_PROFILE_EVENT,newValue:'random-notification'}));}
  it.each(['same-tab','cross-tab'] as const)('keeps the same identity mounted while refreshing canonical labels (%s)',async kind=>{
   const set=await mount(),updated={...session,user:{display_name:'Updated synthetic'}};harness.restore.mockResolvedValueOnce(updated);signal(kind);expect(set).not.toHaveBeenCalledWith(null);await vi.waitFor(()=>expect(set).toHaveBeenCalledWith(updated));expect(set).not.toHaveBeenCalledWith(null);
