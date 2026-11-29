@@ -31,6 +31,7 @@ describe("individual transaction QR scanner", () => {
       expect(html).toContain(transactionScannerCopy[locale].help);
       expect(html).toContain(`href="${wenzeTransactionHref(locale, reference)}"`);
       expect(html).toContain("pattern=");
+      expect(html).not.toContain("<main");
     }
   });
 });

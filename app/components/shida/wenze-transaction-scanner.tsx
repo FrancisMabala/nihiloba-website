@@ -33,7 +33,7 @@ export function WenzeTransactionScanner({locale, reference}: {locale: WenzeLocal
   const back = transactionReference.test(reference)
     ? wenzeTransactionHref(locale, reference)
     : `${locale === "en" ? "" : `/${locale}`}/shida/wenze/transaction/`;
-  return <main className={`container ${styles.page}`}>
+  return <div className={`container ${styles.page}`}>
     <a href={back}>← {copy.back}</a>
     <h1>{copy.title}</h1>
     <section className={styles.card}>
@@ -44,5 +44,5 @@ export function WenzeTransactionScanner({locale, reference}: {locale: WenzeLocal
     <section className={styles.card}>
       <WenzeTransactionManualAccess locale={locale}/>
     </section>
-  </main>;
+  </div>;
 }
