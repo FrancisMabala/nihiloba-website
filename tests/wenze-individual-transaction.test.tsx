@@ -99,6 +99,12 @@ it.each(locales)("%s shows only the missing confirmation reminders", locale => {
   html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
   expect(html).not.toContain(t.remindCash);
   expect(html).not.toContain(t.remindArticle);
+  fixture.state = 0;
+  fixture.view = {...order, status: "confirmed", amount: null, payment_status: "pending", fulfillment_status: "pending"};
+  html = renderToStaticMarkup(<WenzeIndividualTransaction locale={locale} reference={reference}/>);
+  expect(html).toContain(t.unknown);
+  expect(html).not.toContain(t.remindCash);
+  expect(html).toContain(t.remindArticle);
 });
 
 for (const status of ["expired", "rejected"] as const) {

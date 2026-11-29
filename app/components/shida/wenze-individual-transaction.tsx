@@ -248,7 +248,7 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
       </ol>
       {status !== "completed" && status !== "cancelled" && status !== "disputed" &&
        status !== "expired" && status !== "rejected" && <>
-        {paymentStatus === "pending" && <p>{t.remindCash}</p>}
+        {paymentStatus === "pending" && view.amount !== null && <p>{t.remindCash}</p>}
         {fulfillmentStatus === "pending" && <p>{t.remindArticle}</p>}
       </>}
     </section>
