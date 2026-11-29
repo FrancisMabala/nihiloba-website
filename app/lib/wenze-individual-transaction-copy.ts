@@ -6,6 +6,24 @@ export function wenzeTransactionHref(locale: WenzeLocale, reference: string) {
   return `${locale === "en" ? "" : `/${locale}`}/shida/wenze/transaction/?${new URLSearchParams({ref: reference})}`;
 }
 
+export function wenzeTransactionScanHref(locale: WenzeLocale, reference = "") {
+  const path = `${locale === "en" ? "" : `/${locale}`}/shida/wenze/transaction/scan/`;
+  return reference ? `${path}?${new URLSearchParams({ref: reference})}` : path;
+}
+
+export function parseWenzeTransactionQr(raw: string, origin: string): string | null {
+  try {
+    const url = new URL(raw);
+    if (url.origin !== origin || url.username || url.password || url.hash ||
+        !/^\/(?:fr\/|ln\/|sw\/)?shida\/wenze\/transaction\/?$/.test(url.pathname) ||
+        [...url.searchParams.keys()].length !== 1) return null;
+    const reference = url.searchParams.get("ref");
+    return reference && transactionReference.test(reference) ? reference : null;
+  } catch {
+    return null;
+  }
+}
+
 export const transactionCopy = {
   "en": {
     "title": "Wenze transaction",

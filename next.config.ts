@@ -18,13 +18,15 @@ const contentSecurityPolicy = [
   "upgrade-insecure-requests",
 ].join("; ");
 
+const permissionsPolicy = "accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(self), publickey-credentials-create=(self), usb=(), browsing-topics=()";
+
 const securityHeaders = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   {
     key: "Permissions-Policy",
-    value: "accelerometer=(), autoplay=(), camera=(), display-capture=(), encrypted-media=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(self), publickey-credentials-create=(self), usb=(), browsing-topics=()",
+    value: permissionsPolicy,
   },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
@@ -70,6 +72,11 @@ const nextConfig: NextConfig = {
       ...["/shida/wenze/transaction", "/:lang(en|fr|ln|sw)/shida/wenze/transaction"].map(source => ({
         source,
         headers: [...privatePageHeaders, {key: "Referrer-Policy", value: "no-referrer"}],
+      })),
+      ...["/shida/wenze/transaction/scan", "/:lang(en|fr|ln|sw)/shida/wenze/transaction/scan"].map(source => ({
+        source,
+        headers: [...privatePageHeaders, {key: "Referrer-Policy", value: "no-referrer"},
+          {key: "Permissions-Policy", value: permissionsPolicy.replace("camera=()", "camera=(self)")}],
       })),
       ...["/shida/:path*", "/:lang(en|fr|ln|sw)/shida/:path*", "/api/shida/:path*"].map(source => ({
         source,

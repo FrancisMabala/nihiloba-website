@@ -7,7 +7,7 @@ import {wenzeScanCode} from "@/app/lib/wenze-scan-code";
 
 type Detector={detect:(video:HTMLVideoElement)=>Promise<{rawValue:string}[]>};
 type DetectorClass={new(options:{formats:string[]}):Detector;getSupportedFormats?:()=>Promise<string[]>};
-export function WenzeCamera({onCode,locale,parseCode=wenzeScanCode,scanCopy,requiredFormats}:{onCode:(value:string)=>void;locale:WenzeLocale;parseCode?:(value:string)=>string|null;requiredFormats?:readonly ("code_128"|"qr_code")[];scanCopy?:{guide:string;invalid:string;timeout:string}}){
+export function WenzeCamera({onCode,locale,parseCode=wenzeScanCode,scanCopy,requiredFormats}:{onCode:(value:string)=>void;locale:WenzeLocale;parseCode?:(value:string)=>string|null;requiredFormats?:readonly ("code_128"|"qr_code")[];scanCopy?:Partial<Record<keyof typeof cameraCopy["en"],string>>}){
  const t={...cameraCopy[locale],...scanCopy},video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null);
  const controls=useRef<{stop:()=>void}|null>(null),generation=useRef(0),frame=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [open,setOpen]=useState(false),[message,setMessage]=useState("");

@@ -63,5 +63,14 @@ describe("production architecture regressions", () => {
       expect(headers.get("Referrer-Policy")).toBe("no-referrer");
       expect(headers.get("Cache-Control")).toContain("private, no-store");
     }
+    const scannerRules = rules.filter(rule => rule.source.endsWith("/shida/wenze/transaction/scan"));
+    expect(scannerRules).toHaveLength(2);
+    for (const rule of scannerRules) {
+      const headers = new Map(("headers" in rule ? rule.headers : []).map(({key, value}) => [key, value]));
+      expect(headers.get("Permissions-Policy")).toContain("camera=(self)");
+      expect(headers.get("Permissions-Policy")).toContain("microphone=()");
+      expect(headers.get("Cache-Control")).toContain("private, no-store");
+      expect(headers.get("Referrer-Policy")).toBe("no-referrer");
+    }
   });
 });

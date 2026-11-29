@@ -5,7 +5,8 @@ import Image from "next/image";
 import {useEffect, useId, useRef, useState, type ReactNode} from "react";
 import {WenzeBuyerProvider, useWenzeBuyer} from "./wenze-buyer";
 import {orderConversationHref, paymentReceiptFragment} from "../../lib/wenze-conversation";
-import {transactionCopy, transactionReference, wenzeTransactionHref} from "../../lib/wenze-individual-transaction-copy";
+import {transactionCopy, transactionReference, wenzeTransactionHref, wenzeTransactionScanHref} from "../../lib/wenze-individual-transaction-copy";
+import {transactionScannerCopy} from "../../lib/wenze-transaction-scanner-copy";
 import type {WenzeLocale} from "../../lib/wenze-copy";
 import styles from "./wenze-individual-transaction.module.css";
 
@@ -44,7 +45,8 @@ function TransactionPage({locale, reference}: {locale: WenzeLocale; reference: s
     {valid && checking && <p role="status">{t.loading}</p>}
     {valid && !checking && !binding && <button type="button" onClick={login}>{t.signIn}</button>}
     {!valid && reference && <p role="alert">{t.denied}</p>}
-    {!valid && <ManualAccess locale={locale} t={t}/>}
+    {!valid && <><a href={wenzeTransactionScanHref(locale)}>{transactionScannerCopy[locale].title}</a>
+      <WenzeTransactionManualAccess locale={locale}/></>}
   </TransactionFrame>;
 }
 
@@ -57,7 +59,8 @@ function TransactionFrame({locale, t, role, children}: {locale: WenzeLocale; t: 
   </main>;
 }
 
-function ManualAccess({locale, t}: {locale: WenzeLocale; t: Copy}) {
+export function WenzeTransactionManualAccess({locale}: {locale: WenzeLocale}) {
+  const t = transactionCopy[locale];
   const [value, setValue] = useState("");
   return <form onSubmit={event => {
     event.preventDefault();
@@ -233,7 +236,8 @@ function TransactionDetail({locale, reference, binding, t}: {locale: WenzeLocale
         ? <Image unoptimized className={styles.qr} src={qr} width={192} height={192} alt={t.qr}/>
         : <p role="status">{t.loading}</p>)}
       <p>{t.scanGuide}</p>
-      <ManualAccess locale={locale} t={t}/>
+      <a href={wenzeTransactionScanHref(locale, reference)}>{transactionScannerCopy[locale].title}</a>
+        <WenzeTransactionManualAccess locale={locale}/>
     </section>}
     <section className={styles.card}>
       <h2>{t.status}</h2>

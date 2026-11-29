@@ -1,8 +1,8 @@
 import {test,expect,type Page} from '@playwright/test';
-import {checkoutText as copy} from '../../app/lib/wenze-checkout-copy';
 import labels from '../fixtures/wenze-scan-labels.json' with {type:'json'};
 import {cameraCopy} from '../../app/lib/wenze-camera-copy';
 import {posText} from '../../app/lib/wenze-pos-copy';
+import {transactionScannerCopy} from '../../app/lib/wenze-transaction-scanner-copy';
 const business=false;
 type Locale='en'|'fr'|'ln'|'sw';
 async function fixture(page:Page,{online=false,retry=false,locale='fr' as Locale}={}){
@@ -62,4 +62,75 @@ test('native repeated detection adds one item and releases the camera',async({pa
 });
 test('camera denial retains manual entry and clear localized guidance',async({page})=>{
  const {url}=await fixture(page);await page.addInitScript(()=>{Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{throw new DOMException('Denied','NotAllowedError');}});});await page.goto(url+"&view=sales");await page.getByRole('button',{name:posText('fr','camera'),exact:true}).click();await expect(page.getByText(cameraCopy.fr.denied,{exact:true})).toBeVisible();await expect(page.locator('.wz-checkout-search input')).toBeEnabled();
+});
+
+test('transaction QR scanner opens the authenticated order locator once',async({page,baseURL})=>{
+ if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use a loopback Website');
+ const reference='SH-SO-0123456789',qr=`${baseURL}/fr/shida/wenze/transaction/?ref=${reference}`;
+ let stopped=0;await page.exposeFunction('recordTransactionScanStop',()=>{stopped++;});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+ await page.route('**/api/**',route=>route.fulfill({status:404,json:{}}));
+ await page.addInitScript(value=>{
+  Object.defineProperty(window,'BarcodeDetector',{configurable:true,value:class{
+   static async getSupportedFormats(){return ['qr_code'];}
+   async detect(){return [{rawValue:value}];}
+  }});
+  Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
+   const canvas=document.createElement('canvas');canvas.width=80;canvas.height=80;
+   const context=canvas.getContext('2d')!;
+   const draw=()=>{context.fillStyle='white';context.fillRect(0,0,80,80);};
+   draw();const timer=setInterval(draw,100);
+   const stream=canvas.captureStream(10);
+   for(const track of stream.getTracks()){const stop=track.stop.bind(track);track.stop=()=>{void (window as unknown as {recordTransactionScanStop:()=>void}).recordTransactionScanStop();clearInterval(timer);stop();};}
+   return stream;
+  }});
+ },qr);
+ await page.goto(`/fr/shida/wenze/transaction/scan/?ref=${reference}`);
+ await page.getByRole('button',{name:posText('fr','camera'),exact:true}).click();
+ await expect(page).toHaveURL(new RegExp(`/fr/shida/wenze/transaction/\\?ref=${reference}$`));
+ await expect.poll(()=>stopped).toBeGreaterThan(0);
+});
+
+test('transaction scanner stays usable across phone and desktop widths',async({page,baseURL})=>{
+ if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use a loopback Website');
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+ await page.route('**/api/**',route=>route.fulfill({status:404,json:{}}));
+ for(const width of [320,360,390,430,768,1280]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('/ln/shida/wenze/transaction/scan/');
+  await expect(page.getByRole('heading',{name:transactionScannerCopy.ln.title})).toBeVisible();
+  await expect(page.getByRole('textbox')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  const box=await page.getByRole('button',{name:posText('ln','camera'),exact:true}).boundingBox();
+  expect(box?.height).toBeGreaterThanOrEqual(44);
+ }
+});
+
+test('transaction camera denial keeps manual order access',async({page,baseURL})=>{
+ if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use a loopback Website');
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+ await page.route('**/api/**',route=>route.fulfill({status:404,json:{}}));
+ await page.addInitScript(()=>{Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{throw new DOMException('Denied','NotAllowedError');}});});
+ await page.goto('/sw/shida/wenze/transaction/scan/');
+ await page.getByRole('button',{name:posText('sw','camera'),exact:true}).click();
+ await expect(page.getByText(transactionScannerCopy.sw.denied,{exact:true})).toBeVisible();
+ const input=page.getByRole('textbox');await expect(input).toBeEnabled();
+ await input.fill('SH-SO-0123456789');
+ await page.getByRole('button',{name:'Fungua agizo'}).click();
+ await expect(page).toHaveURL(/\/sw\/shida\/wenze\/transaction\/\?ref=SH-SO-0123456789$/);
+});
+
+test('leaving scanner through shared navigation restores camera-disabled document',async({page,baseURL})=>{
+ if(!baseURL||!['127.0.0.1','localhost','[::1]'].includes(new URL(baseURL).hostname))throw Error('Use a loopback Website');
+ await page.route('**/*',route=>new URL(route.request().url()).origin===new URL(baseURL).origin?route.continue():route.abort());
+ await page.route('**/api/**',route=>route.fulfill({status:404,json:{}}));
+ const response=await page.goto('/fr/shida/wenze/transaction/scan/');
+ expect(response?.headers()['permissions-policy']).toContain('camera=(self)');
+ const target=page.getByRole('navigation',{name:'Marchés'}).getByRole('link',{name:'Wenze'});
+ await expect(target).toBeVisible();
+ const [next]=await Promise.all([
+  page.waitForResponse(item=>item.request().resourceType()==='document'&&new URL(item.url()).pathname==='/fr/shida/wenze/'),
+  target.click(),
+ ]);
+ expect(next.headers()['permissions-policy']).toContain('camera=()');
 });
