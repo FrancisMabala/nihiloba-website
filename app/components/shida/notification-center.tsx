@@ -14,6 +14,7 @@ import {SpaceIcon,type SpaceIconName} from './account-space-icon';
 import Image from 'next/image';
 type Notice = {reference:string; marketplace:string; title:string; description:string; created_at:string; read:boolean; action_required:boolean; expired:boolean; acknowledged:boolean; action_url:string|null;event_type?:string;activity_reference?:string|null;can_handoff?:boolean};
 type Locale=keyof typeof copy;
+const mutationCountListeners=new Set<(apiBase:string,binding:string,prepare?:()=>void)=>void>();
 const icons:Record<string,SpaceIconName>={meda:'meda',wenze:'shop',services:'tool',employment:'management',restaurants:'restaurant',security:'shield',apartments:'home',hotels:'home',school:'business'};
 function validPage(value:unknown):value is {items:Notice[];next_cursor:string|null}{
  if(!value||typeof value!=='object')return false;const v=value as {items:Notice[];next_cursor:string|null};
@@ -61,19 +62,20 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
   const res=await fetch(apiBase+pathname.replace(/\/$/,'')+'/'+(query?'?'+query:''),{method:body?method:'GET',credentials:'include',cache:'no-store',signal:AbortSignal.timeout(12000),headers:{'X-Shida-Session':binding,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{})});
   if(!res.ok) throw new Error('unavailable'); return res.json();
  },[apiBase,binding]);
- const refresh=useCallback(async(fresh=false)=>{
-  const g=generation.current;
+ const refresh=useCallback(async(fresh=false,g=generation.current)=>{
   const value=await readNotificationCount(apiBase,binding,()=>call('/count'),fresh);
   if(g===generation.current&&value!==undefined){
    if(personal)publishPersonalNotificationCount(binding,value);else setLocalCount(value);
   }
   return value;
  },[apiBase,call,binding,personal]);
- async function refreshAfterAction(){
-  const pending=refresh(true);
-  const announce=()=>window.dispatchEvent(new Event('shida-notifications-changed'));
-  // The header joins this flight and can publish even if the panel closes.
-  announce();
+ async function refreshAfterAction(g:number){
+  let pending:ReturnType<typeof refresh>|undefined;
+  const start=()=>pending??=refresh(true,g);
+  const announce=(prepare?:()=>void)=>mutationCountListeners.forEach(listener=>listener(apiBase,binding,prepare));
+  if(g===generation.current)start();
+  // A matching header can start or join the flight after the panel closes.
+  announce(start);
   if(await pending===null)announce();
  }
  const load=useCallback(async(before?:string)=>{
@@ -86,7 +88,20 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
    }void refresh();}
   catch{if(g===generation.current)setError(true);}finally{if(g===generation.current)setBusy(false);}
  },[call,locale,market,mode,refresh]);
- useEffect(()=>{const epoch=generation;let live=true;const tick=()=>{if(live&&document.visibilityState==='visible')void refresh();};tick();const timer=setInterval(tick,30000);window.addEventListener('shida-notifications-changed',tick);window.addEventListener('focus',tick);window.addEventListener('online',tick);document.addEventListener('visibilitychange',tick);return()=>{live=false;epoch.current++;clearInterval(timer);window.removeEventListener('shida-notifications-changed',tick);window.removeEventListener('focus',tick);window.removeEventListener('online',tick);document.removeEventListener('visibilitychange',tick);};},[refresh]);
+ useEffect(()=>{
+  const epoch=generation;let live=true;
+  const visible=()=>live&&document.visibilityState==='visible';
+  const tick=()=>{if(visible())void refresh();};
+  const mutationChanged=(changedApi:string,changedBinding:string,prepare?:()=>void)=>{
+   if(!visible()||changedApi!==apiBase||changedBinding!==binding)return;
+   prepare?.();
+   void refresh();
+  };
+  mutationCountListeners.add(mutationChanged);
+  tick();const timer=setInterval(tick,30000);
+  window.addEventListener('shida-notifications-changed',tick);window.addEventListener('focus',tick);window.addEventListener('online',tick);document.addEventListener('visibilitychange',tick);
+  return()=>{live=false;epoch.current++;mutationCountListeners.delete(mutationChanged);clearInterval(timer);window.removeEventListener('shida-notifications-changed',tick);window.removeEventListener('focus',tick);window.removeEventListener('online',tick);document.removeEventListener('visibilitychange',tick);};
+ },[apiBase,binding,refresh]);
  useEffect(()=>{const epoch=generation;const timer=open&&ready?setTimeout(()=>void load(),0):undefined;return()=>{clearTimeout(timer);epoch.current++;};},[open,ready,load]);
  useEffect(()=>{if(busy||restoreScroll.current===null)return;const y=restoreScroll.current;restoreScroll.current=null;const frame=requestAnimationFrame(()=>window.scrollTo(0,y));return()=>cancelAnimationFrame(frame);},[busy]);
  useEffect(()=>{if(!open||inline)return;const first=panel.current?.querySelector<HTMLButtonElement>('button');first?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);bell.current?.focus();}};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);},[open,inline]);
@@ -98,7 +113,11 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
  },[call,items,open]);
  function applyAction(references:string[],action:string){setItems(old=>old.map(row=>references.includes(row.reference)?{...row,...(action==='read'?{read:true}:{acknowledged:true})}:row).filter(row=>mode!=='unread'||!row.read));}
  async function act(references:string[],action:string){if(mutation.current)return false;mutation.current=true;const g=generation.current,focused=document.activeElement,focusedRow=focused?.closest('article');setBusy(true);setError(false);
-  try{await call('/actions',{references,action});if(g!==generation.current)return false;applyAction(references,action);await refreshAfterAction();
+  try{
+   await call('/actions',{references,action});
+   if(g===generation.current)applyAction(references,action);
+   await refreshAfterAction(g);
+   if(g!==generation.current)return false;
    requestAnimationFrame(()=>{if(focused instanceof HTMLElement&&!focused.isConnected)(focusedRow?.isConnected?focusedRow.querySelector<HTMLElement>('a,button'):panel.current?.querySelector<HTMLButtonElement>('.notification-tabs button[aria-pressed=true]'))?.focus({preventScroll:true});});return true;
   }catch{if(g===generation.current)setError(true);return false;}finally{mutation.current=false;if(g===generation.current)setBusy(false);}
  }
@@ -117,15 +136,24 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
   finally{if(g===generation.current)setBusy(false);}
  }
  async function markAll(){
-  const g=generation.current;setBusy(true);setError(false);let before:string|undefined;const cursors=new Set<string>();
+  const g=generation.current;setBusy(true);setError(false);
+  let before:string|undefined,updated=false;const cursors=new Set<string>();
   try{for(let page=0;page<100;page++){
    const data=await call('?'+new URLSearchParams({language:locale,mode:'unread',limit:'50',...(before?{before}:{})}));
    if(g!==generation.current)return;if(!validPage(data))throw Error();
-   if(data.items.length){const references=data.items.map(row=>row.reference);await call('/actions',{references,action:'read'});if(g===generation.current)applyAction(references,'read');}
+   if(data.items.length){
+    const references=data.items.map(row=>row.reference);
+    await call('/actions',{references,action:'read'});
+    updated=true;
+    if(g===generation.current)applyAction(references,'read');
+   }
    if(g!==generation.current)return;
-   if(!data.next_cursor){await refreshAfterAction();return;}
+   if(!data.next_cursor)return;
    if(cursors.has(data.next_cursor))throw Error();cursors.add(data.next_cursor);before=data.next_cursor;
-  }throw Error();}catch{if(g===generation.current){setError(true);await refreshAfterAction();}}finally{if(g===generation.current)setBusy(false);}
+  }throw Error();}catch{if(g===generation.current)setError(true);}finally{
+   if(updated||g===generation.current)await refreshAfterAction(g);
+   if(g===generation.current)setBusy(false);
+  }
  }
  if(destination)return <a className="notification-bell notification-header-link" href={destination} aria-label={t[0]+(count===null?'':` (${count})`)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{count!==null&&count>0&&<strong aria-live="polite">{count>99?'99+':count}</strong>}</a>;
  return <div className={inline?"notification-center notification-inline":"notification-center"}>

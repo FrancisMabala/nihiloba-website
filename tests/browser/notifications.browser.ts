@@ -94,24 +94,28 @@ for(const width of [360,1440])for(const locale of ['fr','en','ln','sw'] as const
  failLoad=false;empty=true;await panel.getByRole('alert').getByRole('button').click();await panel.getByRole('button',{name:notificationLayoutCopy[locale].all,exact:true}).click();await expect(panel.locator('.messages-empty')).toBeVisible();
 });
 
-test('notification badge refresh survives closing the panel and retries a failed count',async({page})=>{
+for(const scenario of ['failed count','single read POST','bulk read POST'] as const)test(`notification badge refresh survives closing the panel during a ${scenario}`,async({page})=>{
  const notice={reference:'NTF_pending',marketplace:'services',title:'Test notification',description:'',
   created_at:'2026-11-10T12:00:00Z',expired:false,acknowledged:false,action_required:false,action_url:null,read:false};
- let countAfterRead=0;
- let releaseCount!:()=>void;
- const countGate=new Promise<void>(resolve=>{releaseCount=resolve;});
+ let countAfterRead=0,readStarted=false;
+ let releaseResponse!:()=>void;
+ const responseGate=new Promise<void>(resolve=>{releaseResponse=resolve;});
  await page.route('**/api/**',async route=>{
   const path=new URL(route.request().url()).pathname.replace(/\/$/,'');
   if(path.endsWith('/employment/session'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Test Recipient'}}});
   if(path.endsWith('/notifications/count')){
-   if(notice.read&&++countAfterRead===1){
-    await countGate;
+   if(notice.read&&++countAfterRead===1&&scenario==='failed count'){
+    await responseGate;
     return route.fulfill({json:{},status:503});
    }
    return route.fulfill({json:{unread_count:notice.read?0:1}});
   }
   if(path.endsWith('/notifications/actions')){
-   if(route.request().postDataJSON().action==='read')notice.read=true;
+   if(route.request().postDataJSON().action==='read'){
+    readStarted=true;
+    if(scenario!=='failed count')await responseGate;
+    notice.read=true;
+   }
    return route.fulfill({json:{updated:1}});
   }
   if(path.endsWith('/delivery-preferences'))return route.fulfill({json:{mode:'inbox_only',daily_time:null,timezone_name:null,timezones:[]}});
@@ -122,16 +126,20 @@ test('notification badge refresh survives closing the panel and retries a failed
  const panel=page.locator('.notification-panel');
  const bell=page.locator('.notification-bell:visible').first();
  await expect(bell.locator('strong')).toHaveText('1');
- await panel.getByRole('button',{name:new RegExp(notificationLayoutCopy.en.actions)}).click();
- await panel.getByRole('menuitem',{name:notificationCopy.en[8]}).click();
+ if(scenario==='bulk read POST'){
+  await panel.getByRole('button',{name:messagesText('en','allRead'),exact:true}).click();
+ }else{
+  await panel.getByRole('button',{name:new RegExp(notificationLayoutCopy.en.actions)}).click();
+  await panel.getByRole('menuitem',{name:notificationCopy.en[8]}).click();
+ }
  try{
-  await expect.poll(()=>countAfterRead).toBe(1);
+  await expect.poll(()=>scenario==='failed count'?countAfterRead===1:readStarted).toBe(true);
   await page.getByRole('button',{name:messagesText('en','preferences'),exact:true}).click();
   await expect(panel).toHaveCount(0);
  }finally{
-  releaseCount();
+  releaseResponse();
  }
- await expect.poll(()=>countAfterRead).toBe(2);
+ await expect.poll(()=>countAfterRead).toBe(scenario==='failed count'?2:1);
  await expect(bell).toHaveAccessibleName(notificationCopy.en[0]+' (0)');
  await expect(page.locator('.space-notice-count')).toHaveCount(0);
 });

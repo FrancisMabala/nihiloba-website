@@ -52,3 +52,60 @@ it('does not overwrite an alert toggle with enrichment started before the mutati
  expect(h.setters[2].mock.calls[1][0](base).list.items[0].notifications).toBe(false);
  const mutation=fetcher.mock.calls.find(([,init])=>init?.method==='PUT');expect(JSON.parse(String(mutation?.[1]?.body))).toEqual({enabled:false});if(cleanup)cleanup();
 });
+
+it.each(['single','bulk'])('refreshes only the matching badge after a late %s read succeeds',async action=>{
+ const post=deferred();
+ const api='/synthetic/notifications',binding='held-session';
+ const notice={reference:'NTF_late',marketplace:'services',title:'Late read',description:'',created_at:'2026-11-10T12:00:00Z',read:false,action_required:false,expired:false,acknowledged:false,action_url:null};
+ const fetcher=vi.fn((url:unknown,init?:RequestInit)=>{
+  if(init?.method==='POST')return post.promise;
+  return Promise.resolve(Response.json(String(url).includes('/count')?{unread_count:1}:{items:[notice],next_cursor:null}));
+ });
+ vi.stubGlobal('fetch',fetcher);
+ vi.stubGlobal('window',new EventTarget());
+ vi.stubGlobal('document',Object.assign(new EventTarget(),{visibilityState:'visible',activeElement:null}));
+ const cleanups:Array<()=>void>=[];
+ function mount(apiBase:string,session:string,inline=false){
+  h.initialData=inline?[notice]:null;
+  h.effects=[];h.setters=[];
+  const tree=NotificationCenter({apiBase,binding:session,locale:'en',inline,destination:inline?undefined:'/synthetic/messages'});
+  const cleanup=h.effects[1]();
+  if(!cleanup)throw Error('Notification count effect did not mount');
+  cleanups.push(cleanup);
+  return {tree,cleanup,count:h.setters[1],items:h.setters[2]};
+ }
+ function actionControl(node:unknown):{onAction?:(label:string)=>void;onClick?:()=>void;actions?:string[]}|undefined{
+  if(Array.isArray(node)){
+   for(const child of node){const control=actionControl(child);if(control)return control;}
+  }else if(node&&typeof node==='object'){
+   const props=(node as {props?:{onAction?:(label:string)=>void;onClick?:()=>void;actions?:string[];className?:string;children?:unknown}}).props;
+   if(action==='single'?props?.onAction:props?.className==='notice-bulk')return props;
+   return actionControl(props?.children);
+  }
+ }
+ try{
+  const header=mount(api,binding);
+  const otherAccount=mount(api,'different-session');
+  const otherApi=mount('/synthetic/other-notifications',binding);
+  const panel=mount(api,binding,true);
+  for(const reader of [header,otherAccount,otherApi,panel])await vi.waitFor(()=>expect(reader.count).toHaveBeenCalledWith(1));
+  fetcher.mockClear();
+  const control=actionControl(panel.tree);
+  expect(control).toBeDefined();
+  if(action==='single')control!.onAction!(control!.actions![0]);
+  else control!.onClick!();
+  await vi.waitFor(()=>expect(fetcher.mock.calls.filter(([,init])=>init?.method==='POST')).toHaveLength(1));
+  panel.cleanup();
+  fetcher.mockImplementationOnce(()=>Promise.resolve(Response.json({unread_count:0})));
+  post.resolve(Response.json({updated:1}));
+  await vi.waitFor(()=>expect(header.count).toHaveBeenLastCalledWith(0));
+  const countReads=fetcher.mock.calls.filter(([url])=>String(url).includes('/count'));
+  expect(countReads).toHaveLength(1);
+  expect(countReads[0]).toEqual([api+'/count/',expect.objectContaining({headers:{'X-Shida-Session':binding}})]);
+  expect(panel.items).not.toHaveBeenCalled();
+  expect(otherAccount.count).toHaveBeenCalledTimes(1);
+  expect(otherApi.count).toHaveBeenCalledTimes(1);
+ }finally{
+  for(const cleanup of cleanups.reverse())cleanup();
+ }
+});
