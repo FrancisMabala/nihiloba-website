@@ -21,3 +21,19 @@ it('releases failed flights for retry and rejects invalid counts',async()=>{
  expect(await readNotificationCount('/personal','failed',async()=>({unread_count:-1}))).toBeNull();
  expect(await readNotificationCount('/personal','failed',async()=>null as unknown as {unread_count:number})).toBeNull();
 });
+
+it('lets a surviving reader join a fresh mutation flight and retry its failed count',async()=>{
+ const failure=deferred();
+ const load=vi.fn()
+  .mockImplementationOnce(()=>failure.promise.then(()=>{throw Error('unavailable');}))
+  .mockResolvedValueOnce({unread_count:0});
+ const inline=readNotificationCount('/personal','session-a',load,true);
+ const header=readNotificationCount('/personal','session-a',load);
+ expect(header).toBe(inline);
+ await Promise.resolve();
+ expect(load).toHaveBeenCalledTimes(1);
+ failure.resolve({unread_count:1});
+ expect(await header).toBeNull();
+ expect(await readNotificationCount('/personal','session-a',load)).toBe(0);
+ expect(load).toHaveBeenCalledTimes(2);
+});

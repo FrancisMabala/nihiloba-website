@@ -58,7 +58,6 @@ for(const width of [360,1440])for(const locale of ['fr','en','ln','sw'] as const
  }
  expect(handoffs).toEqual(['NTF_first','NTF_second']);expect(actions).not.toContain('read');expect(records[0].read).toBe(false);
  await row('NTF_first').getByRole('button',{name:new RegExp(notificationLayoutCopy[locale].actions)}).click();
- await page.evaluate(()=>window.addEventListener('shida-notifications-changed',()=>{document.documentElement.dataset.notificationRefreshEvent='true';}));
  const bellBadge=page.locator('.notification-bell:visible').first().locator('strong');
  const sidebarBadges=page.locator('.space-notice-count');
  const beforeRead=countReads;
@@ -72,7 +71,6 @@ for(const width of [360,1440])for(const locale of ['fr','en','ln','sw'] as const
  await expect(bellBadge).toHaveCount(0);
  await expect(sidebarBadges).toHaveCount(0);
  expect(countReads-beforeBulkRead).toBe(1);
- expect(await page.locator('html').getAttribute('data-notification-refresh-event')).toBeNull();
  if(locale==='fr'&&width===1440){
   // Resolve production-shaped destinations against this local test server.
   const localOrigin=new URL(page.url()).origin;
@@ -94,4 +92,46 @@ for(const width of [360,1440])for(const locale of ['fr','en','ln','sw'] as const
  if(locale==='fr')await page.screenshot({path:`test-results/messages-evidence/preferences-${width}.png`,fullPage:true});
  failLoad=true;await page.reload();await expect(panel.getByRole('alert')).toBeVisible();await expect(panel.locator('.messages-empty')).toHaveCount(0);
  failLoad=false;empty=true;await panel.getByRole('alert').getByRole('button').click();await panel.getByRole('button',{name:notificationLayoutCopy[locale].all,exact:true}).click();await expect(panel.locator('.messages-empty')).toBeVisible();
+});
+
+test('notification badge refresh survives closing the panel and retries a failed count',async({page})=>{
+ const notice={reference:'NTF_pending',marketplace:'services',title:'Test notification',description:'',
+  created_at:'2026-11-10T12:00:00Z',expired:false,acknowledged:false,action_required:false,action_url:null,read:false};
+ let countAfterRead=0;
+ let releaseCount!:()=>void;
+ const countGate=new Promise<void>(resolve=>{releaseCount=resolve;});
+ await page.route('**/api/**',async route=>{
+  const path=new URL(route.request().url()).pathname.replace(/\/$/,'');
+  if(path.endsWith('/employment/session'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Test Recipient'}}});
+  if(path.endsWith('/notifications/count')){
+   if(notice.read&&++countAfterRead===1){
+    await countGate;
+    return route.fulfill({json:{},status:503});
+   }
+   return route.fulfill({json:{unread_count:notice.read?0:1}});
+  }
+  if(path.endsWith('/notifications/actions')){
+   if(route.request().postDataJSON().action==='read')notice.read=true;
+   return route.fulfill({json:{updated:1}});
+  }
+  if(path.endsWith('/delivery-preferences'))return route.fulfill({json:{mode:'inbox_only',daily_time:null,timezone_name:null,timezones:[]}});
+  if(path.endsWith('/notifications'))return route.fulfill({json:{items:[notice],next_cursor:null}});
+  return route.fulfill({json:{},status:404});
+ });
+ await page.goto('/shida/space/?view=messages');
+ const panel=page.locator('.notification-panel');
+ const bell=page.locator('.notification-bell:visible').first();
+ await expect(bell.locator('strong')).toHaveText('1');
+ await panel.getByRole('button',{name:new RegExp(notificationLayoutCopy.en.actions)}).click();
+ await panel.getByRole('menuitem',{name:notificationCopy.en[8]}).click();
+ try{
+  await expect.poll(()=>countAfterRead).toBe(1);
+  await page.getByRole('button',{name:messagesText('en','preferences'),exact:true}).click();
+  await expect(panel).toHaveCount(0);
+ }finally{
+  releaseCount();
+ }
+ await expect.poll(()=>countAfterRead).toBe(2);
+ await expect(bell).toHaveAccessibleName(notificationCopy.en[0]+' (0)');
+ await expect(page.locator('.space-notice-count')).toHaveCount(0);
 });

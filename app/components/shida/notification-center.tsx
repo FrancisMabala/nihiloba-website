@@ -64,9 +64,18 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
  const refresh=useCallback(async(fresh=false)=>{
   const g=generation.current;
   const value=await readNotificationCount(apiBase,binding,()=>call('/count'),fresh);
-  if(g!==generation.current||value===undefined)return;
-  if(personal)publishPersonalNotificationCount(binding,value);else setLocalCount(value);
+  if(g===generation.current&&value!==undefined){
+   if(personal)publishPersonalNotificationCount(binding,value);else setLocalCount(value);
+  }
+  return value;
  },[apiBase,call,binding,personal]);
+ async function refreshAfterAction(){
+  const pending=refresh(true);
+  const announce=()=>window.dispatchEvent(new Event('shida-notifications-changed'));
+  // The header joins this flight and can publish even if the panel closes.
+  announce();
+  if(await pending===null)announce();
+ }
  const load=useCallback(async(before?:string)=>{
   const g=++generation.current;setBusy(true);setError(false);setTicket(null);if(!before)setItems([]);
   try{let next=before;const target=before?1:restorePages.current;restorePages.current=1;if(!before)pages.current=0;
@@ -89,7 +98,7 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
  },[call,items,open]);
  function applyAction(references:string[],action:string){setItems(old=>old.map(row=>references.includes(row.reference)?{...row,...(action==='read'?{read:true}:{acknowledged:true})}:row).filter(row=>mode!=='unread'||!row.read));}
  async function act(references:string[],action:string){if(mutation.current)return false;mutation.current=true;const g=generation.current,focused=document.activeElement,focusedRow=focused?.closest('article');setBusy(true);setError(false);
-  try{await call('/actions',{references,action});if(g!==generation.current)return false;applyAction(references,action);await refresh(true);
+  try{await call('/actions',{references,action});if(g!==generation.current)return false;applyAction(references,action);await refreshAfterAction();
    requestAnimationFrame(()=>{if(focused instanceof HTMLElement&&!focused.isConnected)(focusedRow?.isConnected?focusedRow.querySelector<HTMLElement>('a,button'):panel.current?.querySelector<HTMLButtonElement>('.notification-tabs button[aria-pressed=true]'))?.focus({preventScroll:true});});return true;
   }catch{if(g===generation.current)setError(true);return false;}finally{mutation.current=false;if(g===generation.current)setBusy(false);}
  }
@@ -114,9 +123,9 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
    if(g!==generation.current)return;if(!validPage(data))throw Error();
    if(data.items.length){const references=data.items.map(row=>row.reference);await call('/actions',{references,action:'read'});if(g===generation.current)applyAction(references,'read');}
    if(g!==generation.current)return;
-   if(!data.next_cursor){await refresh(true);return;}
+   if(!data.next_cursor){await refreshAfterAction();return;}
    if(cursors.has(data.next_cursor))throw Error();cursors.add(data.next_cursor);before=data.next_cursor;
-  }throw Error();}catch{if(g===generation.current){setError(true);await refresh(true);}}finally{if(g===generation.current)setBusy(false);}
+  }throw Error();}catch{if(g===generation.current){setError(true);await refreshAfterAction();}}finally{if(g===generation.current)setBusy(false);}
  }
  if(destination)return <a className="notification-bell notification-header-link" href={destination} aria-label={t[0]+(count===null?'':` (${count})`)}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{count!==null&&count>0&&<strong aria-live="polite">{count>99?'99+':count}</strong>}</a>;
  return <div className={inline?"notification-center notification-inline":"notification-center"}>
