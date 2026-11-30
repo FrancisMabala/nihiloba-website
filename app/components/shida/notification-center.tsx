@@ -89,7 +89,7 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
  },[call,items,open]);
  function applyAction(references:string[],action:string){setItems(old=>old.map(row=>references.includes(row.reference)?{...row,...(action==='read'?{read:true}:{acknowledged:true})}:row).filter(row=>mode!=='unread'||!row.read));}
  async function act(references:string[],action:string){if(mutation.current)return false;mutation.current=true;const g=generation.current,focused=document.activeElement,focusedRow=focused?.closest('article');setBusy(true);setError(false);
-  try{await call('/actions',{references,action});if(g!==generation.current)return false;applyAction(references,action);await refresh(true);window.dispatchEvent(new Event('shida-notifications-changed'));
+  try{await call('/actions',{references,action});if(g!==generation.current)return false;applyAction(references,action);await refresh(true);
    requestAnimationFrame(()=>{if(focused instanceof HTMLElement&&!focused.isConnected)(focusedRow?.isConnected?focusedRow.querySelector<HTMLElement>('a,button'):panel.current?.querySelector<HTMLButtonElement>('.notification-tabs button[aria-pressed=true]'))?.focus({preventScroll:true});});return true;
   }catch{if(g===generation.current)setError(true);return false;}finally{mutation.current=false;if(g===generation.current)setBusy(false);}
  }
@@ -114,7 +114,7 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
    if(g!==generation.current)return;if(!validPage(data))throw Error();
    if(data.items.length){const references=data.items.map(row=>row.reference);await call('/actions',{references,action:'read'});if(g===generation.current)applyAction(references,'read');}
    if(g!==generation.current)return;
-   if(!data.next_cursor){window.dispatchEvent(new Event('shida-notifications-changed'));await refresh(true);return;}
+   if(!data.next_cursor){await refresh(true);return;}
    if(cursors.has(data.next_cursor))throw Error();cursors.add(data.next_cursor);before=data.next_cursor;
   }throw Error();}catch{if(g===generation.current){setError(true);await refresh(true);}}finally{if(g===generation.current)setBusy(false);}
  }

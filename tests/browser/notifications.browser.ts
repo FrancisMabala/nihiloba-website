@@ -7,17 +7,17 @@ for(const width of [360,1440])for(const locale of ['fr','en','ln','sw'] as const
  const records=[
   {reference:'NTF_first',marketplace:'services',event_type:'message',description:'Studio Rose',activity_reference:'RSV_one',can_handoff:true,read:false},
   {reference:'NTF_second',marketplace:'services',event_type:'message',description:'Studio Rose',activity_reference:'RSV_one',can_handoff:true,read:true},
-  {reference:'NTF_report',marketplace:'wenze',event_type:'private_report_ready',description:'Boutique Mwinda',action_url:'https://nihiloba.com'+prefix+'/shida/seller/wenze/?view=reports&store=WS_test&artifact=WRA_test',read:true},
+  {reference:'NTF_report',marketplace:'wenze',event_type:'private_report_ready',description:'Boutique Mwinda',action_url:'https://nihiloba.com'+prefix+'/shida/seller/wenze/?view=reports&store=WS_test&artifact=WRA_test',read:false},
   {reference:'NTF_account',marketplace:'security',event_type:'method_added',description:'SHIDA',action_url:'https://nihiloba.com'+prefix+'/shida/space/?view=settings',read:true}
  ].map(n=>({title:n.event_type==='method_added'?({fr:'Méthode de récupération ajoutée',en:'Recovery method added',sw:'Njia ya urejeshaji imeongezwa',ln:'Nzela ya kozongisa konte ebakisami'}[locale]):'Update',created_at:'2026-11-10T12:00:00Z',expired:false,acknowledged:false,action_required:false,action_url:null,...n}));
  const handoffs:string[]=[],actions:string[]=[];
- let failLoad=false,empty=false,mode='two_hour',failSave=true;
+ let failLoad=false,empty=false,mode='two_hour',failSave=true,countReads=0;
  await page.addInitScript(()=>{window.open=()=>null;});
  await page.route('**/api/**',async route=>{
   const req=route.request(),url=new URL(req.url()),path=url.pathname.replace(/\/$/,'');
   const reply=(json:unknown,status=200)=>route.fulfill({json,status});
   if(path.endsWith('/employment/session'))return reply({binding:'a'.repeat(64),user:{display_name:'Test Recipient'}});
-  if(path.endsWith('/notifications/count'))return reply({unread_count:empty?0:records.filter(n=>!n.read).length});
+  if(path.endsWith('/notifications/count')){countReads++;return reply({unread_count:empty?0:records.filter(n=>!n.read).length});}
   if(path.endsWith('/notifications/actions')){
    const body=req.postDataJSON();actions.push(body.action);
    if(body.action==='read')for(const n of records)if(body.references.includes(n.reference))n.read=true;
@@ -46,7 +46,7 @@ for(const width of [360,1440])for(const locale of ['fr','en','ln','sw'] as const
  await expect(row('NTF_second').locator('.notice-unread-dot')).toHaveCount(0);
  await expect(row('NTF_second').locator('.sr-only')).toContainText(notificationLayoutCopy[locale].read);
  await expect(row('NTF_report').getByRole('link')).toHaveAccessibleName(new RegExp(notificationLayoutCopy[locale].read));
- for(const badge of await page.locator('.space-notice-count').all())await expect(badge).toHaveText('1');
+ for(const badge of await page.locator('.space-notice-count').all())await expect(badge).toHaveText('2');
  const report=row('NTF_report').getByRole('link');await expect(report).toHaveAttribute('href',/store=WS_test&artifact=WRA_test/);
  await expect(row('NTF_account').getByRole('link')).toHaveAttribute('href',/view=settings/);
  await expect(page.locator('button.market-avatar:visible').first()).toBeVisible();
@@ -57,8 +57,22 @@ for(const width of [360,1440])for(const locale of ['fr','en','ln','sw'] as const
   const link=row(ref).getByRole('link');await expect(link).toHaveAttribute('href',new RegExp(ref+'$'));
  }
  expect(handoffs).toEqual(['NTF_first','NTF_second']);expect(actions).not.toContain('read');expect(records[0].read).toBe(false);
- await row('NTF_first').getByRole('button',{name:new RegExp(notificationLayoutCopy[locale].actions)}).click();await row('NTF_first').getByRole('menuitem',{name:t[8]}).click();await expect(row('NTF_first').locator('.notice-unread-dot')).toHaveCount(0);
- await expect(page.locator('.notification-bell:visible').first().locator('strong')).toHaveCount(0);
+ await row('NTF_first').getByRole('button',{name:new RegExp(notificationLayoutCopy[locale].actions)}).click();
+ await page.evaluate(()=>window.addEventListener('shida-notifications-changed',()=>{document.documentElement.dataset.notificationRefreshEvent='true';}));
+ const bellBadge=page.locator('.notification-bell:visible').first().locator('strong');
+ const sidebarBadges=page.locator('.space-notice-count');
+ const beforeRead=countReads;
+ await row('NTF_first').getByRole('menuitem',{name:t[8]}).click();
+ await expect(row('NTF_first').locator('.notice-unread-dot')).toHaveCount(0);
+ await expect(bellBadge).toHaveText('1');
+ for(const badge of await sidebarBadges.all())await expect(badge).toHaveText('1');
+ expect(countReads-beforeRead).toBe(1);
+ const beforeBulkRead=countReads;
+ await panel.getByRole('button',{name:messagesText(locale,'allRead')}).click();
+ await expect(bellBadge).toHaveCount(0);
+ await expect(sidebarBadges).toHaveCount(0);
+ expect(countReads-beforeBulkRead).toBe(1);
+ expect(await page.locator('html').getAttribute('data-notification-refresh-event')).toBeNull();
  if(locale==='fr'&&width===1440){
   // Resolve production-shaped destinations against this local test server.
   const localOrigin=new URL(page.url()).origin;
