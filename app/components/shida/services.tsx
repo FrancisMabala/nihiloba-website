@@ -17,7 +17,7 @@ import { SERVICES_SLOGAN } from "../../lib/brand";
 import { servicesDiscoveryCopy } from "../../lib/services-discovery-copy";
 import "./services-public.css";
 import { notFound } from "next/navigation";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import {type ServiceLocale as Locale, servicesLocalizedPath as marketplacePath, serviceNavigationCopy} from "../../lib/services-i18n";
 import {additionalServiceCopy,additionalPublicCopy,additionalCategoryLabels} from "../../lib/services-public-copy";
 import { safePublicExternalUrl, safePublicImageUrl, safePublicWebsiteUrl } from "../../lib/safe-public-url";
@@ -98,23 +98,44 @@ export function ServiceResults({items,locale,ad}:{items:PublicServiceSummary[];l
 }
 
 function pageHref(locale:Locale,search:ServiceSearch,page:number){return `${marketplacePath(locale,"/shida/services")}${serviceSearchQuery({...search,page})}`;}
+
+function ServicePagination({locale,search,result,label}:{locale:Locale;search:ServiceSearch;result:{total:number;page:number;page_size:number}|undefined;label:string}) {
+ const t=copy[locale];
+ const pages=result?Math.max(1,Math.ceil(result.total/result.page_size)):1;
+ if(!result||pages<=1)return null;
+ return <nav className="marketplace-pagination" aria-label={`${label}: ${t.page} ${result.page} ${t.of} ${pages}`}><span>{result.page>1?<Link href={pageHref(locale,search,result.page-1)}>{t.previous}</Link>:t.previous}</span><span>{label} · {t.page} {result.page} {t.of} {pages}</span><span>{result.page<pages?<Link href={pageHref(locale,search,result.page+1)}>{t.next}</Link>:t.next}</span></nav>;
+}
+
+const professionalLoadingCopy={
+ en:"Loading the professional directory…",
+ fr:"Chargement de la liste des professionnels…",
+ ln:"Kozela liste ya bapesi misala…",
+ sw:"Inapakia orodha ya wataalamu…",
+} as const;
+
+async function ProfessionalDiscoveryResults({locale,search,request,clear,retry}:{locale:Locale;search:ServiceSearch;request:Promise<Awaited<ReturnType<typeof getProfessionals>>|undefined>;clear:ReactNode;retry:ReactNode}) {
+ const providers=await request;
+ const dc=directoryCopy[locale];
+ const d=servicesDiscoveryCopy[locale];
+ return <>
+  {providers?providers.items.length?<div className="svc-professional-grid">{providers.items.map(profile=><ProfessionalCard key={profile.public_ref} profile={profile} locale={locale}/>)}</div>:<MarketplaceState>{dc.empty} {clear}</MarketplaceState>:<MarketplaceState>{d.unavailable} {retry}</MarketplaceState>}
+  {search.mode==="professionals"&&<ServicePagination locale={locale} search={search} result={providers} label={dc.professionals}/>}
+ </>;
+}
+
 export async function ServiceCollectionPage({locale,search}:{locale:Locale;search:ServiceSearch}) {
- const t=copy[locale],p=publicCopy[locale],d=servicesDiscoveryCopy[locale],dc=directoryCopy[locale];
+ const t=copy[locale],p=publicCopy[locale],d=servicesDiscoveryCopy[locale];
  const professionals=search.mode==="professionals";
  // Each section uses the existing eligible supply. Professional grouping happens
  // before pagination in the backend, never by deduplicating a page of services.
- const [serviceResponse,providerResponse]=await Promise.allSettled([
-   getServices({...search,mode:undefined,page:professionals?1:search.page??1,page_size:professionals?4:search.page_size??8}),
-   getProfessionals({...search,page:professionals?search.page??1:1,page_size:professionals?search.page_size??12:4}),
- ]);
- const result=serviceResponse.status==="fulfilled"?serviceResponse.value:undefined;
- const providers=providerResponse.status==="fulfilled"?providerResponse.value:undefined;
+ const serviceRequest=getServices({...search,mode:undefined,page:professionals?1:search.page??1,page_size:professionals?4:search.page_size??8}).catch(()=>undefined);
+ const providerRequest=getProfessionals({...search,page:professionals?search.page??1:1,page_size:professionals?search.page_size??12:4}).catch(()=>undefined);
+ const result=await serviceRequest;
  const filtered=!!serviceSearchQuery({...search,page:undefined,page_size:undefined})||(search.page??1)>1;
- const welcome=result?.total===0&&providers?.total===0&&!filtered;
+ // The unfiltered welcome state requires both collections to be confirmed empty.
+ const welcome=!filtered&&result?.total===0&&(await providerRequest)?.total===0;
  const clear=filtered&&<Link href={marketplacePath(locale,"/shida/services")}>{t.clear}</Link>;
  const retry=<RestaurantRetry label={{en:"Try again",fr:"Réessayer",ln:"Meka lisusu",sw:"Jaribu tena"}[locale]}/>;
- const selected=professionals?providers:result;
- const pages=selected?Math.max(1,Math.ceil(selected.total/selected.page_size)):1;
  return <div className="services-public marketplace-public services-discovery-final">
  <div className="container">
  <IllustratedMarketplaceHero title={marketName(locale,"services")} slogan={SERVICES_SLOGAN} intro={d.intro} tone="services" sloganClassName="svc-brand-slogan" art={<ProfessionalIllustration/>}/></div>
@@ -128,10 +149,13 @@ export async function ServiceCollectionPage({locale,search}:{locale:Locale;searc
   <section id="discover-services" aria-labelledby="discover-services-title"><div className="svc-results-heading mp-results-heading"><h2 id="discover-services-title">{d.services}</h2><Link href={`${pageHref(locale,{...search,mode:undefined,page_size:24},1)}#discover-services`}>{discoveryCopy[locale].all} →</Link></div>
   {result?result.items.length?<ServiceResults items={result.items} locale={locale}/>:<><MarketplaceState>{t.empty}</MarketplaceState>{clear}</>:<MarketplaceState>{t.unavailable} {retry}</MarketplaceState>}
   </section>
-  <section id="discover-professionals" aria-labelledby="discover-professionals-title"><div className="svc-results-heading mp-results-heading"><h2 id="discover-professionals-title">{d.professionals}</h2><Link href={`${pageHref(locale,{...search,mode:"professionals",page_size:12},1)}#discover-professionals`}>{d.allProfessionals} →</Link></div>
-  {providers?providers.items.length?<div className="svc-professional-grid">{providers.items.map(profile=><ProfessionalCard key={profile.public_ref} profile={profile} locale={locale}/>)}</div>:<MarketplaceState>{dc.empty} {clear}</MarketplaceState>:<MarketplaceState>{d.unavailable} {retry}</MarketplaceState>}
+  <section id="discover-professionals" aria-labelledby="discover-professionals-title">
+   <div className="svc-results-heading mp-results-heading"><h2 id="discover-professionals-title">{d.professionals}</h2><Link href={`${pageHref(locale,{...search,mode:"professionals",page_size:12},1)}#discover-professionals`}>{d.allProfessionals} →</Link></div>
+   <Suspense fallback={<MarketplaceState>{professionalLoadingCopy[locale]}</MarketplaceState>}>
+    <ProfessionalDiscoveryResults locale={locale} search={search} request={providerRequest} clear={clear} retry={retry}/>
+   </Suspense>
   </section>
-  {selected&&pages>1&&<nav className="marketplace-pagination" aria-label={`${professionals?dc.professionals:t.services}: ${t.page} ${selected.page} ${t.of} ${pages}`}><span>{selected.page>1?<Link href={pageHref(locale,search,selected.page-1)}>{t.previous}</Link>:t.previous}</span><span>{professionals?dc.professionals:t.services} · {t.page} {selected.page} {t.of} {pages}</span><span>{selected.page<pages?<Link href={pageHref(locale,search,selected.page+1)}>{t.next}</Link>:t.next}</span></nav>}
+  {!professionals&&<ServicePagination locale={locale} search={search} result={result} label={t.services}/>}
   <section className="svc-discovery-invitations"><article><CategoryIcon category="education_training"/><div><h2>{d.need}</h2><p>{d.needIntro}</p><ButtonLink href={marketplacePath(locale,"/shida/service-requests?new=1")}>{servicesAccountCopy[locale].describe}</ButtonLink></div></article><article><CategoryIcon category="professional_services"/><div><h2>{d.offer}</h2><p>{d.offerIntro}</p><ButtonLink href={marketplacePath(locale,"/shida/seller/services")}>{d.offerAction}</ButtonLink></div></article></section>
 
   </>}</div></section></div>; }
