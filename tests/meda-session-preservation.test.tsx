@@ -1,6 +1,6 @@
 import {afterEach,beforeEach,describe,expect,it,vi} from 'vitest';
 const harness=vi.hoisted(()=>({effects:[] as Array<()=>void|(()=>void)>,states:[] as Array<ReturnType<typeof vi.fn>>,restore:vi.fn(),unconfirmed:false}));
-vi.mock('react',async original=>({...await original<typeof import('react')>(),useEffect:(effect:()=>void|(()=>void))=>harness.effects.push(effect),useRef:(initial:unknown)=>({current:initial}),useState:(initial:unknown)=>{const set=vi.fn();harness.states.push(set);return [initial,set];}}));
+vi.mock('react',async original=>({...await original<typeof import('react')>(),useCallback:<T extends (...args:never[])=>unknown>(callback:T)=>callback,useEffect:(effect:()=>void|(()=>void))=>harness.effects.push(effect),useRef:(initial:unknown)=>({current:initial}),useState:(initial:unknown)=>{const set=vi.fn();harness.states.push(set);return [initial,set];}}));
 vi.mock('../app/lib/personal-session-browser',()=>({PERSONAL_SESSION_EVENT:'shida-personal-session-changed',restorePersonalSession:harness.restore,PersonalSessionError:class extends Error{constructor(public status:number){super('session_unavailable');}}}));
 vi.mock('../app/lib/personal-login-browser',()=>({LOGIN_EVENT:'shida-personal-login-attempt',loginUnconfirmed:()=>harness.unconfirmed}));
 vi.mock('../app/lib/use-personal-activity-data',()=>({usePersonalActivityData:()=>undefined}));
