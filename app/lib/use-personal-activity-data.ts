@@ -9,8 +9,33 @@ export function usePersonalActivityData(binding:string|null,restaurantPages=1,re
  const [data,setData]=useState<(ActivityData&{requestKey:string})|null>(null);
  useEffect(()=>{
   if(!binding)return;
-  let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
-  const read=async(path:string)=>{const response=await fetch(`/api/shida/personal/${path}`,{signal:controller.signal,cache:'no-store',credentials:'same-origin',headers:{'X-Shida-Session':binding}});if(!response.ok)throw Error('Unavailable activities');return response.json();};
+  let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
+  // The overview mounts alongside navigation, notifications and order summaries.
+  // Limit this hook's detailed reads while allowing another section through
+  // when an earlier request is slow. The separate navigation read remains live.
+  const waiting:Array<()=>void>=[];
+  let inFlight=0;
+  const startQueued=()=>{while(inFlight<2&&waiting.length)waiting.shift()!();};
+  const read=(path:string):Promise<Awaited<ReturnType<Response['json']>>>=>(new Promise((resolve,reject)=>{
+   const start=()=>{
+    if(controller.signal.aborted){reject(controller.signal.reason);return;}
+    inFlight++;
+    const request=new AbortController();
+    const abort=()=>request.abort();
+    controller.signal.addEventListener('abort',abort,{once:true});
+    const timeout=setTimeout(abort,8000);
+    void (async()=>{
+     try{
+      controller.signal.throwIfAborted();
+      const response=await fetch(`/api/shida/personal/${path}`,{signal:request.signal,cache:'no-store',credentials:'same-origin',headers:{'X-Shida-Session':binding}});
+      if(!response.ok)throw Error('Unavailable activities');
+      resolve(await response.json());
+     }catch(error){reject(error);}
+     finally{clearTimeout(timeout);controller.signal.removeEventListener('abort',abort);inFlight--;startQueued();}
+    })();
+   };
+   waiting.push(start);startQueued();
+  }));
   async function restaurants(){
   const pages=await Promise.all(Array.from({length:restaurantPages},(_,i)=>read(`restaurants/?page=${i+1}&page_size=20`)));
   if(managementOnly){
