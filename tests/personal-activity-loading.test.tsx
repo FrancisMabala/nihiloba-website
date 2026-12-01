@@ -27,8 +27,8 @@ function mockReads(){
  };
  return {reads,fetcher,release,has:(path:string,token=binding)=>reads.has(key(path,token)),count:(path:string,token=binding)=>reads.get(key(path,token))?.length??0};
 }
-function Harness({progressive,token,revision}:{progressive:boolean;token:string;revision:number}){const data=usePersonalActivityData(token,1,revision,true,false,progressive);return <span>{data?'READY':'PENDING'}</span>;}
-function mount(progressive=true,token=binding){const html=renderToStaticMarkup(<Harness progressive={progressive} token={token} revision={lifecycle.effects.length}/>);lifecycle.current=html.includes('READY')?lifecycle.data:null;const stop=lifecycle.effects.at(-1)!();if(stop)stops.push(stop);return stop;}
+function Harness({progressive,token,revision}:{progressive:boolean;token:string|null;revision:number}){const data=usePersonalActivityData(token,1,revision,true,false,progressive);return <span>{data?'READY':'PENDING'}</span>;}
+function mount(progressive=true,token:string|null=binding,revision=lifecycle.effects.length){const html=renderToStaticMarkup(<Harness progressive={progressive} token={token} revision={revision}/>);lifecycle.current=html.includes('READY')?lifecycle.data:null;const stop=lifecycle.effects.at(-1)!();if(stop)stops.push(stop);return stop;}
 function finish(p:ReturnType<typeof mockReads>,index=0,token=binding){
  p.release('wenze/stores/?archived=false',{stores:[]},200,index,token);p.release('wenze/stores/?archived=true',{stores:[]},200,index,token);
  p.release('restaurants/?page=1&page_size=20',{items:[],total:0,actions:[]},200,index,token);p.release('services/',{profiles:[]},200,index,token);p.release('services/capabilities/',{capabilities:['profile']},200,index,token);
@@ -93,6 +93,12 @@ it('keeps failures partial and permits a fresh retry',async()=>{
 });
 it('does not publish aborted old-account data after a new account mounts',async()=>{
  const next='b'.repeat(64),p=mockReads(),stop=mount();await vi.waitFor(()=>expect(p.has('wenze/stores/?archived=false')).toBe(true));stop?.();mount(true,next);await vi.waitFor(()=>expect(p.count('security/navigation/',next)).toBe(1));finish(p);await new Promise(resolve=>setTimeout(resolve,0));expect(lifecycle.data).toBeNull();expect(p.has('restaurants/?page=1&page_size=20')).toBe(false);finish(p,0,next);await vi.waitFor(()=>expect(lifecycle.data?.binding).toBe(next));
+});
+it('clears activity data while a page that does not consume it is open',async()=>{
+ const p=mockReads(),revision=0,stop=mount(true,binding,revision);finish(p);await vi.waitFor(()=>expect(lifecycle.data).toMatchObject({binding}));
+ stop?.();const before=p.fetcher.mock.calls.length;mount(true,null,revision);
+ expect(lifecycle.data).toBeNull();expect(p.fetcher).toHaveBeenCalledTimes(before);
+ mount(true,binding,revision);expect(lifecycle.current).toBeNull();
 });
 it.each(['en','fr','ln','sw'] as const)('does not show a false empty welcome while %s sections are pending',locale=>{
  const current:ActivityData={binding,items:[],options:[],failed:false,loaded:[],more:false,markets:[],business:false,pending:true,overview:{listings:[],properties:[],travel:[],seeker:undefined}};
