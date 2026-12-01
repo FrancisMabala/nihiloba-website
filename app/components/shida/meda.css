@@ -99,7 +99,7 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
  .meda .meda-form{padding:16px}
  .meda-form>h2{font-size:1.5rem;margin-bottom:16px}
  .meda-form-steps{gap:8px;margin-bottom:22px}
- .meda-form-steps li{flex-direction:column;align-items:flex-start;gap:6px;font-size:.75rem;padding:8px 0}
+ .meda-form-steps li{flex-direction:column;align-items:flex-start;gap:6px;font-size:.7rem;letter-spacing:-.02em;padding:8px 0}
  .meda-form-grid{grid-template-columns:minmax(0,1fr);gap:20px}
  .meda-form .meda-choice-group{grid-template-columns:minmax(0,1fr);padding:12px}
  .meda-form-review>div:not(.meda-form-submit){padding:14px}

@@ -4,6 +4,7 @@ import {join} from 'node:path';
 import {medaCopy,type MedaLocale} from '../../app/lib/meda-copy';
 import {medaIntentionCopy} from '../../app/lib/meda-intention-copy';
 import {medaSenderCopy} from '../../app/lib/meda-sender-copy';
+import {medaReviewCopy} from '../../app/lib/meda-review-copy';
 
 const out='C:/NIHILOBA/release-evidence/meda-batch01-20261201/screenshots';
 const row={reference:'MED_preview',title:'Space for a parcel',category:'luggage',side:'offer',
@@ -171,7 +172,8 @@ for(const {width,locale,category} of senderWidths)test(`sender Batch 02 ${locale
  await form.getByRole('button',{name:t.next,exact:true}).click();
  await expect(form.locator('[data-step="2"]')).toContainText(s.discuss);
  await expect(form.getByRole('button',{name:t.publish,exact:true})).toBeDisabled();
- await expect(form.getByRole('button',{name:t.save,exact:true})).toBeEnabled();
+ await expect(form.getByRole('button',{name:medaReviewCopy[locale].saveDraft,exact:true})).toBeEnabled();
+ await expect(form.getByRole('checkbox',{name:medaReviewCopy[locale].declaration})).not.toBeChecked();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('review.png'),fullPage:true});
 });
@@ -219,6 +221,7 @@ test('sender Batch 02 retries, replaces and submits photo evidence with an uncha
  await form.getByRole('button',{name:t.next,exact:true}).click();
  await expect(confirmed).toBeChecked();
  await form.getByRole('button',{name:t.next,exact:true}).click();
+ await form.getByRole('checkbox',{name:medaReviewCopy.en.declaration}).check();
  await form.getByRole('button',{name:t.publish,exact:true}).click();
  await expect.poll(()=>written).toMatchObject({
   origin_country:'FR',destination_country:'CD',category:'container',
