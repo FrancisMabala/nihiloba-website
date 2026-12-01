@@ -112,6 +112,35 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
 .meda-list-detail{display:grid;gap:24px;align-items:start}
 .meda-list-column,.meda-results-list,.meda-list-detail>.meda-detail{min-width:0}
 .meda-results-list{display:grid;gap:12px}
+.meda-public-access{display:flex;align-items:center;gap:8px;font-size:.875rem;color:var(--muted);margin:0 0 16px}
+.meda-entry-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0 22px}
+.meda-entry-actions a{display:flex;align-items:center;gap:12px;min-width:0;min-height:64px;padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:#fffefb;color:var(--forest);text-decoration:none}
+.meda-entry-actions a:first-child{background:#eaf1e4;border-color:#cddcc6}
+.meda-entry-actions a>span:nth-child(2){display:grid;gap:2px;min-width:0;flex:1}
+.meda-entry-actions strong{font-family:Georgia,serif;font-size:1.15rem}
+.meda-entry-actions small{color:var(--muted)}
+.meda-entry-actions a:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.meda-public-access svg{width:18px;height:18px}
+.meda-results-list:has(.meda-public-card){grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.meda-public-card{display:flex;flex-direction:column;gap:10px}
+.meda-public-card .meda-eyebrow{display:flex;align-items:center;gap:8px}
+.meda-public-card .meda-eyebrow svg{width:20px;height:20px}
+.meda-public-person{display:flex;align-items:center;gap:8px}
+.meda-public-person img{width:40px;height:40px;border-radius:50%;object-fit:cover}
+.meda-public-card>button{margin-top:auto}
+.meda-identity-gate{display:grid;gap:14px;max-width:680px}
+.meda-identity-gate>h2,.meda-identity-gate>p{margin:0}
+.meda-identity-name{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.meda-identity-preview{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;border-radius:8px;background:#eef2e6}
+.meda-identity-preview img{width:72px;height:72px;border-radius:50%;object-fit:cover}
+.meda-identity-photo{display:grid;gap:10px;padding-block:12px;border-block:1px solid var(--line)}
+.meda-identity-gate label.meda-identity-consent{display:flex;align-items:flex-start;gap:10px;font-weight:400;line-height:1.5}
+.meda-identity-consent input[type=checkbox]{width:20px;min-width:20px;height:20px;min-height:20px;margin-top:2px;accent-color:var(--forest)}
+.meda-identity-gate>button{justify-self:start}
+@media(max-width:900px){.meda-results-list:has(.meda-public-card){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.meda-results-list:has(.meda-public-card){grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.meda-entry-actions{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.meda-identity-name{grid-template-columns:minmax(0,1fr)}}
 .meda-results-list .meda-result{display:block;padding:18px;border-radius:8px}
 .meda-results-list .meda-result[data-selected=true]{border-color:var(--forest);box-shadow:inset 4px 0 var(--forest)}
 .meda-result h2{margin:8px 0;font-size:1.15rem}

@@ -68,8 +68,8 @@ Validate the affected WhatsApp entry, web destination, return instructions and
 authentication transitions together. Shared login changes must also cover the
 marketplaces that reuse the session, including account switching and sign-out.
 Preserve anonymous access where the canonical module specification permits
-it. Preserve member-only access where required; Meda's explanatory landing
-page is public, while its listings and participation data require authentication. Update the relevant documentation
+it. Preserve member-only access where required; Meda's landing and allowlisted
+listing previews are public, while full listing details, package photos and participation data require authentication. Update the relevant documentation
 and distinguish planned behavior from implemented and deployed behavior.
 
 ## Disk usage and dependency hygiene

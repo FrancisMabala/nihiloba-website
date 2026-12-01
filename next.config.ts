@@ -89,6 +89,13 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    // Keep revocable account and marketplace photos out of Next's persistent optimizer cache.
+    localPatterns: [
+      {pathname: "/images/**"}, {pathname: "/shida/**"}, {pathname: "/product/**"},
+      {pathname: "/home/**"}, {pathname: "/about/**"},
+      {pathname: "/NIHILOBA_logo.png"}, {pathname: "/shida-logo.png"},
+      {pathname: "/founder-francis-mabala.jpeg"},
+    ],
     remotePatterns: [
       {
         protocol: "https",

@@ -63,9 +63,29 @@ describe('Meda gateway',()=>{
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail:'private'},{status:403,headers:{'Retry-After':'60'}}));
   const response=await GET(request('listings'),context('listings'));expect(response.status).toBe(403);expect(response.headers.get('retry-after')).toBeNull();
  });
- it('anonymous browsing is blocked before any upstream request',async()=>{
-  const result=await PUBLIC();
-  expect(result.status).toBe(401);expect(fetch).not.toHaveBeenCalled();
+ it('allows only anonymous listing previews and drops private fields',async()=>{
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({items:[{reference:'MED_synthetic',title:'Available space',category:'luggage',side:'offer',origin_city:'Paris',origin_country:'FR',destination_city:'Kinshasa',destination_country:'CD',departure_at:'2026-12-10',capacity:5,unit:'kg',price:15,currency:'EUR',price_basis:'kg',description:'private',details:{flight:'private'},publisher_profile:{display_name:'Amina M.',avatar:{url:'/api/meda/listings/MED_synthetic/avatar/abc'},phone:'private'}}],page:1,has_more:false,secret:'private'}));
+  const result=await PUBLIC(request('listings?side=offer'),context('listings'));
+  expect(result.status).toBe(200);
+  expect(result.headers.get('cache-control')).toBe('no-store');
+  const payload=await result.json();expect(payload.items[0].title).toBe('Available space');
+  expect(JSON.stringify(payload)).not.toContain('private');
+  expect(result.headers.get('set-cookie')).toBeNull();
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://api.nihiloba.com/api/meda/listings?side=offer');
+  vi.mocked(fetch).mockClear();
+  expect((await PUBLIC(request('listings/MED_synthetic'),context('listings/MED_synthetic'))).status).toBe(404);
+  expect((await PUBLIC(request('listings?page=1&page=2'),context('listings'))).status).toBe(422);
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it('serves only source-bound public avatars without shared caching',async()=>{
+  vi.mocked(fetch).mockResolvedValueOnce(new Response(new Uint8Array([0xff,0xd8,0xff]),{headers:{'Content-Type':'image/jpeg','Set-Cookie':'untrusted=1'}}));
+  const response=await PUBLIC(request('listings'),context('listings/MED_synthetic/avatar/abc'));
+  expect(response.status).toBe(200);expect(response.headers.get('cache-control')).toBe('no-store');
+  expect(response.headers.get('set-cookie')).toBeNull();
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://api.nihiloba.com/api/meda/listings/MED_synthetic/avatar/abc');
+  vi.mocked(fetch).mockClear();
+  expect((await PUBLIC(request('listings'),context('listings/MED_synthetic/avatar/abc/extra'))).status).toBe(404);
+  expect(fetch).not.toHaveBeenCalled();
  });
  it('has complete localized copy without raw error keys',()=>{
   const keys=Object.keys(medaCopy.en).sort();for(const copy of Object.values(medaCopy)){expect(Object.keys(copy).sort()).toEqual(keys);for(const [key,value] of Object.entries(copy)){expect(value.trim()).not.toBe('');if(key.startsWith('meda_'))expect(value).not.toBe(key);}}

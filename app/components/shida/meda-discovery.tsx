@@ -1,12 +1,12 @@
 'use client';
-import {SharedProfileIdentity} from "./shared-public-profile";
 import {sharedProfileCopy} from "../../lib/shared-public-profile-copy";
+import {MedaIdentityLabel} from './meda-identity-label';
 import Image from 'next/image';
 import {useEffect,useId,useRef,useState} from 'react';
 import {IllustratedMarketplaceHero} from './illustrated-marketplace-hero';
 import {SpaceIcon,type SpaceIconName} from './account-space-icon';
 import {medaCopy,type MedaLocale} from '../../lib/meda-copy';
-import {medaDiscoveryCopy} from '../../lib/meda-discovery-copy';
+import {medaDiscoveryCopy,medaEntryCopy} from '../../lib/meda-discovery-copy';
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
 import {medaIntentionCopy} from '../../lib/meda-intention-copy';
 import {medaDestination} from '../../lib/meda-navigation';
@@ -15,12 +15,23 @@ import type {MedaListing} from './meda-listing-form';
 import './stay-travel-discovery.css';
 
 export const medaCategoryIcon:Record<MedaListing['category'],SpaceIconName>={luggage:'luggage',airport:'plane',container:'container'};
+export type MedaPublicPreview=Pick<MedaListing,'reference'|'title'|'category'|'side'|'origin_city'|'origin_country'|'destination_city'|'destination_country'|'departure_at'|'capacity'|'unit'|'price'|'currency'|'price_basis'> & {
+ desired_date?:string|null;weight_kg?:string|number|null;
+ publisher_profile?:{display_name:string;avatar?:{url:string}|null}|null;
+};
 export type MedaFilters={origin:string;destination:string;category:string;side:string;after:string};
 export const defaultMedaFilters:MedaFilters={origin:'',destination:'',category:'',side:'offer',after:''};
 export function readMedaFilters(params:URLSearchParams):MedaFilters{return {origin:(params.get('origin')??'').slice(0,100),destination:(params.get('destination')??'').slice(0,100),category:['luggage','airport','container'].includes(params.get('category')??'')?params.get('category')!:'',side:params.get('side')==='request'?'request':'offer',after:/^\d{4}-\d{2}-\d{2}$/.test(params.get('after')??'')?params.get('after')!:''};}
 export function routeLabel(value:string,locale:MedaLocale){if(!/^[A-Z]{2}$/.test(value))return value;try{return new Intl.DisplayNames([locale==='ln'?'fr':locale],{type:'region'}).of(value)??value}catch{return value}}
-export function medaDate(value:string|null,locale:MedaLocale){return value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{day:'numeric',month:'short',year:'numeric'}).format(new Date(value)):medaDiscoveryCopy[locale].unknownDate;}
+export function medaDate(value:string|null,locale:MedaLocale){return value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value)):medaDiscoveryCopy[locale].unknownDate;}
 export function MedaHero({locale}:{locale:MedaLocale}){return <IllustratedMarketplaceHero tone="meda" className="meda-hero" title="Meda" slogan="Mema to tinda biloko na SHIDA!" intro={medaDiscoveryCopy[locale].intro} art={<Image src="/images/marketplace-heroes/meda.png" alt="" width={1536} height={1024} sizes="(max-width: 767px) 0px, 320px"/>}/>;}
+export function MedaEntryActions({locale}:{locale:MedaLocale}){
+ const words=medaEntryCopy[locale],destination=medaDestination(locale,'create');
+ return <nav className="meda-entry-actions" aria-label={medaDiscoveryCopy[locale].creation}>
+  <a href={`${destination}&intent=request`}><SpaceIcon name="meda"/><span><strong>{words.send}</strong><small>{words.sendHelp}</small></span><span aria-hidden="true">→</span></a>
+  <a href={`${destination}&intent=offer`}><SpaceIcon name="luggage"/><span><strong>{words.offer}</strong><small>{words.offerHelp}</small></span><span aria-hidden="true">→</span></a>
+ </nav>;
+}
 export function MedaInvitation({locale}:{locale:MedaLocale}){const t=medaDiscoveryCopy[locale];return <aside className="st-invitation meda-invitation" data-meda-invitation><div><h2><span className="meda-desktop-copy">{t.invite}</span><span className="meda-mobile-copy">{t.inviteMobile}</span></h2><p><span className="meda-desktop-copy">{t.inviteHelp}</span><span className="meda-mobile-copy">{t.inviteHelpMobile}</span></p></div><a className="button button-primary" href={medaDestination(locale,'create')}>{t.publish}<span aria-hidden="true">→</span></a></aside>;}
 
 /** Uses the shared country reference API and the homepage's city suggestions. Free city text remains supported. */
@@ -46,7 +57,23 @@ export function MedaResultCard({row,locale,binding,busy,onOpen,selected=false}:{
  const t=medaCopy[locale],c=medaIntentionCopy[locale],x=medaParticipationCopy[locale];
  const basis=row.price_basis==='kg'?'kg':row.price_basis==='m3'?'m³':row.price_basis==='package'?x.package:t.total;
  const firstCarton=row.details?.cartons?.[0];
- return <article className="meda-card meda-result" data-side={row.side} data-selected={selected}><p className="meda-eyebrow">{c[row.side]} · {c[row.category]}</p><h2><button type="button" aria-current={selected?'true':undefined} onClick={onOpen} disabled={busy}>{row.title}</button></h2><SharedProfileIdentity value={row.publisher_profile} locale={locale} fallback={sharedProfileCopy[locale].publisher}
- binding={binding} source={{kind:"meda_listing",reference:row.reference}}/><p className="meda-route">{row.origin_city}, {row.origin_country} → {row.destination_city}, {row.destination_country}</p>{row.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p>{row.side==='request'&&row.category!=='airport'?(row.details?.desired_date??c.flexible):<time dateTime={row.departure_at??undefined}>{medaDate(row.departure_at,locale)}{row.category==='airport'&&row.departure_at?` · ${new Date(row.departure_at).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit',timeZone:row.details?.timezone??'UTC'})} (${row.details?.timezone??'UTC'})`:''}</time>}</p>{row.side==='offer'&&row.capacity!==null&&<p>{Number(row.capacity).toLocaleString(locale)} {row.unit==='m3'?'m³':'kg'}</p>}{row.side==='request'&&<p className="meda-result-description">{row.details?.objects?.contents??row.description}</p>}<strong className="meda-price">{firstCarton?`${firstCarton.price} ${firstCarton.currency} / ${x.package}`:row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${basis}`}</strong></article>;
+  return <article className="meda-card meda-result" data-side={row.side} data-selected={selected}><p className="meda-eyebrow">{c[row.side]} · {c[row.category]}</p><h2><button type="button" aria-current={selected?'true':undefined} onClick={onOpen} disabled={busy}>{row.title}</button></h2><MedaIdentityLabel value={row.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={binding} reference={row.reference}/><p className="meda-route">{row.origin_city}, {row.origin_country} → {row.destination_city}, {row.destination_country}</p>{row.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p>{row.side==='request'&&row.category!=='airport'?(row.details?.desired_date??c.flexible):<time dateTime={row.departure_at??undefined}>{medaDate(row.departure_at,locale)}{row.category==='airport'&&row.departure_at?` · ${new Date(row.departure_at).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit',timeZone:row.details?.timezone??'UTC'})} (${row.details?.timezone??'UTC'})`:''}</time>}</p>{row.side==='offer'&&row.capacity!==null&&<p>{Number(row.capacity).toLocaleString(locale)} {row.unit==='m3'?'m³':'kg'}</p>}{row.side==='request'&&<p className="meda-result-description">{row.details?.objects?.contents??row.description}</p>}<strong className="meda-price">{firstCarton?`${firstCarton.price} ${firstCarton.currency} / ${x.package}`:row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${basis}`}</strong></article>;
+}
+export function MedaPublicCard({row,locale,onOpen}:{row:MedaPublicPreview;locale:MedaLocale;onOpen:()=>void}){
+ const t=medaCopy[locale],c=medaIntentionCopy[locale],x=medaParticipationCopy[locale];
+ const unit=row.price_basis==='kg'?'kg':row.price_basis==='m3'?'m³':row.price_basis==='package'?x.package:t.total;
+ const avatar=row.publisher_profile?.avatar?.url;
+ const photo=avatar?.startsWith(`/api/meda/listings/${row.reference}/avatar/`)?avatar.replace('/api/meda/','/api/shida/meda/'):null;
+ return <article className="meda-card meda-public-card" data-side={row.side}>
+  <p className="meda-eyebrow"><SpaceIcon name={medaCategoryIcon[row.category]}/>{c[row.side]} · {c[row.category]}</p>
+  <h2>{row.title}</h2>
+   {row.publisher_profile&&<p className="meda-public-person">{photo&&<Image src={photo} alt="" width={40} height={40} unoptimized/>}<span>{row.publisher_profile.display_name}</span></p>}
+  <p className="meda-route">{row.origin_city}, {row.origin_country} → {row.destination_city}, {row.destination_country}</p>
+   <p>{medaDate(row.desired_date??row.departure_at,locale)}</p>
+  {row.side==='offer'&&row.capacity!==null&&<p>{Number(row.capacity).toLocaleString(locale)} {row.unit==='m3'?'m³':'kg'}</p>}
+  {row.side==='request'&&row.weight_kg!==null&&row.weight_kg!==undefined&&<p>{Number(row.weight_kg).toLocaleString(locale)} kg</p>}
+  <strong className="meda-price">{row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${unit}`}</strong>
+  <button type="button" onClick={onOpen}>{t.details}<span aria-hidden="true"> →</span></button>
+ </article>;
 }
 export function MedaListingRow({row,locale}:{row:MedaListing;locale:MedaLocale}){const t=medaCopy[locale],v=medaDiscoveryCopy[locale],c=medaIntentionCopy[locale];return <article className="personal-listing meda-listing-row"><div className="listing-thumbnail"><SpaceIcon name="meda"/></div><div className="listing-identity"><h2>{row.title||`${row.origin_city} → ${row.destination_city}`}</h2><small>Meda · {t[row.category]} · {v.departure}: {medaDate(row.departure_at,locale)}</small></div><div className="listing-meta">{typeof row.enquiry_count==='number'&&<a href={medaDestination(locale,'enquiries',undefined,row.reference)}>{v.received.replace('{n}',String(row.enquiry_count))}</a>}</div><div className="listing-controls"><span className="listing-status">{row.status==='paused'||row.status==='withdrawn'?c[row.status]:t[row.status]}</span><a className="button" href={medaDestination(locale,'review',row.reference)}>{row.status==='draft'?v.draft:v.manage}<span aria-hidden="true">→</span></a></div></article>;}

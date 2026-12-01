@@ -11,7 +11,7 @@ async function handle(request:Request,context:Context){
   return Response.json({detail},{status,headers:{...PRIVATE_HEADERS,...(retryAfter!==null?{'Retry-After':String(retryAfter)}:{})}});
  };
  const read=request.method==='GET';
- const allowed=read?/^(airports|discovery(?:\/MED_[A-Za-z0-9_-]{1,60})?|photos\/MPH_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60})?|enquiries(?:\/MEQ_[A-Za-z0-9_-]{1,60})?)$/:/^(photos|reports\/(?:MED|MEQ)_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60}(?:\/(?:enquiries|proposals))?)?|enquiries\/MEQ_[A-Za-z0-9_-]{1,60}\/(messages|close|read|agreement|handover|proposal))$/;
+ const allowed=read?/^(identity|airports|discovery(?:\/MED_[A-Za-z0-9_-]{1,60})?|photos\/MPH_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60})?|enquiries(?:\/MEQ_[A-Za-z0-9_-]{1,60})?)$/:/^(identity|photos|reports\/(?:MED|MEQ)_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60}(?:\/(?:enquiries|proposals))?)?|enquiries\/MEQ_[A-Za-z0-9_-]{1,60}\/(messages|close|read|agreement|handover|proposal))$/;
  if(!allowed.test(path))return fail(404);
  if([...url.searchParams.keys()].some(k=>!(read?['page','before','category','side','origin','destination','after','listing']:[]).includes(k)||url.searchParams.getAll(k).length!==1)||url.search.length>700)return fail(422);
  const origin=personalRequestOrigin(request);
@@ -32,7 +32,7 @@ async function handle(request:Request,context:Context){
   const response=await fetch(new URL(`/api/dashboard/personal/meda/${path}${url.search}`,base.origin),{method:request.method,body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{Cookie:`shida_dashboard_session=${token}`,Accept:'application/json',...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})}});
   if(!response.ok){
    if(response.status===429)return fail(429,'meda_rate_limited',response.headers.get('retry-after'));
-   const value=await response.json().catch(()=>null);const code=['meda_contact','meda_expired','meda_stale','meda_closed','meda_invalid','meda_personal_required'].includes(value?.detail)?value.detail:'meda_unavailable';
+   const value=await response.json().catch(()=>null);const code=['meda_contact','meda_expired','meda_stale','meda_closed','meda_invalid','meda_personal_required','meda_identity_required'].includes(value?.detail)?value.detail:'meda_unavailable';
    return fail(response.status>=400&&response.status<600?response.status:502,code,response.status===503?response.headers.get('retry-after'):null);
   }
   if(path.startsWith('photos/')&&read)return new Response(await response.arrayBuffer(),{headers:{...PRIVATE_HEADERS,'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff'}});

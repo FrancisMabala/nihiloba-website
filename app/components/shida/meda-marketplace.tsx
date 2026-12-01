@@ -1,6 +1,6 @@
 'use client';
-import {SharedProfileIdentity} from "./shared-public-profile";
-import {PublicProfileReport} from "./public-profile-report";
+import {MedaIdentityLabel} from "./meda-identity-label";
+
 import {PublicTrustReputation} from './public-trust-reputation';
 import {TrustBlockControl} from './trust-block-control';
 import {TrustActivityPanel} from './trust-activity-panel';
@@ -15,13 +15,15 @@ import {ApplicationForm,MedaAgreement,MedaReport,MedaPhoto,type MedaEnquiry as E
 import {MedaProposalForm,MedaProposalReview} from './meda-transport-proposal';
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
 import {medaCopy,medaHistoryCopy,type MedaLocale} from '../../lib/meda-copy';
-import {MedaHero,MedaInvitation,MedaSearch,MedaResultCard,defaultMedaFilters,readMedaFilters,type MedaFilters} from './meda-discovery';
+import {MedaHero,MedaEntryActions,MedaInvitation,MedaSearch,MedaResultCard,MedaPublicCard,defaultMedaFilters,readMedaFilters,type MedaFilters,type MedaPublicPreview} from './meda-discovery';
 import {SpaceIcon} from './account-space-icon';
-import {medaDiscoveryCopy} from '../../lib/meda-discovery-copy';
+import {medaDiscoveryCopy,medaPublicAccessCopy} from '../../lib/meda-discovery-copy';
 import {MedaPublication} from '../../lib/meda-publication';
 import {medaIntentionCopy} from '../../lib/meda-intention-copy';
 import {medaDestination} from '../../lib/meda-navigation';
 import {MedaConversationState} from '../../lib/meda-conversation-state';
+import {MedaIdentityGate,type MedaIdentity} from './meda-identity-gate';
+import {medaIdentityCopy} from '../../lib/meda-identity-copy';
 import './meda.css';
 import './wenze-conversation.css';
 
@@ -35,14 +37,15 @@ function Bound({locale,embedded,activity}:{locale:MedaLocale;embedded:boolean;ac
 function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:boolean;actor:ReturnType<typeof useWenzeBuyer>;embedded:boolean}){
  const router=useRouter();
  const c=medaIntentionCopy[locale],v=medaDiscoveryCopy[locale],t=medaCopy[locale],x=medaParticipationCopy[locale],prefix=locale==='en'?'':'/'+locale;
- const [view,setView]=useState<View>('browse'),[listings,setListings]=useState<Page<Listing>|null>(null),[enquiries,setEnquiries]=useState<Page<Enquiry>|null>(null);
+ const [view,setView]=useState<View>('browse'),[listings,setListings]=useState<Page<Listing>|null>(null),[visitorListings,setVisitorListings]=useState<Page<MedaPublicPreview>|null>(null),[enquiries,setEnquiries]=useState<Page<Enquiry>|null>(null);
  const [selected,setSelected]=useState<Listing|null>(null),[conversation,setConversation]=useState<Enquiry|null>(null),[editing,setEditing]=useState<Listing|null>(null);
  const [enquiryListing,setEnquiryListing]=useState<string|null>(null);
+ const [identity,setIdentity]=useState<MedaIdentity|null>(null),[identityState,setIdentityState]=useState<'idle'|'loading'|'ready'|'error'>('idle');
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[closing,setClosing]=useState(false);
  const [filters,setFilters]=useState<MedaFilters>(defaultMedaFilters);
  const alive=useRef(true),locked=useRef(false),generation=useRef(0),messageKey=useRef(crypto.randomUUID());
  const conversationState=useRef(new MedaConversationState());
- const publication=useRef(new MedaPublication());
+ const [publication]=useState(()=>new MedaPublication());
  const fieldError=(code:string)=>Object.hasOwn(t,code)?t[code as keyof typeof t]:t.error;
  function navigate(next:View,reference?:string,listingFilter?:string|null){
   const messages=next==='conversation'||next==='enquiries';
@@ -51,12 +54,18 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   if(next!=='browse'&&next!=='detail'&&(!embedded||messages!==activity)){router.push(medaDestination(locale,next,reference,listingFilter));return;}
   setView(next);setClosing(false);setNotice('');setError('');
   const q=new URLSearchParams(embedded?(activity?'view=messages&market=meda':'view=listings&tab=meda'):'');
+  if(!embedded)for(const key of ['origin','destination','category','side','after']){const value=new URLSearchParams(location.search).get(key);if(value)q.set(key,value);}
   if(next!=='browse')q.set(embedded?'meda_view':'view',next);if(reference)q.set('ref',reference);if(listingFilter)q.set('listing',listingFilter);
   history.replaceState(null,'',location.pathname+(q.size?'?'+q:''));
  }
  async function call(path:string,body?:object,privateCall=true){
   const response=await fetch(`/api/shida/${privateCall?'personal/':''}meda/${path}`,{method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',signal:AbortSignal.timeout(15000),headers:{...(privateCall?{'x-shida-session':actor.binding??''}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
   const data=await response.json();if(!response.ok){if(response.status===401)actor.login();throw Object.assign(Error(data.detail??'error'),{status:response.status});}return data;
+ }
+ async function refreshIdentity(){
+  const status:MedaIdentity=await call('identity/');
+  if(alive.current){setIdentity(status);setIdentityState('ready');}
+  return status;
  }
  async function conversationCall(path:string,body?:object){
   // Agreement and private handover forms have their own pending state. Commit
@@ -72,24 +81,27 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
  }
  async function work(action:()=>Promise<void>){if(locked.current)return;locked.current=true;setBusy(true);setError('');setNotice('');try{await action();}catch(e){if(alive.current)setError(e instanceof Error?e.message:'error');}finally{locked.current=false;if(alive.current)setBusy(false);}}
  async function load(next:'browse'|'mine'|'enquiries',page=1,listingFilter:string|null=null,searchFilters=filters){
-  navigate(next,undefined,listingFilter);setEnquiryListing(listingFilter);setListings(null);setEnquiries(null);if(!actor.binding)return;
-  await work(async()=>{const params=new URLSearchParams({page:String(page)});if(next==='enquiries'&&listingFilter)params.set('listing',listingFilter);if(next==='browse')for(const [key,value] of Object.entries(searchFilters))if(value)params.set(key,key==='after'?new Date(value+'T00:00:00').toISOString():value);
+  navigate(next,undefined,listingFilter);setEnquiryListing(listingFilter);setListings(null);setVisitorListings(null);setEnquiries(null);if(!actor.binding&&next!=='browse')return;
+  await work(async()=>{const params=new URLSearchParams({page:String(page)});if(next==='enquiries'&&listingFilter)params.set('listing',listingFilter);if(next==='browse')for(const [key,value] of Object.entries(searchFilters))if(value)params.set(key,value);
    if(next==='browse'){const url=new URL(location.href);for(const [key,value] of Object.entries(searchFilters)){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key);}history.replaceState(null,'',url);}
-   const data=await call(`${next==='enquiries'?'enquiries':next==='browse'?'discovery':'listings'}/?${params}`);
-   if(alive.current){if(next==='enquiries')setEnquiries(data);else setListings(data);}
+   // The public projection has civil-day filters and the same preview for every viewer.
+   // The private discovery endpoint still accepts timestamps for legacy callers.
+   const data=await call(`${next==='enquiries'?'enquiries':'listings'}/?${params}`,undefined,next!=='browse');
+    if(alive.current){if(next==='enquiries')setEnquiries(data);else if(next==='browse')setVisitorListings(data);else setListings(data);}
   });
  }
  async function openListing(row:Listing){await work(async()=>{const detail:Listing=row.revision?row:await call(`discovery/${row.reference}/`);if(alive.current){setSelected(detail);navigate(detail.revision?'review':'detail',detail.reference);}});}
+  async function openBrowseListing(reference:string){if(!actor.binding){navigate('detail',reference);actor.login();return;}await work(async()=>{const detail:Listing=await call(`discovery/${reference}/`);if(alive.current){setSelected(detail);navigate('detail',reference);}});}
  async function openEnquiry(reference:string){
   if(!actor.binding){navigate('conversation',reference);actor.login();return;}
   await work(async()=>{conversationState.current.select(reference);const ticket=conversationState.current.begin();const data:Enquiry=await call(`enquiries/${reference}/`);if(alive.current){const accepted=conversationState.current.accept(ticket,data);if(accepted){setConversation(accepted);navigate('conversation',reference);const last=data.messages?.at(-1);if(last)await call(`enquiries/${reference}/read/`,{message_ref:last.reference});}}});
  }
- useEffect(()=>{alive.current=true;const ticket=++generation.current;
+  useEffect(()=>{if(actor.checking)return;alive.current=true;const ticket=++generation.current;
   const params=new URLSearchParams(location.search),next=params.get(embedded?'meda_view':'view')??(embedded?(activity?'enquiries':'mine'):null),reference=params.get('ref');
   async function initial(){
    if(!embedded&&['mine','create','review','enquiries','conversation'].includes(next??'')){router.replace(medaDestination(locale,next!,reference??undefined,params.get('listing')));return;}
    const initialFilters=readMedaFilters(params);setFilters(initialFilters);
-   if(!actor.binding){setView('browse');return;}
+    if(!actor.binding){if(embedded)return;if(next==='detail'&&reference){navigate('detail',reference);actor.login();return;}await load('browse',1,null,initialFilters);return;}
    if(next==='create'){if(reference){await work(async()=>{const row=await call(`listings/${reference}/`);if(alive.current&&ticket===generation.current){setEditing(row);setView('create');}});}else setView('create');return;}
    if((next==='enquiries'||next==='mine'||next==='conversation'||next==='review')&&!actor.binding){setView(next==='review'?'mine':next);return;}
    if(next==='conversation'&&reference){await openEnquiry(reference);return;}
@@ -102,16 +114,32 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   queueMicrotask(()=>{if(alive.current&&ticket===generation.current)void initial();});return()=>{alive.current=false;};
  // Each authenticated identity remounts this workspace, clearing private data.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[]);
+  },[actor.checking]);
  async function listingAction(action:'publish'|'close'|'pause'|'resume'|'withdraw'){
   if(!selected)return;await work(async()=>{const row=await call(`listings/${selected.reference}/`,{action,revision:selected.revision});if(alive.current){setSelected(row);setClosing(false);setNotice(t.saved);setView('detail');}});
  }
+  async function saveListing(values:Parameters<MedaPublication['save']>[2],operation:Parameters<MedaPublication['save']>[3],publish:Parameters<MedaPublication['save']>[4]){
+   await work(async()=>{const result=await publication.save(call,editing,values,operation,publish,row=>{if(alive.current){setEditing(row);setNotice(c.savedDraft);const url=new URL(location.href);url.searchParams.set('ref',row.reference);history.replaceState(null,'',url);}});if(alive.current){setSelected(result);navigate('review',result.reference);setNotice(t.saved);}});
+  }
+  function editListing(){publication.reset();setEditing(selected);navigate('create',selected?.reference);}
  async function send(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!actor.binding){actor.login();return;}const form=event.currentTarget,body=String(new FormData(form).get('message')??'');
   await work(async()=>{const path=view==='conversation'&&conversation?`enquiries/${conversation.reference}/messages/`:`listings/${selected!.reference}/enquiries/`;
    const ticket=conversationState.current.begin(),inConversation=view==='conversation';
    const data=await call(path,{body,operation_key:messageKey.current});messageKey.current=crypto.randomUUID();if(alive.current){if(inConversation){const accepted=conversationState.current.accept(ticket,data);if(!accepted)return;setConversation(accepted);}else enterConversation(data);setNotice(t.persisted);form.reset();}});
  }
  useEffect(()=>{if(view==='detail')document.querySelector<HTMLElement>('.meda-detail')?.focus({preventScroll:true});},[view,selected?.reference]);
+ useEffect(()=>{
+   if(!actor.binding||!['create','detail','conversation'].includes(view))return;
+   let active=true;queueMicrotask(()=>{if(active)setIdentityState('loading');});
+  void call('identity/').then((status:MedaIdentity)=>{if(active&&alive.current){setIdentity(status);setIdentityState('ready');}})
+   .catch(()=>{if(active&&alive.current)setIdentityState('error');});
+  return()=>{active=false;};
+ // The actor binding remounts this workspace; only entry into an active Meda view starts this check.
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[actor.binding,view]);
+  const identityPanel=(cancel:()=>void,onReady?:()=>void)=>identityState==='loading'||identityState==='idle'?<p role="status">{medaIdentityCopy[locale].loading}</p>:
+  identityState==='error'||!identity?<div role="alert"><p>{medaIdentityCopy[locale].error}</p><button onClick={()=>{setIdentityState('loading');void refreshIdentity().catch(()=>setIdentityState('error'));}}>{medaIdentityCopy[locale].retry}</button></div>:
+   <MedaIdentityGate key={`${identity.revision}:${identity.first_name}:${identity.family_name}`} locale={locale} binding={actor.binding??''} identity={identity} onRefresh={refreshIdentity} onContinue={onReady??(()=>void refreshIdentity())} onCancel={cancel}/>;
  const privateView=view!=='browse'&&view!=='detail';
  const searched=Boolean(filters.origin||filters.destination||filters.category||filters.after||filters.side==='request');
  useEffect(()=>{if(view!=='conversation'||!conversation?.reference||!actor.binding)return;let active=true;const id=window.setInterval(()=>{if(document.hidden||locked.current)return;const ticket=conversationState.current.begin();void call(`enquiries/${conversation.reference}/`).then(async data=>{if(active&&alive.current){const accepted=conversationState.current.accept(ticket,data);if(!accepted)return;setConversation(accepted);const last=data.messages?.at(-1);if(last)await call(`enquiries/${conversation.reference}/read/`,{message_ref:last.reference});}}).catch(()=>{});},15000);return()=>{active=false;window.clearInterval(id)};
@@ -119,29 +147,33 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[view,conversation?.reference,actor.binding]);
  return <section className={`meda market-surface${embedded?' meda-embedded':''}`} lang={locale}><div className="container">
-  {view==='browse'&&!embedded&&<MedaHero locale={locale}/>}
+  {view==='browse'&&!embedded&&<><MedaHero locale={locale}/><MedaEntryActions locale={locale}/></>}
   {embedded&&<div className="meda-private-heading"><a href={activity?medaDestination(locale,'enquiries'):medaDestination(locale,'mine')}>{activity?v.backMessages:v.backListings}</a><a href={`${prefix}/shida/meda/`}>{t.browse} →</a>{view==='mine'&&<a className="button button-primary" href={medaDestination(locale,'create')}>{t.create}</a>}</div>}
   {view==='enquiries'&&<h1>{v.conversations}</h1>}
   {busy&&<p role="status">{t.loading}</p>}{error&&<div className="meda-error" role="alert">{fieldError(error)} {view!=='create'&&<button type="button" disabled={busy} onClick={()=>{if(view==='conversation'&&conversation)void openEnquiry(conversation.reference);else void load(view==='enquiries'?'enquiries':privateView?'mine':'browse');}}>{t.retry}</button>}</div>}{notice&&<p role="status">{notice}</p>}
-  {!actor.binding?<>{actor.checking?<p role="status">{t.loading}</p>:<div className="meda-access-layout"><section className="meda-panel meda-access"><SpaceIcon name="lock"/><h2>{v.access}</h2><p>{v.accessHelp}</p><div className="meda-actions"><button className="button button-primary" onClick={actor.login}>{t.signIn}</button>{process.env.NEXT_PUBLIC_SHIDA_WEB_REGISTRATION_ENABLED==='true'&&<a className="button button-secondary" href={`${prefix}/shida/register/?returnTo=${encodeURIComponent(typeof window==='undefined'?`${prefix}/shida/meda/`:location.pathname+location.search)}`}>{v.register}</a>}</div></section><MedaInvitation locale={locale}/></div>}</>:<>
   {view==='browse'&&<MedaSearch locale={locale} filters={filters} setFilters={setFilters} busy={busy} onSearch={next=>void load('browse',1,null,next)}/>}
+  {!actor.binding&&view==='browse'&&<p className="meda-public-access"><SpaceIcon name="lock"/>{medaPublicAccessCopy[locale]}</p>}
   <div className={(view==='browse'||view==='detail')&&!embedded?'meda-list-detail'+(view==='detail'?' meda-detail-open':''):undefined}>
   {(view==='browse'||view==='mine'||(view==='detail'&&listings))&&<div className="meda-list-column">
    {view==='browse'&&listings&&listings.items.length>0&&<h2 className="meda-results-title">{filters.side==='request'?v.requests:v.results}</h2>}
-   <div className="meda-results-list">{listings?.items.map(row=><MedaResultCard key={row.reference} row={row} locale={locale} binding={actor.binding??undefined} busy={busy} selected={selected?.reference===row.reference} onOpen={()=>void openListing(row)}/>)}</div>
-   {listings?.items.length===0&&!busy&&!error&&<div className="meda-empty"><h2>{view==='mine'?t.empty:searched?v.noMatch:v.empty}</h2>{view==='browse'&&searched&&<button onClick={()=>{document.querySelector<HTMLInputElement>('.meda-route-field input')?.focus();}}>{v.editFilters}</button>}{view==='browse'&&<MedaInvitation locale={locale}/>}</div>}
-   <Pagination data={listings} t={t} busy={busy} load={page=>void load(view==='mine'?'mine':'browse',page)}/>
+    <div className="meda-results-list">{view==='mine'?listings?.items.map(row=><MedaResultCard key={row.reference} row={row} locale={locale} binding={actor.binding??undefined} busy={busy} selected={selected?.reference===row.reference} onOpen={()=>void openListing(row)}/>):visitorListings?.items.map(row=><MedaPublicCard key={row.reference} row={row} locale={locale} onOpen={()=>void openBrowseListing(row.reference)}/>)}</div>
+    {(view==='mine'?listings:visitorListings)?.items.length===0&&!busy&&!error&&<div className="meda-empty"><h2>{view==='mine'?t.empty:searched?v.noMatch:v.empty}</h2>{view==='browse'&&searched&&<button onClick={()=>{document.querySelector<HTMLInputElement>('.meda-route-field input')?.focus();}}>{v.editFilters}</button>}{view==='browse'&&<MedaInvitation locale={locale}/>}</div>}
+    <Pagination data={view==='mine'?listings:visitorListings} t={t} busy={busy} load={page=>void load(view==='mine'?'mine':'browse',page)}/>
   </div>}
-  {view==='create'&&<MedaListingForm call={call} binding={actor.binding??''} locale={locale} initial={editing} busy={busy} onCancel={()=>void load('mine')} onSave={async(values,operation,publish)=>{await work(async()=>{const result=await publication.current.save(call,editing,values,operation,publish,row=>{if(alive.current){setEditing(row);setNotice(c.savedDraft);const url=new URL(location.href);url.searchParams.set('ref',row.reference);history.replaceState(null,'',url);}});if(alive.current){setSelected(result);navigate('review',result.reference);setNotice(t.saved);}});}}/>}
-  {(view==='detail'||view==='review')&&selected&&<div className="meda-detail" role="region" aria-label={t.details} tabIndex={-1}><div className="meda-panel"><button type="button" onClick={()=>void load(selected.revision?'mine':'browse')}>{t.back}</button><p className="meda-eyebrow">{t[selected.category]} · {t[selected.side]}</p><h2>{selected.title}</h2>{view==="detail"&&<SharedProfileIdentity value={selected.publisher_profile} locale={locale} fallback={sharedProfileCopy[locale].publisher} binding={actor.binding??undefined} source={{kind:"meda_listing",reference:selected.reference}}/>}<p className="meda-route">{selected.origin_city}, {selected.origin_country} → {selected.destination_city}, {selected.destination_country}</p>{selected.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p className="meda-description">{selected.description}</p><p>{selected.status==='paused'||selected.status==='withdrawn'?c[selected.status]:t[selected.status]}</p><div className="meda-photos">{selected.details?.objects?.photos?.map((ref:string)=><MedaPhoto locale={locale} key={ref} reference={ref} binding={actor.binding??''}/>)}</div><p>{selected.details?.conditions}</p><ListingFacts listing={selected} locale={locale}/>{view==='detail'&&selected.side==='offer'&&actor.binding&&<PublicTrustReputation locale={locale} marketplace="meda" subject={selected.reference} binding={actor.binding}/>}{view==='detail'&&selected.side==='offer'&&selected.revision&&actor.binding&&<TrustProviderResponse locale={locale} binding={actor.binding}/>}
-<MedaReport locale={locale} reference={selected.reference} call={call} binding={actor.binding} kind="publication"/>{view==="detail"&&<PublicProfileReport value={selected.publisher_profile} locale={locale} binding={actor.binding} source={{kind:"meda_listing",reference:selected.reference}}/>}</div><aside className="meda-panel">
-   {selected.revision?<><button onClick={()=>void load('enquiries',1,selected.reference)}>{t.enquiries}</button><button onClick={()=>{setEditing(null);navigate('create')}}>{x.replacement}</button>{selected.status==='draft'&&<><h2>{t.review}</h2><p>{t.draftNote}</p><button disabled={busy} className="button button-primary" onClick={()=>void listingAction('publish')}>{t.publish}</button></>}{['draft','published','paused'].includes(selected.status)&&<button disabled={busy} onClick={()=>{publication.current.reset();setEditing(selected);navigate('create',selected.reference);}}>{c.edit}</button>}{selected.status==='published'&&<button disabled={busy} onClick={()=>void listingAction('pause')}>{c.pause}</button>}{selected.status==='paused'&&<button disabled={busy} onClick={()=>void listingAction('resume')}>{c.resume}</button>}{!['closed','withdrawn'].includes(selected.status)&&<button disabled={busy} onClick={()=>setClosing(true)}>{c.withdraw}</button>}</>:selected.status==='published'&&<><h2>{t.enquire}</h2><p>{t.notBooking}</p>{actor.binding?(selected.side==='offer'?<ApplicationForm key={selected.reference} category={selected.category} locale={locale} call={call} binding={actor.binding} reference={selected.reference} onSaved={enterConversation}/>:<MedaProposalForm locale={locale} listing={selected} call={call} binding={actor.binding} onSaved={enterConversation}/>):<button disabled={actor.checking} onClick={actor.login}>{t.signIn}</button>}</>}
+   {/* These callbacks access refs only after user events, never during render. */}
+   {/* eslint-disable-next-line react-hooks/refs */}
+   {view==='create'&&(identityState==='ready'&&identity?.eligible?<MedaListingForm call={call} binding={actor.binding??''} locale={locale} initial={editing} initialSide={new URLSearchParams(typeof window==='undefined'?'':location.search).get('intent')==='offer'?'offer':'request'} busy={busy} onCancel={()=>void load('mine')} onSave={(...args)=>saveListing(...args)}/>:identityPanel(()=>void load('mine')))}
+  {(view==='detail'||view==='review')&&selected&&<div className="meda-detail" role="region" aria-label={t.details} tabIndex={-1}><div className="meda-panel"><button type="button" onClick={()=>void load(selected.revision?'mine':'browse')}>{t.back}</button><p className="meda-eyebrow">{t[selected.category]} · {t[selected.side]}</p><h2>{selected.title}</h2>{view==="detail"&&<MedaIdentityLabel value={selected.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={actor.binding??undefined} reference={selected.reference}/>}<p className="meda-route">{selected.origin_city}, {selected.origin_country} → {selected.destination_city}, {selected.destination_country}</p>{selected.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p className="meda-description">{selected.description}</p><p>{selected.status==='paused'||selected.status==='withdrawn'?c[selected.status]:t[selected.status]}</p><div className="meda-photos">{selected.details?.objects?.photos?.map((ref:string)=><MedaPhoto locale={locale} key={ref} reference={ref} binding={actor.binding??''}/>)}</div><p>{selected.details?.conditions}</p><ListingFacts listing={selected} locale={locale}/>{view==='detail'&&selected.side==='offer'&&actor.binding&&<PublicTrustReputation locale={locale} marketplace="meda" subject={selected.reference} binding={actor.binding}/>}{view==='detail'&&selected.side==='offer'&&selected.revision&&actor.binding&&<TrustProviderResponse locale={locale} binding={actor.binding}/>}
+<MedaReport locale={locale} reference={selected.reference} call={call} binding={actor.binding} kind="publication"/></div><aside className="meda-panel">
+   {/* eslint-disable-next-line react-hooks/refs */}
+   {selected.revision?<><button onClick={()=>void load('enquiries',1,selected.reference)}>{t.enquiries}</button><button onClick={()=>{setEditing(null);navigate('create')}}>{x.replacement}</button>{selected.status==='draft'&&<><h2>{t.review}</h2><p>{t.draftNote}</p><button disabled={busy} className="button button-primary" onClick={()=>void listingAction('publish')}>{t.publish}</button></>}{['draft','published','paused'].includes(selected.status)&&<button disabled={busy} onClick={()=>editListing()}>{c.edit}</button>}{selected.status==='published'&&<button disabled={busy} onClick={()=>void listingAction('pause')}>{c.pause}</button>}{selected.status==='paused'&&<button disabled={busy} onClick={()=>void listingAction('resume')}>{c.resume}</button>}{!['closed','withdrawn'].includes(selected.status)&&<button disabled={busy} onClick={()=>setClosing(true)}>{c.withdraw}</button>}</>:selected.status==='published'&&<><h2>{t.enquire}</h2><p>{t.notBooking}</p>{actor.binding?(identityState==='ready'&&identity?.eligible?(selected.side==='offer'?<ApplicationForm key={selected.reference} category={selected.category} locale={locale} call={call} binding={actor.binding} reference={selected.reference} onSaved={enterConversation}/>:<MedaProposalForm locale={locale} listing={selected} call={call} binding={actor.binding} onSaved={enterConversation}/>):identityPanel(()=>void load('browse'))):<button disabled={actor.checking} onClick={actor.login}>{t.signIn}</button>}</>}
    {closing&&<div role="alert"><p>{c.withdrawHelp}</p><button disabled={busy} onClick={()=>void listingAction('withdraw')}>{c.withdraw}</button><button disabled={busy} onClick={()=>setClosing(false)}>{t.cancel}</button></div>}
   </aside></div>}
   </div>
-  {view==='enquiries'&&<><div className="meda-grid">{enquiries?.items.map(item=><article className="meda-card" key={item.reference}><h2>{item.listing.title}</h2><p>{item.listing.origin_city} → {item.listing.destination_city}</p><p>{item.unread} {t.unread}</p><p>{item.can_reply?t.published:t.closed}</p><button disabled={busy} onClick={()=>void openEnquiry(item.reference)}>{t.details}</button><SharedProfileIdentity value={item.counterparty_profile} locale={locale} fallback={t.other} binding={actor.binding??undefined} source={{kind:"meda_exchange",reference:item.reference}}/></article>)}</div>{enquiries?.items.length===0&&<p className="meda-empty">{t.emptyEnquiries}</p>}<Pagination data={enquiries} t={t} busy={busy} load={page=>void load('enquiries',page,enquiryListing)}/></>}
-  {view==='conversation'&&conversation&&<div className="meda-conversation meda-panel"><button onClick={()=>void load('enquiries')}>{v.backMessages}</button><header className="meda-conversation-summary"><h2>{(conversation.listing_snapshot??conversation.listing).title}</h2><SharedProfileIdentity value={conversation.counterparty_profile} locale={locale} fallback={t.other} binding={actor.binding??undefined} source={{kind:"meda_exchange",reference:conversation.reference}}/><p>{(conversation.listing_snapshot??conversation.listing).origin_city} → {(conversation.listing_snapshot??conversation.listing).destination_city}</p><p>{t[(conversation.listing_snapshot??conversation.listing).category]} · {t.notBooking}</p>{conversation.listing_changed&&<p role="status">{c.changed}</p>}</header><WenzeConversationSafety key={conversation.reference} locale={locale} threadRef={conversation.reference} body=""/><MedaConversationHistory key={conversation.reference} conversation={conversation} locale={locale} busy={busy} onOlder={()=>void work(async()=>{const ticket=conversationState.current.begin(conversation.older!);const result=await call(`enquiries/${conversation.reference}/?before=${encodeURIComponent(conversation.older!)}`);if(alive.current){const accepted=conversationState.current.accept(ticket,result);if(accepted)setConversation(accepted);}})}/><MedaProposalReview key={`${conversation.reference}:${conversation.proposal?.version??0}`} locale={locale} conversation={conversation} call={conversationCall} binding={actor.binding??''}/><MedaAgreement key={`${conversation.reference}:${(conversation.agreement as {version?:number})?.version??0}`} locale={locale} conversation={conversation} call={conversationCall} binding={actor.binding??''} onSaved={setConversation}/>{actor.binding&&conversation.agreement?.completed_at&&<div id="trust-review"><TrustActivityPanel locale={locale} binding={actor.binding} marketplace="meda" reference={conversation.reference} title={(conversation.listing_snapshot??conversation.listing).title} completed seller={(conversation.role==='requester')!==(conversation.listing.side==='offer')}/></div>}<MedaReport locale={locale} reference={conversation.reference} call={call} binding={actor.binding} kind="conversation"/><PublicProfileReport value={conversation.counterparty_profile} locale={locale} binding={actor.binding} source={{kind:"meda_exchange",reference:conversation.reference}}/>{actor.binding&&<TrustBlockControl locale={locale} binding={actor.binding} marketplace="meda" contextRef={conversation.reference}/>}{conversation.can_reply?<MessageForm t={t} busy={busy} onSubmit={send} label={t.reply} locale={locale}/>:<p>{t.readOnly}</p>}{conversation.status==='open'&&<button disabled={busy} onClick={()=>setClosing(true)}>{t.closeEnquiry}</button>}{closing&&<div><p>{t.closeNote}</p><button disabled={busy} onClick={()=>void work(async()=>{await conversationCall(`enquiries/${conversation.reference}/close/`,{revision:conversation.revision});if(alive.current)setClosing(false);})}>{t.confirmClose}</button><button disabled={busy} onClick={()=>setClosing(false)}>{t.cancel}</button></div>}</div>}
-  </>}
+  {view==='enquiries'&&<><div className="meda-grid">{enquiries?.items.map(item=><article className="meda-card" key={item.reference}><h2>{item.listing.title}</h2><p>{item.listing.origin_city} → {item.listing.destination_city}</p><p>{item.unread} {t.unread}</p><p>{item.can_reply?t.published:t.closed}</p><button disabled={busy} onClick={()=>void openEnquiry(item.reference)}>{t.details}</button><MedaIdentityLabel value={item.counterparty_profile} fallback={t.other} binding={actor.binding??undefined}/></article>)}</div>{enquiries?.items.length===0&&<p className="meda-empty">{t.emptyEnquiries}</p>}<Pagination data={enquiries} t={t} busy={busy} load={page=>void load('enquiries',page,enquiryListing)}/></>}
+  {/* Identity recovery callbacks access refs only after user events. */}
+  {/* eslint-disable-next-line react-hooks/refs */}
+  {view==='conversation'&&conversation&&<div className="meda-conversation meda-panel"><button onClick={()=>void load('enquiries')}>{v.backMessages}</button><header className="meda-conversation-summary"><h2>{(conversation.listing_snapshot??conversation.listing).title}</h2><MedaIdentityLabel value={conversation.counterparty_profile} fallback={t.other} binding={actor.binding??undefined}/><p>{(conversation.listing_snapshot??conversation.listing).origin_city} → {(conversation.listing_snapshot??conversation.listing).destination_city}</p><p>{t[(conversation.listing_snapshot??conversation.listing).category]} · {t.notBooking}</p>{conversation.listing_changed&&<p role="status">{c.changed}</p>}</header><WenzeConversationSafety key={conversation.reference} locale={locale} threadRef={conversation.reference} body=""/><MedaConversationHistory key={conversation.reference} conversation={conversation} locale={locale} busy={busy} onOlder={()=>void work(async()=>{const ticket=conversationState.current.begin(conversation.older!);const result=await call(`enquiries/${conversation.reference}/?before=${encodeURIComponent(conversation.older!)}`);if(alive.current){const accepted=conversationState.current.accept(ticket,result);if(accepted)setConversation(accepted);}})}/><MedaProposalReview key={`${conversation.reference}:${conversation.proposal?.version??0}`} locale={locale} conversation={conversation} call={conversationCall} binding={actor.binding??''}/><MedaAgreement key={`${conversation.reference}:${(conversation.agreement as {version?:number})?.version??0}`} locale={locale} conversation={conversation} call={conversationCall} binding={actor.binding??''} onSaved={setConversation}/>{actor.binding&&conversation.agreement?.completed_at&&<div id="trust-review"><TrustActivityPanel locale={locale} binding={actor.binding} marketplace="meda" reference={conversation.reference} title={(conversation.listing_snapshot??conversation.listing).title} completed seller={(conversation.role==='requester')!==(conversation.listing.side==='offer')}/></div>}<MedaReport locale={locale} reference={conversation.reference} call={call} binding={actor.binding} kind="conversation"/>{actor.binding&&<TrustBlockControl locale={locale} binding={actor.binding} marketplace="meda" contextRef={conversation.reference}/>}{conversation.can_reply?<MessageForm t={t} busy={busy} onSubmit={send} label={t.reply} locale={locale}/>:conversation.reply_block_reason==='meda_identity_required'?identityPanel(()=>void load('enquiries'),()=>void openEnquiry(conversation.reference)):<p>{t.readOnly}</p>}{conversation.status==='open'&&<button disabled={busy} onClick={()=>setClosing(true)}>{t.closeEnquiry}</button>}{closing&&<div><p>{t.closeNote}</p><button disabled={busy} onClick={()=>void work(async()=>{await conversationCall(`enquiries/${conversation.reference}/close/`,{revision:conversation.revision});if(alive.current)setClosing(false);})}>{t.confirmClose}</button><button disabled={busy} onClick={()=>setClosing(false)}>{t.cancel}</button></div>}</div>}
   <footer className="meda-notes"><p className="meda-safety"><SpaceIcon name="shield"/>{v.safety}</p><details><summary>{v.explanation}</summary><p>{t.payment}</p><p>{t.safety}</p><a href={`${prefix}/shida/space/?view=support`}>{t.support}</a></details></footer>
  </div></section>;
 }

@@ -1,7 +1,6 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach,expect,it,vi} from 'vitest';
 import {MedaMarketplace} from '../app/components/shida/meda-marketplace';
-import {medaCopy} from '../app/lib/meda-copy';
 import {medaDiscoveryCopy} from '../app/lib/meda-discovery-copy';
 
 const actor=vi.hoisted(()=>({binding:null as string|null,checking:false,login:vi.fn()}));
@@ -14,17 +13,16 @@ afterEach(()=>{vi.unstubAllEnvs();actor.binding=null;});
 
 for(const locale of ['en','fr','ln','sw'] as const){
  for(const enabled of ['false',undefined,'true'] as const){
-  it(`keeps Meda guest access truthful for ${locale} with registration ${String(enabled)}`,()=>{
+  it(`keeps Meda public previews available for ${locale} with registration ${String(enabled)}`,()=>{
    vi.stubEnv('NEXT_PUBLIC_SHIDA_WEB_REGISTRATION_ENABLED',enabled);
    const html=renderToStaticMarkup(<MedaMarketplace locale={locale}/>),prefix=locale==='en'?'':`/${locale}`;
-   expect(html).toContain('class="meda-panel meda-access"');
-   expect(html).toContain(`>${medaCopy[locale].signIn}</button>`);
-   expect(html).not.toContain('class="meda-search"');
+   expect(html).toContain('class="meda-search"');
+   expect(html).toContain('class="meda-public-access"');
+   expect(html).toContain(`href="${prefix}/shida/space/?view=listings&amp;tab=meda&amp;meda_view=create&amp;intent=request"`);
+   expect(html).not.toContain('class="meda-panel meda-access"');
    const register=(html.match(/<a\b[^>]*>/g)??[]).find(anchor=>anchor.includes('/shida/register/'));
-   if(enabled==='true'){
-    expect(register).toContain(`href="${prefix}/shida/register/?returnTo=${encodeURIComponent(`${prefix}/shida/meda/`)}"`);
-    expect(html).toContain(`>${medaDiscoveryCopy[locale].register}</a>`);
-   }else expect(register).toBeUndefined();
+   expect(register).toBeUndefined();
+   expect(html).toContain(medaDiscoveryCopy[locale].safety);
   });
  }
  it(`preserves the authenticated ${locale} Meda view independently of registration availability`,()=>{

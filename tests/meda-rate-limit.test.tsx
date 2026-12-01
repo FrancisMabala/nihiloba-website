@@ -7,7 +7,7 @@ vi.mock('../app/components/shida/wenze-buyer',()=>({WenzeBuyerProvider:({childre
 import {MedaMarketplace} from '../app/components/shida/meda-marketplace';
 import {medaCopy} from '../app/lib/meda-copy';
 beforeEach(()=>{state.emptyStrings=0;});
-it.each(['fr','en','ln','sw'] as const)('shows a localized rate explanation while the authoring form stays mounted (%s)',locale=>{
+it.each(['fr','en','ln','sw'] as const)('shows a localized rate explanation without bypassing the identity gate (%s)',locale=>{
  const html=renderToStaticMarkup(<MedaMarketplace locale={locale} embedded/>);
- expect(html).toContain(medaCopy[locale].meda_rate_limited);expect(html).not.toContain('>meda_rate_limited<');expect(html).toContain('class="meda-panel meda-form"');expect(html).toContain('name="title"');expect(html).toContain('value="publish"');
+ expect(html).toContain(medaCopy[locale].meda_rate_limited);expect(html).not.toContain('>meda_rate_limited<');expect(html).toContain('role="status"');expect(html).not.toContain('class="meda-panel meda-form"');
 });
