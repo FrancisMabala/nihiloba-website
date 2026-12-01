@@ -87,6 +87,26 @@ describe('Meda conditional authoring',()=>{
  });
 });
 describe('Meda publication recovery',()=>{
+ it('sends a fresh category declaration on publication and resume',async()=>{
+  const declaration={accepted:true as const,version:1 as const,category:'luggage' as const};
+  const published={...listing,status:'published' as const,revision:2};
+  const createCall=vi.fn().mockResolvedValueOnce(listing).mockResolvedValueOnce(published);
+  await new MedaPublication().save(createCall,null,{title:'Books'},'synthetic-operation',true,vi.fn(),declaration);
+  expect(createCall.mock.calls[1][1]).toEqual({action:'publish',revision:1,declaration});
+  const paused={...listing,status:'paused' as const,revision:4};
+  const saved={...paused,revision:5};
+  const resumed={...paused,status:'published' as const,revision:6};
+  const resumeCall=vi.fn().mockResolvedValueOnce(saved).mockResolvedValueOnce(resumed);
+  await new MedaPublication().save(resumeCall,paused,{title:'Books'},'synthetic-operation',true,vi.fn(),declaration);
+  expect(resumeCall.mock.calls[0][1]).toEqual({action:'save',revision:4,values:{title:'Books'}});
+  expect(resumeCall.mock.calls[1][1]).toEqual({action:'resume',revision:5,declaration});
+ });
+ it('does not reconcile a rejected declaration into publication success',async()=>{
+  const denied=Object.assign(Error('meda_declaration_required'),{status:422});
+  const call=vi.fn().mockResolvedValueOnce(listing).mockRejectedValueOnce(denied);
+  await expect(new MedaPublication().save(call,null,{title:'Books'},'synthetic-operation',true,vi.fn())).rejects.toBe(denied);
+  expect(call).toHaveBeenCalledTimes(2);
+ });
  it('does not finish authoring until publication resolves',async()=>{
   const state=new MedaPublication(),draft=vi.fn();let finish!:(v:MedaListing)=>void;
   const call=vi.fn().mockResolvedValueOnce(listing).mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));let completed=false;

@@ -233,6 +233,27 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
 .meda-sender-review-facts dd { margin: 0; overflow-wrap: anywhere; }
 .meda-sender-route-summary button, .meda-sender-photos button { min-height: 44px; }
 .meda-sender-photos progress { display: block; max-width: 100%; accent-color: var(--forest); }
+.meda-review-identity { display:flex; align-items:center; gap:12px; min-width:0; }
+.meda-review-identity img { width:56px; height:56px; border-radius:50%; object-fit:cover; }
+.meda-review-identity span { display:grid; gap:3px; min-width:0; }
+.meda-review-identity small { color:var(--muted); }
+.meda-review-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:10px; }
+.meda-review-photos img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; }
+.meda-review-row { display:flex; justify-content:space-between; align-items:start; gap:12px; min-width:0; border-top:1px solid var(--line); padding-top:12px; }
+.meda-review-row p { min-width:0; margin:0; overflow-wrap:anywhere; }
+.meda-review-row button { min-width:44px; min-height:44px; flex-shrink:0; background:transparent; color:var(--forest); text-decoration:underline; }
+.meda-review-message { display:grid; gap:8px; min-width:0; }
+.meda-review-message textarea { box-sizing:border-box; width:100%; min-height:88px; }
+.meda-review-message small { color:var(--muted); overflow-wrap:anywhere; }
+.meda-review-safety { border:1px solid #d6aa9d; border-radius:10px; padding:16px; background:#fff0eb; }
+.meda-review-safety h3 { margin:0 0 8px; }
+.meda-review-safety p { margin:0 0 12px; }
+.meda-review-safety .meda-choice { display:flex; align-items:flex-start; gap:10px; }
+.meda-review-safety input[type=checkbox] { width:22px; min-width:22px; height:22px; accent-color:var(--forest); }
+.meda-carrier-message { padding:12px; border-radius:8px; background:var(--ivory); overflow-wrap:anywhere; }
+.meda-form-steps li:has(span:first-child):not([aria-current=step]) { overflow-wrap:anywhere; }
+.meda-form-steps li:not([aria-current=step])>span { color:var(--forest); }
+@media(max-width:600px){.meda-review-row{flex-wrap:wrap}.meda-review-row button{margin-left:auto}}
 @media(min-width:768px) {
   .meda-form .meda-sender-categories, .meda-form .meda-sender-dimensions { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .meda-form .meda-sender-timing { grid-template-columns: repeat(2,minmax(0,1fr)); }

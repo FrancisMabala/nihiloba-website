@@ -9,7 +9,7 @@ import type {MedaLocale} from '../../lib/meda-copy';
 export type MedaIdentity={eligible:boolean;first_name:string|null;family_name:string|null;phone_verified:boolean;photo:{url:string}|null;missing:string[];revision:string|null};
 type Props={locale:MedaLocale;binding:string;identity:MedaIdentity;onRefresh:()=>Promise<MedaIdentity>;onContinue:()=>void;onCancel:()=>void};
 
-function CurrentPhoto({binding}:{binding:string}){
+export function CurrentPhoto({binding}:{binding:string}){
  const image=useRef<HTMLImageElement>(null);
  useEffect(()=>{const element=image.current;if(!element)return;const controller=new AbortController();let objectUrl:string|undefined;
   void publicProfileRequest(binding,'',{signal:controller.signal}).then(response=>response.json() as Promise<PublicProfileOwner>)

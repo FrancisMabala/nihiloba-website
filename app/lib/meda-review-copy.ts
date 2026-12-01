@@ -1,0 +1,63 @@
+import type {MedaLocale} from './meda-copy';
+
+const en = {
+  yourListing: 'Your listing', content: 'Contents', message: 'Message to transporters (optional)',
+  messageHint: 'Visible only to signed-in members viewing the full listing. Do not include a phone number, email, private address or external link.',
+  safety: 'Transport safety', airSafety: 'Only items permitted by airports, airlines and applicable rules may travel. The items handed over must match the photos and description.',
+  containerSafety: 'The goods must comply with transport and customs rules. The items handed over must match the photos and description.',
+  declaration: 'I confirm the photos and description match the actual items, transport is permitted, and I will not substitute different items.',
+  declarationRequired: 'Confirm the transport safety declaration before publishing.',
+  publicPreview: 'Visitors can see a limited preview. Signed-in members can view the full listing, parcel photos and your optional message.',
+  published: 'Your listing is published.', suspended: 'This listing is temporarily unavailable while under review.', viewListing: 'View my listing', manageListings: 'Manage my listings', backToMeda: 'Back to Meda',
+  routeMissing: 'Complete the departure and destination before publishing.', titleMissing: 'Add a title before publishing.',
+  descriptionMissing: 'Describe the actual contents before publishing.', detailsMissing: 'Complete the required parcel details before publishing.',
+  airportMissing: 'Complete the required airport and travel details before publishing.',
+  saveDraft: 'Save draft', editParcel: 'Edit parcel', editRoute: 'Edit route',
+  identity: 'Sender', priceDiscuss: 'Price to discuss',
+};
+const fr: typeof en = {
+  yourListing: 'Votre annonce', content: 'Description du contenu', message: 'Message aux transporteurs (facultatif)',
+  messageHint: 'Visible uniquement par les membres connectés qui consultent l’annonce complète. N’indiquez ni téléphone, ni e-mail, ni adresse privée, ni lien externe.',
+  safety: 'Sécurité du transport', airSafety: 'Seuls les objets autorisés par les aéroports, les compagnies aériennes et les règles applicables peuvent voyager. Les objets remis doivent correspondre aux photos et à la description.',
+  containerSafety: 'La marchandise doit respecter les règles de transport et de douane. Les objets remis doivent correspondre aux photos et à la description.',
+  declaration: 'Je confirme que les photos et la description correspondent aux objets réels, que leur transport est autorisé et que je ne les remplacerai pas.',
+  declarationRequired: 'Confirmez la déclaration de sécurité avant de publier.',
+  publicPreview: 'Les visiteurs voient un aperçu limité. Les membres connectés peuvent consulter l’annonce complète, les photos du colis et votre message facultatif.',
+  published: 'Votre annonce est publiée.', suspended: 'Cette annonce est temporairement indisponible pendant son examen.', viewListing: 'Voir mon annonce', manageListings: 'Gérer mes annonces', backToMeda: 'Retour à Meda',
+  routeMissing: 'Complétez le départ et la destination avant de publier.', titleMissing: 'Ajoutez un titre avant de publier.',
+  descriptionMissing: 'Décrivez le contenu réel avant de publier.', detailsMissing: 'Complétez les informations obligatoires du colis avant de publier.',
+  airportMissing: 'Complétez les informations obligatoires sur l’aéroport et le voyage avant de publier.',
+  saveDraft: 'Enregistrer le brouillon', editParcel: 'Modifier le colis', editRoute: 'Modifier le trajet',
+  identity: 'Expéditeur', priceDiscuss: 'Prix à discuter',
+};
+const ln: typeof en = {
+  yourListing: 'Piblisite na yo', content: 'Biloko oyo ezali na kati', message: 'Nsango mpo na bamemi (soki olingi)',
+  messageHint: 'Kaka bato oyo bakoti na konti mpe bafungoli piblisite mobimba nde bakoki komona yango. Kotia te telefone, e-mail, adresse ya ndako to lien ya libanda.',
+  safety: 'Bokengi ya transport', airSafety: 'Kaka biloko oyo ba aéroport, ba compagnies aériennes mpe mibeko endimi nde ekoki kokende. Biloko oyo okopesa esengeli kozala ndenge moko na bafoto mpe ndimbola.',
+  containerSafety: 'Biloko esengeli kolanda mibeko ya transport mpe ya douane. Biloko oyo okopesa esengeli kozala ndenge moko na bafoto mpe ndimbola.',
+  declaration: 'Nandimi ete bafoto mpe ndimbola elakisi biloko ya solo, transport na yango epesami nzela, mpe nakobongola biloko te.',
+  declarationRequired: 'Ndimá maloba ya bokengi liboso ya kobimisa piblisite.',
+  publicPreview: 'Bapaya bakoki komona eteni moke. Bato oyo bakoti na konti bakoki komona piblisite mobimba, bafoto ya colis mpe nsango na yo.',
+  published: 'Piblisite na yo ebimi.', suspended: 'Piblisite oyo ezali komonana te ntango bazali kotala yango.', viewListing: 'Tala piblisite na ngai', manageListings: 'Bongisa bapiblisite na ngai', backToMeda: 'Zonga na Meda',
+  routeMissing: 'Tondisá esika ya kobanda mpe ya kokóma liboso ya kobimisa.', titleMissing: 'Bakisá nkombo liboso ya kobimisa.',
+  descriptionMissing: 'Limbolá biloko ya solo liboso ya kobimisa.', detailsMissing: 'Tondisá makambo ya colis oyo esengami liboso ya kobimisa.',
+  airportMissing: 'Tondisá makambo ya aéroport mpe mobembo oyo esengami liboso ya kobimisa.',
+  saveDraft: 'Bomba brouillon', editParcel: 'Bongisa colis', editRoute: 'Bongisa nzela',
+  identity: 'Motindi', priceDiscuss: 'Ntalo ya koyokana',
+};
+const sw: typeof en = {
+  yourListing: 'Tangazo lako', content: 'Maelezo ya yaliyomo', message: 'Ujumbe kwa wasafirishaji (hiari)',
+  messageHint: 'Unaonekana kwa wanachama walioingia na kufungua tangazo kamili pekee. Usiweke simu, barua pepe, anwani ya nyumbani au kiungo cha nje.',
+  safety: 'Usalama wa usafiri', airSafety: 'Ni vitu vinavyoruhusiwa na viwanja vya ndege, mashirika ya ndege na sheria husika pekee vinavyoweza kusafiri. Vitu vitakavyokabidhiwa lazima vilingane na picha na maelezo.',
+  containerSafety: 'Bidhaa lazima zifuate sheria za usafiri na forodha. Vitu vitakavyokabidhiwa lazima vilingane na picha na maelezo.',
+  declaration: 'Ninathibitisha kuwa picha na maelezo yanaonyesha vitu halisi, usafirishaji unaruhusiwa, na sitabadilisha vitu.',
+  declarationRequired: 'Thibitisha tamko la usalama kabla ya kuchapisha.',
+  publicPreview: 'Wageni wanaweza kuona muhtasari mdogo. Wanachama walioingia wanaweza kuona tangazo kamili, picha za kifurushi na ujumbe wako wa hiari.',
+  published: 'Tangazo lako limechapishwa.', suspended: 'Tangazo hili halipatikani kwa muda wakati linakaguliwa.', viewListing: 'Ona tangazo langu', manageListings: 'Simamia matangazo yangu', backToMeda: 'Rudi Meda',
+  routeMissing: 'Jaza mahali pa kuondoka na kufika kabla ya kuchapisha.', titleMissing: 'Ongeza jina kabla ya kuchapisha.',
+  descriptionMissing: 'Eleza yaliyomo halisi kabla ya kuchapisha.', detailsMissing: 'Jaza taarifa zinazohitajika za kifurushi kabla ya kuchapisha.',
+  airportMissing: 'Jaza taarifa zinazohitajika za uwanja wa ndege na safari kabla ya kuchapisha.',
+  saveDraft: 'Hifadhi rasimu', editParcel: 'Hariri kifurushi', editRoute: 'Hariri njia',
+  identity: 'Mtumaji', priceDiscuss: 'Bei ya kujadiliana',
+};
+export const medaReviewCopy: Record<MedaLocale, typeof en> = {en, fr, ln, sw};

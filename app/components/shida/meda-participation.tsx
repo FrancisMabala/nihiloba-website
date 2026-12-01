@@ -15,12 +15,21 @@ export type MedaCall=(path:string,body?:object)=>Promise<MedaEnquiry>;
 export type Objects={photos:string[];contents:string;weight_kg:string|number|null;packages:number|null;dimensions_cm:string};
 export const emptyObjects:Objects={photos:[],contents:'',weight_kg:null,packages:null,dimensions_cm:''};
 
-export function MedaPhoto({reference,binding,locale="en"}:{reference:string;binding:string;locale?:MedaLocale}){
+export type MedaPhotoCache={urls:Map<string,string>;pending:Map<string,Promise<string>>;controllers:Set<AbortController>};
+export function MedaPhoto({reference,binding,locale="en",shared}:{reference:string;binding:string;locale?:MedaLocale;shared?:MedaPhotoCache}){
  const [url,setUrl]=useState('');
- useEffect(()=>{const controller=new AbortController();let objectUrl='';
-  void fetch(`/api/shida/personal/meda/photos/${encodeURIComponent(reference)}/`,{headers:{'x-shida-session':binding},cache:'no-store',signal:controller.signal}).then(async response=>{if(!response.ok)throw Error();const blob=await response.blob();if(controller.signal.aborted)return;objectUrl=URL.createObjectURL(blob);setUrl(objectUrl)}).catch(()=>{});
-  return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)};
- },[reference,binding]);
+ useEffect(()=>{const controller=new AbortController();let objectUrl='',active=true;
+  if(shared?.urls.has(reference)){queueMicrotask(()=>{if(active)setUrl(shared.urls.get(reference)??'')});return()=>{active=false};}
+  const load=()=>fetch(`/api/shida/personal/meda/photos/${encodeURIComponent(reference)}/`,{headers:{'x-shida-session':binding},cache:'no-store',signal:controller.signal}).then(async response=>{if(!response.ok)throw Error();const blob=await response.blob();if(controller.signal.aborted)throw Error('aborted');objectUrl=URL.createObjectURL(blob);shared?.urls.set(reference,objectUrl);return objectUrl});
+  if(shared){
+   let pending=shared.pending.get(reference);
+   if(!pending){shared.controllers.add(controller);pending=load().finally(()=>{shared.pending.delete(reference);shared.controllers.delete(controller)});shared.pending.set(reference,pending);}
+   void pending.then(value=>{if(active)setUrl(value)}).catch(()=>{});
+   return()=>{active=false};
+  }
+  void load().then(value=>{if(active)setUrl(value)}).catch(()=>{});
+  return()=>{active=false;controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl)};
+ },[reference,binding,shared]);
  // Private bytes never pass through the image optimizer or browser storage.
  // eslint-disable-next-line @next/next/no-img-element
  return url?<img src={url} alt={medaParticipationCopy[locale].photos} width={180} height={150}/>:<span aria-hidden="true">▧</span>;

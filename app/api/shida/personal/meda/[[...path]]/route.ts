@@ -6,6 +6,8 @@ type Context={params:Promise<{path?:string[]}>};
 const errors=new Set([
  'meda_contact','meda_expired','meda_stale','meda_closed','meda_invalid','meda_personal_required','meda_identity_required',
  'meda_photos_required','meda_photo_limit','meda_photo_too_large','meda_upload_failed',
+ 'meda_route_required','meda_title_required','meda_description_required','meda_sender_details_required',
+ 'meda_airport_details_required','meda_declaration_required',
 ]);
 async function handle(request:Request,context:Context){
  const path=((await context.params).path??[]).join('/'),url=new URL(request.url);

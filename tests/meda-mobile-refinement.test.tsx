@@ -4,6 +4,7 @@ import {MedaListingForm,type MedaListing} from '../app/components/shida/meda-lis
 import {MedaInvitation,MedaSearch,defaultMedaFilters} from '../app/components/shida/meda-discovery';
 import {medaCopy,medaHistoryCopy} from '../app/lib/meda-copy';
 import {medaSenderCopy} from '../app/lib/meda-sender-copy';
+import {medaReviewCopy} from '../app/lib/meda-review-copy';
 import {medaParticipationCopy} from '../app/lib/meda-participation-copy';
 import {medaDestination} from '../app/lib/meda-navigation';
 import {ObjectFields,emptyObjects} from '../app/components/shida/meda-participation';
@@ -47,7 +48,8 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    expect(html).toContain('accept="image/jpeg,image/png,image/webp"');
    expect(html).toContain(escape(medaParticipationCopy[locale].memberPhotos));
    expect(html).toMatch(/<button[^>]*value="publish"[^>]*disabled=""/);
-   expect(html).toContain(`>${escape(medaCopy[locale].save)}</button>`);
+   expect(html).toContain(`>${escape(medaReviewCopy[locale].saveDraft)}</button>`);
+   expect(html).toMatch(/<input[^>]*type="checkbox"[^>]*name="declaration"/);
   });
   it(`keeps ${locale} discovery controls and the existing localized create destination`,()=>{
    const invitation=renderToStaticMarkup(<MedaInvitation locale={locale}/>);
@@ -60,11 +62,11 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    expect(html).toContain('type="date" value="2027-01-02"');
   });
  }
- it('preserves legacy photos and dimensions, and enables publishing only after photo confirmation',()=>{
+ it('preserves legacy photos and dimensions, and requires a separate unchecked declaration',()=>{
   for(const confirmed of [false,true]){
    const withPhotos={...draft,details:{...draft.details,objects:{...draft.details!.objects!,photos:['MPH_unit'],actual_contents_confirmed:confirmed}}};
    const html=renderToStaticMarkup(<MedaListingForm locale="en" initial={withPhotos} busy={false} onSave={vi.fn()} onCancel={vi.fn()} call={vi.fn()} binding="unit-only"/>);
-   expect(/<button[^>]*value="publish"[^>]*disabled=""/.test(html)).toBe(!confirmed);
+   expect(/<button[^>]*value="publish"[^>]*disabled=""/.test(html)).toBe(true);
    expect(html).toMatch(/<input[^>]*name="length_cm"[^>]*value="20"/);
    expect(html).toContain('Replace photo 1');
    expect(html.match(/type="submit"/g)).toHaveLength(2);
