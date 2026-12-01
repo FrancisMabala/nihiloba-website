@@ -7,6 +7,9 @@ export type ActivityData={pending?:boolean;overview?:OverviewExtras;travel?:Over
 export function usePersonalActivityData(binding:string|null,restaurantPages=1,revision=0,fullOverview=false,managementOnly=false,progressive=false){
  const requestKey=[restaurantPages,revision,fullOverview,managementOnly,progressive].join(':');
  const [data,setData]=useState<(ActivityData&{requestKey:string})|null>(null);
+ // Dropping an activity view invalidates its snapshot before a rapid return can
+ // render old management links with the same session and request key.
+ if(!binding&&data!==null)setData(null);
  useEffect(()=>{
   if(!binding)return;
   let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
