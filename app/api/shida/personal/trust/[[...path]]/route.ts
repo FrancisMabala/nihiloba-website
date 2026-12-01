@@ -15,6 +15,13 @@ const block=/^blocks\/(wenze|meda|services)\/[A-Za-z0-9_-]{1,100}$/;
 const marketplaces=['wenze','meda','services','restaurant'];
 const reasons=['no_show','payment_missing','abusive_cancellation','unwanted_messages','harassment','fraud','off_platform_pressure','inappropriate','spam','safety','other','prohibited','misleading','dangerous','impersonation','inaccurate','privacy','suspicious_payment','not_as_described','item_not_received','transport_not_completed','service_not_completed','order_not_received'];
 const validRef=(value:unknown)=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value);
+function validReportReason(value:Record<string,unknown>){
+ if(value.reason==='content_substitution'){
+  return value.marketplace==='meda'&&value.target_type==='conversation'&&
+   typeof value.target_ref==='string'&&/^MEQ_[A-Za-z0-9_-]{1,60}$/.test(value.target_ref);
+ }
+ return reasons.includes(String(value.reason));
+}
 function validBody(path:string,method:string,value:Record<string,unknown>){
  const keys=Object.keys(value);
  if(method==='DELETE')return keys.length===0;
@@ -25,7 +32,7 @@ function validBody(path:string,method:string,value:Record<string,unknown>){
  if(completion.test(path))return method==='POST'&&keys.length===1&&Number.isInteger(value.expected_revision)&&Number(value.expected_revision)>=1;
  if(withdraw.test(path))return method==='POST'&&keys.length===2&&typeof value.review_ref==='string'&&/^RVW_[A-Za-z0-9_-]{1,100}$/.test(value.review_ref)&&Number.isInteger(value.expected_revision)&&Number(value.expected_revision)>=1;
  if(response.test(path))return method==='PUT'&&keys.every(k=>['response','expected_revision'].includes(k))&&typeof value.response==='string'&&!!value.response.trim()&&value.response.length<=1000&&Number.isInteger(value.expected_revision)&&Number(value.expected_revision)>=1;
- if(path==='reports')return method==='POST'&&keys.every(k=>['marketplace','target_type','target_ref','reason','message','channel','language'].includes(k))&&marketplaces.includes(String(value.marketplace))&&['buyer','customer','seller','provider','publication','boutique','review','conversation','transaction'].includes(String(value.target_type))&&validRef(value.target_ref)&&reasons.includes(String(value.reason))&&(value.message===undefined||typeof value.message==='string'&&value.message.length<=1000)&&(value.channel===undefined||['web','whatsapp','external'].includes(String(value.channel)))&&(value.language===undefined||['fr','en','ln','sw'].includes(String(value.language)));
+ if(path==='reports')return method==='POST'&&keys.every(k=>['marketplace','target_type','target_ref','reason','message','channel','language'].includes(k))&&marketplaces.includes(String(value.marketplace))&&['buyer','customer','seller','provider','publication','boutique','review','conversation','transaction'].includes(String(value.target_type))&&validRef(value.target_ref)&&validReportReason(value)&&(value.message===undefined||typeof value.message==='string'&&value.message.length<=1000)&&(value.channel===undefined||['web','whatsapp','external'].includes(String(value.channel)))&&(value.language===undefined||['fr','en','ln','sw'].includes(String(value.language)));
  if(appeal.test(path))return method==='POST'&&keys.every(k=>['message','language'].includes(k))&&typeof value.message==='string'&&!!value.message.trim()&&value.message.length<=1000&&(value.language===undefined||['fr','en','ln','sw'].includes(String(value.language)));
  if(reportInformation.test(path))return method==='POST'&&keys.length===2&&typeof value.message==='string'&&!!value.message.trim()&&value.message.length<=1000&&typeof value.request_id==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.request_id);
  return block.test(path)&&method==='PUT'&&keys.length===0;

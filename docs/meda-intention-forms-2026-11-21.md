@@ -1,5 +1,36 @@
 # Personal Meda intention forms — 21 November 2026
 
+## Sender authoring update — 1 December 2026
+
+Batch 02 adds a three-step parcel request form under the existing Personal
+listings route. The sender entry selects the intent and asks the user to select
+Bagages, À l’aéroport or Conteneur. Departure and destination each group country
+and city. The parcel step contains the object name, contents, quantity, optional
+structured dimensions and total budget. Luggage and airport requests need an
+estimated weight. Container requests accept optional weight and volume. Luggage
+and container use a desired date or explicit flexibility. Airport uses the
+current airport’s local date and time, with an optional arrival airport and
+airline. The air transport warning stays visible in the parcel and review steps
+for the two air categories.
+
+Publishing a sender request requires one to five actual-content photos and
+explicit confirmation. The form uses the authenticated Meda upload and photo
+delivery routes. Replacement keeps the old photo until the upload succeeds.
+Retry reuses the upload operation key. An unpublished draft can be saved before
+photo confirmation. Owners see a remediation notice when the Backend flags an
+older record. Carriers can report a content substitution from the associated
+signed-in conversation using the existing Trust report form. Moderation decides
+whether to restrict the sender’s Meda participation.
+
+The form keeps route, parcel and photo selections between steps. The persisted
+draft and reload behavior documented below still applies. These changes depend on
+the Batch 02 Backend listing and report contract. The named Browser cases in
+`tests/browser/meda-public-batch01.browser.ts` exercise the four mobile widths
+and desktop using synthetic data, plus upload recovery and submission. Language
+copy covers FR, EN, LN and SW. Lingala and Swahili wording awaits human review.
+
+## Historical baseline
+
 Implementation is local and under independent acceptance review. This document
 does not establish publication, deployment or production migration approval.
 

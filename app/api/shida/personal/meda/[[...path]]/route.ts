@@ -3,6 +3,10 @@ import {personalRequestOrigin} from '../../../../../lib/personal-request-origin'
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding} from '../../../employment/route-utils';
 export const dynamic='force-dynamic';
 type Context={params:Promise<{path?:string[]}>};
+const errors=new Set([
+ 'meda_contact','meda_expired','meda_stale','meda_closed','meda_invalid','meda_personal_required','meda_identity_required',
+ 'meda_photos_required','meda_photo_limit','meda_photo_too_large','meda_upload_failed',
+]);
 async function handle(request:Request,context:Context){
  const path=((await context.params).path??[]).join('/'),url=new URL(request.url);
  const fail=(status:number,detail='meda_unavailable',rawRetryAfter:string|null=null)=>{
@@ -22,7 +26,7 @@ async function handle(request:Request,context:Context){
  if(!read){
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(415);
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
-  if(reader)for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>(path==='photos'?7100000:24000)){await reader.cancel();return fail(413);}chunks.push(value);}
+  if(reader)for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>(path==='photos'?7100000:24000)){await reader.cancel();return fail(413,path==='photos'?'meda_photo_too_large':undefined);}chunks.push(value);}
   body=Buffer.concat(chunks).toString();
   try{const value=JSON.parse(body);if(!value||typeof value!=='object'||Array.isArray(value))return fail(422);}catch{return fail(422);}
  }
@@ -32,7 +36,8 @@ async function handle(request:Request,context:Context){
   const response=await fetch(new URL(`/api/dashboard/personal/meda/${path}${url.search}`,base.origin),{method:request.method,body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(15000),headers:{Cookie:`shida_dashboard_session=${token}`,Accept:'application/json',...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})}});
   if(!response.ok){
    if(response.status===429)return fail(429,'meda_rate_limited',response.headers.get('retry-after'));
-   const value=await response.json().catch(()=>null);const code=['meda_contact','meda_expired','meda_stale','meda_closed','meda_invalid','meda_personal_required','meda_identity_required'].includes(value?.detail)?value.detail:'meda_unavailable';
+   const value=await response.json().catch(()=>null);
+   const code=errors.has(value?.detail)?value.detail:'meda_unavailable';
    return fail(response.status>=400&&response.status<600?response.status:502,code,response.status===503?response.headers.get('retry-after'):null);
   }
   if(path.startsWith('photos/')&&read)return new Response(await response.arrayBuffer(),{headers:{...PRIVATE_HEADERS,'Content-Type':'image/jpeg','X-Content-Type-Options':'nosniff'}});

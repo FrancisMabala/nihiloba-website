@@ -4,6 +4,7 @@ import {useEffect,useId,useRef,useState,type FormEvent,type Dispatch,type SetSta
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
 import {medaCopy,type MedaLocale} from '../../lib/meda-copy';
 import {medaIntentionCopy} from '../../lib/meda-intention-copy';
+import {medaSenderCopy} from '../../lib/meda-sender-copy';
 
 import type {MedaListing} from './meda-listing-form';
 export type MedaMessage={reference:string;body:string;mine:boolean;created_at:string;event?:{kind?:string;values?:AgreementValues;handover?:{contact:string;address:string}}};
@@ -81,12 +82,20 @@ export function MedaAgreement({locale,conversation,call,binding,onSaved=()=>{}}:
  </section>;
 }
 
-export function MedaReport({locale,reference,call,binding,kind='publication'}:{locale:MedaLocale;reference:string;call:MedaCall;binding?:string|null;kind?:'publication'|'transaction'|'conversation'}){
+export function MedaReport({locale,reference,call,binding,kind='publication',allowContentSubstitution=false}:{locale:MedaLocale;reference:string;call:MedaCall;binding?:string|null;kind?:'publication'|'transaction'|'conversation';allowContentSubstitution?:boolean}){
  const t=medaParticipationCopy[locale],[state,setState]=useState(''),[reason,setReason]=useState('other');
+ const contentSubstitution=Boolean(binding)&&kind==='conversation'&&allowContentSubstitution;
  const labels={fr:{harassment:'Harcèlement',fraud:'Tentative de fraude',off_platform_pressure:'Pression pour échanger hors de SHIDA',misleading:'Informations trompeuses',prohibited:'Contenu interdit',other:'Autre problème'},en:{harassment:'Harassment',fraud:'Attempted fraud',off_platform_pressure:'Pressure to move outside SHIDA',misleading:'Misleading information',prohibited:'Prohibited content',other:'Other problem'},ln:{harassment:'Kotungisa',fraud:'Momekano ya kobuba',off_platform_pressure:'Kotinda bosolola libanda ya SHIDA',misleading:'Makambo ya lokuta',prohibited:'Makambo epekisami',other:'Mokakatano mosusu'},sw:{harassment:'Unyanyasaji',fraud:'Jaribio la udanganyifu',off_platform_pressure:'Shinikizo la kuendelea nje ya SHIDA',misleading:'Taarifa za kupotosha',prohibited:'Maudhui yaliyopigwa marufuku',other:'Tatizo jingine'}};
- async function send(event:FormEvent<HTMLFormElement>){event.preventDefault();const message=String(new FormData(event.currentTarget).get('message')??'');setState('…');try{
+ async function send(event:FormEvent<HTMLFormElement>){event.preventDefault();if(state==='…'||(reason==='content_substitution'&&!contentSubstitution))return;const message=String(new FormData(event.currentTarget).get('message')??'');setState('…');try{
   if(binding){const response=await fetch('/api/shida/personal/trust/reports',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'x-shida-session':binding,'Content-Type':'application/json'},body:JSON.stringify({marketplace:'meda',target_type:kind,target_ref:reference,reason,message,language:locale,channel:'web'})});if(!response.ok)throw Error();const value=await response.json();if(!/^SCT_[A-Za-z0-9_-]{1,36}$/.test(String(value.reference)))throw Error();setState(`${t.saved} · ${value.reference}`);}
   else{await call(`reports/${reference}/`,{reason:'other',message,language:locale});setState(t.saved);}
  }catch{setState(t.error);}}
- return <details><summary>{t.report}</summary><form onSubmit={event=>void send(event)}><label>{t.reason}<select value={reason} onChange={event=>setReason(event.target.value)}>{(kind!=='publication'?['harassment','fraud','off_platform_pressure','other']:['misleading','prohibited','fraud','other']).map(code=><option key={code} value={code}>{labels[locale][code as keyof typeof labels.fr]}</option>)}</select></label><label>{t.reason}<textarea required name="message" minLength={3} maxLength={1000}/></label><button>{t.report}</button><p role="status">{state}</p></form></details>;
+ return <details><summary>{t.report}</summary><form onSubmit={event=>void send(event)}>
+  <label>{t.reason}<select value={reason} onChange={event=>setReason(event.target.value)}>
+   {(kind!=='publication'?['harassment','fraud','off_platform_pressure','other']:['misleading','prohibited','fraud','other']).map(code=><option key={code} value={code}>{labels[locale][code as keyof typeof labels.fr]}</option>)}
+   {contentSubstitution&&<option value="content_substitution">{medaSenderCopy[locale].contentSubstitution}</option>}
+  </select></label>
+  <label>{t.reason}<textarea required name="message" minLength={3} maxLength={1000}/></label>
+  <button disabled={state==='…'}>{t.report}</button><p role="status">{state}</p>
+ </form></details>;
 }

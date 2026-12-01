@@ -44,6 +44,25 @@ describe('Meda gateway',()=>{
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail:'private backend contents'},{status:500}));
   expect(await (await GET(request('listings'),context('listings'))).json()).toEqual({detail:'meda_unavailable'});
  });
+ it.each([
+  ['listings/MED_synthetic',422,'meda_photos_required'],
+  ['photos',422,'meda_photo_limit'],
+  ['photos',413,'meda_photo_too_large'],
+  ['photos',408,'meda_upload_failed'],
+ ] as const)('preserves the photo error at %s (%d %s)',async (path,status,detail)=>{
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail,private:'hidden'},{status,headers:{'Set-Cookie':'untrusted=1'}}));
+  const response=await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},'{}'),context(path));
+  expect(response.status).toBe(status);
+  expect(await response.json()).toEqual({detail});
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  expect(response.headers.get('set-cookie')).toBeNull();
+ });
+ it('labels oversized photo bodies rejected at the gateway',async()=>{
+  const response=await POST(request('photos','POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},JSON.stringify({data:'x'.repeat(7100001)})),context('photos'));
+  expect(response.status).toBe(413);
+  expect(await response.json()).toEqual({detail:'meda_photo_too_large'});
+  expect(fetch).not.toHaveBeenCalled();
+ });
  it.each(['1','60','3600','86400','000060'])('preserves429 with only a bounded Retry-After value (%s)',async delay=>{
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail:{code:'rate_limited',private:'must not pass'}},{status:429,headers:{'Retry-After':delay,'Set-Cookie':'untrusted=1','X-Upstream-Private':'hidden'}}));
   const response=await POST(request('listings','POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},'{}'),context('listings'));

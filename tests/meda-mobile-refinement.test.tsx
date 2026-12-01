@@ -3,7 +3,7 @@ import {describe,expect,it,vi} from 'vitest';
 import {MedaListingForm,type MedaListing} from '../app/components/shida/meda-listing-form';
 import {MedaInvitation,MedaSearch,defaultMedaFilters} from '../app/components/shida/meda-discovery';
 import {medaCopy,medaHistoryCopy} from '../app/lib/meda-copy';
-import {medaIntentionCopy} from '../app/lib/meda-intention-copy';
+import {medaSenderCopy} from '../app/lib/meda-sender-copy';
 import {medaParticipationCopy} from '../app/lib/meda-participation-copy';
 import {medaDestination} from '../app/lib/meda-navigation';
 import {ObjectFields,emptyObjects} from '../app/components/shida/meda-participation';
@@ -34,7 +34,7 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    const html=renderToStaticMarkup(<MedaListingForm locale={locale} initial={draft} busy={false} onSave={vi.fn()} onCancel={vi.fn()} call={vi.fn()} binding="unit-only"/>);
    expect(html.match(/aria-current="step"/g)).toHaveLength(1);
    expect(html).toContain('tabindex="-1"');
-   for(const label of medaIntentionCopy[locale].steps.split('|'))expect(html).toContain(escape(label));
+   for(const label of medaSenderCopy[locale].steps.split('|'))expect(html).toContain(escape(label));
    expect(html).toContain('data-step="0"');
    expect(html).toContain('data-step="1" hidden=""');
    expect(html).toContain('data-step="2" hidden=""');
@@ -46,8 +46,7 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    expect(html).not.toContain('name="arrival_from"');expect(html).not.toContain('name="arrival_to"');
    expect(html).toContain('accept="image/jpeg,image/png,image/webp"');
    expect(html).toContain(escape(medaParticipationCopy[locale].memberPhotos));
-   // Ordinary sender photos are optional; only airport publication requires them.
-   expect(html).not.toMatch(/<button[^>]*value="publish"[^>]*disabled=""/);
+   expect(html).toMatch(/<button[^>]*value="publish"[^>]*disabled=""/);
    expect(html).toContain(`>${escape(medaCopy[locale].save)}</button>`);
   });
   it(`keeps ${locale} discovery controls and the existing localized create destination`,()=>{
@@ -61,12 +60,20 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    expect(html).toContain('type="date" value="2027-01-02"');
   });
  }
- it('retains explicit publish and separate draft actions when request photos exist',()=>{
-  const withPhotos={...draft,details:{...draft.details,objects:{...draft.details!.objects!,photos:['MPH_unit']}}};
-  const html=renderToStaticMarkup(<MedaListingForm locale="en" initial={withPhotos} busy={false} onSave={vi.fn()} onCancel={vi.fn()} call={vi.fn()} binding="unit-only"/>);
-  expect(html).toMatch(/<button[^>]*type="submit" value="publish">/);
-  expect(html.match(/type="submit"/g)).toHaveLength(2);
-  expect(html).not.toContain('disabled=""');
+ it('preserves legacy photos and dimensions, and enables publishing only after photo confirmation',()=>{
+  for(const confirmed of [false,true]){
+   const withPhotos={...draft,details:{...draft.details,objects:{...draft.details!.objects!,photos:['MPH_unit'],actual_contents_confirmed:confirmed}}};
+   const html=renderToStaticMarkup(<MedaListingForm locale="en" initial={withPhotos} busy={false} onSave={vi.fn()} onCancel={vi.fn()} call={vi.fn()} binding="unit-only"/>);
+   expect(/<button[^>]*value="publish"[^>]*disabled=""/.test(html)).toBe(!confirmed);
+   expect(html).toMatch(/<input[^>]*name="length_cm"[^>]*value="20"/);
+   expect(html).toContain('Replace photo 1');
+   expect(html.match(/type="submit"/g)).toHaveLength(2);
+  }
+ });
+ it('keeps an existing free-form measurement that cannot be split into dimensions',()=>{
+  const legacy={...draft,details:{objects:{...draft.details!.objects!,dimensions_cm:'Two long boxes'}}};
+  const html=renderToStaticMarkup(<MedaListingForm locale="en" initial={legacy} busy={false} onSave={vi.fn()} onCancel={vi.fn()} call={vi.fn()} binding="unit-only"/>);
+  expect(html).toMatch(/<input[^>]*name="legacy_dimensions"[^>]*value="Two long boxes"/);
  });
 });
 

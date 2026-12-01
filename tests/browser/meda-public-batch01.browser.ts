@@ -1,6 +1,9 @@
 import {test,expect,type Page} from '@playwright/test';
 import {mkdirSync} from 'node:fs';
 import {join} from 'node:path';
+import {medaCopy,type MedaLocale} from '../../app/lib/meda-copy';
+import {medaIntentionCopy} from '../../app/lib/meda-intention-copy';
+import {medaSenderCopy} from '../../app/lib/meda-sender-copy';
 
 const out='C:/NIHILOBA/release-evidence/meda-batch01-20261201/screenshots';
 const row={reference:'MED_preview',title:'Space for a parcel',category:'luggage',side:'offer',
@@ -86,4 +89,142 @@ test('existing static imagery remains optimizable while private media cannot be 
  }
  const privateImage=await request.get('/_next/image?url=%2Fapi%2Fshida%2Fmeda%2Flistings%2Fanything%2Favatar%2F&w=256&q=75');
  expect(privateImage.status()).toBe(400);
+});
+
+async function senderFixture(page:Page){
+ await page.route(/.*/,route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.fallback():route.abort());
+ await fixture(page,true);
+ await page.route('**/api/shida/registration-reference/**',route=>{
+  const q=new URL(route.request().url()).searchParams.get('q');
+  const code=q==='FR'?'FR':'CD';
+  return route.fulfill({json:{matched_code:code,items:[{code,name:code==='FR'?'France':'République démocratique du Congo'}]}});
+ });
+ await page.route('**/api/shida/personal/meda/airports/**',route=>route.fulfill({
+  json:{items:[{code:'CDG',name:'Paris Charles de Gaulle',city:'Paris',country:'FR',timezone:'Europe/Paris'}]},
+ }));
+}
+
+async function enterSenderRoute(page:Page,locale:MedaLocale,category:'luggage'|'airport'|'container'){
+ const t=medaCopy[locale],s=medaSenderCopy[locale],form=page.locator('.meda-form');
+ await page.goto(`${locale==='en'?'':'/'+locale}/shida/space/?view=listings&tab=meda&meda_view=create&intent=request`);
+ await dismissConsent(page);
+ await expect(form.getByRole('heading',{name:s.title})).toBeVisible();
+ const categoryChoice=form.getByRole('radio',{name:s[category],exact:true});
+ await expect(categoryChoice).not.toBeChecked();
+ await categoryChoice.check();
+ for(const [id,code,country] of [
+  ['meda-from-country','FR','France'],
+  ['meda-to-country','CD','République démocratique du Congo'],
+ ]){
+  await form.locator(`#${id}`).fill(code);
+  await expect(form.locator(`#${id}`)).toHaveValue(country);
+ }
+ await form.locator('[name=origin_city]').fill('Paris');
+ await form.locator('[name=destination_city]').fill('Kinshasa');
+ await expect(form.locator('[name=title]')).toBeHidden();
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.locator('[data-step="1"]')).toBeVisible();
+ return form;
+}
+
+const senderWidths=[
+ {width:320,locale:'fr',category:'luggage'},
+ {width:360,locale:'ln',category:'airport'},
+ {width:390,locale:'sw',category:'container'},
+ {width:430,locale:'en',category:'luggage'},
+ {width:1440,locale:'fr',category:'container'},
+] as const;
+
+for(const {width,locale,category} of senderWidths)test(`sender Batch 02 ${locale} ${width}px ${category}`,async({page},info)=>{
+ await page.setViewportSize({width,height:900});
+ await senderFixture(page);
+ const form=await enterSenderRoute(page,locale,category),s=medaSenderCopy[locale],t=medaCopy[locale],c=medaIntentionCopy[locale];
+ await expect(form.locator('.meda-sender-route-summary')).toContainText('Paris, France → Kinshasa');
+ if(category==='container')await expect(form.locator('.meda-sender-warning:visible')).toHaveCount(0);
+ else await expect(form.locator('.meda-sender-warning:visible')).toContainText(s.warning);
+ await form.locator('[name=title]').fill('Books');
+ await form.locator('[name=contents]').fill('Books for school');
+ await form.locator('[name=packages]').fill('2');
+ if(category==='container'){
+  await expect(form.locator('[name=weight_kg]')).not.toHaveAttribute('required');
+  await form.locator('[name=volume_m3]').fill('0.12');
+ }else{
+  await form.locator('[name=weight_kg]').fill('3');
+  await expect(form.locator('[name=volume_m3]')).toBeHidden();
+ }
+ if(category==='airport'){
+  await form.locator('[name=departure_airport_code]').selectOption('CDG');
+  await form.locator('[name=departure_local]').fill('2027-02-20T14:00');
+  await expect(form.locator('[name=flight]')).toHaveCount(0);
+ }else{
+  await form.getByRole('checkbox',{name:c.flexible}).check();
+  await expect(form.locator('[name=departure_local]')).toHaveCount(0);
+ }
+ await form.getByRole('button',{name:s.editRoute}).click();
+ await expect(form.locator('[name=origin_city]')).toHaveValue('Paris');
+ await page.screenshot({path:info.outputPath('route.png'),fullPage:true});
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.locator('[name=title]')).toHaveValue('Books');
+ await expect(form.locator('[name=contents]')).toHaveValue('Books for school');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('parcel.png'),fullPage:true});
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.locator('[data-step="2"]')).toContainText(s.discuss);
+ await expect(form.getByRole('button',{name:t.publish,exact:true})).toBeDisabled();
+ await expect(form.getByRole('button',{name:t.save,exact:true})).toBeEnabled();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('review.png'),fullPage:true});
+});
+
+test('sender Batch 02 retries, replaces and submits photo evidence with an unchanged route',async({page})=>{
+ await senderFixture(page);
+ const uploads:{operation_key:string;data:string}[]=[];
+ let written:unknown;
+ const image=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/OtQAAAAASUVORK5CYII=','base64');
+ await page.route('**/api/shida/personal/meda/photos/**',route=>{
+  if(route.request().method()==='GET')return route.fulfill({body:image,contentType:'image/png'});
+  uploads.push(route.request().postDataJSON());
+  if(uploads.length===1)return route.fulfill({status:503,json:{detail:'unavailable'}});
+  return route.fulfill({json:{reference:`MPH_fixture_${uploads.length}`}});
+ });
+ await page.route('**/api/shida/personal/meda/listings/**',route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{items:[],page:1,has_more:false}});
+  const {values}=route.request().postDataJSON();
+  if(values){
+   written=values;
+   return route.fulfill({json:{...values,reference:'MED_sender',status:'draft',revision:1}});
+  }
+  return route.fulfill({json:{...(written as object),reference:'MED_sender',status:'published',revision:2}});
+ });
+ const form=await enterSenderRoute(page,'en','container'),s=medaSenderCopy.en,t=medaCopy.en;
+ await form.locator('[name=title]').fill('Books');
+ await form.locator('[name=contents]').fill('Books for school');
+ await form.locator('[name=packages]').fill('2');
+ for(const [name,value] of [['length_cm','20'],['width_cm','30'],['height_cm','40']])await form.locator(`[name=${name}]`).fill(value);
+ await form.getByRole('checkbox',{name:medaIntentionCopy.en.flexible}).check();
+ const gallery=form.getByLabel(s.gallery,{exact:true});
+ await gallery.setInputFiles({name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('invalid')});
+ await expect(form.getByText(s.invalidPhoto)).toBeVisible();
+ expect(uploads).toHaveLength(0);
+ await gallery.setInputFiles({name:'parcel.png',mimeType:'image/png',buffer:image});
+ await form.getByRole('button',{name:t.retry,exact:true}).click();
+ await expect(form.locator('.meda-sender-photo img')).toHaveCount(1);
+ expect(uploads[0]).toEqual(uploads[1]);
+ const confirmed=form.getByRole('checkbox',{name:s.confirmation});
+ await confirmed.check();
+ await form.getByLabel(`${s.replace} 1`,{exact:true}).setInputFiles({name:'replacement.png',mimeType:'image/png',buffer:image});
+ await expect(confirmed).not.toBeChecked();
+ await confirmed.check();
+ await form.getByRole('button',{name:s.editRoute}).click();
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(confirmed).toBeChecked();
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await expect.poll(()=>written).toMatchObject({
+  origin_country:'FR',destination_country:'CD',category:'container',
+  price:null,price_basis:'discuss',details:{objects:{
+   photos:['MPH_fixture_3'],actual_contents_confirmed:true,packages:2,
+   dimensions:{length_cm:'20',width_cm:'30',height_cm:'40'},
+  }},
+ });
 });

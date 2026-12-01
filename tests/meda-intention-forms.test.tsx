@@ -1,9 +1,10 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,expect,it,vi} from 'vitest';
 import {MedaListingForm,localMedaDate,type MedaListing} from '../app/components/shida/meda-listing-form';
-import {ApplicationForm,MedaAgreement,type MedaEnquiry} from '../app/components/shida/meda-participation';
+import {ApplicationForm,MedaAgreement,MedaReport,type MedaEnquiry} from '../app/components/shida/meda-participation';
 import {MedaProposalReview} from '../app/components/shida/meda-transport-proposal';
 import {medaIntentionCopy} from '../app/lib/meda-intention-copy';
+import {medaSenderCopy} from '../app/lib/meda-sender-copy';
 import {MedaPublication} from '../app/lib/meda-publication';
 const listing:MedaListing={reference:'MED_synthetic',revision:1,status:'draft',title:'Books for Kinshasa',side:'request',category:'luggage',origin_country:'FR',origin_city:'Paris',destination_country:'CD',destination_city:'Kinshasa',departure_at:null,deadline_at:null,capacity:null,unit:'kg',description:'School books',price:null,currency:null,price_basis:'discuss',details:{objects:{photos:[],contents:'School books',weight_kg:null,packages:null,dimensions_cm:''}}};
 const props={busy:false,onSave:vi.fn(),onCancel:vi.fn(),call:vi.fn(),binding:'synthetic'};
@@ -22,9 +23,37 @@ describe('Meda conditional authoring',()=>{
    expect(html.includes('name="payment_timing"')).toBe(side==='offer');
    expect(html.includes('name="budget"')).toBe(side==='request');
    expect(html.includes('name="departure_certainty"')).toBe(false);
-   expect(html.match(/<button[^>]*value="publish"[^>]*disabled=""/)!==null).toBe(side==='request'&&category==='airport');
+   expect(html.match(/<button[^>]*value="publish"[^>]*disabled=""/)!==null).toBe(side==='request');
+   if(side==='request'){
+    const route=html.split('data-step="1"')[0];
+    expect(route).not.toContain('name="title"');
+    expect(html).not.toContain('name="neighbourhood"');
+    expect(html).not.toContain('name="flight"');
+    expect(html).toContain(escape(medaSenderCopy[locale].title));
+    expect(html).toContain('capture="environment"');
+    expect(html.includes(escape(medaSenderCopy[locale].warning))).toBe(category!=='container');
+    expect(html.match(/<input[^>]*name="weight_kg"[^>]*>/)?.[0].includes('required=""')).toBe(category!=='container');
+    expect(html.match(/<input[^>]*name="packages"[^>]*>/)?.[0]).toContain('required=""');
+    expect(html.match(/<input[^>]*name="length_cm"[^>]*>/)?.[0]).not.toContain('required=""');
+   }
   });
  }
+ it('preselects sender intent but leaves transport category open',()=>{
+  const html=renderToStaticMarkup(<MedaListingForm {...props} locale="fr" initial={null}/>);
+  expect(html).toMatch(/<input[^>]*name="intention"[^>]*checked=""/);
+  expect(html.match(/<input[^>]*name="transport"/g)).toHaveLength(3);
+  expect(html).not.toMatch(/<input[^>]*name="transport"[^>]*checked=""/);
+ });
+ it.each(['fr','en','ln','sw'] as const)('offers content substitution only in a carrier’s signed-in conversation (%s)',locale=>{
+  const props={locale,reference:'MEQ_synthetic',call:vi.fn()};
+  const authorized=renderToStaticMarkup(<MedaReport {...props} binding="synthetic" kind="conversation" allowContentSubstitution/>);
+  expect(authorized).toContain(escape(medaSenderCopy[locale].contentSubstitution));
+  for(const html of [
+   renderToStaticMarkup(<MedaReport {...props} binding="synthetic" kind="conversation"/>),
+   renderToStaticMarkup(<MedaReport {...props} binding="synthetic" kind="publication" allowContentSubstitution/>),
+   renderToStaticMarkup(<MedaReport {...props} kind="conversation" allowContentSubstitution/>),
+  ])expect(html).not.toContain('value="content_substitution"');
+ });
  it.each(['luggage','container','airport'] as const)('requires application photos only at the airport (%s)',category=>{
   const html=renderToStaticMarkup(<ApplicationForm locale="fr" call={vi.fn()} binding="synthetic" reference="MED_synthetic" category={category} onSaved={vi.fn()}/>);
   expect(/class="button button-primary" disabled=""/.test(html)).toBe(category==='airport');

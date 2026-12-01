@@ -22,6 +22,25 @@ it('forwards only allowed private context and hides upstream private errors',asy
  const [url,init]=vi.mocked(fetch).mock.calls[0];expect(String(url)).toBe('https://api.nihiloba.com/api/dashboard/personal/trust/reports');expect((init?.headers as Record<string,string>).Cookie).toBe('shida_dashboard_session='+state.token);
  vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail:'private user information'},{status:403}));const failure=await GET(request('reports'),context('reports'));expect(failure.status).toBe(403);expect(await failure.json()).toEqual({detail:'trust_unavailable'});
 });
+const substitution={marketplace:'meda',target_type:'conversation',target_ref:'MEQ_test',reason:'content_substitution',message:'The contents differed from the listing',channel:'web',language:'en'};
+it('forwards a content substitution report for an exact Meda conversation through the bound session',async()=>{
+ const response=await POST(request('reports','POST',substitution),context('reports'));
+ expect(response.status).toBe(200);
+ const [,init]=vi.mocked(fetch).mock.calls[0];
+ expect(JSON.parse(String(init?.body))).toEqual(substitution);
+ expect(response.headers.get('cache-control')).toContain('no-store');
+});
+it.each([
+ {marketplace:'wenze'},
+ {target_type:'publication'},
+ {target_type:'transaction'},
+ {target_ref:'MED_test'},
+ {target_ref:'MEQ_'},
+])('rejects content substitution outside an exact Meda conversation (%j)',async overrides=>{
+ const response=await POST(request('reports','POST',{...substitution,...overrides}),context('reports'));
+ expect(response.status).toBe(422);
+ expect(fetch).not.toHaveBeenCalled();
+});
 it('bounds public reputation queries and avoids private cookies',async()=>{
  const result=await PUBLIC(new Request('https://nihiloba.com/api/shida/public-trust/wenze/STO_test?page_size=10'),{params:Promise.resolve({marketplace:'wenze',subject:'STO_test'})});expect(result.status).toBe(200);
  const [,init]=vi.mocked(fetch).mock.calls[0];expect((init?.headers as Record<string,string>).Cookie).toBeUndefined();
