@@ -3,10 +3,12 @@ import {medaDiscoveryCopy} from '../../app/lib/meda-discovery-copy';
 import {medaCopy} from '../../app/lib/meda-copy';
 import {medaIntentionCopy} from '../../app/lib/meda-intention-copy';
 import {medaOfferCopy} from '../../app/lib/meda-offer-copy';
+import {medaLuggageCopy} from '../../app/lib/meda-luggage-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
 import {medaParticipationCopy} from '../../app/lib/meda-participation-copy';
 import {mkdirSync} from 'node:fs';
 const t=medaCopy.en,x=medaParticipationCopy.en;
+const luggagePhoto=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAN0lEQVR4nO3RMQ0AMAzEQLf8OacQ3CWbD8BHcg4Mm+7qOh340A9UiVSJVIlUiVSJVIlUiVSJMA+hxgE/8m7SpQAAAABJRU5ErkJggg==','base64');
 async function identity(context:BrowserContext,kind:string){await context.addCookies([{name:'nihiloba_personal_session',value:`meda-acceptance-${kind}-session`,domain:'127.0.0.1',path:'/'}]);}
 async function origin(page:Page){await page.route('**/api/shida/**',async route=>{const response=await route.fetch({headers:{...route.request().headers(),origin:'https://nihiloba.com','sec-fetch-site':'same-origin'}});await route.fulfill({response})});}
 async function api(page:Page,path:string,body?:object){return page.evaluate(async({path,body})=>{const session=await fetch('/api/shida/employment/session/').then(r=>r.json());const response=await fetch('/api/shida/personal/meda/'+path,{method:body?'POST':'GET',headers:{'x-shida-session':session.binding,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:response.status,data:await response.json()}},{path,body})}
@@ -84,6 +86,8 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
   }
   if(path.endsWith('/meda/airports'))return route.fulfill({json:{items:[{code:'CDG',name:'Paris Charles de Gaulle',city:'Paris',country:'FR',timezone:'Europe/Paris'},{code:'FIH',name:'N’djili',city:'Kinshasa',country:'CD',timezone:'Africa/Kinshasa'}]}});
   if(path.endsWith('/meda/identity'))return route.fulfill({json:{eligible:true,first_name:'Meda',family_name:'Fixture',phone_verified:true,missing:[],revision:'1'}});
+  if(path.endsWith('/meda/photos')&&request.method()==='POST')return route.fulfill({json:{reference:'MED_luggage_photo'}});
+  if(path.endsWith('/meda/photos/MED_luggage_photo'))return route.fulfill({contentType:'image/png',body:luggagePhoto});
   if(path.endsWith('/meda/listings')&&request.method()==='POST'){
    const body=request.postDataJSON();writes.push({path,body});
    if(fail)return route.fulfill({status:422,json:{detail:'meda_invalid'}});
@@ -91,6 +95,17 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
    return route.fulfill({json:draft});
   }
   if(path.endsWith('/meda/listings/MED_private'))return route.fulfill(draft?{json:draft}:{status:404,json:{}});
+  if(path.endsWith('/meda/listings/MED_luggage_deadline')){
+   const luggage={...original,reference:'MED_luggage_deadline',status:'draft',capacity:'4',price_basis:null,description:'',
+    details:{timezone:'Europe/Paris',journey_date:'2027-11-02',pricing_mode:'free',accepted_objects:['books'],
+     handover_modes:['before_departure'],luggage_handover_local:'2027-10-31T01:10:37'}};
+   if(request.method()==='POST'){
+    const body=request.postDataJSON();writes.push({path,body});
+    if(writes.length===1)return route.fulfill({status:422,json:{detail:'meda_airport_time_ambiguous'}});
+    return route.fulfill({json:{...luggage,...body.values,revision:luggage.revision+1}});
+   }
+   return route.fulfill({json:luggage});
+  }
   if(path.endsWith('/meda/listings/MED_sender_original'))return route.fulfill({json:{...original,reference:'MED_sender_original',side:'request',details:{objects:{contents:'Printed books',photos:['MED_photo_attached'],actual_contents_confirmed:true,weight_kg:'3',packages:1,dimensions_cm:''}}}});
   if(path.endsWith('/meda/listings/MED_legacy'))return route.fulfill({json:{...existing,reference:'MED_legacy',category:'airport',details:{departure_airport_code:'CDG',departure_airport:'Paris Charles de Gaulle',arrival_airport:'N’djili',timezone:'Europe/Paris',departure_local:'2027-10-31T02:10',handover_local:'2027-10-31T02:50',departure_fold:1,handover_fold:0,final_destination_city:'Matadi',final_destination_country:'CD'}}});
   if(path.endsWith('/meda/listings/MED_legacy_container'))return route.fulfill({json:{
@@ -115,6 +130,101 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
  });
  return {writes,fail:(value:boolean)=>{fail=value;}};
 }
+
+for(const width of [320,360,390,430,1440])test(`Batch 05A luggage terms fit and round-trip at ${width}px`,async({page},info)=>{
+ const fixture=await offerFixture(page),l=medaLuggageCopy.en;
+ await page.setViewportSize({width,height:844});
+ await page.goto(createOffer);
+ await page.getByRole('button',{name:'Reject all',exact:true}).click();
+ const form=page.locator('.meda-form');
+ await form.locator('[name=transport][value=luggage]').check();
+ await form.locator('[name=origin_city]').fill('Paris');
+ await form.locator('[name=destination_city]').fill('Kinshasa');
+ await form.locator('#meda-from-country').fill('FR');
+ await expect(form.locator('#meda-from-country')).toHaveValue('France');
+ await form.locator('#meda-to-country').fill('CD');
+ await expect(form.locator('#meda-to-country')).toHaveValue('Congo');
+ await form.locator('[name=journey_date]').fill('2027-03-03');
+ await form.locator('[name=journey_time]').fill('15:00');
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ const terms=form.locator('[data-step="1"]'),next=form.getByRole('button',{name:l.next,exact:true});
+ await expect(terms.locator('.meda-sender-route-summary')).toContainText('Paris, France → Kinshasa, Congo');
+ await expect(terms.locator('[name=accepted_objects]:checked')).toHaveCount(0);
+ await expect(terms.locator('[name=size_width_cm]')).toBeHidden();
+ await terms.locator('summary').click();
+ await terms.locator('[name=size_width_cm]').fill('29.5');
+ await terms.locator('[name=capacity]').fill('2.25');
+ await terms.locator('[name=accepted_objects][value=documents]').check();
+ await terms.locator('[name=handover_modes][value=before_departure]').check();
+ await terms.locator('[name=luggage_handover_local]').fill('2027-03-03T15:00');
+ await terms.locator('[name=price]').fill('12');
+ await terms.locator('[name=luggage_price_basis]').selectOption('package');
+ await terms.locator('[name=payment_methods][value=cash]').check();
+ await terms.locator('[name=payment_timing]').selectOption('handover');
+ await terms.locator('[name=pricing_mode][value=negotiable]').check();
+ await expect(terms.locator('[name=price]')).toBeHidden();
+ await expect(terms.locator('[name=payment_timing]')).toHaveValue('handover');
+ await terms.locator('[name=pricing_mode][value=free]').check();
+ await expect(terms.locator('[name=payment_methods]')).toHaveCount(0);
+ await terms.locator('[name=pricing_mode][value=paid]').check();
+ await expect(terms.locator('[name=price]')).toHaveValue('');
+ await expect(terms.locator('[name=payment_methods]:checked')).toHaveCount(0);
+ await expect(terms.locator('[name=payment_timing]')).toHaveValue('');
+ await terms.locator('[name=price]').fill('5');
+ await terms.locator('[name=pricing_mode][value=free]').check();
+ await terms.locator('[name=pricing_mode][value=paid]').check();
+ await expect(terms.locator('[name=price]')).toHaveValue('');
+ await terms.locator('[name=pricing_mode][value=free]').check();
+ await next.click();
+ await expect(form.getByRole('alert')).toHaveText(l.deadlineOrder);
+ await terms.locator('[name=luggage_handover_local]').fill('2027-03-03T14:30');
+ if(width===390){
+  await terms.locator('input[type=file]').first().setInputFiles({name:'luggage.png',mimeType:'image/png',buffer:luggagePhoto});
+  await expect(terms.locator('.meda-sender-photo img')).toBeVisible();
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('luggage-terms.png'),fullPage:true});
+ await next.click();
+ await expect(form.locator('[data-step="2"]')).toContainText(intentionCopy.free);
+ await form.getByRole('button',{name:t.save,exact:true}).click();
+ await expect(page.locator('.meda-detail')).toContainText(intentionCopy.free);
+ expect(fixture.writes).toHaveLength(1);
+ expect(fixture.writes[0].body).toMatchObject({values:{
+  capacity:'2.25',price:null,currency:null,price_basis:null,description:'',
+  details:{pricing_mode:'free',accepted_objects:['documents'],size_dimensions:{width_cm:'29.5'},objects:{photos:width===390?['MED_luggage_photo']:[]},
+   payment_methods:[],payment_timing:'',handover_modes:['before_departure'],luggage_handover_local:'2027-03-03T14:30'},
+ }});
+});
+
+test('Batch 05A rejects DST gaps and folds at 320px and keeps saved seconds',async({page},info)=>{
+ const fixture=await offerFixture(page),l=medaLuggageCopy.en;
+ await page.setViewportSize({width:320,height:844});
+ await page.goto(createOffer+'&ref=MED_luggage_deadline');
+ await page.getByRole('button',{name:'Reject all',exact:true}).click();
+ const form=page.locator('.meda-form');
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ const deadline=form.locator('[name=luggage_handover_local]');
+ await expect(deadline).toHaveValue('2027-10-31T01:10');
+ await expect(deadline).not.toHaveAttribute('step');
+ const next=form.getByRole('button',{name:l.next,exact:true});
+ for(const local of ['2027-03-28T02:10','2027-10-31T02:10']){
+  await deadline.fill(local);
+  await next.click();
+  await expect(form.getByRole('alert')).toHaveText(l.deadlineClockChange);
+  await expect(deadline).toBeFocused();
+  await expect(form.locator('[name=handover_fold]')).toHaveCount(0);
+ }
+ await deadline.fill('2027-10-31T01:10');
+ await page.screenshot({path:info.outputPath('luggage-deadline-minute.png'),fullPage:true});
+ await next.click();
+ const save=form.getByRole('button',{name:t.save,exact:true});
+ await save.click();
+ await expect(page.locator('.meda-error')).toContainText(l.deadlineClockChange);
+ await save.click();
+ await expect(page.locator('.meda-detail')).toBeVisible();
+ expect(fixture.writes).toHaveLength(2);
+ expect(fixture.writes[1].body).toMatchObject({values:{details:{luggage_handover_local:'2027-10-31T01:10:37'}}});
+});
 
 for(const width of [320,360,390,430,1440])test(`Batch 04 offer form and exit dialog at ${width}px`,async({page},info)=>{
  await offerFixture(page);await page.setViewportSize({width,height:844});await page.goto(createOffer);

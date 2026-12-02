@@ -205,6 +205,23 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
   gap: 8px 16px;
   overflow-wrap: anywhere;
 }
+.meda-luggage-dimensions {
+  min-width: 0;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.meda-luggage-dimensions summary {
+  min-height: 44px;
+  padding-block: 10px;
+  cursor: pointer;
+}
+.meda-luggage-dimensions > div, .meda-form .meda-luggage-price {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,160px),1fr));
+  gap: 12px;
+}
+.meda-luggage-dimensions > div { padding-bottom: 12px; }
 .meda-sender-warning { grid-column: 1 / -1; margin: 0; font-size: .95rem; line-height: 1.5; }
 .meda-sender-warning p { margin: 6px 0 0; }
 .meda-sender-photos, .meda-sender-photos > .meda-photos { display: grid; gap: 12px; }

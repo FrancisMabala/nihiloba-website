@@ -1,17 +1,39 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,expect,it,vi} from 'vitest';
-import {MedaListingForm,localMedaDate,medaCivilDate,isMedaWallTimeAmbiguous,type MedaListing} from '../app/components/shida/meda-listing-form';
-import {MedaListingRow,MedaResultCard} from '../app/components/shida/meda-discovery';
+import {MedaListingForm,localMedaDate,medaCivilDate,isMedaWallTimeAmbiguous,isMedaLuggageDeadlineUnclear,type MedaListing} from '../app/components/shida/meda-listing-form';
+import {MedaListingRow,MedaPublicCard,MedaResultCard} from '../app/components/shida/meda-discovery';
 import {ApplicationForm,MedaAgreement,MedaReport,type MedaEnquiry} from '../app/components/shida/meda-participation';
 import {MedaProposalReview} from '../app/components/shida/meda-transport-proposal';
 import {medaIntentionCopy} from '../app/lib/meda-intention-copy';
 import {medaOfferCopy} from '../app/lib/meda-offer-copy';
 import {medaSenderCopy} from '../app/lib/meda-sender-copy';
+import {medaLuggageCopy} from '../app/lib/meda-luggage-copy';
 import {MedaPublication} from '../app/lib/meda-publication';
 const listing:MedaListing={reference:'MED_synthetic',revision:1,status:'draft',title:'Books for Kinshasa',side:'request',category:'luggage',origin_country:'FR',origin_city:'Paris',destination_country:'CD',destination_city:'Kinshasa',departure_at:null,deadline_at:null,capacity:null,unit:'kg',description:'School books',price:null,currency:null,price_basis:'discuss',details:{objects:{photos:[],contents:'School books',weight_kg:null,packages:null,dimensions_cm:''}}};
 const props={busy:false,onSave:vi.fn(),onCancel:vi.fn(),call:vi.fn(),binding:'synthetic'};
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('’','’').replaceAll("'",'&#x27;').replaceAll('"','&quot;');
 describe('Meda conditional authoring',()=>{
+ it.each(['fr','en','ln','sw'] as const)('renders structured luggage offer controls and the public free price (%s)',locale=>{
+  const offer={...listing,side:'offer' as const,description:'',capacity:'2.5',details:{pricing_mode:'paid' as const}};
+  const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={offer}/>);
+  expect(html).toContain(escape(medaLuggageCopy[locale].luggagePhoto));
+  expect(html).toContain(escape(medaLuggageCopy[locale].identity));
+  expect(html.match(/<input[^>]*name="accepted_objects"/g)).toHaveLength(6);
+  expect(html).not.toMatch(/<input[^>]*name="accepted_objects"[^>]*checked=""/);
+  expect(html).toMatch(/<details class="meda-luggage-dimensions meda-form-wide">/);
+  expect(html).toContain('name="size_length_cm"');
+  expect(html).toContain('name="luggage_handover_local"');
+  expect(html).not.toContain('name="included_costs"');
+  expect(html).not.toContain(escape(medaSenderCopy[locale].confirmation));
+  const free=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={{...offer,details:{pricing_mode:'free',payment_methods:['cash'],payment_timing:'handover'}}}/>);
+  expect(free).not.toContain('name="payment_methods"');
+  expect(free).not.toContain('name="payment_timing"');
+  expect(free).toMatch(/<fieldset[^>]*meda-luggage-price[^>]*hidden=""[^>]*disabled=""/);
+  const preview=renderToStaticMarkup(<MedaPublicCard row={{...offer,price:null,price_basis:'free'}} locale={locale} onOpen={vi.fn()}/>);
+  expect(preview).toContain(escape(medaIntentionCopy[locale].free));
+  const signedIn=renderToStaticMarkup(<MedaResultCard row={{...offer,price:null,price_basis:'free',details:undefined}} locale={locale} onOpen={vi.fn()} busy={false}/>);
+  expect(signedIn).toContain(escape(medaIntentionCopy[locale].free));
+ });
  for(const locale of ['fr','en','ln','sw'] as const)for(const side of ['request','offer'] as const)for(const category of ['luggage','airport','container'] as const){
   it(`${locale} ${side} ${category} shows only its relevant fields`,()=>{
    const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={{...listing,side,category}}/>);
@@ -87,6 +109,12 @@ describe('Meda conditional authoring',()=>{
   expect(isMedaWallTimeAmbiguous('2027-10-31T03:10','Europe/Paris')).toBe(false);
   expect(isMedaWallTimeAmbiguous('2027-03-28T02:10','Europe/Paris')).toBe(false);
   expect(isMedaWallTimeAmbiguous('2027-04-04T01:45','Australia/Lord_Howe')).toBe(true);
+ });
+ it('rejects both skipped and repeated luggage deadlines in their saved timezone',()=>{
+  expect(isMedaLuggageDeadlineUnclear('2027-03-28T02:10','Europe/Paris')).toBe(true);
+  expect(isMedaLuggageDeadlineUnclear('2027-10-31T02:10:30','Europe/Paris')).toBe(true);
+  expect(isMedaLuggageDeadlineUnclear('2027-10-31T03:10','Europe/Paris')).toBe(false);
+  expect(isMedaLuggageDeadlineUnclear('2027-10-31T02:10','Africa/Kinshasa')).toBe(false);
  });
  it('formats a civil date as that date without an implied clock',()=>{
   expect(medaCivilDate('2027-03-03','en')).toBe('Mar 3, 2027');

@@ -15,7 +15,8 @@ import type {MedaListing} from './meda-listing-form';
 import './stay-travel-discovery.css';
 
 export const medaCategoryIcon:Record<MedaListing['category'],SpaceIconName>={luggage:'luggage',airport:'plane',container:'container'};
-export type MedaPublicPreview=Pick<MedaListing,'reference'|'title'|'category'|'side'|'origin_city'|'origin_country'|'destination_city'|'destination_country'|'departure_at'|'capacity'|'unit'|'price'|'currency'|'price_basis'> & {
+export type MedaPublicPreview=Pick<MedaListing,'reference'|'title'|'category'|'side'|'origin_city'|'origin_country'|'destination_city'|'destination_country'|'departure_at'|'capacity'|'unit'|'price'|'currency'> & {
+ price_basis:MedaListing['price_basis']|'free';
  desired_date?:string|null;weight_kg?:string|number|null;
  publisher_profile?:{display_name:string;avatar?:{url:string}|null}|null;
 };
@@ -53,11 +54,11 @@ export function MedaSearch({locale,filters,setFilters,onSearch,busy}:{locale:Med
   {active>0&&<div className="mp-active-filters meda-active-filters" aria-label={v.active}><span>{v.active}: {active}</span>{filters.origin&&<span>{v.origin}: {routeLabel(filters.origin,locale)}</span>}{filters.destination&&<span>{v.destination}: {routeLabel(filters.destination,locale)}</span>}{filters.after&&<span>{t.after}: {filters.after}</span>}<button type="button" disabled={busy} onClick={()=>{setFilters(defaultMedaFilters);onSearch(defaultMedaFilters)}}>{v.reset}</button></div>}
  </form>;
 }
-export function MedaResultCard({row,locale,binding,busy,onOpen,selected=false}:{row:MedaListing;locale:MedaLocale;binding?:string;busy:boolean;onOpen:()=>void;selected?:boolean}){
+export function MedaResultCard({row,locale,binding,busy,onOpen,selected=false}:{row:Omit<MedaListing,'price_basis'>&{price_basis:MedaPublicPreview['price_basis']};locale:MedaLocale;binding?:string;busy:boolean;onOpen:()=>void;selected?:boolean}){
  const t=medaCopy[locale],c=medaIntentionCopy[locale],x=medaParticipationCopy[locale];
  const basis=row.price_basis==='kg'?'kg':row.price_basis==='m3'?'m³':row.price_basis==='package'?x.package:t.total;
  const firstCarton=row.details?.cartons?.[0];
-  return <article className="meda-card meda-result" data-side={row.side} data-selected={selected}><p className="meda-eyebrow">{c[row.side]} · {c[row.category]}</p><h2><button type="button" aria-current={selected?'true':undefined} onClick={onOpen} disabled={busy}>{row.title}</button></h2><MedaIdentityLabel value={row.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={binding} reference={row.reference}/><p className="meda-route">{row.origin_city}, {row.origin_country} → {row.destination_city}, {row.destination_country}</p>{row.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p>{row.side==='request'&&row.category!=='airport'?(row.details?.desired_date??c.flexible):<time dateTime={row.details?.journey_date??row.departure_at??undefined}>{medaDate(row.details?.journey_date??row.departure_at,locale)}{row.category==='airport'&&row.departure_at?` · ${new Date(row.departure_at).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit',timeZone:row.details?.timezone??'UTC'})} (${row.details?.timezone??'UTC'})`:''}</time>}</p>{row.side==='offer'&&row.capacity!==null&&<p>{Number(row.capacity).toLocaleString(locale)} {row.unit==='m3'?'m³':'kg'}</p>}{row.side==='request'&&<p className="meda-result-description">{row.details?.objects?.contents??row.description}</p>}<strong className="meda-price">{firstCarton?`${firstCarton.price} ${firstCarton.currency} / ${x.package}`:row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${basis}`}</strong></article>;
+  return <article className="meda-card meda-result" data-side={row.side} data-selected={selected}><p className="meda-eyebrow">{c[row.side]} · {c[row.category]}</p><h2><button type="button" aria-current={selected?'true':undefined} onClick={onOpen} disabled={busy}>{row.title}</button></h2><MedaIdentityLabel value={row.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={binding} reference={row.reference}/><p className="meda-route">{row.origin_city}, {row.origin_country} → {row.destination_city}, {row.destination_country}</p>{row.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p>{row.side==='request'&&row.category!=='airport'?(row.details?.desired_date??c.flexible):<time dateTime={row.details?.journey_date??row.departure_at??undefined}>{medaDate(row.details?.journey_date??row.departure_at,locale)}{row.category==='airport'&&row.departure_at?` · ${new Date(row.departure_at).toLocaleTimeString(locale,{hour:'2-digit',minute:'2-digit',timeZone:row.details?.timezone??'UTC'})} (${row.details?.timezone??'UTC'})`:''}</time>}</p>{row.side==='offer'&&row.capacity!==null&&<p>{Number(row.capacity).toLocaleString(locale)} {row.unit==='m3'?'m³':'kg'}</p>}{row.side==='request'&&<p className="meda-result-description">{row.details?.objects?.contents??row.description}</p>}<strong className="meda-price">{firstCarton?`${firstCarton.price} ${firstCarton.currency} / ${x.package}`:row.price_basis==='free'||row.details?.pricing_mode==='free'?c.free:row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${basis}`}</strong></article>;
 }
 export function MedaPublicCard({row,locale,onOpen}:{row:MedaPublicPreview;locale:MedaLocale;onOpen:()=>void}){
  const t=medaCopy[locale],c=medaIntentionCopy[locale],x=medaParticipationCopy[locale];
@@ -72,7 +73,7 @@ export function MedaPublicCard({row,locale,onOpen}:{row:MedaPublicPreview;locale
    <p>{medaDate(row.desired_date??row.departure_at,locale)}</p>
   {row.side==='offer'&&row.capacity!==null&&<p>{Number(row.capacity).toLocaleString(locale)} {row.unit==='m3'?'m³':'kg'}</p>}
   {row.side==='request'&&row.weight_kg!==null&&row.weight_kg!==undefined&&<p>{Number(row.weight_kg).toLocaleString(locale)} kg</p>}
-  <strong className="meda-price">{row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${unit}`}</strong>
+  <strong className="meda-price">{row.price_basis==='free'?c.free:row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${unit}`}</strong>
   <button type="button" onClick={onOpen}>{t.details}<span aria-hidden="true"> →</span></button>
  </article>;
 }
