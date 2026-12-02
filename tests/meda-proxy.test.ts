@@ -45,11 +45,13 @@ describe('Meda gateway',()=>{
   expect(await (await GET(request('listings'),context('listings'))).json()).toEqual({detail:'meda_unavailable'});
  });
  it.each(['meda_route_required','meda_title_required','meda_description_required','meda_sender_details_required',
-  'meda_airport_details_required','meda_declaration_required'])('forwards the actionable authoring error %s',async detail=>{
+  'meda_airport_details_required','meda_declaration_required','meda_airport_time_ambiguous',
+  'meda_airport_time_nonexistent','meda_handover_before_departure'])('forwards the actionable authoring error %s',async detail=>{
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail,private:'hidden'},{status:422}));
   const response=await POST(request('listings/MED_synthetic','POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},'{}'),context('listings/MED_synthetic'));
   expect(response.status).toBe(422);
   expect(await response.json()).toEqual({detail});
+  expect(response.headers.get('cache-control')).toContain('no-store');
  });
  it.each([
   ['listings/MED_synthetic',422,'meda_photos_required'],

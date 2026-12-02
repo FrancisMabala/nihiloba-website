@@ -22,6 +22,8 @@ import {SpaceIcon} from './account-space-icon';
 import {medaDiscoveryCopy,medaPublicAccessCopy} from '../../lib/meda-discovery-copy';
 import {MedaPublication} from '../../lib/meda-publication';
 import {medaOfferCopy} from '../../lib/meda-offer-copy';
+import {medaLuggageCopy} from '../../lib/meda-luggage-copy';
+import {MedaLuggageFacts} from './meda-luggage-facts';
 import {medaIntentionCopy} from '../../lib/meda-intention-copy';
 import {medaDestination} from '../../lib/meda-navigation';
 import {MedaConversationState} from '../../lib/meda-conversation-state';
@@ -32,6 +34,14 @@ import './wenze-conversation.css';
 
 type Page<T>={items:T[];page:number;has_more:boolean};
 type View='browse'|'mine'|'enquiries'|'create'|'detail'|'conversation'|'review';
+
+function medaErrorCode(error:unknown,listingValues?:object){
+ const code=error instanceof Error?error.message:'error';
+ const details=(listingValues as Pick<Listing,'details'>|undefined)?.details;
+ if(details?.pricing_mode&&details.luggage_handover_local
+  &&(code==='meda_airport_time_ambiguous'||code==='meda_airport_time_nonexistent'))return 'meda_luggage_handover_clock_change';
+ return code;
+}
 
 export function MedaMarketplace({locale,embedded=false,activity=false}:{locale:MedaLocale;embedded?:boolean;activity?:boolean}){
  return <WenzeBuyerProvider locale={locale} loginMessage={medaCopy[locale].login}><Bound locale={locale} embedded={embedded} activity={activity}/></WenzeBuyerProvider>;
@@ -54,6 +64,7 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   const review=medaReviewCopy[locale],errors:Record<string,string>={meda_photos_required:medaSenderCopy[locale].photosRequired,meda_declaration_required:review.declarationRequired,meda_route_required:review.routeMissing,meda_title_required:review.titleMissing,meda_description_required:review.descriptionMissing,meda_sender_details_required:review.detailsMissing,meda_airport_details_required:review.airportMissing};
   const offer=medaOfferCopy[locale];
   Object.assign(errors,{meda_airport_unsupported:offer.searchAirport,meda_airport_time:offer.airportTime,meda_airport_time_nonexistent:offer.nonexistent,meda_airport_time_ambiguous:offer.ambiguous,meda_handover_before_departure:offer.airportOrder,meda_container_details_required:offer.dateOrder});
+  errors.meda_luggage_handover_clock_change=medaLuggageCopy[locale].deadlineClockChange;
   return errors[code]??(Object.hasOwn(t,code)?t[code as keyof typeof t]:t.error);
  };
  function navigate(next:View,reference?:string,listingFilter?:string|null){
@@ -88,7 +99,7 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   conversationState.current.select(data.reference);const accepted=conversationState.current.accept(conversationState.current.begin(),data);
   if(accepted){setConversation(accepted);navigate('conversation',data.reference);}
  }
- async function work(action:()=>Promise<void>){if(locked.current)return;locked.current=true;setBusy(true);setError('');setNotice('');try{await action();}catch(e){if(alive.current)setError(e instanceof Error?e.message:'error');}finally{locked.current=false;if(alive.current)setBusy(false);}}
+ async function work(action:()=>Promise<void>,listingValues?:object){if(locked.current)return;locked.current=true;setBusy(true);setError('');setNotice('');try{await action();}catch(e){if(alive.current)setError(medaErrorCode(e,listingValues));}finally{locked.current=false;if(alive.current)setBusy(false);}}
  async function load(next:'browse'|'mine'|'enquiries',page=1,listingFilter:string|null=null,searchFilters=filters){
   navigate(next,undefined,listingFilter);setEnquiryListing(listingFilter);setListings(null);setVisitorListings(null);setEnquiries(null);if(!actor.binding&&next!=='browse')return;
   await work(async()=>{const params=new URLSearchParams({page:String(page)});if(next==='enquiries'&&listingFilter)params.set('listing',listingFilter);if(next==='browse')for(const [key,value] of Object.entries(searchFilters))if(value)params.set(key,value);
@@ -125,10 +136,10 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
  // eslint-disable-next-line react-hooks/exhaustive-deps
   },[actor.checking]);
  async function listingAction(action:'publish'|'close'|'pause'|'resume'|'withdraw'){
-  if(!selected)return;await work(async()=>{const row=await call(`listings/${selected.reference}/`,{action,revision:selected.revision});if(alive.current){setSelected(row);setClosing(false);setNotice(t.saved);setView('detail');}});
+  if(!selected)return;await work(async()=>{const row=await call(`listings/${selected.reference}/`,{action,revision:selected.revision});if(alive.current){setSelected(row);setClosing(false);setNotice(t.saved);setView('detail');}},selected);
  }
   async function saveListing(values:Parameters<MedaPublication['save']>[2],operation:Parameters<MedaPublication['save']>[3],publish:Parameters<MedaPublication['save']>[4],declaration?:Parameters<MedaPublication['save']>[6]){
-   await work(async()=>{const result=await publication.save(call,editing,values,operation,publish,row=>{if(alive.current){setEditing(row);setNotice(c.savedDraft);const url=new URL(location.href);url.searchParams.set('ref',row.reference);history.replaceState(null,'',url);}},declaration);if(alive.current){setSelected(result);navigate('review',result.reference);setNotice(result.suspended?medaReviewCopy[locale].suspended:result.status==='published'&&publish?medaReviewCopy[locale].published:t.saved);}});
+   await work(async()=>{const result=await publication.save(call,editing,values,operation,publish,row=>{if(alive.current){setEditing(row);setNotice(c.savedDraft);const url=new URL(location.href);url.searchParams.set('ref',row.reference);history.replaceState(null,'',url);}},declaration);if(alive.current){setSelected(result);navigate('review',result.reference);setNotice(result.suspended?medaReviewCopy[locale].suspended:result.status==='published'&&publish?medaReviewCopy[locale].published:t.saved);}},values);
   }
   async function saveDraftAndStay(values:Parameters<MedaPublication['save']>[2],operation:Parameters<MedaPublication['save']>[3]){
    if(locked.current)throw new Error('busy');
@@ -144,7 +155,7 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
     }else{
      await publication.save(call,editing,values,operation,false,()=>{});
     }
-   }catch(error){if(alive.current)setError(error instanceof Error?error.message:'error');throw error;}
+   }catch(error){if(alive.current)setError(medaErrorCode(error,values));throw error;}
    finally{locked.current=false;if(alive.current)setBusy(false);}
   }
   function editListing(){publication.reset();setEditing(selected);navigate('create',selected?.reference);}
@@ -189,7 +200,7 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
    {/* These callbacks access refs only after user events, never during render. */}
    {/* eslint-disable-next-line react-hooks/refs */}
    {view==='create'&&(identityState==='ready'&&identity?.eligible?<MedaListingForm call={call} binding={actor.binding??''} locale={locale} identity={identity} initial={editing} initialSide={new URLSearchParams(typeof window==='undefined'?'':location.search).get('intent')==='offer'?'offer':'request'} busy={busy} onCancel={()=>void load('mine')} onSave={(...args)=>saveListing(...args)} onSaveDraftStay={saveDraftAndStay} onNavigate={navigateEditorExit}/>:identityPanel(()=>void load('mine')))}
-  {(view==='detail'||view==='review')&&selected&&<div className="meda-detail" role="region" aria-label={t.details} tabIndex={-1}><div className="meda-panel"><button type="button" onClick={()=>void load(selected.revision?'mine':'browse')}>{t.back}</button><p className="meda-eyebrow">{t[selected.category]} · {t[selected.side]}</p><h2>{selected.title}</h2>{view==="detail"&&<MedaIdentityLabel value={selected.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={actor.binding??undefined} reference={selected.reference}/>}<p className="meda-route">{selected.origin_city}, {selected.origin_country} → {selected.destination_city}, {selected.destination_country}</p>{selected.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p className="meda-description">{selected.description}</p>{actor.binding&&selected.carrier_message&&<p className="meda-carrier-message"><strong>{medaReviewCopy[locale].message}</strong><br/>{selected.carrier_message}</p>}<p>{selected.suspended?medaReviewCopy[locale].suspended:selected.status==='paused'||selected.status==='withdrawn'?c[selected.status]:t[selected.status]}</p><div className="meda-photos">{selected.details?.objects?.photos?.map((ref:string)=><MedaPhoto locale={locale} key={ref} reference={ref} binding={actor.binding??''}/>)}</div><p>{selected.details?.conditions}</p><ListingFacts listing={selected} locale={locale}/>{view==='detail'&&selected.side==='offer'&&actor.binding&&<PublicTrustReputation locale={locale} marketplace="meda" subject={selected.reference} binding={actor.binding}/>}{view==='detail'&&selected.side==='offer'&&selected.revision&&actor.binding&&<TrustProviderResponse locale={locale} binding={actor.binding}/>}
+  {(view==='detail'||view==='review')&&selected&&<div className="meda-detail" role="region" aria-label={t.details} tabIndex={-1}><div className="meda-panel"><button type="button" onClick={()=>void load(selected.revision?'mine':'browse')}>{t.back}</button><p className="meda-eyebrow">{t[selected.category]} · {t[selected.side]}</p><h2>{selected.title}</h2>{view==="detail"&&<MedaIdentityLabel value={selected.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={actor.binding??undefined} reference={selected.reference}/>}<p className="meda-route">{selected.origin_city}, {selected.origin_country} → {selected.destination_city}, {selected.destination_country}</p>{selected.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p className="meda-description">{selected.description}</p>{actor.binding&&selected.carrier_message&&<p className="meda-carrier-message"><strong>{medaReviewCopy[locale].message}</strong><br/>{selected.carrier_message}</p>}<p>{selected.suspended?medaReviewCopy[locale].suspended:selected.status==='paused'||selected.status==='withdrawn'?c[selected.status]:t[selected.status]}</p><div className="meda-photos">{selected.details?.objects?.photos?.map((ref:string)=><MedaPhoto locale={locale} key={ref} reference={ref} binding={actor.binding??''}/>)}</div>{!selected.details?.pricing_mode&&selected.details?.conditions&&<p>{selected.details.conditions}</p>}<ListingFacts listing={selected} locale={locale}/>{view==='detail'&&selected.side==='offer'&&actor.binding&&<PublicTrustReputation locale={locale} marketplace="meda" subject={selected.reference} binding={actor.binding}/>}{view==='detail'&&selected.side==='offer'&&selected.revision&&actor.binding&&<TrustProviderResponse locale={locale} binding={actor.binding}/>}
 <MedaReport locale={locale} reference={selected.reference} call={call} binding={actor.binding} kind="publication"/></div><aside className="meda-panel">
    {view==='review'&&selected.revision&&selected.status==='published'&&!selected.suspended&&<div className="meda-publication-actions"><button onClick={()=>navigate('detail',selected.reference)}>{medaReviewCopy[locale].viewListing}</button><button onClick={()=>void load('mine')}>{medaReviewCopy[locale].manageListings}</button><button onClick={()=>void load('browse')}>{medaReviewCopy[locale].backToMeda}</button></div>}
    {/* eslint-disable-next-line react-hooks/refs */}
@@ -255,7 +266,7 @@ function ListingFacts({listing,locale}:{listing:Listing;locale:MedaLocale}){
  const civil=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?medaCivilDate(value,locale):date(value);
  const sender=listing.side==='request',container=listing.category==='container',airport=listing.category==='airport';
  const dateOnly=!airport&&!d.journey_time?d.journey_date:null;
- return <dl>{sender&&!airport?<><dt>{c.desired}</dt><dd>{d.desired_date??c.flexible}</dd></>:dateOnly?<><dt>{t.departure}</dt><dd>{medaCivilDate(dateOnly,locale)}</dd></>:<>{listing.departure_at&&<><dt>{airport?c.flightDate:t.departure}</dt><dd>{date(listing.departure_at)} · {d.timezone??'UTC'}</dd></>}{listing.deadline_at&&<><dt>{airport?c.handoverDeadline:t.deadline}</dt><dd>{date(listing.deadline_at)} · {d.timezone??'UTC'}</dd></>}</>}
+ return <dl>{sender&&!airport?<><dt>{c.desired}</dt><dd>{d.desired_date??c.flexible}</dd></>:dateOnly?<><dt>{t.departure}</dt><dd>{medaCivilDate(dateOnly,locale)}</dd></>:<>{listing.departure_at&&<><dt>{airport?c.flightDate:t.departure}</dt><dd>{date(listing.departure_at)} · {d.timezone??'UTC'}</dd></>}{listing.deadline_at&&!d.pricing_mode&&<><dt>{airport?c.handoverDeadline:t.deadline}</dt><dd>{date(listing.deadline_at)} · {d.timezone??'UTC'}</dd></>}</>}
  {d.neighbourhood&&<><dt>{c.neighbourhood}</dt><dd>{d.neighbourhood}</dd></>}
  {!sender&&listing.capacity!==null&&<><dt>{t.capacity}</dt><dd>{listing.capacity} {listing.unit==='m3'?'m³':'kg'}</dd></>}
  {listing.price!==null&&<><dt>{sender?c.budget:t.price}</dt><dd>{Number(listing.price)===0?c.free:`${listing.price} ${listing.currency} / ${listing.price_basis==='kg'?'kg':listing.price_basis==='m3'?'m³':listing.price_basis==='package'?x.package:t.total}`}</dd></>}
@@ -263,7 +274,8 @@ function ListingFacts({listing,locale}:{listing:Listing;locale:MedaLocale}){
  {airport&&!sender&&d.final_destination_city&&d.final_destination_country&&<><dt>{medaOfferCopy[locale].finalDestinationFact}</dt><dd>{d.final_destination_city}, {d.final_destination_country}</dd></>}
  {sender&&d.objects&&<>{d.objects.weight_kg!==null&&<><dt>{x.weight}</dt><dd>{d.objects.weight_kg} kg</dd></>}{d.objects.packages!==null&&<><dt>{x.packages}</dt><dd>{d.objects.packages}</dd></>}{d.objects.dimensions_cm&&<><dt>{x.dimensions}</dt><dd>{d.objects.dimensions_cm}</dd></>}</>}
  {container&&!sender&&<>{d.collection_area&&<><dt>{x.collectionArea}</dt><dd>{d.collection_area}</dd></>}{d.collection_from&&<><dt>{c.collectionFrom} / {c.collectionTo}</dt><dd>{d.collection_from} – {d.collection_to}</dd></>}{d.collection_mode&&<><dt>{c.collectionMode}</dt><dd>{c[d.collection_mode as keyof typeof c]}</dd></>}{(d.arrival_from||d.arrival_to)&&<><dt>{c.arrival}</dt><dd>{[d.arrival_from,d.arrival_to].filter((value):value is string=>Boolean(value)).map(civil).join(' – ')}</dd></>}{d.cartons?.map((row,index)=><div key={index} className="meda-fact-group"><dt>{c.cartons} {index+1}</dt><dd>{row.length_cm} × {row.width_cm} × {row.height_cm} cm<br/><strong>{row.price} {row.currency} / {x.package}</strong><br/>{row.supplied?c.supplied:c.customerCarton}{row.max_weight_kg?` · ${x.maxWeight}: ${row.max_weight_kg} kg`:''}</dd></div>)}{d.bulky&&<><dt>{c.bulky}</dt><dd>{d.bulky.basis==='quote'?c.quote:`${d.bulky.price} ${d.bulky.currency} / ${c[d.bulky.basis]}`}</dd></>}{d.destination_mode&&<><dt>{c.destinationMode}</dt><dd>{c[d.destination_mode as keyof typeof c]}</dd></>}{d.destination_charges&&<><dt>{c.destinationCharges}</dt><dd>{d.destination_charges}</dd></>}</>}
- {!sender&&<>{d.restrictions&&<><dt>{c.restrictions}</dt><dd>{d.restrictions}</dd></>}{d.size_limits&&<><dt>{c.sizeLimits}</dt><dd>{d.size_limits}</dd></>}{d.payment_methods?.length?<><dt>{c.payments}</dt><dd>{d.payment_methods.map(k=>c[k as keyof typeof c]).join(' · ')}</dd></>:null}{d.payment_timing&&<><dt>{c.timing}</dt><dd>{d.payment_timing}</dd></>}{d.included_costs&&<><dt>{c.included}</dt><dd>{d.included_costs}</dd></>}{d.excluded_costs&&<><dt>{c.excluded}</dt><dd>{d.excluded_costs}</dd></>}</>}
- {d.accepted_objects?.length?<><dt>{x.accepted}</dt><dd>{d.accepted_objects.map(k=>x[k]).join(' · ')}</dd></>:null}{d.included_services?.length?<><dt>{x.included}</dt><dd>{d.included_services.map(k=>x[k]).join(' · ')}</dd></>:null}{d.handover&&<><dt>{x.handover}</dt><dd>{x[d.handover]}</dd></>}
+ {d.pricing_mode&&<MedaLuggageFacts details={d} locale={locale}/>}
+ {!sender&&!d.pricing_mode&&<>{d.restrictions&&<><dt>{c.restrictions}</dt><dd>{d.restrictions}</dd></>}{d.size_limits&&<><dt>{c.sizeLimits}</dt><dd>{d.size_limits}</dd></>}{d.payment_methods?.length?<><dt>{c.payments}</dt><dd>{d.payment_methods.map(k=>c[k as keyof typeof c]).join(' · ')}</dd></>:null}{d.payment_timing&&<><dt>{c.timing}</dt><dd>{d.payment_timing}</dd></>}{d.included_costs&&<><dt>{c.included}</dt><dd>{d.included_costs}</dd></>}{d.excluded_costs&&<><dt>{c.excluded}</dt><dd>{d.excluded_costs}</dd></>}</>}
+ {!d.pricing_mode&&d.accepted_objects?.length?<><dt>{x.accepted}</dt><dd>{d.accepted_objects.map(k=>x[k]).join(' · ')}</dd></>:null}{d.included_services?.length?<><dt>{x.included}</dt><dd>{d.included_services.map(k=>x[k]).join(' · ')}</dd></>:null}{d.handover&&<><dt>{x.handover}</dt><dd>{x[d.handover]}</dd></>}
  </dl>;
 }

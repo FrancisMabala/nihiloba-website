@@ -8,10 +8,13 @@ import {medaIntentionCopy} from '../../lib/meda-intention-copy';
 import {medaSenderCopy} from '../../lib/meda-sender-copy';
 import {medaReviewCopy} from '../../lib/meda-review-copy';
 import {medaOfferCopy} from '../../lib/meda-offer-copy';
+import {luggageGoods,luggageHandovers,medaLuggageCopy} from '../../lib/meda-luggage-copy';
 import {useWorkDraft,WenzeLeaveDialog,leaveWork} from '../../lib/wenze-work';
 import {MedaPhoto,emptyObjects,type Objects,type MedaCall,type MedaPhotoCache} from './meda-participation';
 import {CurrentPhoto,type MedaIdentity} from './meda-identity-gate';
+import {MedaLuggageFacts} from './meda-luggage-facts';
 type Dimensions={length_cm:string|number|null;width_cm:string|number|null;height_cm:string|number|null};
+type LuggagePricing='paid'|'negotiable'|'free';
 type SenderObjects=Objects&{dimensions?:Dimensions|null;volume_m3?:string|number|null;actual_contents_confirmed?:boolean};
 const dimensionKeys=['length_cm','width_cm','height_cm'] as const;
 const photoAccept='image/jpeg,image/png,image/webp';
@@ -33,8 +36,9 @@ function readPhoto(file:File){
  });
 }
 
-function SenderPhotos({locale,binding,photos,confirmed,onChange,onConfirm,onBusy,call,photoCache}:{locale:MedaLocale;binding:string;photos:string[];confirmed:boolean;onChange:(photos:string[])=>void;onConfirm:(checked:boolean)=>void;onBusy:(busy:boolean)=>void;call:MedaCall;photoCache:MedaPhotoCache}){
+function ListingPhotos({locale,binding,photos,confirmed,onChange,onConfirm,onBusy,call,photoCache}:{locale:MedaLocale;binding:string;photos:string[];confirmed?:boolean;onChange:(photos:string[])=>void;onConfirm?:(checked:boolean)=>void;onBusy:(busy:boolean)=>void;call:MedaCall;photoCache:MedaPhotoCache}){
  const t=medaCopy[locale],x=medaParticipationCopy[locale],s=medaSenderCopy[locale],id=useId();
+ const maxPhotos=onConfirm?5:1;
  const [busy,setBusy]=useState(false),[error,setError]=useState<'invalid'|'upload'|null>(null);
  const pending=useRef<{file:File;key:string;replace?:string}|null>(null),inFlight=useRef(false);
  async function upload(selected:NonNullable<typeof pending.current>){
@@ -71,13 +75,13 @@ function SenderPhotos({locale,binding,photos,confirmed,onChange,onConfirm,onBusy
   return <label className="meda-photo-picker">
    <span>{label}</span>
    <input type="file" accept={photoAccept} capture={camera?'environment':undefined}
-    aria-describedby={id} disabled={busy||(!replace&&photos.length>=5)}
+    aria-describedby={id} disabled={busy||(!replace&&photos.length>=maxPhotos)}
     onChange={event=>{const file=event.currentTarget.files?.[0];event.currentTarget.value='';choose(file,replace);}}/>
   </label>;
  }
  return <section className="meda-sender-photos">
-  <h3>{x.photos}</h3>
-  <p id={id}>{s.photoHelp} {x.memberPhotos}</p>
+  <h3>{onConfirm?x.photos:medaLuggageCopy[locale].luggagePhoto}</h3>
+  <p id={id}>{onConfirm?s.photoHelp:medaLuggageCopy[locale].luggagePhotoHelp} {x.memberPhotos}</p>
   <div className="meda-photos">{photos.map((ref,index)=><div className="meda-sender-photo" key={ref}>
    <MedaPhoto locale={locale} reference={ref} binding={binding} shared={photoCache}/>
    {picker(`${s.replace} ${index+1}`,ref)}
@@ -93,12 +97,12 @@ function SenderPhotos({locale,binding,photos,confirmed,onChange,onConfirm,onBusy
    {error==='upload'&&<button type="button" onClick={()=>{if(pending.current)void upload(pending.current);}}>{t.retry}</button>}
    <button type="button" onClick={()=>{pending.current=null;setError(null);}}>{s.dismiss}</button>
   </div>}
-  <label className="meda-choice"><input type="checkbox" checked={confirmed} disabled={!photos.length||busy}
-   onChange={event=>onConfirm(event.currentTarget.checked)}/>{s.confirmation}</label>
+  {onConfirm&&<label className="meda-choice"><input type="checkbox" checked={confirmed} disabled={!photos.length||busy}
+   onChange={event=>onConfirm(event.currentTarget.checked)}/>{s.confirmation}</label>}
  </section>;
 }
 export type MedaCarton={length_cm:string|number|null;width_cm:string|number|null;height_cm:string|number|null;price:string|number|null;currency:string|null;max_weight_kg:string|number|null;supplied:boolean};
-export type MedaDetails={schema_version?:number;objects?:SenderObjects;volume_unknown?:boolean;departure_certainty?:string;journey_date?:string|null;journey_time?:string|null;arrival_from?:string|null;arrival_to?:string|null;collection_area?:string;handover?:string;max_weight_kg?:string|number|null;accepted_objects?:string[];included_services?:string[];conditions?:string;departure_airport?:string;arrival_airport?:string;airline?:string;flight?:string;timezone?:string;desired_date?:string|null;flexible?:boolean;neighbourhood?:string;already_at_airport?:boolean;departure_airport_code?:string;arrival_airport_code?:string;departure_local?:string;handover_local?:string;departure_fold?:number|null;handover_fold?:number|null;final_destination_city?:string;final_destination_country?:string;collection_from?:string|null;collection_to?:string|null;collection_mode?:string;cartons?:MedaCarton[];bulky?:{basis:'object'|'m3'|'quote';price:string|number|null;currency:string|null}|null;accepted_goods?:string;restrictions?:string;destination_mode?:string;destination_charges?:string;payment_methods?:string[];payment_timing?:string;included_costs?:string;excluded_costs?:string;size_limits?:string};
+export type MedaDetails={schema_version?:number;pricing_mode?:LuggagePricing|null;size_dimensions?:Partial<Dimensions>|null;other_goods?:string;handover_modes?:string[];luggage_handover_local?:string;objects?:SenderObjects;volume_unknown?:boolean;departure_certainty?:string;journey_date?:string|null;journey_time?:string|null;arrival_from?:string|null;arrival_to?:string|null;collection_area?:string;handover?:string;max_weight_kg?:string|number|null;accepted_objects?:string[];included_services?:string[];conditions?:string;departure_airport?:string;arrival_airport?:string;airline?:string;flight?:string;timezone?:string;desired_date?:string|null;flexible?:boolean;neighbourhood?:string;already_at_airport?:boolean;departure_airport_code?:string;arrival_airport_code?:string;departure_local?:string;handover_local?:string;departure_fold?:number|null;handover_fold?:number|null;final_destination_city?:string;final_destination_country?:string;collection_from?:string|null;collection_to?:string|null;collection_mode?:string;cartons?:MedaCarton[];bulky?:{basis:'object'|'m3'|'quote';price:string|number|null;currency:string|null}|null;accepted_goods?:string;restrictions?:string;destination_mode?:string;destination_charges?:string;payment_methods?:string[];payment_timing?:string;included_costs?:string;excluded_costs?:string;size_limits?:string};
 export type MedaListing={publisher_profile?:SharedPublicProfile|null;photo_remediation_required?:boolean;declaration_required?:boolean;carrier_message?:string;suspended?:boolean;reference:string;revision?:number;enquiry_count?:number;status:'draft'|'published'|'closed'|'expired'|'paused'|'withdrawn';title:string;side:'offer'|'request';category:'luggage'|'airport'|'container';origin_country:string;origin_city:string;destination_country:string;destination_city:string;departure_at:string|null;deadline_at:string|null;capacity:string|number|null;unit:'kg'|'m3';description:string;price:string|number|null;currency:string|null;price_basis:'kg'|'m3'|'total'|'package'|'discuss'|null;details?:MedaDetails};
 type Airport={code:string;name:string;city:string;country:string;timezone:string};
 export const medaCurrencies=['CDF','USD','EUR','GBP','CAD','CHF','SEK','ZAR'];
@@ -123,10 +127,10 @@ export function medaCivilDate(value:string,locale:MedaLocale){
  return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value.slice(0,10)+'T00:00:00Z'));
 }
 
-export function isMedaWallTimeAmbiguous(local:string,zone?:string){
- if(!zone||!local)return false;
+function medaWallTimeMatches(local:string,zone?:string){
+ if(!zone||!local)return;
  const wallTime=Date.parse(local+'Z');
- if(!Number.isFinite(wallTime))return false;
+ if(!Number.isFinite(wallTime))return;
  const formatter=new Intl.DateTimeFormat('en',{timeZone:zone,timeZoneName:'longOffset'});
  const offsetAt=(instant:number)=>{
   const label=formatter.formatToParts(instant).find(part=>part.type==='timeZoneName')?.value;
@@ -136,8 +140,11 @@ export function isMedaWallTimeAmbiguous(local:string,zone?:string){
  // Probe both sides of the local date, then count the offsets that round-trip.
  const day=86400000;
  const offsets=new Set([wallTime-day,wallTime,wallTime+day].map(offsetAt));
- return [...offsets].filter(offset=>offsetAt(wallTime-offset)===offset).length>1;
+ return [...offsets].filter(offset=>offsetAt(wallTime-offset)===offset).length;
 }
+
+export function isMedaWallTimeAmbiguous(local:string,zone?:string){return (medaWallTimeMatches(local,zone)??0)>1;}
+export function isMedaLuggageDeadlineUnclear(local:string,zone:string){return (medaWallTimeMatches(local,zone)??1)!==1;}
 
 function airportForLegacy(airports:Airport[],text?:string){
  const legacy=text?.trim().toUpperCase();
@@ -145,21 +152,30 @@ function airportForLegacy(airports:Airport[],text?:string){
 }
 
 export function MedaListingForm({locale,initial,identity,initialSide='request',busy,onSave,onSaveDraftStay,onCancel,onNavigate,call,binding}:{locale:MedaLocale;initial:MedaListing|null;identity?:MedaIdentity|null;initialSide?:'offer'|'request';busy:boolean;onSave:(values:object,operation:string,publish:boolean,declaration?:{accepted:true;version:1;category:MedaListing['category']})=>Promise<void>;onSaveDraftStay?:(values:object,operation:string)=>Promise<void>;onCancel:()=>void;onNavigate?:(href:string)=>void;call:MedaCall;binding:string}){
- const t=medaCopy[locale],x=medaParticipationCopy[locale],c=medaIntentionCopy[locale],s=medaSenderCopy[locale],r=medaReviewCopy[locale],o=medaOfferCopy[locale],d=initial?.details??{};
+ const t=medaCopy[locale],x=medaParticipationCopy[locale],c=medaIntentionCopy[locale],s=medaSenderCopy[locale],r=medaReviewCopy[locale],o=medaOfferCopy[locale],l=medaLuggageCopy[locale],d=initial?.details??{};
  const operation=useRef(crypto.randomUUID()),form=useRef<HTMLFormElement>(null),previousStep=useRef(0),callRef=useRef(call);callRef.current=call;
  const photoCache=useRef<MedaPhotoCache>({urls:new Map(),pending:new Map(),controllers:new Set()});
  useEffect(()=>{const cache=photoCache.current;return()=>{for(const controller of cache.controllers)controller.abort();for(const url of cache.urls.values())URL.revokeObjectURL(url);cache.urls.clear();cache.pending.clear();cache.controllers.clear();};},[]);
  const [validation,setValidation]=useState(''),[dirty,setDirty]=useState(false),[changeToken,setChangeToken]=useState(0),[uploading,setUploading]=useState(false),[step,setStep]=useState(0),[category,setCategory]=useState<MedaListing['category']|''>(initial?.category??''),[side,setSide]=useState(initial?.side??initialSide);
- const [from,setFrom]=useState(initial?.origin_country??''),[to,setTo]=useState(initial?.destination_country??''),[basis,setBasis]=useState(initial?.price_basis==='total'?'total':'kg'),[free,setFree]=useState(initial?.price!=null&&Number(initial.price)===0),[objects,setObjects]=useState<SenderObjects>(d.objects??{...emptyObjects,contents:initial?.description??''});
+ const [from,setFrom]=useState(initial?.origin_country??''),[to,setTo]=useState(initial?.destination_country??''),[basis,setBasis]=useState(initial?.price_basis==='total'?'total':'kg'),[free,setFree]=useState(initial?.price!=null&&Number(initial.price)===0),[objects,setObjects]=useState<SenderObjects>(initial?.side==='request'?d.objects??{...emptyObjects,contents:initial.description}:emptyObjects);
  const [flexible,setFlexible]=useState(d.flexible??(Boolean(initial)&&!d.desired_date)),[airports,setAirports]=useState<Airport[]>([]),[airportCode,setAirportCode]=useState(d.departure_airport_code??''),[arrivalAirportCode,setArrivalAirportCode]=useState(d.arrival_airport_code??''),[finalCountry,setFinalCountry]=useState(d.final_destination_country??''),[airportQuery,setAirportQuery]=useState(''),[arrivalQuery,setArrivalQuery]=useState(''),[airportError,setAirportError]=useState(false),[airportAttempt,setAirportAttempt]=useState(0);
  const [routeSummary,setRouteSummary]=useState(''),[carrierMessage,setCarrierMessage]=useState(initial?.carrier_message??''),[offerTitle,setOfferTitle]=useState<string|null>(initial?.side==='offer'&&initial.title?initial.title:null),[declared,setDeclared]=useState(false);
  const [airportVisited,setAirportVisited]=useState(initial?.category==='airport');
  const [cartons,setCartons]=useState<MedaCarton[]>(d.cartons?.length?d.cartons:[carton()]),[bulky,setBulky]=useState(Boolean(d.bulky)),[bulkyBasis,setBulkyBasis]=useState(d.bulky?.basis??'quote'),[review,setReview]=useState<ReturnType<typeof values>|null>(null);
  const sender=side==='request',airport=category==='airport',container=category==='container',containerOffer=container&&!sender,photosReady=objects.photos.length>0&&objects.actual_contents_confirmed===true;
+ const storedLuggageOffer=initial?.side==='offer'&&initial.category==='luggage';
+ const luggageOffer=!sender&&category==='luggage'&&(!storedLuggageOffer||Boolean(d.pricing_mode));
+ const [pricingMode,setPricingMode]=useState<LuggagePricing>(d.pricing_mode??'paid');
+ const [paymentReset,setPaymentReset]=useState(d.pricing_mode==='free'?1:0);
+ const paymentCleared=paymentReset>0;
+ const [otherGoods,setOtherGoods]=useState(Boolean(storedLuggageOffer&&d.accepted_objects?.includes('other')));
+ const [beforeDeparture,setBeforeDeparture]=useState(Boolean(d.handover_modes?.includes('before_departure')));
+ const [luggagePhotos,setLuggagePhotos]=useState(storedLuggageOffer?d.objects?.photos??[]:[]);
  const dimensions=objects.dimensions??legacyDimensions(objects.dimensions_cm);
  const airportInfo=airports.find(a=>a.code===airportCode)??(!sender&&!airportCode?airportForLegacy(airports,d.departure_airport):undefined);
  const zone=airportInfo?.timezone??d.timezone;
  const nonAirZone=d.timezone??(initial?'UTC':Intl.DateTimeFormat().resolvedOptions().timeZone);
+ const luggageDeadlineInput=d.luggage_handover_local?.slice(0,16)??'';
  const legacyDeparture=initial?.side==='offer'&&initial.category===category&&!airport&&!d.journey_date?initial.departure_at:null;
  const localDeparture=localMedaDate(legacyDeparture,nonAirZone,true);
  const initialJourneyDate=d.journey_date??localDeparture.slice(0,10);
@@ -170,11 +186,11 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  const [generatedTitle,setGeneratedTitle]=useState('');
  const [airportTimes,setAirportTimes]=useState<Partial<Record<'departure_local'|'handover_local',string>>>({});
  const initialSnapshot=useRef<string|null>(null);
- function snapshot(){return JSON.stringify({fields:form.current?Array.from(new FormData(form.current).entries()).filter(([name])=>name!=='declaration'&&(sender||name!=='title')):[],category,side,from,to,airportCode,arrivalAirportCode,finalCountry,objects,flexible,cartons,bulky,bulkyBasis,free,basis,carrierMessage,offerTitle});}
+ function snapshot(){return JSON.stringify({fields:form.current?Array.from(new FormData(form.current).entries()).filter(([name])=>name!=='declaration'&&(sender||name!=='title')):[],category,side,from,to,airportCode,arrivalAirportCode,finalCountry,objects,flexible,cartons,bulky,bulkyBasis,free,basis,carrierMessage,offerTitle,pricingMode,otherGoods,beforeDeparture,luggagePhotos});}
  useEffect(()=>{if(initialSnapshot.current===null)initialSnapshot.current=snapshot();setDirty(snapshot()!==initialSnapshot.current);
  // Form data is sampled after each committed input and controlled-state update.
  // eslint-disable-next-line react-hooks/exhaustive-deps
- },[changeToken,category,side,from,to,airportCode,arrivalAirportCode,finalCountry,objects,flexible,cartons,bulky,bulkyBasis,free,basis,carrierMessage,offerTitle]);
+ },[changeToken,category,side,from,to,airportCode,arrivalAirportCode,finalCountry,objects,flexible,cartons,bulky,bulkyBasis,free,basis,carrierMessage,offerTitle,pricingMode,paymentReset,otherGoods,beforeDeparture,luggagePhotos]);
  useWorkDraft(dirty,t.error);
  const guardedEntry=useRef(false),lastField=useRef<HTMLElement|null>(null);
  useEffect(()=>{
@@ -218,7 +234,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  useEffect(()=>{if(!airport||airports.length)return;let active=true;void callRef.current('airports/').then(value=>{if(active){setAirports((value as unknown as {items:Airport[]}).items);setAirportError(false);}}).catch(()=>{if(active)setAirportError(true);});return()=>{active=false;};},[airport,airportAttempt,airports.length]);
  const field=(label:string,element:ReactNode)=><label>{label}{element}</label>;
  const input=(name:string,label:string,required=false,maxLength=100,initialValue?:string|number|null)=>field(label,<input name={name} required={required} minLength={required?(name==='title'&&sender?1:name.endsWith('_city')?2:3):undefined} maxLength={maxLength} defaultValue={initialValue??''}/>);
- const text=(name:string,label:string,required=false,initialValue?:string)=>field(label,<textarea name={name} required={required} minLength={required?3:undefined} maxLength={1500} rows={3} defaultValue={initialValue??''}/>);
+ const text=(name:string,label:string,required=false,initialValue?:string,maxLength=1500)=>field(label,<textarea name={name} required={required} minLength={required?3:undefined} maxLength={maxLength} rows={3} defaultValue={initialValue??''}/>);
  const select=(name:string,label:string,keys:string[],value?:string)=>field(label,<select name={name} required defaultValue={value&&keys.includes(value)?value:initial?'':keys[0]}><option value="" disabled>{label}</option>{keys.map(k=><option key={k} value={k}>{c[k as keyof typeof c]??x[k]}</option>)}</select>);
  const currency=(name:string,value?:string|null)=>field(t.currency,<select name={name} defaultValue={value??'USD'}>{medaCurrencies.map(k=><option key={k}>{k}</option>)}</select>);
  const airportTime=(name:'departure_local'|'handover_local',label:string,initialTime:string,initialFold?:number|null)=>{
@@ -239,7 +255,10 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
   const preserveLegacyDeparture=Boolean(!sender&&legacyDeparture&&get('journey_date')===initialJourneyDate
    &&(container||get('journey_time')===initialJourneyTime));
   const arrival=(key:'arrival_from'|'arrival_to',defaultDate:string)=>preserveLegacyDeparture&&get(key)===defaultDate?d[key]??null:get(key)||null;
-  const price=sender?(get('budget')||null):containerOffer?null:free?'0':get('price')||null;
+  const price=sender?(get('budget')||null):containerOffer?null:luggageOffer?(pricingMode==='paid'?get('price')||null:null):free?'0':get('price')||null;
+  const priceBasis=luggageOffer
+   ?pricingMode==='free'?null:pricingMode==='negotiable'||price===null?'discuss':get('luggage_price_basis')==='package'?'package':'kg'
+   :price===null?'discuss':sender||free?'total':basis;
   const [length_cm,width_cm,height_cm]=dimensionKeys.map(get);
   const dimensions=length_cm||width_cm||height_cm?{length_cm:length_cm||null,width_cm:width_cm||null,height_cm:height_cm||null}:null;
   const completeDimensions=Boolean(length_cm&&width_cm&&height_cm);
@@ -256,11 +275,33 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
   const details:MedaDetails&{objects:SenderObjects}={schema_version:2,objects:sender?parcel:emptyObjects,volume_unknown:(sender&&!volume&&!dimensions)||containerOffer,neighbourhood:sender?d.neighbourhood??'':'',desired_date:sender&&!airport&&!flexible?get('desired_date')||null:null,flexible:sender&&!airport&&flexible,timezone:airport?zone??'UTC':nonAirZone};
   if(airport)Object.assign(details,{departure_airport_code:airportInfo?.code??airportCode,departure_airport:airportInfo?.name??d.departure_airport??'',arrival_airport:sender?get('arrival_airport'):arrivalAirportInfo?.name??d.arrival_airport??'',arrival_airport_code:sender&&get('arrival_airport')===d.arrival_airport?d.arrival_airport_code:sender?undefined:arrivalAirportInfo?.code??arrivalAirportCode,departure_local:get('departure_local'),handover_local:sender?'':get('handover_local'),departure_fold:get('departure_fold')===''?null:Number(get('departure_fold')),handover_fold:get('handover_fold')===''?null:Number(get('handover_fold')),final_destination_city:sender?'':get('final_destination_city'),final_destination_country:sender?'':finalCountry,already_at_airport:sender&&f.has('already_at_airport'),airline:get('airline'),flight:sender?d.flight??'':get('flight')});
   if(!sender)Object.assign(details,{accepted_goods:get('accepted_goods'),restrictions:get('restrictions'),size_limits:get('size_limits'),payment_methods:f.getAll('payment_methods').map(String),payment_timing:get('payment_timing'),included_costs:get('included_costs'),excluded_costs:get('excluded_costs')});
+  if(storedLuggageOffer&&!sender&&category==='luggage'&&!luggageOffer)Object.assign(details,{accepted_objects:d.accepted_objects,conditions:d.conditions,included_services:d.included_services,handover:d.handover,destination_charges:d.destination_charges});
+  if(luggageOffer){
+   const sizeDimensions=Object.fromEntries(dimensionKeys.flatMap(key=>get(`size_${key}`)?[[key,get(`size_${key}`)]]:[]));
+   const deadline=get('luggage_handover_local');
+   Object.assign(details,{
+    objects:{...emptyObjects,photos:luggagePhotos},
+    pricing_mode:pricingMode,accepted_objects:f.getAll('accepted_objects').map(String),
+    other_goods:get('other_goods'),size_dimensions:Object.keys(sizeDimensions).length?sizeDimensions:null,
+    conditions:get('conditions'),handover_modes:f.getAll('handover_modes').map(String),
+    luggage_handover_local:deadline&&deadline===luggageDeadlineInput?d.luggage_handover_local:deadline,
+   });
+  }
   if(!sender&&!airport)Object.assign(details,{journey_date:preserveLegacyDeparture?null:get('journey_date')||null,...(!container?{journey_time:preserveLegacyDeparture?null:get('journey_time')||null,airline:get('airline'),flight:get('flight')}:{})});
   if(containerOffer)Object.assign(details,{collection_area:get('collection_area'),collection_from:get('collection_from')||null,collection_to:get('collection_to')||null,collection_mode:get('collection_mode')||'agree',arrival_from:arrival('arrival_from',initialArrivalFrom),arrival_to:arrival('arrival_to',initialArrivalTo),cartons:cartons.map(row=>({...row,length_cm:row.length_cm||null,width_cm:row.width_cm||null,height_cm:row.height_cm||null,price:row.price===''?null:row.price,max_weight_kg:row.max_weight_kg||null,currency:row.currency||'USD'})),bulky:bulky?{basis:bulkyBasis,price:bulkyBasis==='quote'?null:get('bulky_price')||null,currency:bulkyBasis==='quote'?null:get('bulky_currency')}:null,destination_mode:get('destination_mode')||'agree',destination_charges:get('destination_charges')});
-  return {title:sender?get('title'):offerTitle??generatedTitle,side,category,origin_country:sender?from:airport?airportInfo?.country??initial?.origin_country??'':from,origin_city:sender?get('origin_city'):airport?airportInfo?.city??initial?.origin_city??'':get('origin_city'),destination_country:sender?to:airport?arrivalAirportInfo?.country??initial?.destination_country??'':to,destination_city:sender?get('destination_city'):airport?arrivalAirportInfo?.city??initial?.destination_city??'':get('destination_city'),departure_at:preserveLegacyDeparture?legacyDeparture:null,deadline_at:preserveLegacyDeparture?initial?.deadline_at??null:null,capacity:sender||containerOffer?null:get('capacity')||null,unit:container?'m3':'kg',description:sender?objects.contents:get('accepted_goods'),price,currency:price===null?null:get(sender?'budget_currency':'currency'),price_basis:price===null?'discuss':sender?'total':free?'total':basis,details,...(sender?{carrier_message:carrierMessage}:{})};
+  return {title:sender?get('title'):offerTitle??generatedTitle,side,category,origin_country:sender?from:airport?airportInfo?.country??initial?.origin_country??'':from,origin_city:sender?get('origin_city'):airport?airportInfo?.city??initial?.origin_city??'':get('origin_city'),destination_country:sender?to:airport?arrivalAirportInfo?.country??initial?.destination_country??'':to,destination_city:sender?get('destination_city'):airport?arrivalAirportInfo?.city??initial?.destination_city??'':get('destination_city'),departure_at:preserveLegacyDeparture?legacyDeparture:null,deadline_at:preserveLegacyDeparture?initial?.deadline_at??null:null,capacity:sender||containerOffer?null:get('capacity')||null,unit:container?'m3':'kg',description:sender?objects.contents:get('accepted_goods'),price,currency:price===null?null:get(sender?'budget_currency':'currency'),price_basis:priceBasis,details,...(sender?{carrier_message:carrierMessage}:{})};
  }
- function next(){if(uploading)return;setValidation('');if(step===1&&!sender&&!new FormData(form.current!).has('payment_methods')){setValidation(`${c.payments}: ${t.meda_invalid}`);form.current?.querySelector<HTMLInputElement>('[name=payment_methods]')?.focus();return;}const current=form.current?.querySelector(`[data-step="${step}"]`);const invalid=Array.from(current?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>('input,textarea,select')??[]).find(e=>!e.checkValidity());if(invalid){invalid.reportValidity();return;}if(step===0&&!category){setValidation(s.chooseCategory);form.current?.querySelector<HTMLInputElement>('[name=transport]')?.focus();return;}
+ function next(){
+  if(uploading)return;
+  setValidation('');
+  if(step===1&&!sender&&!luggageOffer&&!new FormData(form.current!).has('payment_methods')){
+   setValidation(`${c.payments}: ${t.meda_invalid}`);
+   form.current?.querySelector<HTMLInputElement>('[name=payment_methods]')?.focus();return;
+  }
+  const stepFields=form.current?.querySelector(`[data-step="${step}"]`);
+  const invalid=Array.from(stepFields?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>('input,textarea,select')??[]).find(field=>!field.checkValidity());
+  if(invalid){invalid.closest('details')?.setAttribute('open','');invalid.reportValidity();return;}
+  if(step===0&&!category){setValidation(s.chooseCategory);form.current?.querySelector<HTMLInputElement>('[name=transport]')?.focus();return;}
   if(step===0&&!sender){
    const data=new FormData(form.current!),get=(name:string)=>String(data.get(name)??'');
    if(airport){if(!airportInfo||!arrivalAirportInfo){setValidation(o.searchAirport);return;}if(Boolean(get('final_destination_city'))!==Boolean(finalCountry)){setValidation(o.finalDestination);return;}}
@@ -274,7 +315,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
     setValidation(s.completeDimensions);fields.find(field=>!field?.value)?.focus();return;
    }
   }
-  if(step===0&&sender){
+  if(step===0&&(sender||luggageOffer)){
    const data=new FormData(form.current!);
    const fromName=form.current?.querySelector<HTMLInputElement>('#meda-from-country')?.value||from;
    const toName=form.current?.querySelector<HTMLInputElement>('#meda-to-country')?.value||to;
@@ -282,6 +323,21 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
   }
   if(step===1){
    const current=values();
+   if(luggageOffer){
+    const deadline=current.details.luggage_handover_local;
+    const date=current.details.journey_date??initialJourneyDate;
+    const time=current.details.journey_time??(current.departure_at?initialJourneyTime:'');
+    const normalizeTime=(value:string)=>value.length===5?`${value}:00`:value;
+    const lateDeadline=deadline&&(time
+     ?`${deadline.slice(0,11)}${normalizeTime(deadline.slice(11))}`>=`${date}T${normalizeTime(time)}`
+     :deadline.slice(0,10)>=date);
+    const invalid=(!current.details.accepted_objects?.length&&['accepted_objects',l.chooseGoods])
+     ||(pricingMode!=='free'&&!current.details.payment_methods?.length&&['payment_methods',l.choosePayment])
+     ||(!current.details.handover_modes?.length&&['handover_modes',l.chooseHandover])
+     ||(deadline&&isMedaLuggageDeadlineUnclear(deadline,nonAirZone)&&['luggage_handover_local',l.deadlineClockChange])
+     ||(lateDeadline&&['luggage_handover_local',l.deadlineOrder]);
+    if(invalid){const [field,message]=invalid;setValidation(message);form.current?.querySelector<HTMLInputElement>(`[name=${field}]`)?.focus();return;}
+   }
    if(!sender&&category){
     const kind=c[category],date=current.details.journey_date??current.details.departure_local?.slice(0,10)??(current.departure_at?initialJourneyDate:'');
     const firstCarton=current.details.cartons?.[0];
@@ -386,9 +442,60 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
   </fieldset>
   {field(s.budget,<input name="budget" type="number" min="0" max="1000000000" step="0.01" placeholder={s.discuss} defaultValue={initial?.price??''}/>)}
   {currency('budget_currency',initial?.currency)}
-  <SenderPhotos locale={locale} binding={binding} photos={objects.photos} confirmed={objects.actual_contents_confirmed===true} call={call} photoCache={photoCache.current}
+  <ListingPhotos locale={locale} binding={binding} photos={objects.photos} confirmed={objects.actual_contents_confirmed===true} call={call} photoCache={photoCache.current}
    onChange={photos=>{setObjects(current=>({...current,photos,actual_contents_confirmed:false}));setDirty(true);}}
    onConfirm={actual_contents_confirmed=>setObjects(current=>({...current,actual_contents_confirmed}))} onBusy={setUploading}/>
+ </>:luggageOffer?<>
+  <div className="meda-sender-route-summary meda-form-wide">{routeSummary}<button type="button" onClick={()=>changeStep(0)}>{s.editRoute}</button></div>
+  <aside className="meda-warning meda-form-wide"><strong>{s.warningTitle}</strong><p>{o.airWarning}</p></aside>
+  {field(l.capacity,<input name="capacity" type="number" required min="0.001" max="1000000" step="0.001" defaultValue={initial?.capacity??''}/>)}
+  <details className="meda-luggage-dimensions meda-form-wide">
+   <summary>{c.sizeLimits}</summary>
+   <div>{dimensionKeys.map((key,index)=><label key={key}>{[c.length,c.width,c.height][index]}
+    <input name={`size_${key}`} type="number" min="0.01" max="10000" step="0.01" defaultValue={d.size_dimensions?.[key]??''}/>
+   </label>)}</div>
+  </details>
+  <fieldset className="meda-choice-group"><legend>{l.pricing}</legend>
+   {(['paid','negotiable','free'] as const).map(mode=><label className="meda-choice" key={mode}>
+    <input name="pricing_mode" type="radio" value={mode} checked={pricingMode===mode} onChange={()=>{
+     setPricingMode(mode);
+     if(mode==='free')setPaymentReset(reset=>reset+1);
+    }}/>{mode==='paid'?l.paid:mode==='negotiable'?t.negotiable:c.free}
+   </label>)}
+  </fieldset>
+  <fieldset className="meda-luggage-price meda-form-wide" hidden={pricingMode!=='paid'} disabled={pricingMode!=='paid'} key={paymentReset}>
+   {field(l.amount,<input name="price" type="number" required min="0.01" max="1000000000" step="0.01" defaultValue={paymentCleared?'':initial?.price??''}/>)}
+   {currency('currency',paymentCleared?null:initial?.currency)}
+   {field(t.basis,<select name="luggage_price_basis" defaultValue={!paymentCleared&&initial?.price_basis==='package'?'package':'kg'}><option value="kg">{l.perKg}</option><option value="package">{l.perPackage}</option></select>)}
+  </fieldset>
+  <fieldset className="meda-choice-group"><legend>{c.accepted}</legend>
+   {luggageGoods.map(kind=><label className="meda-choice" key={kind}>
+    {kind==='other'?<input type="checkbox" name="accepted_objects" value={kind} checked={otherGoods} onChange={event=>setOtherGoods(event.target.checked)}/>:<input type="checkbox" name="accepted_objects" value={kind} defaultChecked={storedLuggageOffer&&d.accepted_objects?.includes(kind)}/>}
+    {kind==='other'?c.other:l[kind]}
+   </label>)}
+   <label className="meda-form-wide" hidden={!otherGoods}>{l.otherGoods}<input name="other_goods" disabled={!otherGoods} maxLength={120} defaultValue={d.other_goods??''}/></label>
+  </fieldset>
+  {text('restrictions',`${c.restrictions} (${c.optional})`,false,d.restrictions,300)}
+  {text('conditions',l.conditions,false,d.conditions,300)}
+  {pricingMode!=='free'&&<>
+   <fieldset className="meda-choice-group"><legend>{c.payments}</legend>{(['cash','mobile_money','bank_transfer','other'] as const).map(kind=><label className="meda-choice" key={kind}>
+    <input type="checkbox" name="payment_methods" value={kind} defaultChecked={!paymentCleared&&d.payment_methods?.includes(kind)}/>{c[kind]}
+   </label>)}</fieldset>
+   {field(c.timing,<select name="payment_timing" required defaultValue={paymentCleared?'':d.payment_timing??''}>
+    <option value="" disabled>{c.timing}</option><option value="handover">{l.handoverPayment}</option><option value="destination">{l.destinationPayment}</option><option value="agree">{l.agreePayment}</option>
+   </select>)}
+   <p className="meda-hint">{t.payment}</p>
+  </>}
+  <fieldset className="meda-choice-group"><legend>{l.handover}</legend>
+   {luggageHandovers.map(mode=><label className="meda-choice" key={mode}>
+    {mode==='before_departure'?<input type="checkbox" name="handover_modes" value={mode} checked={beforeDeparture} onChange={event=>setBeforeDeparture(event.target.checked)}/>:<input type="checkbox" name="handover_modes" value={mode} defaultChecked={d.handover_modes?.includes(mode)}/>}
+    {l[mode]}
+   </label>)}
+   <label className="meda-form-wide" hidden={!beforeDeparture}>{l.deadline}<input name="luggage_handover_local" type="datetime-local" disabled={!beforeDeparture} defaultValue={luggageDeadlineInput}/></label>
+   <p className="meda-hint meda-form-wide">{l.handoverHelp}</p>
+  </fieldset>
+  <p className="meda-hint">{l.identity}</p>
+  <ListingPhotos locale={locale} binding={binding} photos={luggagePhotos} call={call} photoCache={photoCache.current} onChange={setLuggagePhotos} onBusy={setUploading}/>
  </>:<>
  {!container&&<>{field(`${t.capacity} (kg)`,<input name="capacity" type="number" required min="0.001" max="1000000" step="0.001" defaultValue={initial?.capacity??''}/>)}{input('size_limits',c.sizeLimits,false,200,d.size_limits)}</>}
  {text('accepted_goods',c.accepted,true,d.accepted_goods??initial?.description)}{text('restrictions',c.restrictions,false,d.restrictions)}
@@ -405,13 +512,13 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
     <h3>{sender?r.yourListing:o.title}</h3>
    {sender&&<div className="meda-review-identity"><CurrentPhoto binding={binding}/><span><strong>{identity?.first_name?`${identity.first_name} ${identity.family_name?.[0]??''}.`:initial?.publisher_profile?.display_name??r.identity}</strong><small>{c[side]} · {s[category]}</small></span></div>}
     {sender?<h4>{review.title}</h4>:<p><strong>{offerTitle??generatedTitle}</strong> · {c[side]} · {c[category]}</p>}
-   {sender&&objects.photos.length>0&&<div className="meda-review-photos">{objects.photos.map(ref=><MedaPhoto key={ref} locale={locale} reference={ref} binding={binding} shared={photoCache.current}/>)}</div>}
+   {(sender||luggageOffer)&&review.details.objects.photos.length>0&&<div className="meda-review-photos">{review.details.objects.photos.map(ref=><MedaPhoto key={ref} locale={locale} reference={ref} binding={binding} shared={photoCache.current}/>)}</div>}
     <div className="meda-review-row"><p>{`${review.origin_city}, ${review.origin_country} → ${review.destination_city}, ${review.destination_country}`}</p><button type="button" onClick={()=>changeStep(0)}>{r.editRoute}</button></div>
     <p>{review.details.departure_local?`${review.details.departure_local.replace('T',' ')} · ${zone}`:review.details.journey_date?`${medaCivilDate(review.details.journey_date,locale)}${review.details.journey_time?.slice(0,5)?` · ${review.details.journey_time.slice(0,5)}`:''}`:review.departure_at?`${medaCivilDate(initialJourneyDate,locale)}${container?'':` · ${initialJourneyTime}`}`:review.details.desired_date??c.flexible}</p>
    {!sender&&airport&&review.details.final_destination_city&&review.details.final_destination_country&&<dl><dt>{o.finalDestinationFact}</dt><dd>{review.details.final_destination_city}, {review.details.final_destination_country}</dd></dl>}
    {sender&&airport&&<p>{review.details.departure_airport}{review.details.arrival_airport&&` → ${review.details.arrival_airport}`}{review.details.airline&&` · ${review.details.airline}`}</p>}
    {review.details.already_at_airport&&<strong>{c.urgent}</strong>}
-   <div className="meda-review-row"><p><strong>{r.content}</strong><br/>{review.description}</p>{sender&&<button type="button" onClick={()=>changeStep(1)}>{r.editParcel}</button>}</div>
+   {luggageOffer?<dl className="meda-sender-review-facts"><dt>{l.capacity}</dt><dd>{review.capacity} kg</dd><MedaLuggageFacts details={review.details} locale={locale}/></dl>:<div className="meda-review-row"><p><strong>{r.content}</strong><br/>{review.description}</p>{sender&&<button type="button" onClick={()=>changeStep(1)}>{r.editParcel}</button>}</div>}
    {sender&&<dl className="meda-sender-review-facts">
     {review.details.objects.weight_kg&&<><dt>{x.weight}</dt><dd>{review.details.objects.weight_kg} kg</dd></>}
     <dt>{s.quantity}</dt><dd>{review.details.objects.packages}</dd>
@@ -419,7 +526,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
     {review.details.objects.volume_m3&&<><dt>{s.volume}</dt><dd>{review.details.objects.volume_m3} m³</dd></>}
     <dt>{x.photos}</dt><dd>{objects.photos.length}</dd>
    </dl>}
-   {review.price!==null?<p><strong>{review.price} {review.currency}</strong>{review.price_basis==='kg'?' / kg':''}</p>:sender&&<p>{r.priceDiscuss}</p>}
+   {review.price!==null?<p><strong>{review.price} {review.currency}</strong>{review.price_basis==='kg'?' / kg':review.price_basis==='package'?` / ${x.package}`:''}</p>:sender&&<p>{r.priceDiscuss}</p>}
    {review.details.cartons?.map((row,i)=><p key={i}>{row.length_cm} × {row.width_cm} × {row.height_cm} cm · {row.price} {row.currency} / {x.package}</p>)}
   </div>}
   {sender&&<label className="meda-review-message">{r.message}<textarea value={carrierMessage} maxLength={500} rows={3} onChange={event=>setCarrierMessage(event.currentTarget.value)}/><small>{carrierMessage.length} / 500 · {r.messageHint}</small></label>}
@@ -432,7 +539,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
    <button className="button button-secondary" type="submit" disabled={uploading||Boolean(sender&&initial?.status==='published'&&!declared)}>{sender?r.saveDraft:t.save}</button>
   </div>
  </div>
- {sender&&dirty&&initial&&['published','paused'].includes(initial.status)&&objects.photos.some(ref=>d.objects?.photos.includes(ref))&&<p className="meda-hint">{o.copyPhotoNotice}</p>}
- <div role="alert">{validation}</div><div className="meda-actions">{step>0&&<button type="button" onClick={()=>changeStep(step-1)}>{t.previous}</button>}{step<2&&<button type="button" className="button button-primary" disabled={uploading} onClick={next}>{t.next}</button>}{sender&&step<2&&(!initial||initial.status==='draft')&&<button type="button" disabled={uploading||!category} onClick={()=>void saveDraft()}>{r.saveDraft}</button>}{!sender&&<button type="button" onClick={()=>void leaveWork().then(ok=>{if(ok)onCancel();})}>{t.cancel}</button>}</div>
+ {(sender||luggageOffer)&&dirty&&initial&&['published','paused'].includes(initial.status)&&(sender?objects.photos:luggagePhotos).some(ref=>d.objects?.photos.includes(ref))&&<p className="meda-hint">{sender?o.copyPhotoNotice:l.copyPhoto}</p>}
+ <div role="alert">{validation}</div><div className="meda-actions">{step>0&&<button type="button" onClick={()=>changeStep(step-1)}>{t.previous}</button>}{step<2&&<button type="button" className="button button-primary" disabled={uploading} onClick={next}>{luggageOffer&&step===1?l.next:t.next}</button>}{(sender||luggageOffer)&&step<2&&(!initial||initial.status==='draft')&&<button type="button" disabled={uploading||!category} onClick={()=>void saveDraft()}>{r.saveDraft}</button>}{!sender&&<button type="button" onClick={()=>void leaveWork().then(ok=>{if(ok)onCancel();})}>{t.cancel}</button>}</div>
  </fieldset></form></>;
 }
