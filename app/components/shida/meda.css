@@ -280,6 +280,19 @@ html:has(.meda-container-dialog[open]) { overflow:hidden; }
 .meda-review-identity img { width:56px; height:56px; border-radius:50%; object-fit:cover; }
 .meda-review-identity span { display:grid; gap:3px; min-width:0; }
 .meda-review-identity small { color:var(--muted); }
+.meda-provider-recap { display:grid; gap:16px; padding:clamp(12px,3vw,24px); border:1px solid var(--line); border-radius:12px; min-width:0; overflow-wrap:anywhere; }
+.meda-provider-recap-identity { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.meda-provider-category { padding:6px 10px; border-radius:8px; background:#edf2e8; color:var(--forest); font-weight:650; }
+.meda-provider-section { border-top:1px solid var(--line); padding-top:12px; min-width:0; }
+.meda-provider-section-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 12px; }
+.meda-provider-section-head h4 { flex:1 1 11rem; margin:0; }
+.meda-provider-section-head button { min-height:44px; color:var(--forest); text-decoration:underline; text-underline-offset:3px; }
+.meda-provider-recap .meda-fact-group { grid-column:1/-1; }
+.meda-provider-recap .meda-fact-group dd { margin:0; }
+@media(max-width:360px) {
+ .meda-provider-recap .meda-sender-review-facts { grid-template-columns:minmax(0,1fr); gap:4px; }
+ .meda-provider-recap .meda-sender-review-facts dd { margin-bottom:8px; }
+}
 .meda-review-photos { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr)); gap:10px; }
 .meda-review-photos img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:8px; }
 .meda-review-row { display:flex; justify-content:space-between; align-items:start; gap:12px; min-width:0; border-top:1px solid var(--line); padding-top:12px; }
