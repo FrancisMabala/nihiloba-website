@@ -67,8 +67,8 @@ describe('Meda conditional authoring',()=>{
    expect(html.includes('name="handover_local"')).toBe(side==='offer'&&category==='airport');
    expect(html.includes('name="journey_date"')).toBe(side==='offer'&&category!=='airport');
    expect(html.includes('name="departure_at"')).toBe(false);
-   expect(html.includes('name="payment_timing"')).toBe(side==='offer'&&category!=='container');
-   expect(html.includes('name="container_timing"')).toBe(side==='offer'&&category==='container');
+   expect(html.includes('name="payment_timing"')).toBe(side==='offer');
+   expect(html.includes('name="container_timing"')).toBe(false);
    expect(html.includes('name="budget"')).toBe(side==='request');
    expect(html.includes('name="departure_certainty"')).toBe(false);
    expect(html.match(/<button[^>]*value="publish"[^>]*disabled=""/)!==null).toBe(side==='request');
@@ -188,7 +188,7 @@ describe('Meda conditional authoring',()=>{
   const quotation=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{
    container_terms:{...terms,delivery_fee:{mode:'extra'}},bulky:{basis:'quote',price:null,currency:null},
   }}/></dl>);
-  expect(quotation).toContain('Kinshasa centre');
+  expect(quotation).not.toContain('Kinshasa centre');
   expect(quotation).toContain('Extra charge · On quotation');
   expect(quotation).toContain(medaContainerCopy.en.pay_deposit_balance);
   const fixed=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{
@@ -196,6 +196,8 @@ describe('Meda conditional authoring',()=>{
   }}/></dl>);
   expect(fixed).toContain('Extra charge · 4.25 EUR');
   expect(fixed).not.toContain('On quotation');
+  const owner=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{container_terms:terms}} owner/></dl>);
+  expect(owner).toContain('Kinshasa centre');
  });
 });
 describe('Meda publication recovery',()=>{
@@ -243,6 +245,28 @@ describe('Meda publication recovery',()=>{
   const call=vi.fn().mockResolvedValueOnce(listing).mockRejectedValueOnce(new TypeError('response lost')).mockResolvedValueOnce(published);
   expect(await state.save(call,null,{title:'Books'},'synthetic-operation',true,vi.fn())).toEqual(published);
   expect(call.mock.calls.map(c=>c[1])).toEqual([{operation_key:'synthetic-operation',values:{title:'Books'}},{action:'publish',revision:1},undefined]);
+ });
+ const containerDraft:MedaListing={...listing,side:'offer',category:'container',
+  departure_at:'2027-03-04T22:00:00Z',deadline_at:'2027-03-04T22:00:00Z',details:{collection_to:'2027-03-03'}};
+ const clamped:MedaListing={...containerDraft,status:'published',revision:2,deadline_at:'2027-03-03T23:59:59.999999Z'};
+ it.each(['draft','paused'] as const)('checks the stored %s transition after a lost response and earlier container cutoff',async status=>{
+  const saved={...containerDraft,status},call=vi.fn().mockResolvedValueOnce(saved)
+   .mockRejectedValueOnce(new TypeError('response lost')).mockResolvedValueOnce(clamped).mockResolvedValueOnce(clamped);
+  expect(await new MedaPublication().save(call,null,{title:'Books'},'synthetic-operation',true,vi.fn())).toEqual(clamped);
+  expect(call.mock.calls[3]).toEqual(call.mock.calls[1]);
+  expect(call.mock.calls[3][1]).toEqual({action:status==='draft'?'publish':'resume',revision:1});
+ });
+ it('does not tolerate an earlier cutoff together with a changed term',async()=>{
+  const call=vi.fn().mockResolvedValueOnce(containerDraft).mockRejectedValueOnce(Error('lost'))
+   .mockResolvedValueOnce({...clamped,price:9});
+  await expect(new MedaPublication().save(call,null,{title:'Books'},'synthetic-operation',true,vi.fn())).rejects.toThrow('meda_stale');
+  expect(call).toHaveBeenCalledTimes(3);
+ });
+ it('rejects a declined transition replay',async()=>{
+  const call=vi.fn().mockResolvedValueOnce(containerDraft).mockRejectedValueOnce(Error('lost'))
+   .mockResolvedValueOnce(clamped).mockRejectedValueOnce(Object.assign(Error('meda_stale'),{status:409}));
+  await expect(new MedaPublication().save(call,null,{title:'Books'},'synthetic-operation',true,vi.fn())).rejects.toThrow('meda_stale');
+  expect(call.mock.calls[3]).toEqual(call.mock.calls[1]);
  });
  it('keeps the known draft after failed reconciliation and recovers on a later retry without another creation',async()=>{
   const state=new MedaPublication(),published={...listing,status:'published' as const,revision:2};

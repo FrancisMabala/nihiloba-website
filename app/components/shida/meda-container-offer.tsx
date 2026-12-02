@@ -49,7 +49,7 @@ export function ContainerCollection({locale,details}:{locale:MedaLocale;details:
  </>;
 }
 
-export function ContainerCartons({locale,cartons,onChange,currencies}:{locale:MedaLocale;cartons:MedaCarton[];onChange:(rows:MedaCarton[])=>void;currencies:string[]}){
+export function ContainerCartons({locale,cartons,onChange,currencies,legacy=false}:{locale:MedaLocale;cartons:MedaCarton[];onChange:(rows:MedaCarton[])=>void;currencies:string[];legacy?:boolean}){
  const c=medaIntentionCopy[locale],t=medaContainerCopy[locale],g=medaCopy[locale],x=medaParticipationCopy[locale];
  const dialog=useRef<HTMLDialogElement>(null),returnFocus=useRef<HTMLButtonElement|null>(null);
  const title=useId();
@@ -73,11 +73,13 @@ export function ContainerCartons({locale,cartons,onChange,currencies}:{locale:Me
   const invalid=Array.from(dialog.current?.querySelectorAll('input,select')??[])
    .find(input=>!(input as HTMLInputElement).checkValidity()) as HTMLInputElement|undefined;
   if(invalid){invalid.reportValidity();return;}
-  const row={...editing.row,name:editing.row.name?.trim()};
-  if(!row.name){
+  const {name,packaging_supplier,packaging_charge,...legacyRow}=editing.row;
+  const trimmedName=name?.trim();
+  if(!legacy&&!trimmedName){
    dialog.current?.querySelector('input')?.focus();
    return;
   }
+  const row=legacy?legacyRow:{...legacyRow,name:trimmedName,packaging_supplier,packaging_charge};
   onChange(editing.index===cartons.length?[...cartons,row]:cartons.map((value,index)=>index===editing.index?row:value));
   dialog.current?.close();
  }
@@ -103,22 +105,24 @@ export function ContainerCartons({locale,cartons,onChange,currencies}:{locale:Me
    onKeyDown={event=>{if(event.key==='Enter'&&event.target instanceof HTMLInputElement){event.preventDefault();save();}}}>
    <h3 id={title}>{editing?.index===cartons.length?c.addCarton:t.editCarton}</h3>
    <fieldset disabled={!editing}>
-    <label className="meda-form-wide">{t.cartonName}<input required maxLength={80}
-     value={editingRow.name??''} onChange={event=>update({name:event.target.value})}/></label>
+    {!legacy&&<label className="meda-form-wide">{t.cartonName}<input required maxLength={80}
+     value={editingRow.name??''} onChange={event=>update({name:event.target.value})}/></label>}
     {cartonNumbers.map((key,index)=>{
-     if(key==='packaging_charge'&&editingRow.packaging_supplier==='customer')return null;
-     const min=key==='max_weight_kg'?0.001:0.01;
-     return <label key={key}>{labels[index]}<input type="number" required={index<4} min={min} step={min}
+     if(key==='packaging_charge'&&(legacy||editingRow.packaging_supplier==='customer'))return null;
+     const step=key==='max_weight_kg'?0.001:0.01;
+     const min=legacy&&key==='price'?0:step;
+     return <label key={key}>{labels[index]}<input type="number" required={index<4} min={min} step={step}
       max={index<3?10000:key==='max_weight_kg'?1000000:1000000000} value={editingRow[key]??''}
       onChange={event=>update({[key]:event.target.value||null})}/></label>;
     })}
     <label>{g.currency}<select value={editingRow.currency??'USD'} required onChange={event=>update({currency:event.target.value})}>
      {currencies.map(key=><option key={key}>{key}</option>)}
     </select></label>
-    <label>{t.packagingSupplier}<select value={editingRow.packaging_supplier??'customer'} onChange={event=>{
+    {legacy?<label className="meda-choice"><input type="checkbox" checked={editingRow.supplied}
+     onChange={event=>update({supplied:event.target.checked})}/>{c.supplied}</label>:<label>{t.packagingSupplier}<select value={editingRow.packaging_supplier??'customer'} onChange={event=>{
      const supplier=event.target.value as MedaCarton['packaging_supplier'];
      update({packaging_supplier:supplier,supplied:supplier!=='customer',...(supplier==='customer'?{packaging_charge:null}:{})});
-    }}>{packagingSuppliers.map(key=><option key={key} value={key}>{t[key]}</option>)}</select></label>
+    }}>{packagingSuppliers.map(key=><option key={key} value={key}>{t[key]}</option>)}</select></label>}
    </fieldset>
    <div className="meda-container-card-actions">
     <button type="button" onClick={()=>dialog.current?.close()}>{g.cancel}</button>
@@ -128,13 +132,13 @@ export function ContainerCartons({locale,cartons,onChange,currencies}:{locale:Me
  </fieldset>;
 }
 
-export function ContainerTermsFacts({locale,details}:{locale:MedaLocale;details:MedaDetails}){
+export function ContainerTermsFacts({locale,details,owner=false}:{locale:MedaLocale;details:MedaDetails;owner?:boolean}){
  const t=medaContainerCopy[locale],c=medaIntentionCopy[locale],x=medaParticipationCopy[locale];
  const {container_terms:terms,cartons,bulky}=details;
  const fee=terms?.delivery_fee;
  return <>
-  {terms?.dropoff_area&&<><dt>{t.dropoffArea}</dt><dd>{terms.dropoff_area}</dd></>}
-  {terms?.pickup_area&&<><dt>{t.pickupArea}</dt><dd>{terms.pickup_area}</dd></>}
+  {owner&&terms?.dropoff_area&&<><dt>{t.dropoffArea}</dt><dd>{terms.dropoff_area}</dd></>}
+  {owner&&terms?.pickup_area&&<><dt>{t.pickupArea}</dt><dd>{terms.pickup_area}</dd></>}
   {cartons?.map((row,index)=><div key={index} className="meda-fact-group">
    <dt>{row.name||`${c.carton} ${index+1}`}</dt>
    <dd>{row.length_cm} × {row.width_cm} × {row.height_cm} cm<br/>
@@ -146,9 +150,9 @@ export function ContainerTermsFacts({locale,details}:{locale:MedaLocale;details:
   </div>)}
   {bulky&&<><dt>{c.bulky}</dt><dd>{bulky.basis==='quote'?c.quote:`${bulky.price} ${bulky.currency} / ${c[bulky.basis]}`}</dd></>}
   {details.destination_mode&&<><dt>{c.destinationMode}</dt><dd>{c[details.destination_mode as keyof typeof c]}</dd></>}
-  {terms?.destination_delivery_area&&<><dt>{t.deliveryArea}</dt><dd>{terms.destination_delivery_area}</dd></>}
-  {terms?.destination_arrangements&&<><dt>{t.arrangements}</dt><dd>{terms.destination_arrangements}</dd></>}
-  {!fee&&details.destination_charges&&<><dt>{c.destinationCharges}</dt><dd>{details.destination_charges}</dd></>}
+  {owner&&terms?.destination_delivery_area&&<><dt>{t.deliveryArea}</dt><dd>{terms.destination_delivery_area}</dd></>}
+  {owner&&terms?.destination_arrangements&&<><dt>{t.arrangements}</dt><dd>{terms.destination_arrangements}</dd></>}
+  {owner&&!fee&&details.destination_charges&&<><dt>{c.destinationCharges}</dt><dd>{details.destination_charges}</dd></>}
   {fee&&<><dt>{t.deliveryFee}</dt><dd>{t[fee.mode]}{fee.mode==='extra'&&` · ${fee.amount!=null?`${fee.amount} ${fee.currency}`:c.quote}`}</dd></>}
   {terms?.accepted_goods?.length?<><dt>{c.accepted}</dt><dd>{terms.accepted_goods.map(key=>t[key]).join(' · ')}</dd></>:null}
   {terms?.included_services?.length?<><dt>{c.included}</dt><dd>{terms.included_services.map(key=>t[key]).join(' · ')}</dd></>:null}

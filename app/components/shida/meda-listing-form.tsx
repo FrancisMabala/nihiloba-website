@@ -193,6 +193,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  const luggageOffer=!sender&&category==='luggage'&&(!storedLuggageOffer||Boolean(d.pricing_mode));
  const structuredOffer=luggageOffer||airportOffer;
  const storedContainer=initial?.side==='offer'&&initial.category==='container';
+ const legacyContainer=containerOffer&&storedContainer&&!d.container_terms;
  const legacyContainerRate=storedContainer&&initial.price!=null&&Number(initial.price)>0
   &&(initial.price_basis==='kg'||initial.price_basis==='m3');
  const [containerRoute,setContainerRoute]=useState<ReturnType<typeof values>|null>(null);
@@ -269,6 +270,10 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  const field=(label:string,element:ReactNode)=><label>{label}{element}</label>;
  const input=(name:string,label:string,required=false,maxLength=100,initialValue?:string|number|null)=>field(label,<input name={name} required={required} minLength={required?(name==='title'&&sender?1:name.endsWith('_city')?2:3):undefined} maxLength={maxLength} defaultValue={initialValue??''}/>);
  const text=(name:string,label:string,required=false,initialValue?:string,maxLength=1500)=>field(label,<textarea name={name} required={required} minLength={required?3:undefined} maxLength={maxLength} rows={3} defaultValue={initialValue??''}/>);
+ const containerMode=(name:string,label:string,keys:('pickup'|'dropoff'|'both'|'collection'|'delivery')[],value?:string)=>
+  field(label,<select name={name} required defaultValue={value??''}><option value="" disabled>{label}</option>
+   {keys.map(key=><option key={key} value={key}>{c[key]}</option>)}
+  </select>);
 
  const currency=(name:string,value?:string|null)=>field(t.currency,<select name={name} defaultValue={value??'USD'}>{medaCurrencies.map(k=><option key={k}>{k}</option>)}</select>);
  const airportTime=(name:'departure_local'|'handover_local',label:string,initialTime:string,initialFold?:number|null)=>{
@@ -337,12 +342,16 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
    };
    Object.assign(details,{
     objects:{...emptyObjects,photos:luggagePhotos},
-    collection_area:d.collection_area??'',collection_from:get('collection_from')||null,collection_to:get('collection_to')||null,
+    collection_area:legacyContainer?get('collection_area'):d.collection_area??'',collection_from:get('collection_from')||null,collection_to:get('collection_to')||null,
     collection_mode:get('collection_mode')||'agree',arrival_from:arrival('arrival_from',initialArrivalFrom),arrival_to:arrival('arrival_to',initialArrivalTo),
     cartons,bulky:bulky?{basis:bulkyBasis,price:bulkyBasis==='quote'?null:get('bulky_price')||null,currency:bulkyBasis==='quote'?null:get('bulky_currency')}:null,
-    accepted_goods:d.accepted_goods??'',payment_timing:d.payment_timing??'',included_costs:d.included_costs??'',excluded_costs:d.excluded_costs??'',
-    destination_mode:get('destination_mode')||'agree',destination_charges:d.destination_charges??'',
-    container_terms:terms,
+    accepted_goods:legacyContainer?get('accepted_goods'):d.accepted_goods??'',
+    payment_timing:legacyContainer?get('payment_timing'):d.payment_timing??'',
+    included_costs:legacyContainer?get('included_costs'):d.included_costs??'',
+    excluded_costs:legacyContainer?get('excluded_costs'):d.excluded_costs??'',
+    destination_mode:get('destination_mode')||'agree',
+    destination_charges:legacyContainer?get('destination_charges'):d.destination_charges??'',
+    ...(!legacyContainer?{container_terms:terms}:{}),
    });
   }
   return {title:sender?get('title'):offerTitle??generatedTitle,side,category,origin_country:sender?from:airport?airportInfo?.country??initial?.origin_country??'':from,origin_city:sender?get('origin_city'):airport?airportInfo?.city??initial?.origin_city??'':get('origin_city'),destination_country:sender?to:airport?arrivalAirportInfo?.country??initial?.destination_country??'':to,destination_city:sender?get('destination_city'):airport?arrivalAirportInfo?.city??initial?.destination_city??'':get('destination_city'),departure_at:preserveLegacyDeparture?legacyDeparture:null,deadline_at:preserveLegacyDeparture?initial?.deadline_at??null:null,capacity:sender?null:containerOffer?(storedContainer?initial.capacity:null):get('capacity')||null,unit:containerOffer&&storedContainer?initial.unit:container?'m3':'kg',description:sender?objects.contents:containerOffer?storedContainer?initial.description:'':get('accepted_goods'),price,currency:price===null?null:containerOffer&&storedContainer?initial.currency:get(sender?'budget_currency':'currency'),price_basis:priceBasis,details,...(sender?{carrier_message:carrierMessage}:{})};
@@ -395,7 +404,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
    setRouteSummary(`${data.get('origin_city')}, ${fromName} → ${data.get('destination_city')}, ${toName}`);
   }
   if(current){
-   if(containerOffer){
+   if(containerOffer&&!legacyContainer){
     if(!current.details.container_terms?.accepted_goods?.length){
      setValidation(k.goodsRequired);form.current?.querySelector<HTMLInputElement>('[name=container_goods]')?.focus();return;
     }
@@ -404,7 +413,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
      setValidation(k.cartonNeedsUpdate);form.current?.querySelectorAll<HTMLButtonElement>('.meda-container-carton-card button:first-child')[incomplete]?.focus();return;
     }
     if(!cartons.length&&!bulky&&!legacyContainerRate){setValidation(k.pricingRequired);return;}
-   }
+   }else if(legacyContainer&&!cartons.length){setValidation(k.legacyCartonRequired);return;}
    if(structuredOffer){
     const deadline=current.details.luggage_handover_local;
     const date=current.details.journey_date??initialJourneyDate;
@@ -507,7 +516,16 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  {input('airline',`${x.airline} (${c.optional})`,false,100,d.airline)}
   {input('flight',`${x.flight} (${c.optional})`,false,30,d.flight)}<aside className="meda-warning meda-form-wide"><strong>{s.warningTitle}</strong><p>{o.airWarning}</p></aside></>}
   {!sender&&category&&!airport&&<>{field(containerOffer?o.plannedDeparture:o.journeyDate,<input name="journey_date" type="date" required defaultValue={initialJourneyDate}/>)}{!containerOffer&&<>{field(o.journeyTime,<input name="journey_time" type="time" step="any" defaultValue={initialJourneyTime}/>)}{input('airline',`${x.airline} (${c.optional})`,false,100,d.airline)}{input('flight',`${x.flight} (${c.optional})`,false,30,d.flight)}<aside className="meda-warning meda-form-wide"><strong>{s.warningTitle}</strong><p>{o.airWarning}</p></aside></>}</>}
-  {containerOffer&&<><ContainerCollection locale={locale} details={d}/>{field(c.collectionFrom,<input type="date" name="collection_from" required defaultValue={d.collection_from??''}/>)}{field(c.collectionTo,<input type="date" name="collection_to" required defaultValue={d.collection_to??''}/>)}{field(o.arrivalFrom,<input type="date" name="arrival_from" defaultValue={initialArrivalFrom}/>)}{field(o.arrivalTo,<input type="date" name="arrival_to" defaultValue={initialArrivalTo}/>)}</>}
+  {containerOffer&&<>
+   {legacyContainer?<>
+    {containerMode('collection_mode',c.collectionMode,['pickup','dropoff','both'],d.collection_mode)}
+    {input('collection_area',o.collectionArea,true,150,d.collection_area)}
+   </>:<ContainerCollection locale={locale} details={d}/>}
+   {field(c.collectionFrom,<input type="date" name="collection_from" required defaultValue={d.collection_from??''}/>)}
+   {field(c.collectionTo,<input type="date" name="collection_to" required defaultValue={d.collection_to??''}/>)}
+   {field(o.arrivalFrom,<input type="date" name="arrival_from" defaultValue={initialArrivalFrom}/>)}
+   {field(o.arrivalTo,<input type="date" name="arrival_to" defaultValue={initialArrivalTo}/>)}
+  </>}
  </div>
  <div className="meda-form-grid" data-step="1" hidden={step!==1}>
  {sender?<>
@@ -616,17 +634,24 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
    <button type="button" onClick={()=>changeStep(0)}>{r.editRoute}</button>
   </section>}
   <aside className="meda-warning meda-form-wide"><strong>{k.safetyTitle}</strong><p>{k.safety}</p></aside>
-  <ContainerCartons locale={locale} cartons={cartons} onChange={setCartons} currencies={medaCurrencies}/>
+  <ContainerCartons locale={locale} cartons={cartons} onChange={setCartons} currencies={medaCurrencies} legacy={legacyContainer}/>
   {legacyContainerRate&&<p><strong>{initial.price} {initial.currency} / {initial.price_basis==='m3'?t.m3:t.kg}</strong></p>}
   <label className="meda-choice"><input type="checkbox" checked={bulky} onChange={e=>setBulky(e.target.checked)}/>{k.quote}</label>
-  {bulky&&d.bulky?.basis&&d.bulky.basis!=='quote'&&<>
+  {bulky&&(legacyContainer||d.bulky?.basis&&d.bulky.basis!=='quote')&&<>
    {field(c.bulky,<select value={bulkyBasis} onChange={e=>setBulkyBasis(e.target.value as typeof bulkyBasis)}>
     {(['object','m3','quote'] as const).map(key=><option value={key} key={key}>{c[key]}</option>)}
    </select>)}
-   {bulkyBasis!=='quote'&&<>{field(t.price,<input name="bulky_price" required type="number" min=".01" max="1000000000" step=".01" defaultValue={d.bulky.price??''}/>)}{currency('bulky_currency',d.bulky.currency)}</>}
+   {bulkyBasis!=='quote'&&<>{field(t.price,<input name="bulky_price" required type="number" min={legacyContainer?'0':'.01'} max="1000000000" step=".01" defaultValue={d.bulky?.price??''}/>)}{currency('bulky_currency',d.bulky?.currency)}</>}
   </>}
-  <ContainerConditions locale={locale} details={d} currencies={medaCurrencies}/>
-  {text('restrictions',c.restrictions,false,d.restrictions)}
+  {legacyContainer?<>
+   {text('accepted_goods',c.accepted,true,d.accepted_goods??initial?.description,1000)}
+   {containerMode('destination_mode',c.destinationMode,['collection','delivery','both'],d.destination_mode)}
+   {text('destination_charges',c.destinationCharges,true,d.destination_charges,1000)}
+   {text('payment_timing',c.timing,true,d.payment_timing,1000)}
+   {text('included_costs',c.included,true,d.included_costs,1000)}
+   {text('excluded_costs',c.excluded,true,d.excluded_costs,1000)}
+  </>:<ContainerConditions locale={locale} details={d} currencies={medaCurrencies}/>}
+  {text('restrictions',c.restrictions,false,d.restrictions,legacyContainer?1500:500)}
   <ListingPhotos locale={locale} binding={binding} photos={luggagePhotos} call={call} photoCache={photoCache.current}
    onChange={setLuggagePhotos} onBusy={setUploading} containerOffer/>
  </>:<>
@@ -663,7 +688,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
    </dl>}
    {review.price!==null?<p><strong>{review.price} {review.currency}</strong>{review.price_basis==='kg'?' / kg':review.price_basis==='m3'?' / m³':review.price_basis==='package'?` / ${x.package}`:''}</p>:sender&&<p>{r.priceDiscuss}</p>}
    {containerOffer&&<dl className="meda-sender-review-facts">
-    <ContainerTermsFacts locale={locale} details={review.details}/>
+    <ContainerTermsFacts locale={locale} details={review.details} owner/>
     {review.details.payment_methods?.length?<><dt>{c.payments}</dt><dd>{review.details.payment_methods.map(key=>c[key as keyof typeof c]).join(' · ')}</dd></>:null}
    </dl>}
   </div>}

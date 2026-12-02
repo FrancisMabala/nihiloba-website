@@ -53,6 +53,7 @@ test('real anonymous gateway serves previews and protects full listing details',
 
 const offerCopy=medaOfferCopy.en,intentionCopy=medaIntentionCopy.en;
 const containerCopy=medaContainerCopy.en;
+const legacyCosts='Storage at the depot can be arranged with the carrier. '.repeat(12).trim();
 const createOffer='/shida/space/?view=listings&tab=meda&meda_view=create&intent=offer';
 
 async function containerRoute(page:Page){
@@ -117,6 +118,7 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
  const original={...existing,status};
  const writes:{path:string;body:Record<string,unknown>}[]=[];
  let fail=false,expireOnPublish=false,draft:Record<string,unknown>|null=null;
+ let loseContainerPublish=false,legacyContainerSaved:Record<string,unknown>|null=null;
  await page.route('**/api/shida/**',async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'');
   if(path==='/api/shida/employment/session')return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Isolated Meda fixture'}}});
@@ -154,11 +156,30 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
   }
   if(path.endsWith('/meda/listings/MED_sender_original'))return route.fulfill({json:{...original,reference:'MED_sender_original',side:'request',details:{objects:{contents:'Printed books',photos:['MED_photo_attached'],actual_contents_confirmed:true,weight_kg:'3',packages:1,dimensions_cm:''}}}});
   if(path.endsWith('/meda/listings/MED_legacy'))return route.fulfill({json:{...existing,reference:'MED_legacy',category:'airport',details:{departure_airport_code:'CDG',departure_airport:'Paris Charles de Gaulle',arrival_airport:'N’djili',timezone:'Europe/Paris',departure_local:'2027-10-31T02:10',handover_local:'2027-10-31T02:50',departure_fold:1,handover_fold:0,final_destination_city:'Matadi',final_destination_country:'CD'}}});
-  if(path.endsWith('/meda/listings/MED_legacy_container'))return route.fulfill({json:{
-   ...original,reference:'MED_legacy_container',category:'container',unit:'m3',
-   departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',
-   details:{timezone:'America/Montreal',collection_from:'2027-03-01',collection_to:'2027-03-03',collection_area:'Central depot',collection_mode:'dropoff',arrival_from:'2027-03-09T03:30:00Z',arrival_to:'2027-03-10'},
-  }});
+  if(path.endsWith('/meda/listings/MED_legacy_container')){
+   const legacy={...original,reference:'MED_legacy_container',category:'container',unit:'m3',status:'draft',
+    departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',
+    details:{timezone:'America/Montreal',collection_from:'2027-03-01',collection_to:'2027-03-03',
+     collection_area:'Central depot',collection_mode:'dropoff',arrival_from:'2027-03-09T03:30:00Z',arrival_to:'2027-03-10',
+     accepted_goods:'Books and clothing',destination_mode:'collection',destination_charges:'Included at the depot',
+     payment_methods:['cash'],payment_timing:'At collection',included_costs:legacyCosts,excluded_costs:'Delivery',
+     cartons:[{length_cm:60,width_cm:40,height_cm:50,price:0,currency:'EUR',supplied:false,max_weight_kg:null}],
+    },
+   };
+   if(request.method()==='POST'){
+    const body=request.postDataJSON();writes.push({path,body});
+    if(loseContainerPublish){
+     if(body.action==='save')legacyContainerSaved={...legacy,...body.values,revision:legacy.revision+1};
+     else if(body.action==='publish'&&body.revision===legacy.revision+1&&legacyContainerSaved){
+      if(legacyContainerSaved.status==='published')return route.fulfill({json:legacyContainerSaved});
+      legacyContainerSaved={...legacyContainerSaved,status:'published',revision:body.revision+1,deadline_at:'2027-03-04T03:59:59.999999Z'};
+      return route.abort('connectionreset');
+     }
+    }
+    return route.fulfill({json:{...legacy,...body.values,revision:legacy.revision+1}});
+   }
+   return route.fulfill({json:legacyContainerSaved??legacy});
+  }
   if(path.endsWith('/meda/listings/MED_legacy_luggage')){
    const legacy={...original,reference:'MED_legacy_luggage',departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',capacity:'8',price:'12',currency:'USD',price_basis:'kg',details:{timezone:'America/Montreal',accepted_goods:'Books and clothing',payment_methods:['cash'],payment_timing:'Before shipment'}};
    if(request.method()==='POST'){
@@ -174,7 +195,8 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
   if(path.endsWith('/meda/listings'))return route.fulfill({json:{items:[original],total:1,page:1,has_more:false}});
   return route.fulfill({status:404,json:{}});
  });
- return {writes,fail:(value:boolean)=>{fail=value;},expireOnPublish:()=>{expireOnPublish=true;}};
+ return {writes,fail:(value:boolean)=>{fail=value;},expireOnPublish:()=>{expireOnPublish=true;},
+  loseContainerPublish:()=>{loseContainerPublish=true;}};
 }
 
 for(const width of [320,360,390,430,1440])test(`Batch 05A luggage terms fit and round-trip at ${width}px`,async({page},info)=>{
@@ -598,6 +620,39 @@ for(const editedTime of [false,true])test(`Batch 04 preserves the legacy luggage
    departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',details:{timezone:'America/Montreal',journey_date:null,journey_time:null},
   }});
  }finally{await context.close();}
+});
+
+test('Batch 05C legacy container edit preserves long terms and zero-price cartons',async({page})=>{
+ const fixture=await offerFixture(page);
+ await page.goto(createOffer+'&ref=MED_legacy_container');
+ const form=page.locator('.meda-form');
+ const next=form.getByRole('button',{name:t.next,exact:true});
+ await expect(form.locator('[name=collection_area]')).toHaveValue('Central depot');
+ await next.click();
+ await expect(form.locator('[name=included_costs]')).toHaveValue(legacyCosts);
+ await expect(form.locator('[name=container_timing]')).toHaveCount(0);
+ await form.locator('[name=payment_timing]').fill('Before pickup');
+ await next.click();
+ await form.getByRole('button',{name:t.save,exact:true}).click();
+ await expect.poll(()=>fixture.writes.length).toBe(1);
+ const values=fixture.writes[0].body.values;
+ expect(values).not.toHaveProperty('details.container_terms');
+ expect(values).toMatchObject({details:{included_costs:legacyCosts,payment_timing:'Before pickup',cartons:[{price:0,currency:'EUR'}]}});
+});
+
+test('Batch 05C recovers a lost container publish response with a clamped collection cutoff',async({page})=>{
+ const fixture=await offerFixture(page);
+ fixture.loseContainerPublish();
+ await page.goto(createOffer+'&ref=MED_legacy_container');
+ const form=page.locator('.meda-form');
+ const next=form.getByRole('button',{name:t.next,exact:true});
+ await next.click();
+ await next.click();
+ await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
+ expect(fixture.writes).toHaveLength(3);
+ expect(fixture.writes[1].body).toEqual({action:'publish',revision:5});
+ expect(fixture.writes[2]).toEqual(fixture.writes[1]);
 });
 
 test('Batch 04 opens legacy container arrivals as saved-zone dates and keeps untouched timing',async({browser})=>{
