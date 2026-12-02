@@ -1,9 +1,9 @@
-import {test,expect,type BrowserContext,type Page} from '@playwright/test';
-import {medaDiscoveryCopy} from '../../app/lib/meda-discovery-copy';
+import {test,expect,type BrowserContext,type Locator,type Page} from '@playwright/test';
 import {medaCopy} from '../../app/lib/meda-copy';
 import {medaIntentionCopy} from '../../app/lib/meda-intention-copy';
 import {medaReviewCopy} from '../../app/lib/meda-review-copy';
 import {medaOfferCopy} from '../../app/lib/meda-offer-copy';
+import {medaContainerCopy} from '../../app/lib/meda-container-copy';
 import {medaLuggageCopy} from '../../app/lib/meda-luggage-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
 import {medaParticipationCopy} from '../../app/lib/meda-participation-copy';
@@ -38,9 +38,21 @@ test('real two-user photos, agreement, intake closure, privacy and account switc
  const unauthorizedPhoto=await b.evaluate(async(ref)=>{const session=await fetch('/api/shida/employment/session/').then(r=>r.json());return (await fetch('/api/shida/personal/meda/photos/'+ref+'/',{headers:{'x-shida-session':session.binding}})).status},photo);expect(unauthorizedPhoto).toBe(404);
  await owner.close();await sender.close();
 });
-test('real anonymous gateway blocks listings and preserves explanation',async({page})=>{await page.goto('/shida/meda/');await expect(page.getByRole('heading',{name:medaDiscoveryCopy.en.access})).toBeVisible();expect((await page.request.get('/api/shida/meda/listings/')).status()).toBe(401)});
+test('real anonymous gateway serves previews and protects full listing details',async({page})=>{
+ await page.goto('/shida/meda/');
+ const previews=await page.request.get('/api/shida/meda/listings/');
+ expect(previews.status()).toBe(200);
+ const {items}=await previews.json();
+ expect(items.length).toBeGreaterThan(0);
+ for(const item of items){
+  expect(item).not.toHaveProperty('details');
+  expect(item).not.toHaveProperty('carrier_message');
+ }
+ expect((await page.request.get(`/api/shida/personal/meda/discovery/${items[0].reference}/`)).status()).toBe(401);
+});
 
 const offerCopy=medaOfferCopy.en,intentionCopy=medaIntentionCopy.en;
+const containerCopy=medaContainerCopy.en;
 const createOffer='/shida/space/?view=listings&tab=meda&meda_view=create&intent=offer';
 
 async function containerRoute(page:Page){
@@ -49,26 +61,53 @@ async function containerRoute(page:Page){
  await expect(privacy).toBeHidden();
  const form=page.locator('.meda-form');
  await form.locator('[name=transport][value=container]').check();
- for(const [name,value] of [['origin_city','Paris'],['destination_city','Kinshasa'],['collection_area','Paris central collection area'],['collection_from','2027-02-16'],['collection_to','2027-02-19'],['journey_date','2027-02-20'],['arrival_from','2027-03-03'],['arrival_to','2027-03-05']])await form.locator(`[name=${name}]`).fill(value);
+ await form.locator('[name=collection_mode]').selectOption('both');
+ for(const [name,value] of [['origin_city','Paris'],['destination_city','Kinshasa'],['container_dropoff','Paris central collection area'],['container_pickup','Paris West'],['collection_from','2027-02-16'],['collection_to','2027-02-19'],['journey_date','2027-02-20'],['arrival_from','2027-03-03'],['arrival_to','2027-03-05']])await form.locator(`[name=${name}]`).fill(value);
  await page.getByLabel(t.fromCountry,{exact:true}).fill('FR');await expect(page.getByLabel(t.fromCountry,{exact:true})).toHaveValue('France');
  await page.getByLabel(t.toCountry,{exact:true}).fill('CD');await expect(page.getByLabel(t.toCountry,{exact:true})).toHaveValue(/Congo/);
  return form;
+}
+
+async function fillContainerTerms(form:Locator){
+ await form.locator('[name=container_goods][value=clothes]').check();
+ await form.locator('[name=destination_mode]').selectOption('both');
+ await form.locator('[name=container_delivery_area]').fill('Kinshasa centre');
+ await form.locator('[name=container_fee]').selectOption('extra');
+ await form.locator('[name=container_fee_amount]').fill('4.25');
+ await form.locator('[name=container_fee_currency]').selectOption('EUR');
+ await form.locator('[name=container_timing]').selectOption('deposit_balance');
+ await form.locator('[name=payment_methods][value=cash]').check();
+}
+
+async function fillCarton(dialog:Locator,name:string,price:string){
+ for(const [label,value] of [[containerCopy.cartonName,name],[intentionCopy.length,'60'],[intentionCopy.width,'40'],[intentionCopy.height,'50'],[intentionCopy.cartonPrice,price]])await dialog.getByLabel(label,{exact:true}).fill(value);
+ await dialog.getByLabel(containerCopy.packagingSupplier,{exact:true}).selectOption('provider');
+ await dialog.getByLabel(containerCopy.packagingCharge,{exact:true}).fill('2');
+ await dialog.getByRole('button',{name:containerCopy.saveCarton,exact:true}).click();
+ await expect(dialog).toBeHidden();
 }
 
 test('real Mes annonces container draft, back navigation and explicit publication',async({page,context},info)=>{
  await identity(context,'owner');await origin(page);await page.goto(createOffer);
  const form=await containerRoute(page);
  await form.getByRole('button',{name:t.next,exact:true}).click();
- await form.locator('[name=accepted_goods]').fill('Container space for books and clothing');
- for(const [label,value] of [[intentionCopy.length,'60'],[intentionCopy.width,'40'],[intentionCopy.height,'50'],[intentionCopy.cartonPrice,'30']])await form.getByLabel(label,{exact:true}).fill(value);
- for(const name of ['destination_charges','payment_timing','included_costs','excluded_costs'])await form.locator(`[name=${name}]`).fill('As described in the offer');
- await form.locator('[name=payment_methods][value=cash]').check();
+ await fillContainerTerms(form);
+ for(const [name,price] of [['Large carton','30'],['Second carton','35']]){
+  await form.getByRole('button',{name:intentionCopy.addCarton,exact:true}).click();
+  await fillCarton(form.getByRole('dialog',{name:intentionCopy.addCarton}),name,price);
+ }
+ await form.locator('.meda-container-carton-card').nth(1).getByRole('button',{name:containerCopy.editCarton}).click();
+ await fillCarton(form.getByRole('dialog',{name:containerCopy.editCarton}),'Updated carton','34.50');
  await form.getByRole('button',{name:t.previous,exact:true}).click();await expect(form.locator('[name=origin_city]')).toHaveValue('Paris');
- await form.getByRole('button',{name:t.next,exact:true}).click();await expect(form.getByLabel(intentionCopy.cartonPrice,{exact:true})).toHaveValue('30');
+ await form.getByRole('button',{name:t.next,exact:true}).click();await expect(form.getByText('34.50 USD',{exact:true})).toBeVisible();
  await form.getByRole('button',{name:t.next,exact:true}).click();await form.getByLabel(offerCopy.reviewTitle,{exact:true}).fill('Container Paris to Kinshasa');
  await form.getByRole('button',{name:t.publish,exact:true}).click();
  await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();await page.reload();
  await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
+ const facts=page.locator('.meda-detail');
+ await expect(facts.getByText('Updated carton',{exact:true})).toBeVisible();
+ await expect(facts.getByText('Kinshasa centre',{exact:true})).toBeVisible();
+ await expect(facts.getByText('Extra charge · 4.25 EUR',{exact:true})).toBeVisible();
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:info.outputPath('container-mobile.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -343,17 +382,22 @@ test('Batch 05A rejects DST gaps and folds at 320px and keeps saved seconds',asy
  expect(fixture.writes[1].body).toMatchObject({values:{details:{luggage_handover_local:'2027-10-31T01:10:37'}}});
 });
 
-for(const width of [320,360,390,430,1440])test(`Batch 04 offer form and exit dialog at ${width}px`,async({page},info)=>{
+for(const width of [320,360,390,430,1440])test(`Batch 05C offer form and carton dialog at ${width}px`,async({page},info)=>{
  await offerFixture(page);await page.setViewportSize({width,height:844});await page.goto(createOffer);
  const form=await containerRoute(page);
  await expect(form.locator('[data-step="0"]')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:info.outputPath('offer-route.png')});
  await form.getByRole('button',{name:t.next,exact:true}).click();
- await form.locator('[name=accepted_goods]').fill('Books in boxes');
- for(const [label,value] of [[intentionCopy.length,'60'],[intentionCopy.width,'40'],[intentionCopy.height,'50'],[intentionCopy.cartonPrice,'30']])await form.getByLabel(label,{exact:true}).fill(value);
- for(const name of ['destination_charges','payment_timing','included_costs','excluded_costs'])await form.locator(`[name=${name}]`).fill('As described in the offer');
- await form.locator('[name=payment_methods][value=cash]').check();
+ await fillContainerTerms(form);
+ await expect(form.locator('[data-step="1"]').getByText(containerCopy.safety,{exact:true})).toBeVisible();
+ await page.screenshot({path:info.outputPath('container-terms.png')});
+ await form.getByRole('button',{name:intentionCopy.addCarton,exact:true}).click();
+ const editor=form.getByRole('dialog',{name:intentionCopy.addCarton});
+ await expect(editor).toBeVisible();
+ expect(await editor.evaluate(element=>{const box=element.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&element.scrollWidth<=element.clientWidth;})).toBe(true);
+ await page.screenshot({path:info.outputPath('carton-editor.png')});
+ await fillCarton(editor,'Large carton','30');
  await form.getByRole('button',{name:t.next,exact:true}).click();
  const title=form.getByLabel(offerCopy.reviewTitle,{exact:true});
  await expect(title).toHaveValue(/Container.*Paris.*Kinshasa.*2027.*60 × 40 × 50 cm/i);
@@ -411,18 +455,22 @@ test('Batch 04 parent navigation discards unsaved edits without writing',async({
  expect(fixture.writes).toEqual([]);
 });
 
-test('Batch 04 saves a partial container privately and preserves its carton fields',async({page})=>{
+test('Batch 05C saves a quotation-only container draft privately',async({page})=>{
  const fixture=await offerFixture(page);await page.goto(createOffer);
  const form=await containerRoute(page);await form.getByRole('button',{name:t.next,exact:true}).click();
- await form.getByLabel(intentionCopy.length,{exact:true}).fill('50');
- await form.getByRole('checkbox',{name:intentionCopy.bulky,exact:true}).check();
- await form.getByRole('combobox',{name:intentionCopy.bulky,exact:true}).selectOption('object');
+ await fillContainerTerms(form);
+ await form.getByRole('checkbox',{name:containerCopy.quote,exact:true}).check();
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.locator('[data-step="2"]')).toBeVisible();
  await form.getByRole('button',{name:t.cancel,exact:true}).click();
  const modal=page.getByRole('dialog',{name:offerCopy.leave});
  await modal.getByRole('radio',{name:draftUX.en.save,exact:true}).check();await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
  await expect(form).toHaveCount(0);
  expect(fixture.writes).toHaveLength(1);
- expect(fixture.writes[0].body).toMatchObject({values:{details:{cartons:[{length_cm:'50',width_cm:null,height_cm:null,price:null,max_weight_kg:null}],bulky:{basis:'object',price:null}}}});
+ expect(fixture.writes[0].body).toMatchObject({values:{price:null,price_basis:'discuss',details:{
+  cartons:[],bulky:{basis:'quote',price:null},container_terms:{accepted_goods:['clothes'],dropoff_area:'Paris central collection area',
+   pickup_area:'Paris West',destination_delivery_area:'Kinshasa centre',delivery_fee:{mode:'extra',amount:'4.25',currency:'EUR'}},
+ }}});
 });
 
 test('Batch 04 history exit can keep editing and discard to the original page',async({page})=>{

@@ -162,6 +162,23 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
 @media(max-width:767px){.meda-form .meda-offer-categories{grid-template-columns:minmax(0,1fr)}}
 .meda .meda-choice input[type=radio]{flex:0 0 20px;width:20px;height:20px;min-height:20px;margin:0;accent-color:var(--forest)}
 .meda-cartons{display:grid;gap:16px;min-width:0}
+.meda-form .meda-container-section { border:1px solid var(--line); border-radius:12px; padding:clamp(12px,3vw,20px); }
+.meda-container-section summary { cursor:pointer; font-weight:650; }
+.meda-container-section summary:focus-visible { outline:2px solid var(--forest); outline-offset:3px; }
+.meda-container-carton-card { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px; padding:12px; border:1px solid var(--line); border-radius:8px; overflow-wrap:anywhere; }
+.meda-container-carton-card p { margin:.25rem 0; }
+.meda-container-card-actions { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; grid-column:1/-1; }
+.meda-container-card-actions button { min-height:44px; }
+.meda-container-dialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(580px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:14px; padding:clamp(12px,4vw,24px); background:#fffefa; color:var(--forest); }
+.meda-container-dialog::backdrop { background:#15392f77; }
+html:has(.meda-container-dialog[open]) { overflow:hidden; }
+.meda-form .meda-container-dialog fieldset { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px 16px; margin-block:12px; }
+.meda-container-dialog :is(input,select) { max-width:100%; min-width:0; box-sizing:border-box; }
+@media(max-width:480px) {
+ .meda-container-dialog { inset:auto 0 0; margin:0; width:100%; max-height:calc(100dvh - 16px); border-radius:14px 14px 0 0; padding-bottom:max(12px,env(safe-area-inset-bottom)); }
+ .meda-container-card-actions { justify-content:stretch; }
+ .meda-container-card-actions button { flex:1 1 0; }
+}
 .meda-carton{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border:1px solid var(--line);padding:16px;min-width:0;border-radius:8px}
 .meda-carton :is(label,input,select),.meda-proposal-form :is(fieldset,label,input,select,textarea){min-width:0;max-width:100%;box-sizing:border-box}
 .meda-proposal-form fieldset{display:grid;gap:16px;border:0;padding:0}

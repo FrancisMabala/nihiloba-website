@@ -1,11 +1,13 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,expect,it,vi} from 'vitest';
 import {MedaListingForm,localMedaDate,medaCivilDate,isMedaWallTimeAmbiguous,isMedaLuggageDeadlineUnclear,type MedaListing} from '../app/components/shida/meda-listing-form';
+import {ContainerTermsFacts} from '../app/components/shida/meda-container-offer';
 import {MedaListingRow,MedaPublicCard,MedaResultCard} from '../app/components/shida/meda-discovery';
 import {ApplicationForm,MedaAgreement,MedaReport,type MedaEnquiry} from '../app/components/shida/meda-participation';
 import {MedaProposalReview} from '../app/components/shida/meda-transport-proposal';
 import {medaIntentionCopy} from '../app/lib/meda-intention-copy';
 import {medaOfferCopy} from '../app/lib/meda-offer-copy';
+import {medaContainerCopy} from '../app/lib/meda-container-copy';
 import {medaSenderCopy} from '../app/lib/meda-sender-copy';
 import {medaLuggageCopy} from '../app/lib/meda-luggage-copy';
 import {MedaPublication} from '../app/lib/meda-publication';
@@ -58,14 +60,15 @@ describe('Meda conditional authoring',()=>{
   it(`${locale} ${side} ${category} shows only its relevant fields`,()=>{
    const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={{...listing,side,category}}/>);
    expect(html).toContain(escape(medaIntentionCopy[locale][side]));
-   expect(html.includes('type="file"')).toBe(side==='request'||category==='airport');
+   expect(html.includes('type="file"')).toBe(side==='request'||category!=='luggage');
    expect(html.includes('name="capacity"')).toBe(side==='offer'&&category!=='container');
    expect(html.includes('name="collection_from"')).toBe(side==='offer'&&category==='container');
    expect(html.includes('name="departure_local"')).toBe(category==='airport');
    expect(html.includes('name="handover_local"')).toBe(side==='offer'&&category==='airport');
    expect(html.includes('name="journey_date"')).toBe(side==='offer'&&category!=='airport');
    expect(html.includes('name="departure_at"')).toBe(false);
-   expect(html.includes('name="payment_timing"')).toBe(side==='offer');
+   expect(html.includes('name="payment_timing"')).toBe(side==='offer'&&category!=='container');
+   expect(html.includes('name="container_timing"')).toBe(side==='offer'&&category==='container');
    expect(html.includes('name="budget"')).toBe(side==='request');
    expect(html.includes('name="departure_certainty"')).toBe(false);
    expect(html.match(/<button[^>]*value="publish"[^>]*disabled=""/)!==null).toBe(side==='request');
@@ -154,18 +157,45 @@ describe('Meda conditional authoring',()=>{
  it('keeps all required language keys meaningful',()=>{
   for(const copy of Object.values(medaIntentionCopy)){expect(Object.keys(copy).sort()).toEqual(Object.keys(medaIntentionCopy.en).sort());for(const value of Object.values(copy))expect(value.trim().length).toBeGreaterThan(0);}
  });
- it.each(['fr','en','ln','sw'] as const)('labels each carton without repeating the group title (%s)',locale=>{
-  const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={{...listing,side:'offer',category:'container'}}/>),copy=medaIntentionCopy[locale];
-  expect(html).toContain(`<legend>${escape(copy.cartons)}</legend>`);expect(html).toContain(`<legend>${escape(copy.carton)} 1</legend>`);expect(html).not.toContain(`<legend>${escape(copy.cartons)} 1</legend>`);
+ it.each(['fr','en','ln','sw'] as const)('shows existing carton data and all container controls in %s',locale=>{
+  const c=medaIntentionCopy[locale],k=medaContainerCopy[locale];
+  const offer:MedaListing={...listing,side:'offer',category:'container',details:{
+   collection_mode:'pickup',collection_area:'Paris centre',
+   cartons:[{length_cm:60,width_cm:40,height_cm:50,price:25.5,currency:'EUR',max_weight_kg:12.125,supplied:false}],
+   destination_mode:'delivery',container_terms:{destination_delivery_area:'Kinshasa centre',
+    delivery_fee:{mode:'extra',amount:3.75,currency:'EUR'},payment_timing:'deposit_balance'},
+  }};
+  const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={offer}/>);
+  expect(html).toContain(`<legend>${escape(c.cartons)}</legend>`);
+  expect(html).toContain(`<strong>${escape(c.carton)} 1</strong>`);
+  expect(html).toContain('60 × 40 × 50 cm');
+  expect(html).toContain('≤ 12.125 kg');
+  expect(html).toContain('25.5 EUR');
+  expect(html.match(/<input[^>]*name="container_dropoff"[^>]*>/)?.[0]).toContain('disabled=""');
+  expect(html).toMatch(/<input[^>]*name="container_pickup"[^>]*value="Paris centre"/);
+  expect(html).toMatch(/<input[^>]*name="container_delivery_area"[^>]*value="Kinshasa centre"/);
+  expect(html).toMatch(/<input[^>]*name="container_fee_amount"[^>]*value="3\.75"/);
+  for(const copy of [k.safety,k.editCarton,k.photoTitle,k.deposit,k.services])expect(html).toContain(escape(copy));
+  expect(html).toContain('<dialog');
  });
- it('accepts ordinary whole carton dimensions and fractional kilograms on the browser number grid',()=>{
+ it('renders no starter carton and offers quotation-only pricing',()=>{
   const html=renderToStaticMarkup(<MedaListingForm {...props} locale="en" initial={{...listing,side:'offer',category:'container'}}/>);
-  const fields=[...html.matchAll(/<input[^>]*type="number"[^>]*>/g)].map(([input])=>({min:Number(input.match(/ min="([^"]+)"/)?.[1]),step:Number(input.match(/ step="([^"]+)"/)?.[1]),required:input.includes('required=""')}));
-  expect(fields).toHaveLength(5);expect(fields.slice(0,3)).toEqual(Array.from({length:3},()=>({min:.01,step:.01,required:true})));
-  expect(fields[3]).toEqual({min:0,step:.01,required:true});expect(fields[4]).toEqual({min:.001,step:.001,required:false});
-  // HTML step mismatch is determined relative to min. Previously min=.001 /
-  // step=.01 rejected whole centimetres (60), so the form could never advance.
-  for(const [index,value] of [60,40,50,25.50,12.125].entries()){const grid=(value-fields[index].min)/fields[index].step;expect(grid).toBeCloseTo(Math.round(grid),7);}
+  expect(html).not.toContain('class="meda-container-carton-card"');
+  expect(html).toContain(medaContainerCopy.en.quote);
+ });
+ it('renders structured member fees without presenting quotation as a fixed price',()=>{
+  const terms={destination_delivery_area:'Kinshasa centre',payment_timing:'deposit_balance' as const};
+  const quotation=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{
+   container_terms:{...terms,delivery_fee:{mode:'extra'}},bulky:{basis:'quote',price:null,currency:null},
+  }}/></dl>);
+  expect(quotation).toContain('Kinshasa centre');
+  expect(quotation).toContain('Extra charge · On quotation');
+  expect(quotation).toContain(medaContainerCopy.en.pay_deposit_balance);
+  const fixed=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{
+   container_terms:{...terms,delivery_fee:{mode:'extra',amount:'4.25',currency:'EUR'}},
+  }}/></dl>);
+  expect(fixed).toContain('Extra charge · 4.25 EUR');
+  expect(fixed).not.toContain('On quotation');
  });
 });
 describe('Meda publication recovery',()=>{
