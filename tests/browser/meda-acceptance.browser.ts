@@ -7,33 +7,53 @@ import {medaContainerCopy} from '../../app/lib/meda-container-copy';
 import {medaLuggageCopy} from '../../app/lib/meda-luggage-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
 import {medaParticipationCopy} from '../../app/lib/meda-participation-copy';
-import {mkdirSync} from 'node:fs';
 const t=medaCopy.en,x=medaParticipationCopy.en;
 const luggagePhoto=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAN0lEQVR4nO3RMQ0AMAzEQLf8OacQ3CWbD8BHcg4Mm+7qOh340A9UiVSJVIlUiVSJVIlUiVSJMA+hxgE/8m7SpQAAAABJRU5ErkJggg==','base64');
 async function identity(context:BrowserContext,kind:string){await context.addCookies([{name:'nihiloba_personal_session',value:`meda-acceptance-${kind}-session`,domain:'127.0.0.1',path:'/'}]);}
-async function origin(page:Page){await page.route('**/api/shida/**',async route=>{const response=await route.fetch({headers:{...route.request().headers(),origin:'https://nihiloba.com','sec-fetch-site':'same-origin'}});await route.fulfill({response})});}
+async function origin(page:Page){
+ await page.route('**/api/shida/**',async route=>{
+  if(route.request().method()!=='POST')return route.fallback();
+  const response=await route.fetch({headers:{...route.request().headers(),origin:'https://nihiloba.com','sec-fetch-site':'same-origin'}});
+  await route.fulfill({response});
+ });
+}
 async function api(page:Page,path:string,body?:object){return page.evaluate(async({path,body})=>{const session=await fetch('/api/shida/employment/session/').then(r=>r.json());const response=await fetch('/api/shida/personal/meda/'+path,{method:body?'POST':'GET',headers:{'x-shida-session':session.binding,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:response.status,data:await response.json()}},{path,body})}
 async function acknowledge(page:Page){await page.getByRole('checkbox',{name:x.acknowledge}).check();await page.getByRole('button',{name:x.acknowledge,exact:true}).click();await page.getByRole('button',{name:x.confirm,exact:true}).click();}
-test('real two-user photos, agreement, intake closure, privacy and account switching',async({browser})=>{
+test('real two-user photos, agreement, intake closure, privacy and account switching',async({browser},info)=>{
  const owner=await browser.newContext({viewport:{width:390,height:844}}),sender=await browser.newContext({viewport:{width:390,height:844}});
  await identity(owner,'owner');await identity(sender,'sender');const a=await owner.newPage(),b=await sender.newPage();await origin(a);await origin(b);
- await b.goto('/shida/meda/');await b.getByRole('button',{name:t.details}).click();await expect(b.getByRole('button',{name:x.send,exact:true})).toBeDisabled();
+ const title='Paris to Kinshasa';
+ await b.goto('/shida/meda/');
+ await b.getByRole('button',{name:'Reject all',exact:true}).click();
+ await b.locator('.meda-public-card').filter({has:b.getByRole('heading',{name:title,exact:true})})
+  .getByRole('button',{name:t.details,exact:true}).click();
+ await expect(b.locator('.meda-detail .meda-eyebrow')).toContainText(t.luggage);
+ // On luggage applications, the photo upload is available before the optional photo is attached.
+ await expect(b.getByRole('button',{name:x.send,exact:true})).toBeEnabled();
  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAN0lEQVR4nO3RMQ0AMAzEQLf8OacQ3CWbD8BHcg4Mm+7qOh340A9UiVSJVIlUiVSJVIlUiVSJMA+hxgE/8m7SpQAAAABJRU5ErkJggg==','base64');
  const uploaded=b.waitForResponse(r=>r.url().endsWith('/meda/photos/')&&r.request().method()==='POST');
  await b.locator('input[type=file]').setInputFiles({name:'books.png',mimeType:'image/png',buffer:png});
  const photoResponse=await uploaded;expect(photoResponse.status(),JSON.stringify(await photoResponse.json())).toBe(200);await expect(b.getByRole('button',{name:x.send,exact:true})).toBeEnabled();
  await b.getByLabel(x.contents,{exact:true}).fill('Printed books shown in the photo');await b.getByLabel(x.weight,{exact:true}).fill('2');await b.getByLabel(x.packages,{exact:true}).fill('1');
  await b.getByRole('button',{name:x.send,exact:true}).click();await expect(b.locator('.meda-conversation')).toBeVisible();await expect(b).toHaveURL(/view=messages.*market=meda.*meda_view=conversation/);const enquiry=new URL(b.url()).searchParams.get('ref')!;await expect(b.locator('.meda-hero')).toHaveCount(0);
- await a.goto('/shida/meda/');await a.getByRole('button',{name:t.details}).click();await expect(a.getByRole('button',{name:t.close,exact:true})).toBeVisible();await expect(a.getByRole('button',{name:x.send,exact:true})).toHaveCount(0);
+ await a.goto('/shida/meda/');
+ await a.getByRole('button',{name:'Reject all',exact:true}).click();
+ const mine=await api(a,'listings/');expect(mine.status).toBe(200);
+ const listing=mine.data.items.find((row:{title:string;category:string})=>row.title===title&&row.category==='luggage');
+ expect(listing).toBeDefined();
+ const ownerReview=`/shida/space/?view=listings&tab=meda&meda_view=review&ref=${listing.reference}`;
+ await a.goto(ownerReview);
+ await expect(a.getByRole('button',{name:medaIntentionCopy.en.withdraw,exact:true})).toBeVisible();
+ await expect(a.getByRole('button',{name:x.send,exact:true})).toHaveCount(0);
  await a.goto('/shida/meda/?view=conversation&ref='+enquiry);await expect(a.getByText('Printed books shown in the photo').first()).toBeVisible();
  await a.getByRole('button',{name:x.propose,exact:true}).click();await a.locator('input[name=price]').fill('12');await a.locator('textarea[name=collection]').fill('Collect at the station');await a.locator('textarea[name=destination]').fill('Collect on arrival');await a.locator('textarea[name=conditions]').fill('Inspect the contents together');await a.locator('.meda-agreement form').getByRole('button',{name:x.propose,exact:true}).click();
  await acknowledge(a);await b.reload();await acknowledge(b);await expect(b.getByText(x.mutual,{exact:true})).toBeVisible();
- const mine=await api(a,'listings/');expect(mine.status).toBe(200);const listing=mine.data.items[0];
- await a.goto('/shida/meda/?view=review&ref='+listing.reference);await a.reload();await expect(a.getByRole('button',{name:t.close,exact:true})).toBeVisible();
+ await a.goto(ownerReview);await a.reload();
+ await expect(a.getByRole('button',{name:medaIntentionCopy.en.withdraw,exact:true})).toBeVisible();
  expect((await api(a,`listings/${listing.reference}/`,{action:'close',revision:listing.revision})).status).toBe(200);
  await b.reload();await b.getByLabel(t.message,{exact:true}).fill('We can still coordinate arrival');await b.getByRole('button',{name:t.reply,exact:true}).click();await expect(b.getByText('We can still coordinate arrival',{exact:true})).toBeVisible();
  expect(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- mkdirSync('docs/evidence/meda-improvements',{recursive:true});await b.screenshot({path:'docs/evidence/meda-improvements/two-user-mobile.png',fullPage:true});
+ await b.screenshot({path:info.outputPath('two-user-mobile.png'),fullPage:true});
  const detail=await api(b,`enquiries/${enquiry}/`);const photo=detail.data.agreement.values.objects.photos[0];await identity(sender,'stranger');await b.reload();await expect(b.locator('.meda-conversation')).toHaveCount(0);expect((await api(b,`enquiries/${enquiry}/`)).status).toBe(404);
  const unauthorizedPhoto=await b.evaluate(async(ref)=>{const session=await fetch('/api/shida/employment/session/').then(r=>r.json());return (await fetch('/api/shida/personal/meda/photos/'+ref+'/',{headers:{'x-shida-session':session.binding}})).status},photo);expect(unauthorizedPhoto).toBe(404);
  await owner.close();await sender.close();
@@ -155,7 +175,7 @@ test('real Batch 05C quotation-only publication protects container collection de
   expect(preview).not.toHaveProperty('delivery_route');
   expect((await visitor.request.get(`/api/shida/personal/meda/discovery/${reference}/`)).status()).toBe(401);
   await identity(visitor,'sender');
-  const memberPage=await visitor.newPage();await origin(memberPage);await memberPage.goto('/shida/meda/');
+  const memberPage=await visitor.newPage();await memberPage.goto('/shida/meda/');
   const member=await api(memberPage,`discovery/${reference}/`);
   expect(member.status).toBe(200);
   expect(member.data).toMatchObject({reference,delivery_route:{country:'CD'},details:{destination_mode:'both',
