@@ -12,7 +12,7 @@ import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent} fr
 import {WenzeBuyerProvider,useWenzeBuyer} from './wenze-buyer';
 import {medaSenderCopy} from '../../lib/meda-sender-copy';
 import {medaReviewCopy} from '../../lib/meda-review-copy';
-import {MedaListingForm,medaCivilDate,type MedaListing as Listing} from './meda-listing-form';
+import {MedaAirportUrgency,MedaListingForm,medaCivilDate,type MedaListing as Listing} from './meda-listing-form';
 import {ApplicationForm,MedaAgreement,MedaReport,MedaPhoto,type MedaEnquiry as Enquiry} from './meda-participation';
 import {MedaProposalForm,MedaProposalReview} from './meda-transport-proposal';
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
@@ -139,7 +139,21 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   if(!selected)return;await work(async()=>{const row=await call(`listings/${selected.reference}/`,{action,revision:selected.revision});if(alive.current){setSelected(row);setClosing(false);setNotice(t.saved);setView('detail');}},selected);
  }
   async function saveListing(values:Parameters<MedaPublication['save']>[2],operation:Parameters<MedaPublication['save']>[3],publish:Parameters<MedaPublication['save']>[4],declaration?:Parameters<MedaPublication['save']>[6]){
-   await work(async()=>{const result=await publication.save(call,editing,values,operation,publish,row=>{if(alive.current){setEditing(row);setNotice(c.savedDraft);const url=new URL(location.href);url.searchParams.set('ref',row.reference);history.replaceState(null,'',url);}},declaration);if(alive.current){setSelected(result);navigate('review',result.reference);setNotice(result.suspended?medaReviewCopy[locale].suspended:result.status==='published'&&publish?medaReviewCopy[locale].published:t.saved);}},values);
+   let airportExpired=false;
+   await work(async()=>{
+    try{
+     const result=await publication.save(call,editing,values,operation,publish,row=>{if(alive.current){setEditing(row);setNotice(c.savedDraft);const url=new URL(location.href);url.searchParams.set('ref',row.reference);history.replaceState(null,'',url);}},declaration);
+     if(alive.current){setSelected(result);navigate('review',result.reference);setNotice(result.suspended?medaReviewCopy[locale].suspended:result.status==='published'&&publish?medaReviewCopy[locale].published:t.saved);}
+    }catch(error){
+     const listing=values as Pick<Listing,'category'|'side'>;
+     if(listing.category==='airport'&&listing.side==='offer'&&error instanceof Error&&error.message==='meda_expired'){
+      airportExpired=true;
+      return;
+     }
+     throw error;
+    }
+   },values);
+   if(airportExpired)return 'airport-expired' as const;
   }
   async function saveDraftAndStay(values:Parameters<MedaPublication['save']>[2],operation:Parameters<MedaPublication['save']>[3]){
    if(locked.current)throw new Error('busy');
@@ -266,7 +280,7 @@ function ListingFacts({listing,locale}:{listing:Listing;locale:MedaLocale}){
  const civil=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?medaCivilDate(value,locale):date(value);
  const sender=listing.side==='request',container=listing.category==='container',airport=listing.category==='airport';
  const dateOnly=!airport&&!d.journey_time?d.journey_date:null;
- return <dl>{sender&&!airport?<><dt>{c.desired}</dt><dd>{d.desired_date??c.flexible}</dd></>:dateOnly?<><dt>{t.departure}</dt><dd>{medaCivilDate(dateOnly,locale)}</dd></>:<>{listing.departure_at&&<><dt>{airport?c.flightDate:t.departure}</dt><dd>{date(listing.departure_at)} · {d.timezone??'UTC'}</dd></>}{listing.deadline_at&&!d.pricing_mode&&<><dt>{airport?c.handoverDeadline:t.deadline}</dt><dd>{date(listing.deadline_at)} · {d.timezone??'UTC'}</dd></>}</>}
+ return <dl>{sender&&!airport?<><dt>{c.desired}</dt><dd>{d.desired_date??c.flexible}</dd></>:dateOnly?<><dt>{t.departure}</dt><dd>{medaCivilDate(dateOnly,locale)}</dd></>:<>{listing.departure_at&&<><dt>{airport?c.flightDate:t.departure}</dt><dd>{date(listing.departure_at)} · {d.timezone??'UTC'}</dd></>}{listing.deadline_at&&(airport||!d.pricing_mode)&&<><dt>{airport?c.handoverDeadline:t.deadline}</dt><dd>{date(listing.deadline_at)} · {d.timezone??'UTC'}{airport&&!sender&&listing.revision&&['draft','published','paused'].includes(listing.status)?<MedaAirportUrgency deadline={Date.parse(listing.deadline_at)} locale={locale}/>:null}</dd></>}</>}
  {d.neighbourhood&&<><dt>{c.neighbourhood}</dt><dd>{d.neighbourhood}</dd></>}
  {!sender&&listing.capacity!==null&&<><dt>{t.capacity}</dt><dd>{listing.capacity} {listing.unit==='m3'?'m³':'kg'}</dd></>}
  {listing.price!==null&&<><dt>{sender?c.budget:t.price}</dt><dd>{Number(listing.price)===0?c.free:`${listing.price} ${listing.currency} / ${listing.price_basis==='kg'?'kg':listing.price_basis==='m3'?'m³':listing.price_basis==='package'?x.package:t.total}`}</dd></>}

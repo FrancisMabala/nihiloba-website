@@ -297,3 +297,20 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
 .meda .qs-leave-dialog .wz-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
 .meda .qs-leave-dialog button { min-height:44px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; }
 .meda .qs-leave-dialog .seller-primary { background:var(--forest); color:white; }
+
+.meda-airport-route-card {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f1f4ed;
+}
+.meda-airport-route-facts {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 240px;
+  min-width: 0;
+  margin: 0;
+}
+.meda-airport-route-facts dd { margin: 0 0 8px; }
+.meda-airport-route-facts dd:last-child { margin-bottom: 0; }
+.meda-airport-deadline { font-weight: 700; }

@@ -2,6 +2,7 @@ import {test,expect,type BrowserContext,type Page} from '@playwright/test';
 import {medaDiscoveryCopy} from '../../app/lib/meda-discovery-copy';
 import {medaCopy} from '../../app/lib/meda-copy';
 import {medaIntentionCopy} from '../../app/lib/meda-intention-copy';
+import {medaReviewCopy} from '../../app/lib/meda-review-copy';
 import {medaOfferCopy} from '../../app/lib/meda-offer-copy';
 import {medaLuggageCopy} from '../../app/lib/meda-luggage-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
@@ -76,7 +77,7 @@ const existing={reference:'MED_original',revision:4,status:'published',title:'Pa
 async function offerFixture(page:Page,status:'published'|'paused'='published'){
  const original={...existing,status};
  const writes:{path:string;body:Record<string,unknown>}[]=[];
- let fail=false,draft:Record<string,unknown>|null=null;
+ let fail=false,expireOnPublish=false,draft:Record<string,unknown>|null=null;
  await page.route('**/api/shida/**',async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'');
   if(path==='/api/shida/employment/session')return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Isolated Meda fixture'}}});
@@ -94,7 +95,13 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
    draft={...body.values,reference:'MED_private',revision:1,status:'draft',photo_remediation_required:body.values.side==='request'};
    return route.fulfill({json:draft});
   }
-  if(path.endsWith('/meda/listings/MED_private'))return route.fulfill(draft?{json:draft}:{status:404,json:{}});
+  if(path.endsWith('/meda/listings/MED_private')){
+   if(expireOnPublish&&request.method()==='POST'&&request.postDataJSON().action==='publish'){
+    writes.push({path,body:request.postDataJSON()});
+    return route.fulfill({status:422,json:{detail:'meda_expired'}});
+   }
+   return route.fulfill(draft?{json:draft}:{status:404,json:{}});
+  }
   if(path.endsWith('/meda/listings/MED_luggage_deadline')){
    const luggage={...original,reference:'MED_luggage_deadline',status:'draft',capacity:'4',price_basis:null,description:'',
     details:{timezone:'Europe/Paris',journey_date:'2027-11-02',pricing_mode:'free',accepted_objects:['books'],
@@ -128,7 +135,7 @@ async function offerFixture(page:Page,status:'published'|'paused'='published'){
   if(path.endsWith('/meda/listings'))return route.fulfill({json:{items:[original],total:1,page:1,has_more:false}});
   return route.fulfill({status:404,json:{}});
  });
- return {writes,fail:(value:boolean)=>{fail=value;}};
+ return {writes,fail:(value:boolean)=>{fail=value;},expireOnPublish:()=>{expireOnPublish=true;}};
 }
 
 for(const width of [320,360,390,430,1440])test(`Batch 05A luggage terms fit and round-trip at ${width}px`,async({page},info)=>{
@@ -194,6 +201,116 @@ for(const width of [320,360,390,430,1440])test(`Batch 05A luggage terms fit and 
   details:{pricing_mode:'free',accepted_objects:['documents'],size_dimensions:{width_cm:'29.5'},objects:{photos:width===390?['MED_luggage_photo']:[]},
    payment_methods:[],payment_timing:'',handover_modes:['before_departure'],luggage_handover_local:'2027-03-03T14:30'},
  }});
+});
+
+for(const width of [320,360,390,430,1440])test(`Batch 05B airport terms fit and round-trip at ${width}px`,async({page},info)=>{
+ const fixture=await offerFixture(page),l=medaLuggageCopy.en;
+ await page.clock.setFixedTime(new Date('2027-03-03T11:00:00Z'));
+ await page.setViewportSize({width,height:844});
+ await page.goto(createOffer);
+ await page.getByRole('button',{name:'Reject all',exact:true}).click();
+ const form=page.locator('.meda-form');
+ await form.locator('[name=transport][value=airport]').check();
+ const airports=form.locator('.meda-airport-picker select');
+ await airports.nth(0).selectOption('CDG');await airports.nth(1).selectOption('FIH');
+ await form.locator('[name=departure_local]').fill('2027-03-03T15:00');
+ await form.locator('[name=handover_local]').fill('2027-03-03T13:00');
+ const next=form.getByRole('button',{name:t.next,exact:true});
+ await next.click();
+ const terms=form.locator('[data-step="1"]'),review=form.locator('[data-step="2"]');
+ const reviewButton=form.getByRole('button',{name:l.next,exact:true});
+ const started=performance.now();
+ await expect(terms.locator('.meda-airport-route-card')).toContainText('CDG · Paris Charles de Gaulle');
+ await expect(terms.locator('.meda-airport-route-card')).toContainText('FIH · N’djili');
+ await expect(terms.locator('.meda-airport-deadline').last()).toContainText('13:00 · Europe/Paris');
+ await expect(terms.getByText(offerCopy.airportDeadlineSoon,{exact:true})).toBeVisible();
+ await expect(terms.locator('.meda-warning')).toContainText(offerCopy.airWarning);
+ await expect(terms.locator('[name=accepted_objects]:checked')).toHaveCount(0);
+ await expect(terms.locator('[name=size_width_cm]')).toBeHidden();
+ await terms.locator('[name=capacity]').fill('2.25');
+ await terms.locator('[name=accepted_objects][value=documents]').check();
+ const mode=width===320?'paid':width===360?'negotiable':'free';
+ await terms.locator(`[name=pricing_mode][value=${mode}]`).check();
+ if(mode!=='free'){
+  await terms.locator('[name=payment_methods][value=cash]').check();
+  await terms.locator('[name=payment_timing]').selectOption('handover');
+ }
+ if(mode==='paid'){
+  await terms.locator('[name=price]').fill('12');
+  await terms.locator('[name=luggage_price_basis]').selectOption('package');
+ }
+ await reviewButton.click();
+ await expect(review).toBeVisible();
+ console.log(`Airport Step 2 scripted duration at ${width}px: ${Math.round(performance.now()-started)} ms`);
+ await review.getByRole('button',{name:medaReviewCopy.en.editRoute,exact:true}).click();
+ await next.click();
+ await expect(terms.locator('[name=capacity]')).toHaveValue('2.25');
+ await expect(terms.locator('[name=accepted_objects][value=documents]')).toBeChecked();
+ if(width===390){
+  await terms.locator('input[type=file]').first().setInputFiles({name:'luggage.png',mimeType:'image/png',buffer:luggagePhoto});
+  await expect(terms.locator('.meda-sender-photo img')).toBeVisible();
+  await page.clock.setFixedTime(new Date('2027-03-03T12:00:00Z'));
+  await reviewButton.click();
+  await expect(form.getByRole('alert')).toHaveText(offerCopy.airportExpired);
+  await expect(form.locator('[data-step="0"]')).toBeVisible();
+  await form.locator('[name=handover_local]').fill('2027-03-03T13:30');
+  await next.click();
+  await expect(terms.locator('.meda-sender-photo img')).toBeVisible();
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('airport-terms.png'),fullPage:true});
+ await reviewButton.click();
+ await expect(review.locator('.meda-airport-deadline').last()).toContainText(width===390?'13:30':'13:00');
+ if(width===390){
+  await page.clock.setFixedTime(new Date('2027-03-03T12:30:00Z'));
+  await review.getByRole('button',{name:t.publish,exact:true}).click();
+  await expect(form.getByRole('alert')).toHaveText(offerCopy.airportExpired);
+  expect(fixture.writes).toHaveLength(0);
+  await form.locator('[name=handover_local]').fill('2027-03-03T13:45');
+  await next.click();await reviewButton.click();
+ }
+ await review.getByRole('button',{name:t.save,exact:true}).click();
+ await expect.poll(()=>fixture.writes.length).toBe(1);
+ expect(fixture.writes[0].body).toMatchObject({values:{
+  capacity:'2.25',price:mode==='paid'?'12':null,currency:mode==='paid'?'USD':null,price_basis:mode==='paid'?'package':mode==='negotiable'?'discuss':null,
+  details:{pricing_mode:mode,accepted_objects:['documents'],handover_modes:['before_departure'],
+   payment_methods:mode==='free'?[]:['cash'],payment_timing:mode==='free'?'':'handover',
+   departure_airport_code:'CDG',arrival_airport_code:'FIH',timezone:'Europe/Paris',
+   departure_local:'2027-03-03T15:00',handover_local:width===390?'2027-03-03T13:45':'2027-03-03T13:00',
+   objects:{photos:width===390?['MED_luggage_photo']:[]}},
+ }});
+ const submitted=fixture.writes[0].body.values as {details:Record<string,unknown>};
+ expect(submitted.details).not.toHaveProperty('luggage_handover_local');
+});
+
+test('Batch 05B recovers when the server clock expires an airport offer during publication',async({page})=>{
+ const fixture=await offerFixture(page);
+ fixture.expireOnPublish();
+ await page.clock.setFixedTime(new Date('2027-03-01T11:00:00Z'));
+ await page.goto(createOffer);
+ await page.getByRole('button',{name:'Reject all',exact:true}).click();
+ const form=page.locator('.meda-form');
+ await form.locator('[name=transport][value=airport]').check();
+ const airports=form.locator('.meda-airport-picker select');
+ await airports.nth(0).selectOption('CDG');await airports.nth(1).selectOption('FIH');
+ await form.locator('[name=departure_local]').fill('2027-03-03T15:00');
+ await form.locator('[name=handover_local]').fill('2027-03-03T13:00');
+ const next=form.getByRole('button',{name:t.next,exact:true});
+ await next.click();
+ const terms=form.locator('[data-step="1"]');
+ await expect(terms.getByText(offerCopy.airportDeadlineSoon,{exact:true})).toHaveCount(0);
+ await terms.locator('[name=capacity]').fill('2');
+ await terms.locator('[name=accepted_objects][value=documents]').check();
+ await terms.locator('[name=pricing_mode][value=free]').check();
+ await form.getByRole('button',{name:medaLuggageCopy.en.next,exact:true}).click();
+ await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await expect(form.locator('[data-step="0"]')).toBeVisible();
+ await expect(form.getByRole('alert')).toHaveText(offerCopy.airportExpired);
+ await expect.poll(()=>fixture.writes.length).toBe(2);
+ await form.locator('[name=handover_local]').fill('2027-03-03T13:30');
+ await next.click();
+ await expect(terms.locator('[name=capacity]')).toHaveValue('2');
+ await expect(terms.locator('[name=accepted_objects][value=documents]')).toBeChecked();
 });
 
 test('Batch 05A rejects DST gaps and folds at 320px and keeps saved seconds',async({page},info)=>{
@@ -325,6 +442,7 @@ test('Batch 04 history exit can keep editing and discard to the original page',a
 });
 
 test('Batch 04 accepts a valid fold pair whose wall times sort in reverse',async({page})=>{
+ await page.clock.setFixedTime(new Date('2027-01-01T10:00:00Z'));
  await offerFixture(page);await page.goto(createOffer);
  const form=page.locator('.meda-form');await form.locator('[name=transport][value=airport]').check();
  const airports=form.locator('.meda-airport-picker select');
@@ -338,6 +456,7 @@ test('Batch 04 accepts a valid fold pair whose wall times sort in reverse',async
 });
 
 test('Batch 04 resolves an existing free-text arrival airport without erasing its route',async({page})=>{
+ await page.clock.setFixedTime(new Date('2027-01-01T10:00:00Z'));
  await offerFixture(page);await page.goto(createOffer+'&ref=MED_legacy');
  const form=page.locator('.meda-form');
  await expect(form.locator('.meda-airport-picker select').nth(1)).toHaveValue('FIH');
@@ -376,13 +495,15 @@ test('Batch 04 displays fold choices only for repeated airport times',async({pag
 });
 
 test('Batch 04 shows an optional final destination in recap and signed-in details',async({page})=>{
+ await page.clock.setFixedTime(new Date('2027-01-01T10:00:00Z'));
  await offerFixture(page);await page.goto(createOffer+'&ref=MED_legacy');
  const form=page.locator('.meda-form');
  await expect(form.locator('.meda-airport-picker select').nth(1)).toHaveValue('FIH');
  await form.getByRole('button',{name:t.next,exact:true}).click();
- await form.locator('[name=capacity]').fill('8');await form.locator('[name=price]').fill('10');
- await form.locator('[name=payment_methods][value=cash]').check();await form.locator('[name=payment_timing]').fill('Before pickup');
- await form.getByRole('button',{name:t.next,exact:true}).click();
+ await form.locator('[name=capacity]').fill('8');
+ await form.locator('[name=accepted_objects][value=books]').check();
+ await form.locator('[name=pricing_mode][value=free]').check();
+ await form.getByRole('button',{name:medaLuggageCopy.en.next,exact:true}).click();
  await expect(form.locator('dt').filter({hasText:offerCopy.finalDestinationFact})).toBeVisible();
  await expect(form.locator('dd').filter({hasText:'Matadi, CD'})).toBeVisible();
  const detail=await page.context().newPage();
