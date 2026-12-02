@@ -13,6 +13,26 @@ const listing:MedaListing={reference:'MED_synthetic',revision:1,status:'draft',t
 const props={busy:false,onSave:vi.fn(),onCancel:vi.fn(),call:vi.fn(),binding:'synthetic'};
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('’','’').replaceAll("'",'&#x27;').replaceAll('"','&quot;');
 describe('Meda conditional authoring',()=>{
+ it.each(['fr','en','ln','sw'] as const)('reuses structured airport offer terms with no duplicate route fields (%s)',locale=>{
+  const offer={...listing,side:'offer' as const,category:'airport' as const,details:{pricing_mode:'paid' as const}};
+  const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={offer}/>);
+  const step2=html.split('data-step="1"')[1].split('data-step="2"')[0];
+  expect(step2).toContain(escape(medaOfferCopy[locale].airWarning));
+  expect(step2).toContain(escape(medaLuggageCopy[locale].luggagePhoto));
+  expect(step2).toContain(escape(medaLuggageCopy[locale].identity));
+  expect(step2).toMatch(/<details class="meda-luggage-dimensions meda-form-wide">/);
+  expect(step2.match(/<input[^>]*name="accepted_objects"/g)).toHaveLength(6);
+  expect(step2).not.toMatch(/<input[^>]*name="accepted_objects"[^>]*checked=""/);
+  expect(step2).not.toMatch(/name="(departure_local|handover_local|luggage_handover_local|collection_from|included_costs|excluded_costs)"/);
+  expect(step2).not.toContain('value="before_departure"');
+ });
+ it('requires an explicit rate unit when editing an airport offer with a saved total price',()=>{
+  const legacy={...listing,side:'offer' as const,category:'airport' as const,price:'15',currency:'USD',price_basis:'total' as const};
+  const html=renderToStaticMarkup(<MedaListingForm {...props} locale="en" initial={legacy}/>);
+  const priceBasis=html.match(/<select name="luggage_price_basis"[\s\S]*?<\/select>/)?.[0];
+  expect(priceBasis).toContain('<option value="" disabled="" selected="">');
+  expect(html).toMatch(/<input[^>]+name="price"[^>]+value="15"/);
+ });
  it.each(['fr','en','ln','sw'] as const)('renders structured luggage offer controls and the public free price (%s)',locale=>{
   const offer={...listing,side:'offer' as const,description:'',capacity:'2.5',details:{pricing_mode:'paid' as const}};
   const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={offer}/>);
@@ -38,7 +58,7 @@ describe('Meda conditional authoring',()=>{
   it(`${locale} ${side} ${category} shows only its relevant fields`,()=>{
    const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={{...listing,side,category}}/>);
    expect(html).toContain(escape(medaIntentionCopy[locale][side]));
-   expect(html.includes('type="file"')).toBe(side==='request');
+   expect(html.includes('type="file"')).toBe(side==='request'||category==='airport');
    expect(html.includes('name="capacity"')).toBe(side==='offer'&&category!=='container');
    expect(html.includes('name="collection_from"')).toBe(side==='offer'&&category==='container');
    expect(html.includes('name="departure_local"')).toBe(category==='airport');
