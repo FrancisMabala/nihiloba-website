@@ -109,8 +109,62 @@ test('real Mes annonces container draft, back navigation and explicit publicatio
  await expect(facts.getByText('Updated carton',{exact:true})).toBeVisible();
  await expect(facts.getByText('Kinshasa centre',{exact:true})).toBeVisible();
  await expect(facts.getByText('Extra charge · 4.25 EUR',{exact:true})).toBeVisible();
+ const reference=new URL(page.url()).searchParams.get('ref');
+ expect(reference).toMatch(/^MED_/);
+ const saved=await api(page,`listings/${reference}/`);
+ expect(saved.status).toBe(200);
+ expect(saved.data.details).toMatchObject({
+  collection_mode:'both',
+  container_terms:{dropoff_area:'Paris central collection area',pickup_area:'Paris West',
+   destination_delivery_area:'Kinshasa centre',accepted_goods:['clothes'],payment_timing:'deposit_balance'},
+  cartons:[{name:'Large carton',packaging_supplier:'provider'},{name:'Updated carton',packaging_supplier:'provider'}],
+ });
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:info.outputPath('container-mobile.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('real Batch 05C quotation-only publication protects container collection details',async({page,context,browser})=>{
+ await identity(context,'owner');await origin(page);await page.goto(createOffer);
+ const form=await containerRoute(page);
+ const next=form.getByRole('button',{name:t.next,exact:true});
+ await next.click();
+ await fillContainerTerms(form);
+ await form.locator('[name=container_arrangements]').fill('Confirm the pickup timetable with the carrier');
+ await form.getByRole('checkbox',{name:containerCopy.quote,exact:true}).check();
+ await next.click();
+ const title='Quotation container Paris to Kinshasa';
+ await form.getByLabel(offerCopy.reviewTitle,{exact:true}).fill(title);
+ await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
+ const reference=new URL(page.url()).searchParams.get('ref');
+ expect(reference).toMatch(/^MED_/);
+ const owner=await api(page,`listings/${reference}/`);
+ expect(owner.status).toBe(200);
+ expect(owner.data).toMatchObject({reference,status:'published',price:null,price_basis:'discuss',details:{
+  cartons:[],bulky:{basis:'quote'},container_terms:{destination_delivery_area:'Kinshasa centre',
+   destination_arrangements:'Confirm the pickup timetable with the carrier'},
+ }});
+ const visitor=await browser.newContext();
+ try{
+  const previews=await visitor.request.get('/api/shida/meda/listings/?category=container&side=offer&origin=Paris&destination=Kinshasa');
+  expect(previews.status()).toBe(200);
+  const {items}=await previews.json();
+  const preview=items.find((item:{reference:string})=>item.reference===reference);
+  expect(preview).toMatchObject({reference,title,price:null,price_basis:'discuss'});
+  expect(preview).not.toHaveProperty('details');
+  expect(preview).not.toHaveProperty('delivery_route');
+  expect((await visitor.request.get(`/api/shida/personal/meda/discovery/${reference}/`)).status()).toBe(401);
+  await identity(visitor,'sender');
+  const memberPage=await visitor.newPage();await origin(memberPage);await memberPage.goto('/shida/meda/');
+  const member=await api(memberPage,`discovery/${reference}/`);
+  expect(member.status).toBe(200);
+  expect(member.data).toMatchObject({reference,delivery_route:{country:'CD'},details:{destination_mode:'both',
+   container_terms:{delivery_fee:{mode:'extra',currency:'EUR'}},cartons:[],bulky:{basis:'quote'},
+  }});
+  for(const field of ['dropoff_area','pickup_area','destination_delivery_area','destination_arrangements']){
+   expect(member.data.details.container_terms).not.toHaveProperty(field);
+  }
+ }finally{await visitor.close();}
 });
 
 const existing={reference:'MED_original',revision:4,status:'published',title:'Paris to Kinshasa',side:'offer',category:'luggage',origin_city:'Paris',origin_country:'FR',destination_city:'Kinshasa',destination_country:'CD',departure_at:'2027-02-20T23:59:59Z',deadline_at:'2027-02-20T23:59:59Z',capacity:null,price:null,price_basis:'discuss',currency:null,unit:'kg',description:'Space for books',details:{journey_date:'2027-02-20',timezone:'America/Montreal'}};

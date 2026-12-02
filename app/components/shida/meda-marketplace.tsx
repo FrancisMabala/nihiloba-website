@@ -22,6 +22,7 @@ import {SpaceIcon} from './account-space-icon';
 import {medaDiscoveryCopy,medaPublicAccessCopy} from '../../lib/meda-discovery-copy';
 import {MedaPublication} from '../../lib/meda-publication';
 import {medaOfferCopy} from '../../lib/meda-offer-copy';
+import {medaContainerCopy} from '../../lib/meda-container-copy';
 import {medaLuggageCopy} from '../../lib/meda-luggage-copy';
 import {MedaLuggageFacts} from './meda-luggage-facts';
 import {ContainerTermsFacts} from './meda-container-offer';
@@ -66,6 +67,7 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   const offer=medaOfferCopy[locale];
   Object.assign(errors,{meda_airport_unsupported:offer.searchAirport,meda_airport_time:offer.airportTime,meda_airport_time_nonexistent:offer.nonexistent,meda_airport_time_ambiguous:offer.ambiguous,meda_handover_before_departure:offer.airportOrder,meda_container_details_required:offer.dateOrder});
   errors.meda_luggage_handover_clock_change=medaLuggageCopy[locale].deadlineClockChange;
+  errors.meda_container_terms_required=medaContainerCopy[locale].termsRequired;
   return errors[code]??(Object.hasOwn(t,code)?t[code as keyof typeof t]:t.error);
  };
  function navigate(next:View,reference?:string,listingFilter?:string|null){

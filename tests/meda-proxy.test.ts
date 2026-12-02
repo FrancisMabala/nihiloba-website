@@ -46,7 +46,7 @@ describe('Meda gateway',()=>{
  });
  it.each(['meda_route_required','meda_title_required','meda_description_required','meda_sender_details_required',
   'meda_airport_details_required','meda_declaration_required','meda_airport_time_ambiguous',
-  'meda_airport_time_nonexistent','meda_handover_before_departure'])('forwards the actionable authoring error %s',async detail=>{
+  'meda_airport_time_nonexistent','meda_handover_before_departure','meda_container_terms_required'])('forwards the actionable authoring error %s',async detail=>{
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail,private:'hidden'},{status:422}));
   const response=await POST(request('listings/MED_synthetic','POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},'{}'),context('listings/MED_synthetic'));
   expect(response.status).toBe(422);
