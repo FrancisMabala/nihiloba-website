@@ -185,16 +185,18 @@ describe('Meda conditional authoring',()=>{
  });
  it('renders structured member fees without presenting quotation as a fixed price',()=>{
   const terms={destination_delivery_area:'Kinshasa centre',payment_timing:'deposit_balance' as const};
-  const quotation=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{
+  const quotation=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" deliveryRoute={{city:'Kinshasa',country:'CD'}} details={{
    container_terms:{...terms,delivery_fee:{mode:'extra'}},bulky:{basis:'quote',price:null,currency:null},
   }}/></dl>);
   expect(quotation).not.toContain('Kinshasa centre');
+  expect(quotation).toContain(`Kinshasa, CD · ${medaContainerCopy.en.deliveryToAgree}`);
   expect(quotation).toContain('Extra charge · On quotation');
   expect(quotation).toContain(medaContainerCopy.en.pay_deposit_balance);
-  const fixed=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{
+  const fixed=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" deliveryRoute={{city:null,country:'CD'}} details={{
    container_terms:{...terms,delivery_fee:{mode:'extra',amount:'4.25',currency:'EUR'}},
   }}/></dl>);
   expect(fixed).toContain('Extra charge · 4.25 EUR');
+  expect(fixed).toContain(`CD · ${medaContainerCopy.en.deliveryToAgree}`);
   expect(fixed).not.toContain('On quotation');
   const owner=renderToStaticMarkup(<dl><ContainerTermsFacts locale="en" details={{container_terms:terms}} owner/></dl>);
   expect(owner).toContain('Kinshasa centre');

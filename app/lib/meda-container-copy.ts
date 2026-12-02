@@ -9,6 +9,7 @@ export const containerPaymentTimes = ['collection','delivery','deposit_balance',
 const en = {
  dropoffArea:'Drop-off area or public collection point', pickupArea:'Pickup service area',
  deliveryArea:'Delivery service area', arrangements:'Destination arrangements (optional)',
+ deliveryRoute:'Route destination', deliveryToAgree:'Confirm local handover and delivery coverage with the carrier',
  areaPrivacy:'Enter a city, neighbourhood or public collection point. Share private addresses only through the private handover.',
  safetyTitle:'Goods safety', safety:'Inspect the contents. Refuse and report goods that are prohibited, undeclared or different from those listed. Follow applicable transport and customs rules.',
  cartonName:'Carton name', editCarton:'Edit carton format', saveCarton:'Save carton format', packagingSupplier:'Who supplies the carton?',
@@ -34,6 +35,7 @@ export const medaContainerCopy: Record<MedaLocale, typeof en> = {
  fr:{
   dropoffArea:'Zone de dépôt ou point de collecte public', pickupArea:'Zone de ramassage',
   deliveryArea:'Zone de livraison', arrangements:'Modalités à destination (facultatif)',
+  deliveryRoute:'Destination du trajet', deliveryToAgree:'Confirmez la remise locale et la zone de livraison avec le transporteur',
   areaPrivacy:'Indiquez une ville, un quartier ou un point de collecte public. Partagez les adresses privées uniquement dans l’étape de remise privée.',
   safetyTitle:'Sécurité des marchandises', safety:'Inspectez le contenu. Refusez et signalez tout article interdit, non déclaré ou différent de celui annoncé. Respectez les règles de transport et de douane applicables.',
   cartonName:'Nom du format', editCarton:'Modifier le format du carton', saveCarton:'Enregistrer le format', packagingSupplier:'Qui fournit le carton ?',
@@ -55,6 +57,7 @@ export const medaContainerCopy: Record<MedaLocale, typeof en> = {
  ln:{
   dropoffArea:'Esika ya kotika biloko to esika ya bato nyonso mpo na koyamba yango', pickupArea:'Esika oyo okoki kozwa biloko',
   deliveryArea:'Esika oyo okoki komema biloko', arrangements:'Mabongisi na esika ya kokende (soki olingi)',
+  deliveryRoute:'Esika ya kokende', deliveryToAgree:'Yokaná na motambwisi mpo na kopesana biloko mpe esika akoki komema yango',
   areaPrivacy:'Komá engumba, kartye to esika ya bato nyonso. Pesá adrɛsi ya moto kaka na etape ya kopesana biloko na sekele.',
   safetyTitle:'Bobateli ya biloko', safety:'Talá biloko oyo ezali na kati. Boyá mpe yebisá soki biloko epekisami, eyebisamaki te, to ekeseni na oyo ekomami. Landá mibeko ya transport mpe ya douane.',
   cartonName:'Nkombo ya kartɔ', editCarton:'Bongisá lolenge ya kartɔ', saveCarton:'Bombá lolenge ya kartɔ', packagingSupplier:'Nani akopesa kartɔ?',
@@ -76,6 +79,7 @@ export const medaContainerCopy: Record<MedaLocale, typeof en> = {
  sw:{
   dropoffArea:'Eneo la kuacha mizigo au kituo cha umma', pickupArea:'Eneo la kuchukua mizigo',
   deliveryArea:'Eneo la kupeleka mizigo', arrangements:'Mipango ya ufikishaji (si lazima)',
+  deliveryRoute:'Mwisho wa safari', deliveryToAgree:'Thibitisha makabidhiano na eneo la ufikishaji pamoja na msafirishaji',
   areaPrivacy:'Andika jiji, mtaa au kituo cha umma. Shiriki anwani za binafsi kupitia hatua ya makabidhiano ya faragha pekee.',
   safetyTitle:'Usalama wa mizigo', safety:'Kagua yaliyomo. Kataa na ripoti bidhaa zilizopigwa marufuku, ambazo hazijatangazwa au zinazotofautiana na tangazo. Fuata kanuni za usafiri na forodha.',
   cartonName:'Jina la katoni', editCarton:'Hariri aina ya katoni', saveCarton:'Hifadhi aina ya katoni', packagingSupplier:'Nani anatoa katoni?',

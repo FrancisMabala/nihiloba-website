@@ -82,7 +82,7 @@ async function fillContainerTerms(form:Locator){
 
 async function fillCarton(dialog:Locator,name:string,price:string){
  for(const [label,value] of [[containerCopy.cartonName,name],[intentionCopy.length,'60'],[intentionCopy.width,'40'],[intentionCopy.height,'50'],[intentionCopy.cartonPrice,price]])await dialog.getByLabel(label,{exact:true}).fill(value);
- await dialog.getByLabel(containerCopy.packagingSupplier,{exact:true}).selectOption('provider');
+ await dialog.getByRole('combobox',{name:containerCopy.packagingSupplier,exact:true}).selectOption('provider');
  await dialog.getByLabel(containerCopy.packagingCharge,{exact:true}).fill('2');
  await dialog.getByRole('button',{name:containerCopy.saveCarton,exact:true}).click();
  await expect(dialog).toBeHidden();
@@ -420,6 +420,14 @@ for(const width of [320,360,390,430,1440])test(`Batch 05C offer form and carton 
  expect(await editor.evaluate(element=>{const box=element.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&element.scrollWidth<=element.clientWidth;})).toBe(true);
  await page.screenshot({path:info.outputPath('carton-editor.png')});
  await fillCarton(editor,'Large carton','30');
+ if(width===390){
+  await form.getByRole('button',{name:intentionCopy.addCarton,exact:true}).click();
+  await fillCarton(editor,'Second carton','35');
+  const second=form.locator('.meda-container-carton-card').nth(1);
+  await second.getByRole('button',{name:containerCopy.editCarton,exact:true}).click();
+  await fillCarton(form.getByRole('dialog',{name:containerCopy.editCarton,exact:true}),'Revised carton','36');
+  await expect(second.getByText('Revised carton',{exact:true})).toBeVisible();
+ }
  await form.getByRole('button',{name:t.next,exact:true}).click();
  const title=form.getByLabel(offerCopy.reviewTitle,{exact:true});
  await expect(title).toHaveValue(/Container.*Paris.*Kinshasa.*2027.*60 × 40 × 50 cm/i);
