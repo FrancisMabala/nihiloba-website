@@ -119,7 +119,7 @@ export function ContainerCartons({locale,cartons,onChange,currencies,legacy=fals
      {currencies.map(key=><option key={key}>{key}</option>)}
     </select></label>
     {legacy?<label className="meda-choice"><input type="checkbox" checked={editingRow.supplied}
-     onChange={event=>update({supplied:event.target.checked})}/>{c.supplied}</label>:<label>{t.packagingSupplier}<select value={editingRow.packaging_supplier??'customer'} onChange={event=>{
+     onChange={event=>update({supplied:event.target.checked})}/>{c.supplied}</label>:<label className="meda-container-supplier">{t.packagingSupplier}<select value={editingRow.packaging_supplier??'customer'} onChange={event=>{
      const supplier=event.target.value as MedaCarton['packaging_supplier'];
      update({packaging_supplier:supplier,supplied:supplier!=='customer',...(supplier==='customer'?{packaging_charge:null}:{})});
     }}>{packagingSuppliers.map(key=><option key={key} value={key}>{t[key]}</option>)}</select></label>}

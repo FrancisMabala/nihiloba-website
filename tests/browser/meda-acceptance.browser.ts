@@ -418,6 +418,11 @@ for(const width of [320,360,390,430,1440])test(`Batch 05C offer form and carton 
  const editor=form.getByRole('dialog',{name:intentionCopy.addCarton});
  await expect(editor).toBeVisible();
  expect(await editor.evaluate(element=>{const box=element.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&element.scrollWidth<=element.clientWidth;})).toBe(true);
+ if(width<=480){
+  expect(await editor.evaluate(element=>Math.abs(element.getBoundingClientRect().width-innerWidth)<1)).toBe(true);
+  const supplier=editor.getByRole('combobox',{name:containerCopy.packagingSupplier,exact:true});
+  expect(await supplier.evaluate(element=>element.getBoundingClientRect().width>=240)).toBe(true);
+ }
  await page.screenshot({path:info.outputPath('carton-editor.png')});
  await fillCarton(editor,'Large carton','30');
  if(width===390){
