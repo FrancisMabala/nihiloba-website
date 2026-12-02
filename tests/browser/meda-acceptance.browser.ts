@@ -1,6 +1,9 @@
 import {test,expect,type BrowserContext,type Page} from '@playwright/test';
 import {medaDiscoveryCopy} from '../../app/lib/meda-discovery-copy';
 import {medaCopy} from '../../app/lib/meda-copy';
+import {medaIntentionCopy} from '../../app/lib/meda-intention-copy';
+import {medaOfferCopy} from '../../app/lib/meda-offer-copy';
+import {draftUX} from '../../app/lib/draft-ux-copy';
 import {medaParticipationCopy} from '../../app/lib/meda-participation-copy';
 import {mkdirSync} from 'node:fs';
 const t=medaCopy.en,x=medaParticipationCopy.en;
@@ -34,18 +37,309 @@ test('real two-user photos, agreement, intake closure, privacy and account switc
 });
 test('real anonymous gateway blocks listings and preserves explanation',async({page})=>{await page.goto('/shida/meda/');await expect(page.getByRole('heading',{name:medaDiscoveryCopy.en.access})).toBeVisible();expect((await page.request.get('/api/shida/meda/listings/')).status()).toBe(401)});
 
-test('real Mes annonces container draft, back navigation and explicit publication',async({page,context})=>{
- await identity(context,'owner');await origin(page);await page.goto('/shida/space/?view=listings&tab=meda&meda_view=create');
- await expect(page.locator('.meda-form')).toBeVisible();const form=page.locator('.meda-form');
- await form.locator('select').nth(1).selectOption('container');
+const offerCopy=medaOfferCopy.en,intentionCopy=medaIntentionCopy.en;
+const createOffer='/shida/space/?view=listings&tab=meda&meda_view=create&intent=offer';
+
+async function containerRoute(page:Page){
+ const privacy=page.getByRole('button',{name:'Reject all',exact:true});
+ await privacy.click();
+ await expect(privacy).toBeHidden();
+ const form=page.locator('.meda-form');
+ await form.locator('[name=transport][value=container]').check();
+ for(const [name,value] of [['origin_city','Paris'],['destination_city','Kinshasa'],['collection_area','Paris central collection area'],['collection_from','2027-02-16'],['collection_to','2027-02-19'],['journey_date','2027-02-20'],['arrival_from','2027-03-03'],['arrival_to','2027-03-05']])await form.locator(`[name=${name}]`).fill(value);
  await page.getByLabel(t.fromCountry,{exact:true}).fill('FR');await expect(page.getByLabel(t.fromCountry,{exact:true})).toHaveValue('France');
  await page.getByLabel(t.toCountry,{exact:true}).fill('CD');await expect(page.getByLabel(t.toCountry,{exact:true})).toHaveValue(/Congo/);
- await page.getByLabel(x.collectionArea,{exact:true}).fill('Paris central collection area');await page.getByLabel(t.fromCity,{exact:true}).fill('Paris');await page.getByLabel(t.toCity,{exact:true}).fill('Kinshasa');
- await page.getByLabel(t.departure,{exact:true}).fill('2027-02-20T14:00');await page.getByLabel(t.deadline,{exact:true}).fill('2027-02-19T14:00');
- await form.getByRole('button',{name:t.next,exact:true}).click();await page.getByRole('checkbox',{name:x.unknown}).check();
- await page.getByLabel(t.goods,{exact:true}).fill('Container space for books and clothing');await page.getByRole('combobox',{name:t.basis,exact:true}).selectOption('package');await page.getByLabel(t.price,{exact:true}).fill('30');
- await form.getByRole('button',{name:t.previous,exact:true}).click();await expect(page.getByLabel(t.fromCity,{exact:true})).toHaveValue('Paris');await form.getByRole('button',{name:t.next,exact:true}).click();await expect(page.getByLabel(t.price,{exact:true})).toHaveValue('30');
- await form.getByRole('button',{name:t.next,exact:true}).click();await page.getByLabel(t.titleLabel,{exact:true}).fill('Container Paris to Kinshasa');
- await form.getByRole('button',{name:t.publish,exact:true}).click();await expect(page.getByRole('button',{name:t.close,exact:true})).toBeVisible();await page.reload();await expect(page.getByRole('button',{name:t.close,exact:true})).toBeVisible();await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();await expect(page.getByText(x.unknown,{exact:true})).toBeVisible();
- const image='docs/evidence/meda-improvements/container-mobile.png';await page.setViewportSize({width:390,height:844});await page.screenshot({path:image,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ return form;
+}
+
+test('real Mes annonces container draft, back navigation and explicit publication',async({page,context},info)=>{
+ await identity(context,'owner');await origin(page);await page.goto(createOffer);
+ const form=await containerRoute(page);
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await form.locator('[name=accepted_goods]').fill('Container space for books and clothing');
+ for(const [label,value] of [[intentionCopy.length,'60'],[intentionCopy.width,'40'],[intentionCopy.height,'50'],[intentionCopy.cartonPrice,'30']])await form.getByLabel(label,{exact:true}).fill(value);
+ for(const name of ['destination_charges','payment_timing','included_costs','excluded_costs'])await form.locator(`[name=${name}]`).fill('As described in the offer');
+ await form.locator('[name=payment_methods][value=cash]').check();
+ await form.getByRole('button',{name:t.previous,exact:true}).click();await expect(form.locator('[name=origin_city]')).toHaveValue('Paris');
+ await form.getByRole('button',{name:t.next,exact:true}).click();await expect(form.getByLabel(intentionCopy.cartonPrice,{exact:true})).toHaveValue('30');
+ await form.getByRole('button',{name:t.next,exact:true}).click();await form.getByLabel(offerCopy.reviewTitle,{exact:true}).fill('Container Paris to Kinshasa');
+ await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();await page.reload();
+ await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
+ await page.setViewportSize({width:390,height:844});await page.screenshot({path:info.outputPath('container-mobile.png'),fullPage:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+const existing={reference:'MED_original',revision:4,status:'published',title:'Paris to Kinshasa',side:'offer',category:'luggage',origin_city:'Paris',origin_country:'FR',destination_city:'Kinshasa',destination_country:'CD',departure_at:'2027-02-20T23:59:59Z',deadline_at:'2027-02-20T23:59:59Z',capacity:null,price:null,price_basis:'discuss',currency:null,unit:'kg',description:'Space for books',details:{journey_date:'2027-02-20',timezone:'America/Montreal'}};
+async function offerFixture(page:Page,status:'published'|'paused'='published'){
+ const original={...existing,status};
+ const writes:{path:string;body:Record<string,unknown>}[]=[];
+ let fail=false,draft:Record<string,unknown>|null=null;
+ await page.route('**/api/shida/**',async route=>{
+  const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'');
+  if(path==='/api/shida/employment/session')return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Isolated Meda fixture'}}});
+  if(path==='/api/shida/registration-reference'){
+   const code=url.searchParams.get('q')==='FR'?'FR':'CD';
+   return route.fulfill({json:{matched_code:code,items:[{code,name:code==='FR'?'France':'Congo'}]}});
+  }
+  if(path.endsWith('/meda/airports'))return route.fulfill({json:{items:[{code:'CDG',name:'Paris Charles de Gaulle',city:'Paris',country:'FR',timezone:'Europe/Paris'},{code:'FIH',name:'N’djili',city:'Kinshasa',country:'CD',timezone:'Africa/Kinshasa'}]}});
+  if(path.endsWith('/meda/identity'))return route.fulfill({json:{eligible:true,first_name:'Meda',family_name:'Fixture',phone_verified:true,missing:[],revision:'1'}});
+  if(path.endsWith('/meda/listings')&&request.method()==='POST'){
+   const body=request.postDataJSON();writes.push({path,body});
+   if(fail)return route.fulfill({status:422,json:{detail:'meda_invalid'}});
+   draft={...body.values,reference:'MED_private',revision:1,status:'draft',photo_remediation_required:body.values.side==='request'};
+   return route.fulfill({json:draft});
+  }
+  if(path.endsWith('/meda/listings/MED_private'))return route.fulfill(draft?{json:draft}:{status:404,json:{}});
+  if(path.endsWith('/meda/listings/MED_sender_original'))return route.fulfill({json:{...original,reference:'MED_sender_original',side:'request',details:{objects:{contents:'Printed books',photos:['MED_photo_attached'],actual_contents_confirmed:true,weight_kg:'3',packages:1,dimensions_cm:''}}}});
+  if(path.endsWith('/meda/listings/MED_legacy'))return route.fulfill({json:{...existing,reference:'MED_legacy',category:'airport',details:{departure_airport_code:'CDG',departure_airport:'Paris Charles de Gaulle',arrival_airport:'N’djili',timezone:'Europe/Paris',departure_local:'2027-10-31T02:10',handover_local:'2027-10-31T02:50',departure_fold:1,handover_fold:0,final_destination_city:'Matadi',final_destination_country:'CD'}}});
+  if(path.endsWith('/meda/listings/MED_legacy_container'))return route.fulfill({json:{
+   ...original,reference:'MED_legacy_container',category:'container',unit:'m3',
+   departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',
+   details:{timezone:'America/Montreal',collection_from:'2027-03-01',collection_to:'2027-03-03',collection_area:'Central depot',collection_mode:'dropoff',arrival_from:'2027-03-09T03:30:00Z',arrival_to:'2027-03-10'},
+  }});
+  if(path.endsWith('/meda/listings/MED_legacy_luggage')){
+   const legacy={...original,reference:'MED_legacy_luggage',departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',capacity:'8',price:'12',currency:'USD',price_basis:'kg',details:{timezone:'America/Montreal',accepted_goods:'Books and clothing',payment_methods:['cash'],payment_timing:'Before shipment'}};
+   if(request.method()==='POST'){
+    const body=request.postDataJSON();writes.push({path,body});
+    return route.fulfill({json:{...legacy,...body.values,revision:legacy.revision+1}});
+   }
+   return route.fulfill({json:legacy});
+  }
+  if(path.endsWith('/meda/listings/MED_original')){
+   if(request.method()==='POST'){writes.push({path,body:request.postDataJSON()});return route.fulfill({status:500,json:{}});}
+   return route.fulfill({json:original});
+  }
+  if(path.endsWith('/meda/listings'))return route.fulfill({json:{items:[original],total:1,page:1,has_more:false}});
+  return route.fulfill({status:404,json:{}});
+ });
+ return {writes,fail:(value:boolean)=>{fail=value;}};
+}
+
+for(const width of [320,360,390,430,1440])test(`Batch 04 offer form and exit dialog at ${width}px`,async({page},info)=>{
+ await offerFixture(page);await page.setViewportSize({width,height:844});await page.goto(createOffer);
+ const form=await containerRoute(page);
+ await expect(form.locator('[data-step="0"]')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('offer-route.png')});
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await form.locator('[name=accepted_goods]').fill('Books in boxes');
+ for(const [label,value] of [[intentionCopy.length,'60'],[intentionCopy.width,'40'],[intentionCopy.height,'50'],[intentionCopy.cartonPrice,'30']])await form.getByLabel(label,{exact:true}).fill(value);
+ for(const name of ['destination_charges','payment_timing','included_costs','excluded_costs'])await form.locator(`[name=${name}]`).fill('As described in the offer');
+ await form.locator('[name=payment_methods][value=cash]').check();
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ const title=form.getByLabel(offerCopy.reviewTitle,{exact:true});
+ await expect(title).toHaveValue(/Container.*Paris.*Kinshasa.*2027.*60 × 40 × 50 cm/i);
+ expect((await title.inputValue()).length).toBeLessThanOrEqual(120);
+ await title.fill('Edited title');
+ await form.getByRole('button',{name:t.cancel,exact:true}).click();
+ const modal=page.getByRole('dialog',{name:offerCopy.leave});
+ await expect(modal).toBeVisible();
+ expect(await modal.evaluate(dialog=>{const r=dialog.getBoundingClientRect();return Math.abs(r.x+r.width/2-innerWidth/2)<2&&Math.abs(r.y+r.height/2-innerHeight/2)<2;})).toBe(true);
+ expect(await page.evaluate(()=>getComputedStyle(document.documentElement).overflowY)).toBe('hidden');
+ await expect(modal.getByRole('radio',{name:draftUX.en.keep,exact:true})).toBeFocused();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('offer-exit.png')});
+ await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(modal).toBeHidden();await expect(title).toHaveValue('Edited title');
+});
+
+test('Batch 04 preserves the published original and keeps failed private saves on the form',async({page})=>{
+ const fixture=await offerFixture(page);await page.goto(createOffer+'&ref=MED_original');
+ const input=page.locator('.meda-form [name=origin_city]');
+ await input.fill('Lyons');
+ await page.locator('.meda-private-heading a').first().click();
+ const modal=page.getByRole('dialog',{name:offerCopy.leave});
+ await expect(modal).toBeVisible();await modal.getByRole('radio',{name:draftUX.en.save,exact:true}).check();
+ fixture.fail(true);await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(modal.getByRole('alert')).toHaveText(draftUX.en.failed);
+ await page.keyboard.press('Escape');await expect(input).toHaveValue('Lyons');await expect(input).toBeFocused();
+ fixture.fail(false);await page.locator('.meda-private-heading a').first().click();
+ await modal.getByRole('radio',{name:draftUX.en.save,exact:true}).check();await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(page.locator('.meda-form')).toHaveCount(0);
+ expect(fixture.writes).toHaveLength(2);expect(fixture.writes[0].body).toEqual(fixture.writes[1].body);
+ expect(fixture.writes[1]).toMatchObject({path:'/api/shida/personal/meda/listings',body:{values:{capacity:null,price:null,origin_city:'Lyons'}}});
+});
+
+test('Batch 04 saves edits to a paused offer as a separate draft',async({page})=>{
+ const fixture=await offerFixture(page,'paused');await page.goto(createOffer+'&ref=MED_original');
+ await page.locator('.meda-form [name=origin_city]').fill('Lyons');
+ await page.locator('.meda-private-heading a').first().click();
+ const modal=page.getByRole('dialog',{name:offerCopy.leave});
+ await modal.getByRole('radio',{name:draftUX.en.save,exact:true}).check();
+ await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(page.locator('.meda-form')).toHaveCount(0);
+ expect(fixture.writes).toHaveLength(1);
+ expect(fixture.writes[0]).toMatchObject({path:'/api/shida/personal/meda/listings',body:{values:{origin_city:'Lyons'}}});
+});
+
+test('Batch 04 parent navigation discards unsaved edits without writing',async({page})=>{
+ const fixture=await offerFixture(page);await page.goto(createOffer+'&ref=MED_original');
+ await page.locator('.meda-form [name=origin_city]').fill('Lyons');
+ await page.getByRole('link',{name:'All',exact:true}).click();
+ const modal=page.getByRole('dialog',{name:offerCopy.leave});
+ await modal.getByRole('radio',{name:new RegExp(draftUX.en.discard)}).check();
+ await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(page.locator('.meda-form')).toHaveCount(0);
+ expect(fixture.writes).toEqual([]);
+});
+
+test('Batch 04 saves a partial container privately and preserves its carton fields',async({page})=>{
+ const fixture=await offerFixture(page);await page.goto(createOffer);
+ const form=await containerRoute(page);await form.getByRole('button',{name:t.next,exact:true}).click();
+ await form.getByLabel(intentionCopy.length,{exact:true}).fill('50');
+ await form.getByRole('checkbox',{name:intentionCopy.bulky,exact:true}).check();
+ await form.getByRole('combobox',{name:intentionCopy.bulky,exact:true}).selectOption('object');
+ await form.getByRole('button',{name:t.cancel,exact:true}).click();
+ const modal=page.getByRole('dialog',{name:offerCopy.leave});
+ await modal.getByRole('radio',{name:draftUX.en.save,exact:true}).check();await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(form).toHaveCount(0);
+ expect(fixture.writes).toHaveLength(1);
+ expect(fixture.writes[0].body).toMatchObject({values:{details:{cartons:[{length_cm:'50',width_cm:null,height_cm:null,price:null,max_weight_kg:null}],bulky:{basis:'object',price:null}}}});
+});
+
+test('Batch 04 history exit can keep editing and discard to the original page',async({page})=>{
+ await offerFixture(page);await page.goto('/shida/meda/?side=offer');
+ const original=new URL(page.url());
+ await page.goto(createOffer);
+ const form=page.locator('.meda-form');
+ await form.locator('[name=transport][value=luggage]').check();
+ const input=form.locator('[name=origin_city]');await input.fill('Paris');
+ await page.goBack();
+ const modal=page.getByRole('dialog',{name:offerCopy.leave});
+ await expect(modal).toBeVisible();await page.keyboard.press('Escape');
+ await expect(input).toHaveValue('Paris');await expect(input).toBeFocused();
+ await page.goBack();await modal.getByRole('radio',{name:new RegExp(draftUX.en.discard)}).check();
+ await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(page).toHaveURL(original.toString());
+});
+
+test('Batch 04 accepts a valid fold pair whose wall times sort in reverse',async({page})=>{
+ await offerFixture(page);await page.goto(createOffer);
+ const form=page.locator('.meda-form');await form.locator('[name=transport][value=airport]').check();
+ const airports=form.locator('.meda-airport-picker select');
+ await airports.nth(0).selectOption('CDG');await airports.nth(1).selectOption('FIH');
+ await form.locator('[name=departure_local]').fill('2027-10-31T02:10');
+ await form.locator('[name=handover_local]').fill('2027-10-31T02:50');
+ await form.locator('[name=departure_fold]').selectOption('1');
+ await form.locator('[name=handover_fold]').selectOption('0');
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.locator('[data-step="1"]')).toBeVisible();
+});
+
+test('Batch 04 resolves an existing free-text arrival airport without erasing its route',async({page})=>{
+ await offerFixture(page);await page.goto(createOffer+'&ref=MED_legacy');
+ const form=page.locator('.meda-form');
+ await expect(form.locator('.meda-airport-picker select').nth(1)).toHaveValue('FIH');
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.locator('[data-step="1"]')).toBeVisible();
+});
+
+test('Batch 04 prompts before refreshing a dirty offer and keeps the inputs if cancelled',async({page})=>{
+ await offerFixture(page);await page.goto(createOffer);
+ const form=page.locator('.meda-form');await form.locator('[name=transport][value=luggage]').check();
+ const city=form.locator('[name=origin_city]');await city.fill('Paris');
+ const confirmation=page.waitForEvent('dialog',{timeout:10000}).then(async dialog=>{const type=dialog.type();await dialog.dismiss();return type;});
+ await page.evaluate(()=>{window.setTimeout(()=>location.reload(),0);});
+ expect(await confirmation).toBe('beforeunload');
+ await expect(city).toHaveValue('Paris');
+});
+
+test('Batch 04 rejects a container arrival end date with no start date',async({page})=>{
+ await offerFixture(page);await page.goto(createOffer);
+ const form=await containerRoute(page);const start=form.locator('[name=arrival_from]');
+ await start.fill('');await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.getByRole('alert')).toHaveText(offerCopy.arrivalStartRequired);
+ await expect(start).toBeFocused();
+ await expect(form.locator('[data-step="0"]')).toBeVisible();
+});
+
+test('Batch 04 displays fold choices only for repeated airport times',async({page})=>{
+ await offerFixture(page);await page.goto(createOffer);
+ const form=page.locator('.meda-form');await form.locator('[name=transport][value=airport]').check();
+ await form.locator('.meda-airport-picker select').nth(0).selectOption('CDG');
+ const time=form.locator('[name=departure_local]'),fold=form.locator('[name=departure_fold]');
+ await time.fill('2027-10-31T03:10');await expect(fold).toHaveCount(0);
+ await time.fill('2027-10-31T02:10');await expect(fold).toBeVisible();
+ await fold.selectOption('1');
+ await time.fill('2027-03-28T02:10');await expect(fold).toHaveCount(0);
+});
+
+test('Batch 04 shows an optional final destination in recap and signed-in details',async({page})=>{
+ await offerFixture(page);await page.goto(createOffer+'&ref=MED_legacy');
+ const form=page.locator('.meda-form');
+ await expect(form.locator('.meda-airport-picker select').nth(1)).toHaveValue('FIH');
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await form.locator('[name=capacity]').fill('8');await form.locator('[name=price]').fill('10');
+ await form.locator('[name=payment_methods][value=cash]').check();await form.locator('[name=payment_timing]').fill('Before pickup');
+ await form.getByRole('button',{name:t.next,exact:true}).click();
+ await expect(form.locator('dt').filter({hasText:offerCopy.finalDestinationFact})).toBeVisible();
+ await expect(form.locator('dd').filter({hasText:'Matadi, CD'})).toBeVisible();
+ const detail=await page.context().newPage();
+ await offerFixture(detail);
+ await detail.goto('/shida/space/?view=listings&tab=meda&meda_view=review&ref=MED_legacy');
+ await expect(detail.locator('.meda-detail dt').filter({hasText:offerCopy.finalDestinationFact})).toBeVisible();
+ await expect(detail.locator('.meda-detail dd').filter({hasText:'Matadi, CD'})).toBeVisible();
+});
+
+test('Batch 04 explains how to restore attached photos on the private sender copy',async({page})=>{
+ const fixture=await offerFixture(page);await page.goto(createOffer+'&ref=MED_sender_original');
+ await page.locator('.meda-form [name=origin_city]').fill('Lyons');
+ await expect(page.getByText(offerCopy.copyPhotoNotice,{exact:true})).toBeVisible();
+ await page.locator('.meda-private-heading a').first().click();
+ const modal=page.getByRole('dialog',{name:draftUX.en.leave});
+ await modal.getByRole('radio',{name:draftUX.en.save,exact:true}).check();
+ await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+ await expect(page.locator('.meda-form')).toHaveCount(0);
+ expect(fixture.writes).toHaveLength(1);
+ expect(fixture.writes[0].body).toMatchObject({values:{details:{objects:{photos:[],actual_contents_confirmed:false}}}});
+ await page.goto('/shida/space/?view=listings&tab=meda&meda_view=review&ref=MED_private');
+ await expect(page.getByText(offerCopy.draftPhotoNotice,{exact:true})).toBeVisible();
+});
+
+for(const editedTime of [false,true])test(`Batch 04 preserves the legacy luggage timezone when ${editedTime?'editing travel time':'editing an unrelated term'}`,async({browser})=>{
+ const context=await browser.newContext({timezoneId:'Pacific/Auckland'});
+ try{
+  const page=await context.newPage(),fixture=await offerFixture(page);
+  await page.goto(createOffer+'&ref=MED_legacy_luggage');
+  const form=page.locator('.meda-form');
+  await expect(form.locator('[name=journey_date]')).toHaveValue('2027-03-03');
+  const time=form.locator('[name=journey_time]');
+  await expect(time).toHaveValue('23:30');
+  if(editedTime)await time.fill('22:45');
+  await form.getByRole('button',{name:t.next,exact:true}).click();
+  await form.locator('[name=payment_timing]').fill('Before pickup');
+  await form.getByRole('button',{name:t.next,exact:true}).click();
+  await form.getByRole('button',{name:t.save,exact:true}).click();
+  await expect(page.locator('.meda-detail')).toBeVisible();
+  expect(fixture.writes).toHaveLength(1);
+  expect(fixture.writes[0].body).toMatchObject({values:editedTime?{
+   departure_at:null,deadline_at:null,details:{timezone:'America/Montreal',journey_date:'2027-03-03',journey_time:'22:45'},
+  }:{
+   departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',details:{timezone:'America/Montreal',journey_date:null,journey_time:null},
+  }});
+ }finally{await context.close();}
+});
+
+test('Batch 04 opens legacy container arrivals as saved-zone dates and keeps untouched timing',async({browser})=>{
+ const context=await browser.newContext({timezoneId:'Pacific/Auckland'});
+ try{
+  const page=await context.newPage(),fixture=await offerFixture(page);
+  await page.goto(createOffer+'&ref=MED_legacy_container');
+  const form=page.locator('.meda-form');
+  await expect(form.locator('[name=journey_date]')).toHaveValue('2027-03-03');
+  await expect(form.locator('[name=arrival_from]')).toHaveValue('2027-03-08');
+  await expect(form.locator('[name=arrival_to]')).toHaveValue('2027-03-10');
+  await form.locator('[name=origin_city]').fill('Lyons');
+  await page.locator('.meda-private-heading a').first().click();
+  const modal=page.getByRole('dialog',{name:offerCopy.leave});
+  await modal.getByRole('radio',{name:draftUX.en.save,exact:true}).check();
+  await modal.getByRole('button',{name:draftUX.en.continue,exact:true}).click();
+  await expect(form).toHaveCount(0);
+  expect(fixture.writes).toHaveLength(1);
+  expect(fixture.writes[0].body).toMatchObject({values:{
+   departure_at:'2027-03-04T04:30:00Z',deadline_at:'2027-03-04T04:00:00Z',
+   details:{timezone:'America/Montreal',journey_date:null,arrival_from:'2027-03-09T03:30:00Z',arrival_to:'2027-03-10'},
+  }});
+ }finally{await context.close();}
 });

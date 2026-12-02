@@ -8,11 +8,11 @@ import {TrustProviderResponse} from './trust-provider-response';
 import {WenzeConversationSafety,mentionsExternalConversation} from './wenze-conversation-safety';
 import {sharedProfileCopy} from "../../lib/shared-public-profile-copy";
 import {useRouter} from 'next/navigation';
-import {useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useRef,useState,type FormEvent} from 'react';
 import {WenzeBuyerProvider,useWenzeBuyer} from './wenze-buyer';
 import {medaSenderCopy} from '../../lib/meda-sender-copy';
 import {medaReviewCopy} from '../../lib/meda-review-copy';
-import {MedaListingForm,type MedaListing as Listing} from './meda-listing-form';
+import {MedaListingForm,medaCivilDate,type MedaListing as Listing} from './meda-listing-form';
 import {ApplicationForm,MedaAgreement,MedaReport,MedaPhoto,type MedaEnquiry as Enquiry} from './meda-participation';
 import {MedaProposalForm,MedaProposalReview} from './meda-transport-proposal';
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
@@ -21,6 +21,7 @@ import {MedaHero,MedaEntryActions,MedaInvitation,MedaSearch,MedaResultCard,MedaP
 import {SpaceIcon} from './account-space-icon';
 import {medaDiscoveryCopy,medaPublicAccessCopy} from '../../lib/meda-discovery-copy';
 import {MedaPublication} from '../../lib/meda-publication';
+import {medaOfferCopy} from '../../lib/meda-offer-copy';
 import {medaIntentionCopy} from '../../lib/meda-intention-copy';
 import {medaDestination} from '../../lib/meda-navigation';
 import {MedaConversationState} from '../../lib/meda-conversation-state';
@@ -38,6 +39,7 @@ export function MedaMarketplace({locale,embedded=false,activity=false}:{locale:M
 function Bound({locale,embedded,activity}:{locale:MedaLocale;embedded:boolean;activity:boolean}){const actor=useWenzeBuyer();return <Workspace key={actor.binding??'public'} locale={locale} actor={actor} embedded={embedded} activity={activity}/>;}
 function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:boolean;actor:ReturnType<typeof useWenzeBuyer>;embedded:boolean}){
  const router=useRouter();
+ const navigateEditorExit=useCallback((href:string)=>router.push(href),[router]);
  const c=medaIntentionCopy[locale],v=medaDiscoveryCopy[locale],t=medaCopy[locale],x=medaParticipationCopy[locale],prefix=locale==='en'?'':'/'+locale;
  const [view,setView]=useState<View>('browse'),[listings,setListings]=useState<Page<Listing>|null>(null),[visitorListings,setVisitorListings]=useState<Page<MedaPublicPreview>|null>(null),[enquiries,setEnquiries]=useState<Page<Enquiry>|null>(null);
  const [selected,setSelected]=useState<Listing|null>(null),[conversation,setConversation]=useState<Enquiry|null>(null),[editing,setEditing]=useState<Listing|null>(null);
@@ -50,6 +52,8 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
  const [publication]=useState(()=>new MedaPublication());
  const fieldError=(code:string)=>{
   const review=medaReviewCopy[locale],errors:Record<string,string>={meda_photos_required:medaSenderCopy[locale].photosRequired,meda_declaration_required:review.declarationRequired,meda_route_required:review.routeMissing,meda_title_required:review.titleMissing,meda_description_required:review.descriptionMissing,meda_sender_details_required:review.detailsMissing,meda_airport_details_required:review.airportMissing};
+  const offer=medaOfferCopy[locale];
+  Object.assign(errors,{meda_airport_unsupported:offer.searchAirport,meda_airport_time:offer.airportTime,meda_airport_time_nonexistent:offer.nonexistent,meda_airport_time_ambiguous:offer.ambiguous,meda_handover_before_departure:offer.airportOrder,meda_container_details_required:offer.dateOrder});
   return errors[code]??(Object.hasOwn(t,code)?t[code as keyof typeof t]:t.error);
  };
  function navigate(next:View,reference?:string,listingFilter?:string|null){
@@ -126,6 +130,23 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   async function saveListing(values:Parameters<MedaPublication['save']>[2],operation:Parameters<MedaPublication['save']>[3],publish:Parameters<MedaPublication['save']>[4],declaration?:Parameters<MedaPublication['save']>[6]){
    await work(async()=>{const result=await publication.save(call,editing,values,operation,publish,row=>{if(alive.current){setEditing(row);setNotice(c.savedDraft);const url=new URL(location.href);url.searchParams.set('ref',row.reference);history.replaceState(null,'',url);}},declaration);if(alive.current){setSelected(result);navigate('review',result.reference);setNotice(result.suspended?medaReviewCopy[locale].suspended:result.status==='published'&&publish?medaReviewCopy[locale].published:t.saved);}});
   }
+  async function saveDraftAndStay(values:Parameters<MedaPublication['save']>[2],operation:Parameters<MedaPublication['save']>[3]){
+   if(locked.current)throw new Error('busy');
+   locked.current=true;setBusy(true);setError('');
+   try{
+    if(editing&&editing.status!=='draft'){
+     // Existing photo references are bound to the original listing. New uploads can follow the draft.
+     const data=values as Pick<Listing,'details'>,objects=data.details?.objects;
+     const originalPhotos=new Set(editing.details?.objects?.photos??[]);
+     const photos=objects?.photos.filter(ref=>!originalPhotos.has(ref))??[];
+     const draftValues=objects?{...data,details:{...data.details,objects:{...objects,photos,actual_contents_confirmed:photos.length>0&&photos.length===objects.photos.length&&objects.actual_contents_confirmed}}}:values;
+     await call('listings/',{operation_key:operation,values:draftValues});
+    }else{
+     await publication.save(call,editing,values,operation,false,()=>{});
+    }
+   }catch(error){if(alive.current)setError(error instanceof Error?error.message:'error');throw error;}
+   finally{locked.current=false;if(alive.current)setBusy(false);}
+  }
   function editListing(){publication.reset();setEditing(selected);navigate('create',selected?.reference);}
  async function send(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!actor.binding){actor.login();return;}const form=event.currentTarget,body=String(new FormData(form).get('message')??'');
   await work(async()=>{const path=view==='conversation'&&conversation?`enquiries/${conversation.reference}/messages/`:`listings/${selected!.reference}/enquiries/`;
@@ -167,12 +188,12 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
   </div>}
    {/* These callbacks access refs only after user events, never during render. */}
    {/* eslint-disable-next-line react-hooks/refs */}
-   {view==='create'&&(identityState==='ready'&&identity?.eligible?<MedaListingForm call={call} binding={actor.binding??''} locale={locale} identity={identity} initial={editing} initialSide={new URLSearchParams(typeof window==='undefined'?'':location.search).get('intent')==='offer'?'offer':'request'} busy={busy} onCancel={()=>void load('mine')} onSave={(...args)=>saveListing(...args)}/>:identityPanel(()=>void load('mine')))}
+   {view==='create'&&(identityState==='ready'&&identity?.eligible?<MedaListingForm call={call} binding={actor.binding??''} locale={locale} identity={identity} initial={editing} initialSide={new URLSearchParams(typeof window==='undefined'?'':location.search).get('intent')==='offer'?'offer':'request'} busy={busy} onCancel={()=>void load('mine')} onSave={(...args)=>saveListing(...args)} onSaveDraftStay={saveDraftAndStay} onNavigate={navigateEditorExit}/>:identityPanel(()=>void load('mine')))}
   {(view==='detail'||view==='review')&&selected&&<div className="meda-detail" role="region" aria-label={t.details} tabIndex={-1}><div className="meda-panel"><button type="button" onClick={()=>void load(selected.revision?'mine':'browse')}>{t.back}</button><p className="meda-eyebrow">{t[selected.category]} · {t[selected.side]}</p><h2>{selected.title}</h2>{view==="detail"&&<MedaIdentityLabel value={selected.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={actor.binding??undefined} reference={selected.reference}/>}<p className="meda-route">{selected.origin_city}, {selected.origin_country} → {selected.destination_city}, {selected.destination_country}</p>{selected.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}<p className="meda-description">{selected.description}</p>{actor.binding&&selected.carrier_message&&<p className="meda-carrier-message"><strong>{medaReviewCopy[locale].message}</strong><br/>{selected.carrier_message}</p>}<p>{selected.suspended?medaReviewCopy[locale].suspended:selected.status==='paused'||selected.status==='withdrawn'?c[selected.status]:t[selected.status]}</p><div className="meda-photos">{selected.details?.objects?.photos?.map((ref:string)=><MedaPhoto locale={locale} key={ref} reference={ref} binding={actor.binding??''}/>)}</div><p>{selected.details?.conditions}</p><ListingFacts listing={selected} locale={locale}/>{view==='detail'&&selected.side==='offer'&&actor.binding&&<PublicTrustReputation locale={locale} marketplace="meda" subject={selected.reference} binding={actor.binding}/>}{view==='detail'&&selected.side==='offer'&&selected.revision&&actor.binding&&<TrustProviderResponse locale={locale} binding={actor.binding}/>}
 <MedaReport locale={locale} reference={selected.reference} call={call} binding={actor.binding} kind="publication"/></div><aside className="meda-panel">
    {view==='review'&&selected.revision&&selected.status==='published'&&!selected.suspended&&<div className="meda-publication-actions"><button onClick={()=>navigate('detail',selected.reference)}>{medaReviewCopy[locale].viewListing}</button><button onClick={()=>void load('mine')}>{medaReviewCopy[locale].manageListings}</button><button onClick={()=>void load('browse')}>{medaReviewCopy[locale].backToMeda}</button></div>}
    {/* eslint-disable-next-line react-hooks/refs */}
-   {selected.revision?<>{selected.photo_remediation_required&&['draft','published','paused'].includes(selected.status)&&<p className="meda-hint">{medaSenderCopy[locale].photoRemediation}</p>}<button onClick={()=>void load('enquiries',1,selected.reference)}>{t.enquiries}</button><button onClick={()=>{setEditing(null);navigate('create')}}>{x.replacement}</button>{selected.status==='draft'&&<><h2>{t.review}</h2><p>{t.draftNote}</p><button disabled={busy||selected.photo_remediation_required} className="button button-primary" onClick={editListing}>{t.publish}</button></>}{['draft','published','paused'].includes(selected.status)&&<button disabled={busy} onClick={()=>editListing()}>{c.edit}</button>}{selected.status==='published'&&<button disabled={busy} onClick={()=>void listingAction('pause')}>{c.pause}</button>}{selected.status==='paused'&&<button disabled={busy||selected.photo_remediation_required} onClick={editListing}>{c.resume}</button>}{!['closed','withdrawn'].includes(selected.status)&&<button disabled={busy} onClick={()=>setClosing(true)}>{c.withdraw}</button>}</>:selected.status==='published'&&<><h2>{t.enquire}</h2><p>{t.notBooking}</p>{actor.binding?(identityState==='ready'&&identity?.eligible?(selected.side==='offer'?<ApplicationForm key={selected.reference} category={selected.category} locale={locale} call={call} binding={actor.binding} reference={selected.reference} onSaved={enterConversation}/>:<MedaProposalForm locale={locale} listing={selected} call={call} binding={actor.binding} onSaved={enterConversation}/>):identityPanel(()=>void load('browse'))):<button disabled={actor.checking} onClick={actor.login}>{t.signIn}</button>}</>}
+   {selected.revision?<>{selected.photo_remediation_required&&['draft','published','paused'].includes(selected.status)&&<p className="meda-hint">{selected.status==='draft'&&selected.side==='request'?medaOfferCopy[locale].draftPhotoNotice:medaSenderCopy[locale].photoRemediation}</p>}<button onClick={()=>void load('enquiries',1,selected.reference)}>{t.enquiries}</button><button onClick={()=>{setEditing(null);navigate('create')}}>{x.replacement}</button>{selected.status==='draft'&&<><h2>{t.review}</h2><p>{t.draftNote}</p><button disabled={busy||selected.photo_remediation_required} className="button button-primary" onClick={editListing}>{t.publish}</button></>}{['draft','published','paused'].includes(selected.status)&&<button disabled={busy} onClick={()=>editListing()}>{c.edit}</button>}{selected.status==='published'&&<button disabled={busy} onClick={()=>void listingAction('pause')}>{c.pause}</button>}{selected.status==='paused'&&<button disabled={busy||selected.photo_remediation_required} onClick={editListing}>{c.resume}</button>}{!['closed','withdrawn'].includes(selected.status)&&<button disabled={busy} onClick={()=>setClosing(true)}>{c.withdraw}</button>}</>:selected.status==='published'&&<><h2>{t.enquire}</h2><p>{t.notBooking}</p>{actor.binding?(identityState==='ready'&&identity?.eligible?(selected.side==='offer'?<ApplicationForm key={selected.reference} category={selected.category} locale={locale} call={call} binding={actor.binding} reference={selected.reference} onSaved={enterConversation}/>:<MedaProposalForm locale={locale} listing={selected} call={call} binding={actor.binding} onSaved={enterConversation}/>):identityPanel(()=>void load('browse'))):<button disabled={actor.checking} onClick={actor.login}>{t.signIn}</button>}</>}
    {closing&&<div role="alert"><p>{c.withdrawHelp}</p><button disabled={busy} onClick={()=>void listingAction('withdraw')}>{c.withdraw}</button><button disabled={busy} onClick={()=>setClosing(false)}>{t.cancel}</button></div>}
   </aside></div>}
   </div>
@@ -231,14 +252,17 @@ function MessageForm({t,busy,onSubmit,label,locale}:{t:Copy;busy:boolean;onSubmi
 function ListingFacts({listing,locale}:{listing:Listing;locale:MedaLocale}){
  const d=listing.details??{},x=medaParticipationCopy[locale],t=medaCopy[locale],c=medaIntentionCopy[locale];
  const date=(value:string)=>new Date(value).toLocaleString(locale,{timeZone:d.timezone??'UTC'});
+ const civil=(value:string)=>/^\d{4}-\d{2}-\d{2}$/.test(value)?medaCivilDate(value,locale):date(value);
  const sender=listing.side==='request',container=listing.category==='container',airport=listing.category==='airport';
- return <dl>{sender&&!airport?<><dt>{c.desired}</dt><dd>{d.desired_date??c.flexible}</dd></>:<>{listing.departure_at&&<><dt>{airport?c.flightDate:t.departure}</dt><dd>{date(listing.departure_at)} · {d.timezone??'UTC'}</dd></>}{listing.deadline_at&&<><dt>{airport?c.handoverDeadline:t.deadline}</dt><dd>{date(listing.deadline_at)} · {d.timezone??'UTC'}</dd></>}</>}
+ const dateOnly=!airport&&!d.journey_time?d.journey_date:null;
+ return <dl>{sender&&!airport?<><dt>{c.desired}</dt><dd>{d.desired_date??c.flexible}</dd></>:dateOnly?<><dt>{t.departure}</dt><dd>{medaCivilDate(dateOnly,locale)}</dd></>:<>{listing.departure_at&&<><dt>{airport?c.flightDate:t.departure}</dt><dd>{date(listing.departure_at)} · {d.timezone??'UTC'}</dd></>}{listing.deadline_at&&<><dt>{airport?c.handoverDeadline:t.deadline}</dt><dd>{date(listing.deadline_at)} · {d.timezone??'UTC'}</dd></>}</>}
  {d.neighbourhood&&<><dt>{c.neighbourhood}</dt><dd>{d.neighbourhood}</dd></>}
  {!sender&&listing.capacity!==null&&<><dt>{t.capacity}</dt><dd>{listing.capacity} {listing.unit==='m3'?'m³':'kg'}</dd></>}
  {listing.price!==null&&<><dt>{sender?c.budget:t.price}</dt><dd>{Number(listing.price)===0?c.free:`${listing.price} ${listing.currency} / ${listing.price_basis==='kg'?'kg':listing.price_basis==='m3'?'m³':listing.price_basis==='package'?x.package:t.total}`}</dd></>}
- {airport&&<><dt>{x.departureAirport}</dt><dd>{d.departure_airport_code} · {d.departure_airport}</dd>{d.arrival_airport&&<><dt>{x.arrivalAirport}</dt><dd>{d.arrival_airport}</dd></>}{(d.airline||d.flight)&&<><dt>{x.flight}</dt><dd>{d.airline} {d.flight}</dd></>}</>}
+ {airport&&<><dt>{x.departureAirport}</dt><dd>{d.departure_airport_code} · {d.departure_airport}</dd>{d.arrival_airport&&<><dt>{x.arrivalAirport}</dt><dd>{d.arrival_airport}</dd></>}</>}{(d.airline||d.flight)&&<><dt>{x.flight}</dt><dd>{d.airline} {d.flight}</dd></>}
+ {airport&&!sender&&d.final_destination_city&&d.final_destination_country&&<><dt>{medaOfferCopy[locale].finalDestinationFact}</dt><dd>{d.final_destination_city}, {d.final_destination_country}</dd></>}
  {sender&&d.objects&&<>{d.objects.weight_kg!==null&&<><dt>{x.weight}</dt><dd>{d.objects.weight_kg} kg</dd></>}{d.objects.packages!==null&&<><dt>{x.packages}</dt><dd>{d.objects.packages}</dd></>}{d.objects.dimensions_cm&&<><dt>{x.dimensions}</dt><dd>{d.objects.dimensions_cm}</dd></>}</>}
- {container&&!sender&&<>{d.collection_area&&<><dt>{x.collectionArea}</dt><dd>{d.collection_area}</dd></>}{d.collection_from&&<><dt>{c.collectionFrom} / {c.collectionTo}</dt><dd>{d.collection_from} – {d.collection_to}</dd></>}{d.collection_mode&&<><dt>{c.collectionMode}</dt><dd>{c[d.collection_mode as keyof typeof c]}</dd></>}{d.arrival_from&&<><dt>{c.arrival}</dt><dd>{date(d.arrival_from)}{d.arrival_to?' – '+date(d.arrival_to):''}</dd></>}{d.cartons?.map((row,index)=><div key={index} className="meda-fact-group"><dt>{c.cartons} {index+1}</dt><dd>{row.length_cm} × {row.width_cm} × {row.height_cm} cm<br/><strong>{row.price} {row.currency} / {x.package}</strong><br/>{row.supplied?c.supplied:c.customerCarton}{row.max_weight_kg?` · ${x.maxWeight}: ${row.max_weight_kg} kg`:''}</dd></div>)}{d.bulky&&<><dt>{c.bulky}</dt><dd>{d.bulky.basis==='quote'?c.quote:`${d.bulky.price} ${d.bulky.currency} / ${c[d.bulky.basis]}`}</dd></>}{d.destination_mode&&<><dt>{c.destinationMode}</dt><dd>{c[d.destination_mode as keyof typeof c]}</dd></>}{d.destination_charges&&<><dt>{c.destinationCharges}</dt><dd>{d.destination_charges}</dd></>}</>}
+ {container&&!sender&&<>{d.collection_area&&<><dt>{x.collectionArea}</dt><dd>{d.collection_area}</dd></>}{d.collection_from&&<><dt>{c.collectionFrom} / {c.collectionTo}</dt><dd>{d.collection_from} – {d.collection_to}</dd></>}{d.collection_mode&&<><dt>{c.collectionMode}</dt><dd>{c[d.collection_mode as keyof typeof c]}</dd></>}{(d.arrival_from||d.arrival_to)&&<><dt>{c.arrival}</dt><dd>{[d.arrival_from,d.arrival_to].filter((value):value is string=>Boolean(value)).map(civil).join(' – ')}</dd></>}{d.cartons?.map((row,index)=><div key={index} className="meda-fact-group"><dt>{c.cartons} {index+1}</dt><dd>{row.length_cm} × {row.width_cm} × {row.height_cm} cm<br/><strong>{row.price} {row.currency} / {x.package}</strong><br/>{row.supplied?c.supplied:c.customerCarton}{row.max_weight_kg?` · ${x.maxWeight}: ${row.max_weight_kg} kg`:''}</dd></div>)}{d.bulky&&<><dt>{c.bulky}</dt><dd>{d.bulky.basis==='quote'?c.quote:`${d.bulky.price} ${d.bulky.currency} / ${c[d.bulky.basis]}`}</dd></>}{d.destination_mode&&<><dt>{c.destinationMode}</dt><dd>{c[d.destination_mode as keyof typeof c]}</dd></>}{d.destination_charges&&<><dt>{c.destinationCharges}</dt><dd>{d.destination_charges}</dd></>}</>}
  {!sender&&<>{d.restrictions&&<><dt>{c.restrictions}</dt><dd>{d.restrictions}</dd></>}{d.size_limits&&<><dt>{c.sizeLimits}</dt><dd>{d.size_limits}</dd></>}{d.payment_methods?.length?<><dt>{c.payments}</dt><dd>{d.payment_methods.map(k=>c[k as keyof typeof c]).join(' · ')}</dd></>:null}{d.payment_timing&&<><dt>{c.timing}</dt><dd>{d.payment_timing}</dd></>}{d.included_costs&&<><dt>{c.included}</dt><dd>{d.included_costs}</dd></>}{d.excluded_costs&&<><dt>{c.excluded}</dt><dd>{d.excluded_costs}</dd></>}</>}
  {d.accepted_objects?.length?<><dt>{x.accepted}</dt><dd>{d.accepted_objects.map(k=>x[k]).join(' · ')}</dd></>:null}{d.included_services?.length?<><dt>{x.included}</dt><dd>{d.included_services.map(k=>x[k]).join(' · ')}</dd></>:null}{d.handover&&<><dt>{x.handover}</dt><dd>{x[d.handover]}</dd></>}
  </dl>;

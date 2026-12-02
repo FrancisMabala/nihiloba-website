@@ -152,6 +152,14 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
 .meda-urgent{display:inline-block;color:#842522;background:#fff0e8;border:1px solid #c08068;padding:6px 10px;border-radius:6px}
 .meda-intentions{display:grid;gap:10px;margin:0;padding:16px;border:1px solid var(--line);border-radius:8px}
 .meda-intentions legend,.meda-cartons legend{font-weight:650;padding:0 6px}
+.meda-form .meda-offer-categories{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
+.meda-form .meda-offer-categories .meda-choice{display:grid;grid-template-columns:24px minmax(0,1fr);align-content:start;align-items:start;gap:4px 10px;padding:14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.meda-form .meda-offer-categories .meda-choice:has(:checked){border-color:var(--forest);background:#edf5e6}
+.meda-form .meda-offer-categories small{grid-column:2;line-height:1.4;color:var(--muted)}
+.meda-airport-picker{display:grid;gap:8px;min-width:0}
+.meda-airport-picker label,.meda-offer-title{min-width:0}
+.meda-airport-picker :is(input,select){min-width:0;width:100%}
+@media(max-width:767px){.meda-form .meda-offer-categories{grid-template-columns:minmax(0,1fr)}}
 .meda .meda-choice input[type=radio]{flex:0 0 20px;width:20px;height:20px;min-height:20px;margin:0;accent-color:var(--forest)}
 .meda-cartons{display:grid;gap:16px;min-width:0}
 .meda-carton{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border:1px solid var(--line);padding:16px;min-width:0;border-radius:8px}
@@ -258,3 +266,17 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
   .meda-form .meda-sender-categories, .meda-form .meda-sender-dimensions { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .meda-form .meda-sender-timing { grid-template-columns: repeat(2,minmax(0,1fr)); }
 }
+.meda .qs-leave-dialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(540px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; }
+.meda .qs-leave-dialog::backdrop { background:#15392f77; }
+html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
+.meda .qs-leave-dialog .wz-actions { flex-wrap:wrap; }
+.meda .qs-leave-choice input[type=radio] { flex:0 0 20px; width:20px; height:20px; }
+.meda .qs-leave-dialog { border:1px solid var(--line); border-radius:14px; padding:clamp(16px,4vw,28px); background:#fffefa; color:var(--forest); }
+.meda .qs-leave-dialog fieldset { border:0; margin:0; padding:0; min-width:0; }
+.meda .qs-leave-choice { display:flex; align-items:start; gap:10px; padding:12px; margin-block:8px; border-radius:8px; background:#f3f5ed; }
+.meda .qs-leave-choice:has(:checked) { outline:1px solid var(--forest); }
+.meda .qs-leave-choice small { display:block; margin-top:4px; }
+.meda .qs-leave-discard { background:#fff0eb; }
+.meda .qs-leave-dialog .wz-actions { display:flex; justify-content:flex-end; gap:10px; margin-top:16px; }
+.meda .qs-leave-dialog button { min-height:44px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; }
+.meda .qs-leave-dialog .seller-primary { background:var(--forest); color:white; }

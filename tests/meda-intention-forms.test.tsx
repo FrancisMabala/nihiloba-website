@@ -1,9 +1,11 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,expect,it,vi} from 'vitest';
-import {MedaListingForm,localMedaDate,type MedaListing} from '../app/components/shida/meda-listing-form';
+import {MedaListingForm,localMedaDate,medaCivilDate,isMedaWallTimeAmbiguous,type MedaListing} from '../app/components/shida/meda-listing-form';
+import {MedaListingRow,MedaResultCard} from '../app/components/shida/meda-discovery';
 import {ApplicationForm,MedaAgreement,MedaReport,type MedaEnquiry} from '../app/components/shida/meda-participation';
 import {MedaProposalReview} from '../app/components/shida/meda-transport-proposal';
 import {medaIntentionCopy} from '../app/lib/meda-intention-copy';
+import {medaOfferCopy} from '../app/lib/meda-offer-copy';
 import {medaSenderCopy} from '../app/lib/meda-sender-copy';
 import {MedaPublication} from '../app/lib/meda-publication';
 const listing:MedaListing={reference:'MED_synthetic',revision:1,status:'draft',title:'Books for Kinshasa',side:'request',category:'luggage',origin_country:'FR',origin_city:'Paris',destination_country:'CD',destination_city:'Kinshasa',departure_at:null,deadline_at:null,capacity:null,unit:'kg',description:'School books',price:null,currency:null,price_basis:'discuss',details:{objects:{photos:[],contents:'School books',weight_kg:null,packages:null,dimensions_cm:''}}};
@@ -19,11 +21,18 @@ describe('Meda conditional authoring',()=>{
    expect(html.includes('name="collection_from"')).toBe(side==='offer'&&category==='container');
    expect(html.includes('name="departure_local"')).toBe(category==='airport');
    expect(html.includes('name="handover_local"')).toBe(side==='offer'&&category==='airport');
-   expect(html.includes('name="departure_at"')).toBe(side==='offer'&&category!=='airport');
+   expect(html.includes('name="journey_date"')).toBe(side==='offer'&&category!=='airport');
+   expect(html.includes('name="departure_at"')).toBe(false);
    expect(html.includes('name="payment_timing"')).toBe(side==='offer');
    expect(html.includes('name="budget"')).toBe(side==='request');
    expect(html.includes('name="departure_certainty"')).toBe(false);
    expect(html.match(/<button[^>]*value="publish"[^>]*disabled=""/)!==null).toBe(side==='request');
+   if(side==='offer'){
+    for(const label of medaOfferCopy[locale].steps.split('|'))expect(html).toContain(escape(label));
+    expect(html.includes('name="airline"')).toBe(category!=='container');
+    expect(html.includes('name="flight"')).toBe(category!=='container');
+    expect(html.includes(escape(medaOfferCopy[locale].airWarning))).toBe(category!=='container');
+   }
    if(side==='request'){
     const route=html.split('data-step="1"')[0];
     expect(route).not.toContain('name="title"');
@@ -61,6 +70,31 @@ describe('Meda conditional authoring',()=>{
  it('formats airport time in the declared departure zone rather than browser time',()=>{
   expect(localMedaDate('2027-01-15T10:00:00Z','Africa/Kinshasa')).toBe('2027-01-15T11:00');
   expect(localMedaDate('2027-07-15T10:00:00Z','Europe/Paris')).toBe('2027-07-15T12:00');
+ });
+ it('opens legacy non-air offers on their saved local dates and shows luggage time',()=>{
+  const base={...listing,side:'offer' as const,departure_at:'2027-03-04T04:30:45Z',deadline_at:'2027-03-04T04:00:00Z'};
+  const luggage=renderToStaticMarkup(<MedaListingForm {...props} locale="en" initial={{...base,details:{timezone:'America/Montreal'}}}/>);
+  expect(luggage).toMatch(/name="journey_date"[^>]+value="2027-03-03"/);
+  expect(luggage).toMatch(/name="journey_time"[^>]+value="23:30:45"/);
+  const container=renderToStaticMarkup(<MedaListingForm {...props} locale="en" initial={{...base,category:'container',details:{timezone:'America/Montreal',arrival_from:'2027-03-09T03:30:00Z',arrival_to:'2027-03-10'}}}/>);
+  expect(container).toMatch(/name="journey_date"[^>]+value="2027-03-03"/);
+  expect(container).toMatch(/name="arrival_from"[^>]+value="2027-03-08"/);
+  expect(container).toMatch(/name="arrival_to"[^>]+value="2027-03-10"/);
+ });
+ it('detects repeated wall times by airport zone without treating DST gaps as folds',()=>{
+  expect(isMedaWallTimeAmbiguous('2027-10-31T02:10','Europe/Paris')).toBe(true);
+  expect(isMedaWallTimeAmbiguous('2027-10-31T02:10','Africa/Kinshasa')).toBe(false);
+  expect(isMedaWallTimeAmbiguous('2027-10-31T03:10','Europe/Paris')).toBe(false);
+  expect(isMedaWallTimeAmbiguous('2027-03-28T02:10','Europe/Paris')).toBe(false);
+  expect(isMedaWallTimeAmbiguous('2027-04-04T01:45','Australia/Lord_Howe')).toBe(true);
+ });
+ it('formats a civil date as that date without an implied clock',()=>{
+  expect(medaCivilDate('2027-03-03','en')).toBe('Mar 3, 2027');
+ });
+ it('uses the offer’s civil journey date on both private listing cards',()=>{
+  const row:MedaListing={...listing,side:'offer',departure_at:'2027-03-04T04:59:59Z',details:{journey_date:'2027-03-03',timezone:'America/Montreal'}};
+  const cards=[renderToStaticMarkup(<MedaListingRow row={row} locale="en"/>),renderToStaticMarkup(<MedaResultCard row={row} locale="en" onOpen={vi.fn()} busy={false}/> )];
+  for(const card of cards){expect(card).toContain('Mar 3, 2027');expect(card).not.toContain('Mar 4, 2027');}
  });
  it('accepts short object names such as TV while preserving offer and city limits',()=>{
   const sender=renderToStaticMarkup(<MedaListingForm {...props} locale="fr" initial={{...listing,title:'TV'}}/>);
