@@ -49,11 +49,11 @@ test('real Batch 06 owner filters, management tabs, privacy and mobile widths',a
  for(const width of [320,360,390,430]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow at ${width}px`).toBe(true);await page.screenshot({path:info.outputPath(`owner-${width}.png`),fullPage:true});}
  await page.setViewportSize({width:390,height:400});
  const returnStart=Date.now();await page.locator('.meda-owner-back').click();await expect(filters.locator('select').first()).toHaveValue('published');await expect(filters.locator('select').last()).toHaveValue('offer');await expect(page.locator('.meda-listing-row').filter({has:page.getByRole('heading',{name:row.title,exact:true})})).toBeVisible();await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThanOrEqual(listingScrollY-10);const returnMs=Date.now()-returnStart;
- await page.goto('/shida/space/?view=listings');
+ await page.goto('/shida/space/?view=listings&meda_status=published&meda_side=offer');
  const allRow=page.locator('.meda-listing-row').filter({has:page.getByRole('heading',{name:row.title,exact:true})});await allRow.waitFor();
  await page.evaluate(()=>window.scrollTo(0,250));const allScrollY=await page.evaluate(()=>window.scrollY);expect(allScrollY).toBeGreaterThan(0);
  await allRow.locator('.listing-controls a').click();await expect(page.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
- await page.locator('.meda-owner-back').click();await allRow.waitFor();expect(new URL(page.url()).searchParams.has('tab')).toBe(false);await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThanOrEqual(allScrollY-10);
+ await page.locator('.meda-owner-back').click();await allRow.waitFor();const allParams=new URL(page.url()).searchParams;expect(allParams.has('tab')).toBe(false);expect(allParams.get('meda_status')).toBe('published');expect(allParams.get('meda_side')).toBe('offer');await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThanOrEqual(allScrollY-10);
  const apiMs=await page.evaluate(async()=>{const binding=(await fetch('/api/shida/employment/session/').then(r=>r.json())).binding;const durations:number[]=[];for(let i=0;i<5;i++){const start=performance.now();const result=await fetch('/api/shida/personal/meda/listings/?page=1&status=published&side=offer',{headers:{'x-shida-session':binding},cache:'no-store'});if(!result.ok)throw Error('owner list failed');durations.push(Math.round(performance.now()-start));}return durations;});
  console.log('BATCH06_PERFORMANCE '+JSON.stringify({coldMs,manageMs,returnMs,initialMedaReads,apiMs}));
  await context.close();

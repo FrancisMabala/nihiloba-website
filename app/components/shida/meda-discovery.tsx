@@ -80,9 +80,9 @@ export function MedaPublicCard({row,locale,onOpen}:{row:MedaPublicPreview;locale
   <button type="button" onClick={onOpen}>{t.details}<span aria-hidden="true"> →</span></button>
  </article>;
 }
-export function MedaListingRow({row,locale,returnFilters}:{row:MedaListing;locale:MedaLocale;returnFilters?:{status:string;side:string;page:number}}){
+export function MedaListingRow({row,locale,returnFilters,sourceTab='all'}:{row:MedaListing;locale:MedaLocale;returnFilters?:{status:string;side:string;page:number};sourceTab?:'all'|'meda'}){
  const t=medaCopy[locale],v=medaDiscoveryCopy[locale],c=medaIntentionCopy[locale];
  const back=new URLSearchParams();if(returnFilters?.status)back.set('meda_status',returnFilters.status);if(returnFilters?.side)back.set('meda_side',returnFilters.side);if(returnFilters&&returnFilters.page>1)back.set('meda_page',String(returnFilters.page));
- const manage=`${medaDestination(locale,'review',row.reference)}&meda_back=1&meda_source=${returnFilters?'meda':'all'}${back.size?`&${back}`:''}`;
+ const manage=`${medaDestination(locale,'review',row.reference)}&meda_back=1&meda_source=${sourceTab}${back.size?`&${back}`:''}`;
  return <article className="personal-listing meda-listing-row"><div className="listing-thumbnail"><SpaceIcon name="meda"/></div><div className="listing-identity"><small>{row.side==='request'?t.request:t.offer} · {t[row.category]}</small><h2>{row.title||`${row.origin_city} → ${row.destination_city}`}</h2><small>{row.origin_city} → {row.destination_city} · {v.departure}: {medaDate(row.details?.journey_date??row.departure_at,locale)}</small></div><div className="listing-meta">{typeof row.enquiry_count==='number'&&<a href={medaDestination(locale,'enquiries',undefined,row.reference)}>{v.received.replace('{n}',String(row.enquiry_count))}</a>}</div><div className="listing-controls"><span className="listing-status">{row.status==='paused'||row.status==='withdrawn'?c[row.status]:t[row.status]}</span><Link className="button" href={manage} scroll={false}>{row.status==='draft'?v.draft:v.manage}<MedaManagePending/></Link></div></article>;
 }
