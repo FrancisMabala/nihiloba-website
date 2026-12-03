@@ -9,6 +9,7 @@ import {transactionAmount,transactionDetail,transactionStatus} from '../../lib/p
 import {transactionText} from '../../lib/transactions-copy';
 import {transactionCopy} from '../../lib/wenze-individual-transaction-copy';
 import {orderConversationHref} from '../../lib/wenze-conversation';
+import {MedaConfirmedTransactions} from './meda-confirmed-transactions';
 import './customer-activity-space.css';
 
 type Props={binding:string;locale:MarketplaceLocale;mode:'activity'|'financial-history';onUnauthorized:()=>void};
@@ -96,6 +97,7 @@ export function CustomerActivitySpace({binding,locale,mode,onUnauthorized}:Props
    {!financial&&<label>{t.status}<select value={status} onChange={event=>{setStatus(event.target.value);setPage(1);}}><option value="all">{t.all}</option><option value="ongoing">{t.ongoing}</option>{data?.statuses?.filter(value=>value!=='ongoing').map(value=><option key={value} value={value}>{activityStatus(locale,value)}</option>)}</select></label>}
    <label>{t.sort}<select value={sort} onChange={event=>{setSort(event.target.value as 'recent'|'oldest');setPage(1);}}><option value="recent">{t.recent}</option><option value="oldest">{t.oldest}</option></select></label>
   </div>
+  {financial&&section==='all'&&(module==='all'||module==='meda')&&<MedaConfirmedTransactions binding={binding} locale={locale} onUnauthorized={onUnauthorized}/>}
   {failed?<div role="alert" className="customer-activity-message"><p>{t.failed}</p><button type="button" onClick={()=>setAttempt(value=>value+1)}>{t.retry}</button></div>
    :!data?<p role="status" className="customer-activity-message">{t.loading}</p>
    :!data.items.length?<div className="customer-activity-message"><p>{financial?t.financialEmpty:t.empty}</p><a href={`${locale==='en'?'':`/${locale}`}/shida`}>{t.explore}</a></div>

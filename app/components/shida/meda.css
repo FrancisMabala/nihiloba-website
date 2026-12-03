@@ -321,6 +321,15 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
 .meda .qs-leave-choice input[type=radio] { flex:0 0 20px; width:20px; height:20px; }
 .meda .qs-leave-dialog { border:1px solid var(--line); border-radius:14px; padding:clamp(16px,4vw,28px); background:#fffefa; color:var(--forest); }
 .meda .qs-leave-dialog fieldset { border:0; margin:0; padding:0; min-width:0; }
+.meda-detail > .meda-panel,.meda-initiation-panel,.meda-initiation-form,.meda-shipment-summary{min-width:0;overflow-wrap:anywhere}
+.meda-initiation-form fieldset{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;margin:0;padding:0;border:0}
+.meda-initiation-panel [hidden]{display:none}
+.meda-initiation-form label{display:grid;gap:6px;min-width:0}
+.meda-initiation-form :is(input,textarea,select){min-width:0;max-width:100%;width:100%;box-sizing:border-box}
+.meda-initiation-form :is(button,input,select),.meda-detail .meda-actions > button{min-height:44px}
+.meda-initiation-form label.meda-choice{display:flex;align-items:flex-start;gap:8px;min-height:44px}
+.meda-initiation-form .meda-choice input[type=checkbox]{flex:0 0 auto;width:20px;min-height:20px}
+.meda-shipment-summary{border-block-start:1px solid var(--line);margin-block-start:1rem;padding-block-start:1rem}
 .meda .qs-leave-choice { display:flex; align-items:start; gap:10px; padding:12px; margin-block:8px; border-radius:8px; background:#f3f5ed; }
 .meda .qs-leave-choice:has(:checked) { outline:1px solid var(--forest); }
 .meda .qs-leave-choice small { display:block; margin-top:4px; }

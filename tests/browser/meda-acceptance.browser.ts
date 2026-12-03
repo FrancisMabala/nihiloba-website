@@ -9,6 +9,7 @@ import {medaLuggageCopy} from '../../app/lib/meda-luggage-copy';
 import {medaManagementCopy} from '../../app/lib/meda-management-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
 import {medaParticipationCopy} from '../../app/lib/meda-participation-copy';
+import {medaInitiationCopy} from '../../app/lib/meda-initiation-copy';
 const t=medaCopy.en,x=medaParticipationCopy.en;
 const luggagePhoto=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAN0lEQVR4nO3RMQ0AMAzEQLf8OacQ3CWbD8BHcg4Mm+7qOh340A9UiVSJVIlUiVSJVIlUiVSJMA+hxgE/8m7SpQAAAABJRU5ErkJggg==','base64');
 async function identity(context:BrowserContext,kind:string){await context.addCookies([{name:'nihiloba_personal_session',value:`meda-acceptance-${kind}-session`,domain:'127.0.0.1',path:'/'}]);}
@@ -37,9 +38,9 @@ test('real Batch 06 owner filters, management tabs, privacy and mobile widths',a
  const manageMs=Date.now()-manageStart;
  await page.locator('.meda-owner-actions a').click();
  await expect(page.locator('.meda-detail')).toBeVisible();
- await expect(page.getByRole('link',{name:medaManagementCopy.en.heading})).toBeVisible();
+ await expect(page.getByRole('link',{name:medaInitiationCopy.en.manage})).toBeVisible();
  await expect(page.locator('.meda-detail').getByText('Report')).toHaveCount(0);
- await page.getByRole('link',{name:medaManagementCopy.en.heading}).click();
+ await page.getByRole('link',{name:medaInitiationCopy.en.manage}).click();
  await expect(page.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
  await expect(page.getByRole('navigation',{name:medaManagementCopy.en.heading}).getByRole('button',{name:medaManagementCopy.en.requests})).toHaveAttribute('aria-current','page');
  await expect(page.getByText(medaManagementCopy.en.noRequests)).toBeVisible();
@@ -58,46 +59,6 @@ test('real Batch 06 owner filters, management tabs, privacy and mobile widths',a
  console.log('BATCH06_PERFORMANCE '+JSON.stringify({coldMs,manageMs,returnMs,initialMedaReads,apiMs}));
  await context.close();
 });
-async function acknowledge(page:Page){await page.getByRole('checkbox',{name:x.acknowledge}).check();await page.getByRole('button',{name:x.acknowledge,exact:true}).click();await page.getByRole('button',{name:x.confirm,exact:true}).click();}
-test('real two-user photos, agreement, intake closure, privacy and account switching',async({browser},info)=>{
- const owner=await browser.newContext({viewport:{width:390,height:844}}),sender=await browser.newContext({viewport:{width:390,height:844}});
- await identity(owner,'owner');await identity(sender,'sender');const a=await owner.newPage(),b=await sender.newPage();await origin(a);await origin(b);
- const title='Paris to Kinshasa';
- await b.goto('/shida/meda/');
- await b.getByRole('button',{name:'Reject all',exact:true}).click();
- await b.locator('.meda-public-card').filter({has:b.getByRole('heading',{name:title,exact:true})})
-  .getByRole('button',{name:t.details,exact:true}).click();
- await expect(b.locator('.meda-detail .meda-eyebrow')).toContainText(t.luggage);
- // On luggage applications, the photo upload is available before the optional photo is attached.
- await expect(b.getByRole('button',{name:x.send,exact:true})).toBeEnabled();
- const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAN0lEQVR4nO3RMQ0AMAzEQLf8OacQ3CWbD8BHcg4Mm+7qOh340A9UiVSJVIlUiVSJVIlUiVSJMA+hxgE/8m7SpQAAAABJRU5ErkJggg==','base64');
- const uploaded=b.waitForResponse(r=>r.url().endsWith('/meda/photos/')&&r.request().method()==='POST');
- await b.locator('input[type=file]').setInputFiles({name:'books.png',mimeType:'image/png',buffer:png});
- const photoResponse=await uploaded;expect(photoResponse.status(),JSON.stringify(await photoResponse.json())).toBe(200);await expect(b.getByRole('button',{name:x.send,exact:true})).toBeEnabled();
- await b.getByLabel(x.contents,{exact:true}).fill('Printed books shown in the photo');await b.getByLabel(x.weight,{exact:true}).fill('2');await b.getByLabel(x.packages,{exact:true}).fill('1');
- await b.getByRole('button',{name:x.send,exact:true}).click();await expect(b.locator('.meda-conversation')).toBeVisible();await expect(b).toHaveURL(/view=messages.*market=meda.*meda_view=conversation/);const enquiry=new URL(b.url()).searchParams.get('ref')!;await expect(b.locator('.meda-hero')).toHaveCount(0);
- await a.goto('/shida/meda/');
- await a.getByRole('button',{name:'Reject all',exact:true}).click();
- const mine=await api(a,'listings/');expect(mine.status).toBe(200);
- const listing=mine.data.items.find((row:{title:string;category:string})=>row.title===title&&row.category==='luggage');
- expect(listing).toBeDefined();
- const ownerReview=`/shida/space/?view=listings&tab=meda&meda_view=review&ref=${listing.reference}`;
- await a.goto(ownerReview);
- await expect(a.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
- await expect(a.getByRole('button',{name:x.send,exact:true})).toHaveCount(0);
- await a.goto('/shida/meda/?view=conversation&ref='+enquiry);await expect(a.getByText('Printed books shown in the photo').first()).toBeVisible();
- await a.getByRole('button',{name:x.propose,exact:true}).click();await a.locator('input[name=price]').fill('12');await a.locator('textarea[name=collection]').fill('Collect at the station');await a.locator('textarea[name=destination]').fill('Collect on arrival');await a.locator('textarea[name=conditions]').fill('Inspect the contents together');await a.locator('.meda-agreement form').getByRole('button',{name:x.propose,exact:true}).click();
- await acknowledge(a);await b.reload();await acknowledge(b);await expect(b.getByText(x.mutual,{exact:true})).toBeVisible();
- await a.goto(ownerReview);await a.reload();
- await expect(a.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
- expect((await api(a,`listings/${listing.reference}/`,{action:'close',revision:listing.revision})).status).toBe(200);
- await b.reload();await b.getByLabel(t.message,{exact:true}).fill('We can still coordinate arrival');await b.getByRole('button',{name:t.reply,exact:true}).click();await expect(b.getByText('We can still coordinate arrival',{exact:true})).toBeVisible();
- expect(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await b.screenshot({path:info.outputPath('two-user-mobile.png'),fullPage:true});
- const detail=await api(b,`enquiries/${enquiry}/`);const photo=detail.data.agreement.values.objects.photos[0];await identity(sender,'stranger');await b.reload();await expect(b.locator('.meda-conversation')).toHaveCount(0);expect((await api(b,`enquiries/${enquiry}/`)).status).toBe(404);
- const unauthorizedPhoto=await b.evaluate(async(ref)=>{const session=await fetch('/api/shida/employment/session/').then(r=>r.json());return (await fetch('/api/shida/personal/meda/photos/'+ref+'/',{headers:{'x-shida-session':session.binding}})).status},photo);expect(unauthorizedPhoto).toBe(404);
- await owner.close();await sender.close();
-});
 test('real anonymous gateway serves previews and protects full listing details',async({page})=>{
  await page.goto('/shida/meda/');
  const previews=await page.request.get('/api/shida/meda/listings/');
@@ -111,6 +72,55 @@ test('real anonymous gateway serves previews and protects full listing details',
  expect((await page.request.get(`/api/shida/personal/meda/discovery/${items[0].reference}/`)).status()).toBe(401);
 });
 
+async function acknowledge(page:Page){await page.getByRole('checkbox',{name:x.acknowledge}).check();await page.getByRole('button',{name:x.acknowledge,exact:true}).click();await page.getByRole('button',{name:x.confirm,exact:true}).click();}
+test('real two-user photos, agreement, intake closure, privacy and account switching',async({browser},info)=>{
+ const owner=await browser.newContext({viewport:{width:390,height:844}}),sender=await browser.newContext({viewport:{width:390,height:844}});
+ await identity(owner,'owner');await identity(sender,'sender');const a=await owner.newPage(),b=await sender.newPage();await origin(a);await origin(b);
+ const title='Paris to Kinshasa';
+ await b.goto('/shida/meda/');
+ await b.getByRole('button',{name:'Reject all',exact:true}).click();
+ await b.locator('.meda-public-card').filter({has:b.getByRole('heading',{name:title,exact:true})})
+  .getByRole('button',{name:t.details,exact:true}).click();
+ await expect(b.locator('.meda-detail .meda-eyebrow')).toContainText(t.luggage);
+ await b.getByRole('button',{name:medaInitiationCopy.en.request,exact:true}).click();
+ const shipment=b.locator('.meda-initiation-form');
+ await expect(shipment.getByRole('button',{name:medaInitiationCopy.en.request,exact:true})).toBeDisabled();
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAIAAAD8GO2jAAAAN0lEQVR4nO3RMQ0AMAzEQLf8OacQ3CWbD8BHcg4Mm+7qOh340A9UiVSJVIlUiVSJVIlUiVSJMA+hxgE/8m7SpQAAAABJRU5ErkJggg==','base64');
+ const uploaded=b.waitForResponse(r=>r.url().endsWith('/meda/photos/')&&r.request().method()==='POST');
+ await shipment.locator('input[type=file]').setInputFiles({name:'books.png',mimeType:'image/png',buffer:png});
+ const photoResponse=await uploaded;expect(photoResponse.status(),JSON.stringify(await photoResponse.json())).toBe(200);
+ await shipment.getByLabel(medaInitiationCopy.en.name,{exact:true}).fill('Printed books');
+ await shipment.getByLabel(x.contents,{exact:true}).fill('Printed books shown in the photo');await shipment.getByLabel(x.weight,{exact:true}).fill('2');await shipment.getByLabel(x.packages,{exact:true}).fill('1');
+ await shipment.getByRole('checkbox',{name:medaInitiationCopy.en.declaration}).check();
+ await shipment.getByRole('button',{name:medaInitiationCopy.en.request,exact:true}).click();await expect(b.locator('.meda-conversation')).toBeVisible();await expect(b).toHaveURL(/view=messages.*market=meda.*meda_view=conversation/);const enquiry=new URL(b.url()).searchParams.get('ref')!;await expect(b.locator('.meda-hero')).toHaveCount(0);
+ await a.goto('/shida/meda/');
+ await a.getByRole('button',{name:'Reject all',exact:true}).click();
+ const mine=await api(a,'listings/');expect(mine.status).toBe(200);
+ const listing=mine.data.items.find((row:{title:string;category:string})=>row.title===title&&row.category==='luggage');
+ expect(listing).toBeDefined();
+ const ownerReview=`/shida/space/?view=listings&tab=meda&meda_view=review&ref=${listing.reference}`;
+ await a.goto(ownerReview);
+ await expect(a.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
+ await expect(a.getByRole('button',{name:x.send,exact:true})).toHaveCount(0);
+ await a.goto('/shida/meda/?view=conversation&ref='+enquiry);await expect(a.getByText('Printed books shown in the photo').first()).toBeVisible();
+ await a.getByRole('button',{name:x.propose,exact:true}).click();await a.locator('input[name=price]').fill('12');await a.locator('textarea[name=collection]').fill('Collect at the station');await a.locator('textarea[name=destination]').fill('Collect on arrival');await a.locator('textarea[name=conditions]').fill('Inspect the contents together');await a.locator('.meda-agreement form').getByRole('button',{name:x.propose,exact:true}).click();
+ await acknowledge(a);await b.reload();await acknowledge(b);await expect(b.getByText(x.mutual,{exact:true})).toBeVisible();
+ await b.goto('/shida/space/?view=transactions');
+ const confirmed=b.locator('.customer-activity-meda-confirmed');
+ await expect(confirmed.getByRole('heading',{name:'Confirmed Meda transports'})).toBeVisible();
+ await expect(confirmed.getByText(title,{exact:true})).toBeVisible();
+ await expect(confirmed.getByRole('link',{name:'View conversation'})).toHaveAttribute('href',new RegExp(enquiry));
+ await b.goto('/shida/meda/?view=conversation&ref='+enquiry);
+ await a.goto(ownerReview);await a.reload();
+ await expect(a.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
+ expect((await api(a,`listings/${listing.reference}/`,{action:'close',revision:listing.revision})).status).toBe(200);
+ await b.reload();await b.getByLabel(t.message,{exact:true}).fill('We can still coordinate arrival');await b.getByRole('button',{name:t.reply,exact:true}).click();await expect(b.getByText('We can still coordinate arrival',{exact:true})).toBeVisible();
+ expect(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await b.screenshot({path:info.outputPath('two-user-mobile.png'),fullPage:true});
+ const detail=await api(b,`enquiries/${enquiry}/`);const photo=detail.data.agreement.values.objects.photos[0];await identity(sender,'stranger');await b.reload();await expect(b.locator('.meda-conversation')).toHaveCount(0);expect((await api(b,`enquiries/${enquiry}/`)).status).toBe(404);
+ const unauthorizedPhoto=await b.evaluate(async(ref)=>{const session=await fetch('/api/shida/employment/session/').then(r=>r.json());return (await fetch('/api/shida/personal/meda/photos/'+ref+'/',{headers:{'x-shida-session':session.binding}})).status},photo);expect(unauthorizedPhoto).toBe(404);
+ await owner.close();await sender.close();
+});
 const offerCopy=medaOfferCopy.en,intentionCopy=medaIntentionCopy.en;
 const containerCopy=medaContainerCopy.en,providerCopy=medaProviderReviewCopy.en;
 const legacyCosts='Storage at the depot can be arranged with the carrier. '.repeat(12).trim();
@@ -182,7 +192,7 @@ test('real Mes annonces container draft, back navigation and explicit publicatio
    destination_delivery_area:'Kinshasa centre',accepted_goods:['clothes'],payment_timing:'deposit_balance'},
   cartons:[{name:'Large carton',packaging_supplier:'provider'},{name:'Updated carton',packaging_supplier:'provider'}],
  });
- await page.getByRole('link',{name:medaManagementCopy.en.heading}).click();
+ await page.getByRole('link',{name:medaInitiationCopy.en.manage}).click();
  await page.getByRole('button',{name:medaManagementCopy.en.details,exact:true}).click();
  await expect(page.getByRole('region',{name:medaManagementCopy.en.details}).getByText('Kinshasa centre',{exact:true})).toBeVisible();
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:info.outputPath('container-mobile.png'),fullPage:true});

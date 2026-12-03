@@ -129,7 +129,7 @@ export function medaCivilDate(value:string,locale:MedaLocale){
  return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(value.slice(0,10)+'T00:00:00Z'));
 }
 
-function medaWallTimeInstants(local:string,zone?:string){
+export function medaWallTimeInstants(local:string,zone?:string){
  if(!zone||!local)return [];
  const wallTime=Date.parse(local+'Z');
  if(!Number.isFinite(wallTime))return [];
