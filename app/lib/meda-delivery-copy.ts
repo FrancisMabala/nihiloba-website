@@ -1,0 +1,15 @@
+import type {MedaLocale} from './meda-copy';
+
+export const medaDeliveryCopy: Record<MedaLocale, Record<'saved'|'queued'|'web_only'|'provider_accepted'|'delivered'|'read'|'failed'|'unknown', string>> = {
+ en: {saved:'Saved in SHIDA',queued:'WhatsApp delivery queued',web_only:'Available in SHIDA',provider_accepted:'Accepted by WhatsApp',delivered:'Delivered on WhatsApp',read:'Read on WhatsApp',failed:'WhatsApp delivery failed; available in SHIDA',unknown:'WhatsApp delivery unconfirmed; available in SHIDA'},
+ fr: {saved:'Enregistré sur SHIDA',queued:'Envoi WhatsApp en attente',web_only:'Disponible sur SHIDA',provider_accepted:'Accepté par WhatsApp',delivered:'Livré sur WhatsApp',read:'Lu sur WhatsApp',failed:'Échec de livraison WhatsApp ; disponible sur SHIDA',unknown:'Livraison WhatsApp non confirmée ; disponible sur SHIDA'},
+ ln: {saved:'Ebombami na SHIDA',queued:'Kotinda na WhatsApp ezali kozela',web_only:'Ezali na SHIDA',provider_accepted:'WhatsApp endimi yango',delivered:'Ekomi na WhatsApp',read:'Batángi yango na WhatsApp',failed:'Kotinda na WhatsApp elongi te; ezali na SHIDA',unknown:'Kotinda na WhatsApp endimami naino te; ezali na SHIDA'},
+ sw: {saved:'Imehifadhiwa SHIDA',queued:'Uwasilishaji wa WhatsApp unasubiri',web_only:'Inapatikana SHIDA',provider_accepted:'Imekubaliwa na WhatsApp',delivered:'Imefikishwa WhatsApp',read:'Imesomwa WhatsApp',failed:'Uwasilishaji wa WhatsApp umeshindwa; inapatikana SHIDA',unknown:'Uwasilishaji wa WhatsApp haujathibitishwa; inapatikana SHIDA'},
+};
+
+export const medaRelayPreferenceCopy: Record<MedaLocale, {label:string;detail:string;loading:string;error:string;retry:string;saved:string}> = {
+ en: {label:'Receive Meda message text on WhatsApp',detail:'Only when your WhatsApp service window is open. You can turn this off at any time. Your SHIDA inbox remains available.',loading:'Loading WhatsApp preference…',error:'Could not load or save your WhatsApp preference.',retry:'Try again',saved:'WhatsApp preference saved.'},
+ fr: {label:'Recevoir le texte des messages Meda sur WhatsApp',detail:'Uniquement lorsque votre fenêtre de service WhatsApp est ouverte. Vous pouvez désactiver cette option à tout moment. Vos messages restent accessibles sur SHIDA.',loading:'Chargement de la préférence WhatsApp…',error:'Impossible de charger ou d’enregistrer votre préférence WhatsApp.',retry:'Réessayer',saved:'Préférence WhatsApp enregistrée.'},
+ ln: {label:'Zwa makomi ya nsango Meda na WhatsApp',detail:'Kaka soki ntango ya WhatsApp ezali polele. Okoki kokanga yango ntango nyonso. Masolo na yo etikalaka na SHIDA.',loading:'Ezali kozwa liponi ya WhatsApp…',error:'Tokoki te kozwa to kobomba liponi na yo ya WhatsApp.',retry:'Meka lisusu',saved:'Liponi ya WhatsApp ebombami.'},
+ sw: {label:'Pokea maandishi ya ujumbe wa Meda kwenye WhatsApp',detail:'Wakati dirisha lako la huduma ya WhatsApp liko wazi tu. Unaweza kuzima hili wakati wowote. Ujumbe wako bado unapatikana SHIDA.',loading:'Inapakia mapendeleo ya WhatsApp…',error:'Imeshindikana kupakia au kuhifadhi mapendeleo yako ya WhatsApp.',retry:'Jaribu tena',saved:'Mapendeleo ya WhatsApp yamehifadhiwa.'},
+};

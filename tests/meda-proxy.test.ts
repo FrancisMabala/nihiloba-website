@@ -9,6 +9,17 @@ const context=(path:string)=>({params:Promise.resolve({path:path.split('/')})});
 const request=(path:string,method='GET',headers:Record<string,string>={},body?:string)=>new Request('https://nihiloba.com/api/shida/personal/meda/'+path,{method,headers:{'x-shida-session':personalSessionBinding(state.token),...headers},body});
 beforeEach(()=>{vi.stubGlobal('fetch',vi.fn(async()=>Response.json({items:[],page:1,has_more:false})));});
 describe('Meda gateway',()=>{
+ it('keeps WhatsApp text-relay consent behind Personal binding and same-origin mutation',async()=>{
+  const path='relay-preference',body=JSON.stringify({whatsapp_text_relay:true});
+  expect((await GET(request(path),context(path))).status).toBe(200);
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://api.nihiloba.com/api/dashboard/personal/meda/relay-preference');
+  vi.mocked(fetch).mockClear();
+  expect((await GET(request(path,'GET',{'x-shida-session':'wrong'}),context(path))).status).toBe(401);
+  expect((await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://evil.example'},body),context(path))).status).toBe(403);
+  expect(fetch).not.toHaveBeenCalled();
+  expect((await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},body),context(path))).status).toBe(200);
+  expect(vi.mocked(fetch).mock.calls[0][1]).toMatchObject({method:'POST',body,redirect:'manual'});
+ });
  it('keeps airport references behind the existing Personal binding',async()=>{
   expect((await GET(request('airports'),context('airports'))).status).toBe(200);
   vi.mocked(fetch).mockClear();expect((await GET(request('airports','GET',{'x-shida-session':'wrong'}),context('airports'))).status).toBe(401);expect(fetch).not.toHaveBeenCalled();
