@@ -18,7 +18,7 @@ async function handle(request:Request,context:Context){
   return Response.json({detail},{status,headers:{...PRIVATE_HEADERS,...(retryAfter!==null?{'Retry-After':String(retryAfter)}:{})}});
  };
  const read=request.method==='GET';
- const allowed=read?/^(identity|airports|discovery(?:\/MED_[A-Za-z0-9_-]{1,60})?|photos\/MPH_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60})?|enquiries(?:\/MEQ_[A-Za-z0-9_-]{1,60})?)$/:/^(identity|photos|reports\/(?:MED|MEQ)_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60}(?:\/(?:enquiries|proposals))?)?|enquiries\/MEQ_[A-Za-z0-9_-]{1,60}\/(messages|close|read|agreement|handover|proposal))$/;
+ const allowed=read?/^(identity|relay-preference|airports|discovery(?:\/MED_[A-Za-z0-9_-]{1,60})?|photos\/MPH_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60})?|enquiries(?:\/MEQ_[A-Za-z0-9_-]{1,60})?)$/:/^(identity|relay-preference|photos|reports\/(?:MED|MEQ)_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60}(?:\/(?:enquiries|proposals))?)?|enquiries\/MEQ_[A-Za-z0-9_-]{1,60}\/(messages|close|read|agreement|handover|proposal))$/;
  const initiation=request.method==='POST'&&/^listings\/MED_[A-Za-z0-9]{1,60}\/(questions|shipment-requests)$/.test(path);
  if(!allowed.test(path)&&!initiation)return fail(404);
  if([...url.searchParams.keys()].some(k=>!(read?['page','before','category','side','origin','destination','after','listing','status','member_preview','state']:[]).includes(k)||url.searchParams.getAll(k).length!==1)||url.search.length>700)return fail(422);
