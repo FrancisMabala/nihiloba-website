@@ -132,6 +132,7 @@ type ShipmentEstimate={mode:'free'|'fixed'|'quote'|'negotiable';amount:string|nu
 export type MedaShipmentSnapshot={
  values:{name:string;contents:string;photos:string[];packages:number;weight_kg:string|null;dimensions:Dimensions|null};
  estimate:ShipmentEstimate;
+ carton?:import('./meda-participation').NegotiationCarton|null;
 };
 
 const money=(value:number|string,locale:MedaLocale)=>Number(value).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2});

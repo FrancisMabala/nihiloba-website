@@ -194,6 +194,38 @@ html:has(.meda-container-dialog[open]) { overflow:hidden; }
 @media(max-width:1023px){.meda-detail-open>.meda-list-column{display:none}}
 @media(max-width:767px){.meda-form{padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}.meda-carton{grid-template-columns:minmax(0,1fr);padding:12px}.meda-intentions{padding:12px}.meda-proposal-form :is(input,select,button){min-height:44px}.meda-proposal-form input[type=checkbox]{min-height:20px;width:20px}.meda-proposal .meda-actions{display:grid;grid-template-columns:minmax(0,1fr)}}
 
+.meda-negotiation {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+  margin-block: 1rem;
+}
+.meda-negotiation-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(.75rem, 3vw, 1.25rem);
+}
+.meda-negotiation-facts {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meda-negotiation-facts dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: .5rem;
+}
+.meda-negotiation-facts dd {
+  margin: 0;
+}
+.meda-negotiation .meda-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: .5rem;
+}
+.meda-negotiation :is(button,input,select,summary) {
+  min-height: 44px;
+}
+
 .meda-form .meda-sender-categories,
 .meda-form .meda-sender-route,
 .meda-form .meda-sender-dimensions,
