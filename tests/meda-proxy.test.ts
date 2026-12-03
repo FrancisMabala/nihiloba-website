@@ -17,6 +17,29 @@ describe('Meda gateway',()=>{
   expect((await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},'{}'),context(path))).status).toBe(200);
   vi.mocked(fetch).mockClear();expect((await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://evil.example'},'{}'),context(path))).status).toBe(403);expect(fetch).not.toHaveBeenCalled();
  });
+ it.each(['questions','shipment-requests'])('forwards only a bound POST for %s',async action=>{
+  const path='listings/MED_synthetic/'+action,headers={'Content-Type':'application/json',Origin:'https://nihiloba.com'};
+  const body=JSON.stringify({operation_key:'synthetic-replay',body:'Synthetic question'});
+  const response=await POST(request(path,'POST',headers,body),context(path));
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  const [url,init]=vi.mocked(fetch).mock.calls[0];
+  expect(new URL(String(url)).pathname).toBe('/api/dashboard/personal/meda/'+path);
+  expect(init).toMatchObject({method:'POST',body,redirect:'manual'});
+  vi.mocked(fetch).mockClear();
+  expect((await GET(request(path),context(path))).status).toBe(404);
+  expect((await POST(request(path,'POST',{...headers,'x-shida-session':'wrong'},body),context(path))).status).toBe(401);
+  expect((await POST(request(path,'POST',{...headers,Origin:'https://other.example'},body),context(path))).status).toBe(403);
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it('forwards the shipment capacity error with private response headers',async()=>{
+  const path='listings/MED_synthetic/shipment-requests';
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail:'meda_capacity',private:'hidden'},{status:422}));
+  const response=await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},'{}'),context(path));
+  expect(response.status).toBe(422);
+  expect(await response.json()).toEqual({detail:'meda_capacity'});
+  expect(response.headers.get('cache-control')).toContain('no-store');
+ });
  it('requires the existing per-login binding before forwarding private reads',async()=>{
   const response=await GET(request('listings','GET',{'x-shida-session':'old-binding'}),context('listings'));
   expect(response.status).toBe(401);expect(fetch).not.toHaveBeenCalled();
@@ -32,6 +55,15 @@ describe('Meda gateway',()=>{
   expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://api.nihiloba.com/api/dashboard/personal/meda/listings?status=expired&side=offer&page=2');
   vi.mocked(fetch).mockClear();
   for(const path of ['listings?status=unknown','listings?status=draft&status=paused','enquiries?status=draft']){
+   expect((await GET(request(path),context(path.split('?')[0]))).status).toBe(422);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it('allows only bounded Meda activity and confirmed-transaction filters',async()=>{
+  expect((await GET(request('enquiries?state=transaction&page=2'),context('enquiries'))).status).toBe(200);
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://api.nihiloba.com/api/dashboard/personal/meda/enquiries?state=transaction&page=2');
+  vi.mocked(fetch).mockClear();
+  for(const path of ['enquiries?state=unknown','enquiries?state=transaction&state=activity','listings?state=transaction']){
    expect((await GET(request(path),context(path.split('?')[0]))).status).toBe(422);
   }
   expect(fetch).not.toHaveBeenCalled();

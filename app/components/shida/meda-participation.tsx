@@ -7,10 +7,12 @@ import {medaIntentionCopy} from '../../lib/meda-intention-copy';
 import {medaSenderCopy} from '../../lib/meda-sender-copy';
 
 import type {MedaListing} from './meda-listing-form';
+import type {MedaShipmentSnapshot} from './meda-initiation';
+import type {MedaProposalTransport} from './meda-transport-proposal';
 export type MedaMessage={reference:string;body:string;mine:boolean;created_at:string;event?:{kind?:string;values?:AgreementValues;handover?:{contact:string;address:string}}};
 export type AgreementValues={objects:Objects;price:string;currency:string;free_transport:boolean;collection:string;destination:string;conditions:string;estimated_arrival?:string;inclusions?:string};
-export type MedaProposal={reference:string;version:number;status:'proposed'|'accepted'|'declined';values:AgreementValues;can_decide:boolean;can_revise:boolean};
-export type MedaEnquiry={counterparty_profile?:SharedPublicProfile|{display_name:string}|null;reference:string;revision:number;status:'open'|'closed';listing:MedaListing;listing_snapshot?:MedaListing|null;listing_changed?:boolean;proposal?:MedaProposal|null;role:string;can_reply:boolean;reply_block_reason?:'meda_identity_required'|null;unread:number;messages?:MedaMessage[];older?:string|null;participant_label?:string;agreement?:{version:number;values?:AgreementValues;acknowledged?:boolean;confirmed?:boolean;mutual?:boolean;completed_at?:string|null;completion_confirmed?:boolean};objects?:Objects;handover?:{contact:string;address:string}[]};
+export type MedaProposal={reference:string;version:number;status:'proposed'|'accepted'|'declined';values:AgreementValues;transport?:MedaProposalTransport;can_decide:boolean;can_revise:boolean};
+export type MedaEnquiry={counterparty_profile?:SharedPublicProfile|{display_name:string}|null;reference:string;revision:number;status:'open'|'closed';thread_kind?:'legacy'|'question'|'shipment_request'|'proposal';shipment_request?:MedaShipmentSnapshot;listing:MedaListing;listing_snapshot?:MedaListing|null;listing_changed?:boolean;proposal?:MedaProposal|null;role:string;can_reply:boolean;reply_block_reason?:'meda_identity_required'|null;unread:number;messages?:MedaMessage[];older?:string|null;participant_label?:string;agreement?:{version:number;values?:AgreementValues;acknowledged?:boolean;confirmed?:boolean;mutual?:boolean;completed_at?:string|null;completion_confirmed?:boolean};objects?:Objects;handover?:{contact:string;address:string}[]};
 export type MedaCall=(path:string,body?:object)=>Promise<MedaEnquiry>;
 export type Objects={photos:string[];contents:string;weight_kg:string|number|null;packages:number|null;dimensions_cm:string};
 export const emptyObjects:Objects={photos:[],contents:'',weight_kg:null,packages:null,dimensions_cm:''};
@@ -35,7 +37,7 @@ export function MedaPhoto({reference,binding,locale="en",shared}:{reference:stri
  return url?<img src={url} alt={medaParticipationCopy[locale].photos} width={180} height={150}/>:<span aria-hidden="true">▧</span>;
 }
 
-export function ObjectFields({locale,value,onChange,call,binding,required=false,goodsRequired=required,weightRequired=false,memberAudience=false,onBusy}:{locale:MedaLocale;value:Objects;onChange:Dispatch<SetStateAction<Objects>>;call:MedaCall;binding:string;required?:boolean;goodsRequired?:boolean;weightRequired?:boolean;memberAudience?:boolean;onBusy?:(busy:boolean)=>void}){
+export function ObjectFields({locale,value,onChange,call,binding,required=false,goodsRequired=required,weightRequired=false,packagesRequired=false,dimensionsRequired=false,memberAudience=false,onBusy}:{locale:MedaLocale;value:Objects;onChange:Dispatch<SetStateAction<Objects>>;call:MedaCall;binding:string;required?:boolean;goodsRequired?:boolean;weightRequired?:boolean;packagesRequired?:boolean;dimensionsRequired?:boolean;memberAudience?:boolean;onBusy?:(busy:boolean)=>void}){
  const t=medaParticipationCopy[locale],[busy,setBusy]=useState(false),[error,setError]=useState(''),fileRef=useRef<HTMLInputElement>(null),pending=useRef<{file:File;key:string}|null>(null);
  const photoHeading=useId();
  async function upload(file:File){setBusy(true);onBusy?.(true);setError('');try{
@@ -52,8 +54,8 @@ export function ObjectFields({locale,value,onChange,call,binding,required=false,
   {busy&&<p role="status">{t.uploading}</p>}{error&&<p role="alert">{error}<button type="button" onClick={()=>{if(pending.current)void upload(pending.current.file)}}>{t.next}</button></p>}
   {goodsRequired&&<><label>{t.contents}<textarea required minLength={3} maxLength={2000} value={value.contents} onChange={e=>{const contents=e.currentTarget.value;onChange(current=>({...current,contents}))}}/></label>
   <label>{t.weight}<input required={weightRequired} placeholder={weightRequired?undefined:medaIntentionCopy[locale].unknown} type="number" min="0.001" max="1000000" step="0.001" value={value.weight_kg??''} onChange={e=>{const weight_kg=e.currentTarget.value||null;onChange(current=>({...current,weight_kg}))}}/></label>
-  <label>{t.packages}<input placeholder={medaIntentionCopy[locale].unknown} type="number" min="1" max="10000" value={value.packages??''} onChange={e=>{const packages=e.currentTarget.value?Number(e.currentTarget.value):null;onChange(current=>({...current,packages}))}}/></label>
-  <label>{t.dimensions}<input placeholder={medaIntentionCopy[locale].unknown} maxLength={200} value={value.dimensions_cm} onChange={e=>{const dimensions_cm=e.currentTarget.value;onChange(current=>({...current,dimensions_cm}))}}/></label>
+  <label>{t.packages}<input required={packagesRequired} placeholder={packagesRequired?undefined:medaIntentionCopy[locale].unknown} type="number" min="1" max="10000" value={value.packages??''} onChange={e=>{const packages=e.currentTarget.value?Number(e.currentTarget.value):null;onChange(current=>({...current,packages}))}}/></label>
+  <label>{t.dimensions}<input required={dimensionsRequired} placeholder={dimensionsRequired?undefined:medaIntentionCopy[locale].unknown} maxLength={200} value={value.dimensions_cm} onChange={e=>{const dimensions_cm=e.currentTarget.value;onChange(current=>({...current,dimensions_cm}))}}/></label>
   {volume!==null&&<p>{volume.toLocaleString(locale,{maximumFractionDigits:4})} m³ · {t.volumeHint}</p>}</>}
  </section>;
 }
@@ -68,7 +70,11 @@ export function ApplicationForm({locale,call,binding,reference,category='luggage
 
 export function MedaAgreement({locale,conversation,call,binding,onSaved=()=>{}}:{locale:MedaLocale;conversation:MedaEnquiry;call:MedaCall;binding:string;onSaved?:(data:MedaEnquiry)=>void}){
  const t=medaParticipationCopy[locale],a=conversation.agreement??{version:0},[uploading,setUploading]=useState(false),[edit,setEdit]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState('');
- const initial=a.values?.objects??(conversation.objects?.photos?.length?conversation.objects:conversation.listing.details?.objects)??emptyObjects;
+ const shipment=conversation.shipment_request?.values;
+ const initial=a.values?.objects??(shipment?{
+  contents:shipment.contents,photos:shipment.photos,packages:shipment.packages,weight_kg:shipment.weight_kg,
+  dimensions_cm:shipment.dimensions?Object.values(shipment.dimensions).join(' × '):'',
+ }:{...emptyObjects,...(conversation.objects?.photos?.length?conversation.objects:conversation.listing.details?.objects)});
  const [objects,setObjects]=useState<Objects>(initial),[ack,setAck]=useState(false),[share,setShare]=useState(false),[free,setFree]=useState(Boolean(a.values?.free_transport));
  const pending=useRef<{signature:string;operation_key:string}|null>(null);
  const completionText={fr:{confirm:'Confirmer que le transport est terminé',waiting:'Votre confirmation est enregistrée. En attente de l’autre participant.',done:'Transport terminé et confirmé par les deux participants.'},en:{confirm:'Confirm transport completion',waiting:'Your confirmation was recorded. Waiting for the other participant.',done:'Both participants confirmed transport completion.'},ln:{confirm:'Ndima ete mobembo esili',waiting:'Bondimami na yo ebombami. Tozali kozela moto mosusu.',done:'Bato mibale bandimi ete mobembo esili.'},sw:{confirm:'Thibitisha safari imekamilika',waiting:'Uthibitisho wako umehifadhiwa. Tunasubiri mshiriki mwingine.',done:'Washiriki wote wawili wamethibitisha safari imekamilika.'}}[locale];

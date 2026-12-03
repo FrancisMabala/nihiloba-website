@@ -8,7 +8,7 @@ const errors=new Set([
  'meda_photos_required','meda_photo_limit','meda_photo_too_large','meda_upload_failed',
  'meda_route_required','meda_title_required','meda_description_required','meda_sender_details_required',
  'meda_airport_details_required','meda_declaration_required','meda_container_terms_required',
- 'meda_airport_time_ambiguous','meda_airport_time_nonexistent','meda_handover_before_departure',
+ 'meda_airport_time_ambiguous','meda_airport_time_nonexistent','meda_handover_before_departure','meda_capacity',
 ]);
 async function handle(request:Request,context:Context){
  const path=((await context.params).path??[]).join('/'),url=new URL(request.url);
@@ -19,9 +19,11 @@ async function handle(request:Request,context:Context){
  };
  const read=request.method==='GET';
  const allowed=read?/^(identity|airports|discovery(?:\/MED_[A-Za-z0-9_-]{1,60})?|photos\/MPH_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60})?|enquiries(?:\/MEQ_[A-Za-z0-9_-]{1,60})?)$/:/^(identity|photos|reports\/(?:MED|MEQ)_[A-Za-z0-9_-]{1,60}|listings(?:\/MED_[A-Za-z0-9_-]{1,60}(?:\/(?:enquiries|proposals))?)?|enquiries\/MEQ_[A-Za-z0-9_-]{1,60}\/(messages|close|read|agreement|handover|proposal))$/;
- if(!allowed.test(path))return fail(404);
- if([...url.searchParams.keys()].some(k=>!(read?['page','before','category','side','origin','destination','after','listing','status','member_preview']:[]).includes(k)||url.searchParams.getAll(k).length!==1)||url.search.length>700)return fail(422);
+ const initiation=request.method==='POST'&&/^listings\/MED_[A-Za-z0-9]{1,60}\/(questions|shipment-requests)$/.test(path);
+ if(!allowed.test(path)&&!initiation)return fail(404);
+ if([...url.searchParams.keys()].some(k=>!(read?['page','before','category','side','origin','destination','after','listing','status','member_preview','state']:[]).includes(k)||url.searchParams.getAll(k).length!==1)||url.search.length>700)return fail(422);
  if(url.searchParams.has('status')&&(path!=='listings'||!/^(draft|published|paused|expired|closed|withdrawn)$/.test(url.searchParams.get('status')??'')))return fail(422);
+ if(url.searchParams.has('state')&&(path!=='enquiries'||!/^(activity|transaction)$/.test(url.searchParams.get('state')??'')))return fail(422);
  if(url.searchParams.has('member_preview')&&(!/^discovery\/MED_[A-Za-z0-9_-]{1,60}$/.test(path)||url.searchParams.get('member_preview')!=='1'))return fail(422);
  const origin=personalRequestOrigin(request);
  if(request.headers.get('sec-fetch-site')==='cross-site'||!read&&!origin)return fail(403);
