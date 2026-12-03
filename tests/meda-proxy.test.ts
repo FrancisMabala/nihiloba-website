@@ -27,6 +27,24 @@ describe('Meda gateway',()=>{
   const [url,init]=vi.mocked(fetch).mock.calls[0];expect(String(url)).toBe('https://api.nihiloba.com/api/dashboard/personal/meda/listings');
   expect((init?.headers as Record<string,string>).Cookie).toBe('shida_dashboard_session='+state.token);
  });
+ it('forwards only recognized owner status filters on the listings route',async()=>{
+  expect((await GET(request('listings?status=expired&side=offer&page=2'),context('listings'))).status).toBe(200);
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://api.nihiloba.com/api/dashboard/personal/meda/listings?status=expired&side=offer&page=2');
+  vi.mocked(fetch).mockClear();
+  for(const path of ['listings?status=unknown','listings?status=draft&status=paused','enquiries?status=draft']){
+   expect((await GET(request(path),context(path.split('?')[0]))).status).toBe(422);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+ });
+ it('allows the member-safe owner preview flag only for an exact discovery listing',async()=>{
+  expect((await GET(request('discovery/MED_synthetic?member_preview=1'),context('discovery/MED_synthetic'))).status).toBe(200);
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe('https://api.nihiloba.com/api/dashboard/personal/meda/discovery/MED_synthetic?member_preview=1');
+  vi.mocked(fetch).mockClear();
+  for(const path of ['listings/MED_synthetic?member_preview=1','discovery/MED_synthetic?member_preview=0','discovery/MED_synthetic?member_preview=1&member_preview=1']){
+   expect((await GET(request(path),context(path.split('?')[0]))).status).toBe(422);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+ });
  it.each(['admin','listings/../../admin','enquiries/MEQ_test/read'])('rejects private GET outside the allowlist: %s',async path=>{
   expect((await GET(request('listings'),context(path))).status).toBe(404);expect(fetch).not.toHaveBeenCalled();
  });
