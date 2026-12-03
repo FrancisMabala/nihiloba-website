@@ -6,6 +6,7 @@ import {medaOfferCopy} from '../../app/lib/meda-offer-copy';
 import {medaProviderReviewCopy} from '../../app/lib/meda-provider-review-copy';
 import {medaContainerCopy} from '../../app/lib/meda-container-copy';
 import {medaLuggageCopy} from '../../app/lib/meda-luggage-copy';
+import {medaManagementCopy} from '../../app/lib/meda-management-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
 import {medaParticipationCopy} from '../../app/lib/meda-participation-copy';
 const t=medaCopy.en,x=medaParticipationCopy.en;
@@ -19,6 +20,33 @@ async function origin(page:Page){
  });
 }
 async function api(page:Page,path:string,body?:object){return page.evaluate(async({path,body})=>{const session=await fetch('/api/shida/employment/session/').then(r=>r.json());const response=await fetch('/api/shida/personal/meda/'+path,{method:body?'POST':'GET',headers:{'x-shida-session':session.binding,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});return {status:response.status,data:await response.json()}},{path,body})}
+test('real Batch 06 owner filters, management tabs, privacy and mobile widths',async({browser},info)=>{
+ const context=await browser.newContext({viewport:{width:390,height:844}});await identity(context,'owner');const page=await context.newPage();
+ let ownerListReads=0;page.on('request',request=>{if(request.url().includes('/api/shida/personal/meda/listings/'))ownerListReads++;});
+ const coldStart=Date.now();await page.goto('/shida/space/?view=listings&tab=job');await page.locator('.my-listings').waitFor();const coldMs=Date.now()-coldStart;expect(ownerListReads).toBe(0);
+ await page.goto('/shida/space/?view=listings&tab=meda');await page.locator('.meda-listing-row').first().waitFor();const initialMedaReads=ownerListReads;
+ const privacy=page.getByRole('button',{name:'Reject all',exact:true});if(await privacy.isVisible())await privacy.click();
+ const listing=await api(page,'listings/');expect(listing.status).toBe(200);const row=listing.data.items.find((item:{title:string})=>item.title==='Paris to Kinshasa');expect(row).toBeDefined();
+ const filters=page.locator('.meda-owner-filters');await filters.locator('select').first().selectOption('published');await filters.locator('select').last().selectOption('offer');
+ await expect(page.locator('.meda-listing-row').filter({hasText:row.title})).toBeVisible();
+ await page.setViewportSize({width:390,height:400});
+ await page.evaluate(()=>window.scrollTo(0,250));
+ const listingScrollY=await page.evaluate(()=>window.scrollY);expect(listingScrollY).toBeGreaterThan(0);
+ const manageStart=Date.now();await page.locator('.meda-listing-row').filter({hasText:row.title}).locator('.listing-controls a').click();
+ await expect(page.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
+ const manageMs=Date.now()-manageStart;
+ await expect(page.getByRole('navigation',{name:medaManagementCopy.en.heading}).getByRole('button',{name:medaManagementCopy.en.requests})).toHaveAttribute('aria-current','page');
+ await expect(page.getByText(medaManagementCopy.en.noRequests)).toBeVisible();
+ await page.getByRole('button',{name:medaManagementCopy.en.details,exact:true}).click();await expect(page.getByRole('region',{name:medaManagementCopy.en.details}).getByText('Paris, FR → Kinshasa, CD')).toBeVisible();
+ await page.getByRole('button',{name:medaManagementCopy.en.history}).click();await expect(page.getByText(medaManagementCopy.en.created,{exact:false})).toBeVisible();
+ await expect(page.locator('.meda-owner-manage').getByText('Report')).toHaveCount(0);
+ for(const width of [320,360,390,430]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow at ${width}px`).toBe(true);await page.screenshot({path:info.outputPath(`owner-${width}.png`),fullPage:true});}
+ await page.setViewportSize({width:390,height:400});
+ const returnStart=Date.now();await page.locator('.meda-owner-back').click();await expect(filters.locator('select').first()).toHaveValue('published');await expect(filters.locator('select').last()).toHaveValue('offer');await expect(page.locator('.meda-listing-row').filter({hasText:row.title})).toBeVisible();await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThanOrEqual(listingScrollY-10);const returnMs=Date.now()-returnStart;
+ const apiMs=await page.evaluate(async()=>{const binding=(await fetch('/api/shida/employment/session/').then(r=>r.json())).binding;const durations:number[]=[];for(let i=0;i<5;i++){const start=performance.now();const result=await fetch('/api/shida/personal/meda/listings/?page=1&status=published&side=offer',{headers:{'x-shida-session':binding},cache:'no-store'});if(!result.ok)throw Error('owner list failed');durations.push(Math.round(performance.now()-start));}return durations;});
+ console.log('BATCH06_PERFORMANCE '+JSON.stringify({coldMs,manageMs,returnMs,initialMedaReads,apiMs}));
+ await context.close();
+});
 async function acknowledge(page:Page){await page.getByRole('checkbox',{name:x.acknowledge}).check();await page.getByRole('button',{name:x.acknowledge,exact:true}).click();await page.getByRole('button',{name:x.confirm,exact:true}).click();}
 test('real two-user photos, agreement, intake closure, privacy and account switching',async({browser},info)=>{
  const owner=await browser.newContext({viewport:{width:390,height:844}}),sender=await browser.newContext({viewport:{width:390,height:844}});
@@ -44,13 +72,13 @@ test('real two-user photos, agreement, intake closure, privacy and account switc
  expect(listing).toBeDefined();
  const ownerReview=`/shida/space/?view=listings&tab=meda&meda_view=review&ref=${listing.reference}`;
  await a.goto(ownerReview);
- await expect(a.getByRole('button',{name:medaIntentionCopy.en.withdraw,exact:true})).toBeVisible();
+ await expect(a.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
  await expect(a.getByRole('button',{name:x.send,exact:true})).toHaveCount(0);
  await a.goto('/shida/meda/?view=conversation&ref='+enquiry);await expect(a.getByText('Printed books shown in the photo').first()).toBeVisible();
  await a.getByRole('button',{name:x.propose,exact:true}).click();await a.locator('input[name=price]').fill('12');await a.locator('textarea[name=collection]').fill('Collect at the station');await a.locator('textarea[name=destination]').fill('Collect on arrival');await a.locator('textarea[name=conditions]').fill('Inspect the contents together');await a.locator('.meda-agreement form').getByRole('button',{name:x.propose,exact:true}).click();
  await acknowledge(a);await b.reload();await acknowledge(b);await expect(b.getByText(x.mutual,{exact:true})).toBeVisible();
  await a.goto(ownerReview);await a.reload();
- await expect(a.getByRole('button',{name:medaIntentionCopy.en.withdraw,exact:true})).toBeVisible();
+ await expect(a.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
  expect((await api(a,`listings/${listing.reference}/`,{action:'close',revision:listing.revision})).status).toBe(200);
  await b.reload();await b.getByLabel(t.message,{exact:true}).fill('We can still coordinate arrival');await b.getByRole('button',{name:t.reply,exact:true}).click();await expect(b.getByText('We can still coordinate arrival',{exact:true})).toBeVisible();
  expect(await b.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -687,8 +715,9 @@ test('Batch 04 shows an optional final destination in recap and signed-in detail
  const detail=await page.context().newPage();
  await offerFixture(detail);
  await detail.goto('/shida/space/?view=listings&tab=meda&meda_view=review&ref=MED_legacy');
- await expect(detail.locator('.meda-detail dt').filter({hasText:offerCopy.finalDestinationFact})).toBeVisible();
- await expect(detail.locator('.meda-detail dd').filter({hasText:'Matadi, CD'})).toBeVisible();
+ await detail.getByRole('button',{name:medaManagementCopy.en.details,exact:true}).click();
+ await expect(detail.locator('.meda-owner-manage dt').filter({hasText:offerCopy.finalDestinationFact})).toBeVisible();
+ await expect(detail.locator('.meda-owner-manage dd').filter({hasText:'Matadi, CD'})).toBeVisible();
 });
 
 test('Batch 04 explains how to restore attached photos on the private sender copy',async({page})=>{
@@ -703,6 +732,7 @@ test('Batch 04 explains how to restore attached photos on the private sender cop
  expect(fixture.writes).toHaveLength(1);
  expect(fixture.writes[0].body).toMatchObject({values:{details:{objects:{photos:[],actual_contents_confirmed:false}}}});
  await page.goto('/shida/space/?view=listings&tab=meda&meda_view=review&ref=MED_private');
+ await page.getByRole('button',{name:medaManagementCopy.en.details,exact:true}).click();
  await expect(page.getByText(offerCopy.draftPhotoNotice,{exact:true})).toBeVisible();
 });
 
@@ -719,8 +749,9 @@ for(const editedTime of [false,true])test(`Batch 04 preserves the legacy luggage
   await form.getByRole('button',{name:t.next,exact:true}).click();
   await form.locator('[name=payment_timing]').fill('Before pickup');
   await form.getByRole('button',{name:t.next,exact:true}).click();
-  await form.getByRole('button',{name:t.save,exact:true}).click();
-  await expect(page.locator('.meda-detail')).toBeVisible();
+  await form.locator('[name=declaration]').check();
+  await form.getByRole('button',{name:providerCopy.saveChanges,exact:true}).click();
+  await expect(page.locator('.meda-owner-manage')).toBeVisible();
   expect(fixture.writes).toHaveLength(1);
   expect(fixture.writes[0].body).toMatchObject({values:editedTime?{
    departure_at:null,deadline_at:null,details:{timezone:'America/Montreal',journey_date:'2027-03-03',journey_time:'22:45'},
@@ -757,7 +788,7 @@ test('Batch 05C recovers a lost container publish response with a clamped collec
  await next.click();
  await next.click();
  await form.locator('[name=declaration]').check(); await form.getByRole('button',{name:t.publish,exact:true}).click();
- await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
+ await expect(page.locator('.meda-owner-manage').getByText(medaManagementCopy.en.published,{exact:true})).toBeVisible();
  expect(fixture.writes).toHaveLength(3);
  expect(fixture.writes[1].body).toEqual({action:'publish',revision:5,declaration:{accepted:true,version:1,category:'container'}});
  expect(fixture.writes[2]).toEqual(fixture.writes[1]);

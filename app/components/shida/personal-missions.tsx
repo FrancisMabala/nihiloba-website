@@ -3,6 +3,7 @@ import Image from 'next/image';
 import {useSearchParams} from 'next/navigation';
 import {medaCopy} from '../../lib/meda-copy';
 import {medaDiscoveryCopy} from '../../lib/meda-discovery-copy';
+import {medaManagementCopy} from '../../lib/meda-management-copy';
 import {MedaListingRow} from './meda-discovery';
 import type {MedaListing} from './meda-listing-form';
 import {MedaMarketplace} from './meda-marketplace';
@@ -161,13 +162,13 @@ function Manager({locale,binding,offer,kind}:Props&{offer:string;kind:string}){
 }
 export function PersonalListings(props:Props) {
  const query = useSearchParams();
- if(query.get('tab')==='meda'&&query.has('meda_view')&&query.get('meda_view')!=='mine')return <><a href={missionQuery('listings',{})}>{listingCopy[props.locale].all}</a><MedaMarketplace locale={props.locale} embedded/></>;
+ if(query.get('tab')==='meda'&&query.has('meda_view')&&query.get('meda_view')!=='mine')return <MedaMarketplace locale={props.locale} embedded/>;
  const offer = query.get('offer');
  if (offer) return <Manager key={JSON.stringify([props.binding,offer])} {...props} offer={offer} kind={query.get('kind') || 'manage'}/>;
  const article=query.get('item');
  if(query.get('tab')==='article'&&!query.has('profile_return')&&isArticleRef(article))return <QuickSell key={article} locale={props.locale} embedded articleRef={article}/>;
  const initial = query.get('tab');
- return <Catalogue {...props} initial={filters.find(key => key === initial) || 'all'}/>;
+ return <Catalogue {...props} initial={filters.find(key => key === initial) || 'all'} initialMedaStatus={query.get('meda_status')||''} initialMedaSide={query.get('meda_side')||''} initialMedaPage={Number(query.get('meda_page'))||1}/>;
 }
 
 const filters = ['all','article','job','service','meda'] as const;
@@ -184,18 +185,20 @@ function ListingThumbnail({row}:{row:Row}) {
    : <SpaceIcon name={icons[row.type]}/>}</div>;
 }
 
-function Catalogue({locale,binding,initial}:Props & {initial:typeof filters[number]}) {
+function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,initialMedaPage}:Props & {initial:typeof filters[number];initialMedaStatus:string;initialMedaSide:string;initialMedaPage:number}) {
  const {data,error,retry} = useMission(binding,'catalogue','');
  const [tab,choose] = useState(initial);
- const [meda,setMeda]=useState<{items:MedaListing[];has_more:boolean;total?:number}|null>(null);
- const [medaPage,setMedaPage]=useState(1),[medaError,setMedaError]=useState(false),[medaAttempt,setMedaAttempt]=useState(0);
- useEffect(()=>{const controller=new AbortController();void fetch(`/api/shida/personal/meda/listings/?page=${medaPage}`,{headers:{'x-shida-session':binding},cache:'no-store',signal:controller.signal}).then(async response=>{if(!response.ok)throw Error();const result=await response.json();if(!controller.signal.aborted){setMeda(result);setMedaError(false)}}).catch(()=>{if(!controller.signal.aborted)setMedaError(true)});return()=>controller.abort()},[binding,medaPage,medaAttempt]);
+ const [meda,setMeda]=useState<{items:MedaListing[];has_more:boolean;total?:number;all_total?:number}|null>(null);
+ const allowedMedaStatuses=['draft','published','paused','expired','closed','withdrawn'];
+ const [medaPage,setMedaPage]=useState(Number.isSafeInteger(initialMedaPage)&&initialMedaPage>=1&&initialMedaPage<=10000?initialMedaPage:1),[medaStatus,setMedaStatus]=useState(allowedMedaStatuses.includes(initialMedaStatus)?initialMedaStatus:''),[medaSide,setMedaSide]=useState(['offer','request'].includes(initialMedaSide)?initialMedaSide:''),[medaError,setMedaError]=useState(false),[medaAttempt,setMedaAttempt]=useState(0);
+ useEffect(()=>{if(tab!=='all'&&tab!=='meda')return;const controller=new AbortController();const params=new URLSearchParams({page:String(tab==='all'?1:medaPage)});if(tab==='meda'){if(medaStatus)params.set('status',medaStatus);if(medaSide)params.set('side',medaSide)}void fetch(`/api/shida/personal/meda/listings/?${params}`,{headers:{'x-shida-session':binding},cache:'no-store',signal:controller.signal}).then(async response=>{if(!response.ok)throw Error();const result=await response.json();if(!controller.signal.aborted){setMeda(result);setMedaError(false)}}).catch(()=>{if(!controller.signal.aborted)setMedaError(true)});return()=>controller.abort()},[binding,medaPage,medaAttempt,tab,medaStatus,medaSide]);
+ function updateMedaFilter(status:string,side:string,page=1){setMeda(null);setMedaStatus(status);setMedaSide(side);setMedaPage(page);const url=new URL(location.href);for(const [key,value] of [['meda_status',status],['meda_side',side],['meda_page',page>1?String(page):'']]){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key)}history.replaceState({...history.state,shidaListings:{path:url.pathname+url.search,scrollY:window.scrollY}},'',url);}
  const [articleCount,setArticleCount]=useState<number|null>(null);
  const [menu,open] = useState(initial==='meda');
  const strip=useRef<HTMLDivElement>(null),restored=useRef(false);
  useEffect(()=>{const sync=()=>{const value=new URLSearchParams(location.search).get('tab');choose(filters.find(k=>k===value)||'all')};window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[]);
  useEffect(()=>{const button=strip.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]');if(button&&strip.current&&tab!=='article'){const box=button.getBoundingClientRect(),parent=strip.current.getBoundingClientRect();if(box.left<parent.left)strip.current.scrollLeft-=parent.left-box.left;else if(box.right>parent.right)strip.current.scrollLeft+=box.right-parent.right;}},[tab,data]);
- useEffect(()=>{if(!data||restored.current)return;restored.current=true;const saved=history.state?.shidaListings;if(saved?.path===location.pathname+location.search)requestAnimationFrame(()=>window.scrollTo(0,Number(saved.scrollY)||0));},[data]);
+ useEffect(()=>{if(!data||((tab==='all'||tab==='meda')&&!meda)||restored.current)return;restored.current=true;const saved=history.state?.shidaListings;if(saved?.path===location.pathname+location.search)requestAnimationFrame(()=>window.scrollTo(0,Number(saved.scrollY)||0));},[data,meda,tab]);
  async function selectTab(value:typeof filters[number]){if(!await leaveWork())return;const url=new URL(location.href);if(value==='all')url.searchParams.delete('tab');else url.searchParams.set('tab',value);url.searchParams.delete('item');url.searchParams.delete('article_status');url.searchParams.delete('article_page');remember();window.location.assign(url.toString());}
  function remember(){history.replaceState({...history.state,shidaListings:{path:location.pathname+location.search,scrollY:window.scrollY}},'');}
 
@@ -238,7 +241,7 @@ function Catalogue({locale,binding,initial}:Props & {initial:typeof filters[numb
    </article>;
  }
  const categoryNavigation=<div className="listing-filters" ref={strip} role="group" aria-label={t('list')}>{filters.map(key=><button className={'button'+(tab===key?' button-primary':'')} key={key} aria-pressed={key===tab} onClick={()=>selectTab(key)}>
-       {key==='meda'?'Meda':personalSpaceMobileCopy[locale].listingTabs[key]} ({key==='meda'?(meda?.total??(meda?`${meda.items.length}${meda.has_more?'+':''}`:'…')):key==='all'?`${data.rows.filter(row=>row.type!=='article').length+(articleCount??data.rows.filter(row=>row.type==='article').length)+(meda?.total??meda?.items.length??0)}${!meda||meda.total===undefined&&meda.has_more?'+':''}`:key==='article'?(articleCount??data.rows.filter(row=>row.type==='article').length):data.rows.filter(row=>row.type===key).length})
+       {key==='meda'?'Meda':personalSpaceMobileCopy[locale].listingTabs[key]}{key==='meda'?(meda?.all_total!==undefined?` (${meda.all_total})`:''):key==='all'?(meda?.all_total!==undefined?` (${data.rows.filter(row=>row.type!=='article').length+(articleCount??data.rows.filter(row=>row.type==='article').length)+meda.all_total})`:''):` (${key==='article'?(articleCount??data.rows.filter(row=>row.type==='article').length):data.rows.filter(row=>row.type===key).length})`}
      </button>)}</div>;
  return <div className={`my-listings${tab==='article'?' my-article-listings':''}`} onClickCapture={event=>{if((event.target as HTMLElement).closest('a'))remember()}}>
   {tab==='article'
@@ -246,9 +249,11 @@ function Catalogue({locale,binding,initial}:Props & {initial:typeof filters[numb
    :<><header>{title}<button className="button button-primary" aria-expanded={menu} aria-controls="listing-publishing-choices" onClick={()=>open(!menu)}>+ {t('create')}</button></header>
     {menu&&choices}{categoryNavigation}{rows.map(listing)}</>}
   {(tab==='all'||tab==='meda')&&<>
-   {medaError?<p role="alert">{medaCopy[locale].error} <button onClick={()=>setMedaAttempt(n=>n+1)}>{t('retry')}</button></p>:!meda?<p role="status">{t('loading')}</p>:meda.items.map(row=><MedaListingRow key={row.reference} row={row} locale={locale}/>)}
+   {tab==='meda'&&<div className="meda-owner-filters" role="group" aria-label={medaManagementCopy[locale].allStatuses}><label>{medaManagementCopy[locale].allStatuses}<select value={medaStatus} onChange={event=>updateMedaFilter(event.target.value,medaSide)}><option value="">{medaManagementCopy[locale].allStatuses}</option>{allowedMedaStatuses.map(value=><option key={value} value={value}>{medaManagementCopy[locale][value as keyof typeof medaManagementCopy[typeof locale]]}</option>)}</select></label><label>{medaManagementCopy[locale].allTypes}<select value={medaSide} onChange={event=>updateMedaFilter(medaStatus,event.target.value)}><option value="">{medaManagementCopy[locale].allTypes}</option><option value="request">{medaManagementCopy[locale].request}</option><option value="offer">{medaManagementCopy[locale].offer}</option></select></label></div>}
+   {medaError?<p role="alert">{medaCopy[locale].error} <button onClick={()=>setMedaAttempt(n=>n+1)}>{t('retry')}</button></p>:!meda?<p role="status">{t('loading')}</p>:meda.items.map(row=><MedaListingRow key={row.reference} row={row} locale={locale} returnFilters={tab==='meda'?{status:medaStatus,side:medaSide,page:medaPage}:undefined}/>)}
+   {tab==='meda'&&meda?.items.length===0&&!medaError&&<p role="status">{medaStatus||medaSide?medaManagementCopy[locale].noMatches:medaCopy[locale].empty} {(medaStatus||medaSide)&&<button onClick={()=>updateMedaFilter('','')}>{medaManagementCopy[locale].clearFilters}</button>}</p>}
    {tab==='all'&&meda?.has_more&&<a href={missionQuery('listings',{tab:'meda'})}>{medaCopy[locale].mine} →</a>}
-   {tab==='meda'&&meda&&<nav className="meda-owner-pagination" aria-label={medaCopy[locale].mine}>{medaPage>1&&<button onClick={()=>{setMeda(null);setMedaPage(p=>p-1)}}>{medaCopy[locale].previous}</button>}{meda.has_more&&<button onClick={()=>{setMeda(null);setMedaPage(p=>p+1)}}>{medaCopy[locale].next}</button>}</nav>}
+   {tab==='meda'&&meda&&<nav className="meda-owner-pagination" aria-label={medaCopy[locale].mine}>{medaPage>1&&<button onClick={()=>updateMedaFilter(medaStatus,medaSide,medaPage-1)}>{medaCopy[locale].previous}</button>}{meda.has_more&&<button onClick={()=>updateMedaFilter(medaStatus,medaSide,medaPage+1)}>{medaCopy[locale].next}</button>}</nav>}
   </>}
   {!data.rows.length&&tab==='all'&&!menu&&choices}
   {!rows.length&&(tab==='job'||tab==='service')&&<section className="listing-choices">
