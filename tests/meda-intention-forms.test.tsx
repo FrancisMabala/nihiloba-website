@@ -2,11 +2,13 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {describe,expect,it,vi} from 'vitest';
 import {MedaListingForm,localMedaDate,medaCivilDate,isMedaWallTimeAmbiguous,isMedaLuggageDeadlineUnclear,type MedaListing} from '../app/components/shida/meda-listing-form';
 import {ContainerTermsFacts} from '../app/components/shida/meda-container-offer';
+import {MedaProviderRecap} from '../app/components/shida/meda-provider-recap';
 import {MedaListingRow,MedaPublicCard,MedaResultCard} from '../app/components/shida/meda-discovery';
 import {ApplicationForm,MedaAgreement,MedaReport,type MedaEnquiry} from '../app/components/shida/meda-participation';
 import {MedaProposalReview} from '../app/components/shida/meda-transport-proposal';
 import {medaIntentionCopy} from '../app/lib/meda-intention-copy';
 import {medaOfferCopy} from '../app/lib/meda-offer-copy';
+import {medaProviderReviewCopy} from '../app/lib/meda-provider-review-copy';
 import {medaContainerCopy} from '../app/lib/meda-container-copy';
 import {medaSenderCopy} from '../app/lib/meda-sender-copy';
 import {medaLuggageCopy} from '../app/lib/meda-luggage-copy';
@@ -71,7 +73,7 @@ describe('Meda conditional authoring',()=>{
    expect(html.includes('name="container_timing"')).toBe(false);
    expect(html.includes('name="budget"')).toBe(side==='request');
    expect(html.includes('name="departure_certainty"')).toBe(false);
-   expect(html.match(/<button[^>]*value="publish"[^>]*disabled=""/)!==null).toBe(side==='request');
+   expect(html).toMatch(/<button[^>]*value="publish"[^>]*disabled=""/);
    if(side==='offer'){
     for(const label of medaOfferCopy[locale].steps.split('|'))expect(html).toContain(escape(label));
     expect(html.includes('name="airline"')).toBe(category!=='container');
@@ -202,6 +204,53 @@ describe('Meda conditional authoring',()=>{
   expect(owner).toContain('Kinshasa centre');
  });
 });
+describe('Meda provider recap',()=>{
+ const recapProps={locale:'en' as const,title:<input value="Space to Kinshasa" readOnly/>,identity:<span>Meda F.</span>,
+  displayDate:(value:string)=>value,onEditRoute:vi.fn(),onEditTerms:vi.fn()};
+ it('renders only the chosen terms and capacity for a free luggage offer',()=>{
+  const html=renderToStaticMarkup(<MedaProviderRecap {...recapProps} category="luggage" offer={{
+   ...listing,capacity:'2.25',details:{journey_date:'2027-03-03',pricing_mode:'free',accepted_objects:['clothing']},
+  }}/>);
+  expect(html).toContain('2.25 kg');
+  expect(html).toContain('Free transport');
+  expect(html).toContain('Meda F.');
+  expect(html).not.toContain('null');
+  expect(html).not.toContain('Collection dates');
+  expect(html).not.toContain('On quotation');
+ });
+ it('keeps the airport route and handover alongside a paid airport recap',()=>{
+  const html=renderToStaticMarkup(<MedaProviderRecap {...recapProps} category="airport"
+   airportRoute={<p>CDG → FIH · Handover 13:45</p>} offer={{
+    ...listing,capacity:'3',price:'12',currency:'EUR',price_basis:'kg',
+    details:{pricing_mode:'paid',airline:'Synthetic Airline',flight:'ZX101',final_destination_city:'Matadi'},
+   }}/>);
+  expect(html).toContain('Handover 13:45');
+  expect(html).toContain('Synthetic Airline · ZX101');
+  expect(html).toContain('Matadi');
+  expect(html).toContain('12 EUR / kg');
+  expect(html).not.toContain('Collection dates');
+ });
+ it('renders collection, shipping, quotation and delivery fee without invented carton prices',()=>{
+  const html=renderToStaticMarkup(<MedaProviderRecap {...recapProps} category="container" offer={{
+   ...listing,details:{journey_date:'2027-02-20',collection_from:'2027-02-16',collection_to:'2027-02-19',arrival_from:'2027-03-03',
+    bulky:{basis:'quote',price:null,currency:null},container_terms:{accepted_goods:['furniture'],
+     delivery_fee:{mode:'extra',amount:'4.25',currency:'EUR'},payment_timing:'deposit_balance'}},
+  }}/>);
+  for(const copy of ['2027-02-16 – 2027-02-19','2027-02-20','2027-03-03','On quotation','Furniture','4.25 EUR',
+   'Deposit and balance at delivery'])expect(html).toContain(copy);
+  expect(html).not.toContain('null');
+  expect(html).not.toContain('Free transport');
+ });
+ it.each(['en','fr','ln','sw'] as const)('has a private message and an unchecked container declaration in %s',locale=>{
+  const copy=medaProviderReviewCopy[locale];
+  const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale}
+   initial={{...listing,side:'offer',category:'container',sender_message:'Private fixture note'}}/>);
+  expect(html).toContain(escape(copy.message));
+  expect(html).toContain(escape(copy.containerDeclaration));
+  expect(html).toContain('Private fixture note');
+  expect(html).not.toMatch(/<input[^>]*name="declaration"[^>]*checked=""/);
+ });
+});
 describe('Meda publication recovery',()=>{
  it('sends a fresh category declaration on publication and resume',async()=>{
   const declaration={accepted:true as const,version:1 as const,category:'luggage' as const};
@@ -258,9 +307,9 @@ describe('Meda publication recovery',()=>{
   expect(call.mock.calls[3]).toEqual(call.mock.calls[1]);
   expect(call.mock.calls[3][1]).toEqual({action:status==='draft'?'publish':'resume',revision:1});
  });
- it('does not tolerate an earlier cutoff together with a changed term',async()=>{
+ it.each([{price:9},{sender_message:'Changed by another tab'}])('does not tolerate an earlier cutoff together with a changed term %j',async changed=>{
   const call=vi.fn().mockResolvedValueOnce(containerDraft).mockRejectedValueOnce(Error('lost'))
-   .mockResolvedValueOnce({...clamped,price:9});
+   .mockResolvedValueOnce({...clamped,...changed});
   await expect(new MedaPublication().save(call,null,{title:'Books'},'synthetic-operation',true,vi.fn())).rejects.toThrow('meda_stale');
   expect(call).toHaveBeenCalledTimes(3);
  });

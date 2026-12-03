@@ -1,5 +1,5 @@
 import type {MedaListing} from '../components/shida/meda-listing-form';
-const valueFields=['title','side','category','origin_country','origin_city','destination_country','destination_city','departure_at','deadline_at','capacity','unit','description','price','currency','price_basis','details','carrier_message'] as const;
+const valueFields=['title','side','category','origin_country','origin_city','destination_country','destination_city','departure_at','deadline_at','capacity','unit','description','price','currency','price_basis','details','carrier_message','sender_message'] as const;
 function canonical(value:unknown):string{
  if(Array.isArray(value))return `[${value.map(canonical).join(',')}]`;
  if(value!==null&&typeof value==='object')return `{${Object.entries(value).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>`${JSON.stringify(key)}:${canonical(item)}`).join(',')}}`;

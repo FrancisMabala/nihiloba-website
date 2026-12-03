@@ -3,6 +3,7 @@ import {medaCopy} from '../../app/lib/meda-copy';
 import {medaIntentionCopy} from '../../app/lib/meda-intention-copy';
 import {medaReviewCopy} from '../../app/lib/meda-review-copy';
 import {medaOfferCopy} from '../../app/lib/meda-offer-copy';
+import {medaProviderReviewCopy} from '../../app/lib/meda-provider-review-copy';
 import {medaContainerCopy} from '../../app/lib/meda-container-copy';
 import {medaLuggageCopy} from '../../app/lib/meda-luggage-copy';
 import {draftUX} from '../../app/lib/draft-ux-copy';
@@ -72,7 +73,7 @@ test('real anonymous gateway serves previews and protects full listing details',
 });
 
 const offerCopy=medaOfferCopy.en,intentionCopy=medaIntentionCopy.en;
-const containerCopy=medaContainerCopy.en;
+const containerCopy=medaContainerCopy.en,providerCopy=medaProviderReviewCopy.en;
 const legacyCosts='Storage at the depot can be arranged with the carrier. '.repeat(12).trim();
 const createOffer='/shida/space/?view=listings&tab=meda&meda_view=create&intent=offer';
 
@@ -122,7 +123,7 @@ test('real Mes annonces container draft, back navigation and explicit publicatio
  await form.getByRole('button',{name:t.previous,exact:true}).click();await expect(form.locator('[name=origin_city]')).toHaveValue('Paris');
  await form.getByRole('button',{name:t.next,exact:true}).click();await expect(form.getByText('34.50 USD',{exact:true})).toBeVisible();
  await form.getByRole('button',{name:t.next,exact:true}).click();await form.getByLabel(offerCopy.reviewTitle,{exact:true}).fill('Container Paris to Kinshasa');
- await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await form.locator('[name=declaration]').check(); await form.getByRole('button',{name:t.publish,exact:true}).click();
  await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();await page.reload();
  await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
  const facts=page.locator('.meda-detail');
@@ -152,15 +153,17 @@ test('real Batch 05C quotation-only publication protects container collection de
  await form.locator('[name=container_arrangements]').fill('Confirm the pickup timetable with the carrier');
  await form.getByRole('checkbox',{name:containerCopy.quote,exact:true}).check();
  await next.click();
+ const message='Please agree on the handover in Meda.';
+ await form.getByLabel(providerCopy.message,{exact:true}).fill(message);
  const title='Quotation container Paris to Kinshasa';
  await form.getByLabel(offerCopy.reviewTitle,{exact:true}).fill(title);
- await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await form.locator('[name=declaration]').check(); await form.getByRole('button',{name:t.publish,exact:true}).click();
  await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
  const reference=new URL(page.url()).searchParams.get('ref');
  expect(reference).toMatch(/^MED_/);
  const owner=await api(page,`listings/${reference}/`);
  expect(owner.status).toBe(200);
- expect(owner.data).toMatchObject({reference,status:'published',price:null,price_basis:'discuss',details:{
+ expect(owner.data).toMatchObject({reference,status:'published',price:null,price_basis:'discuss',sender_message:message,details:{
   cartons:[],bulky:{basis:'quote'},container_terms:{destination_delivery_area:'Kinshasa centre',
    destination_arrangements:'Confirm the pickup timetable with the carrier'},
  }});
@@ -173,12 +176,13 @@ test('real Batch 05C quotation-only publication protects container collection de
   expect(preview).toMatchObject({reference,title,price:null,price_basis:'discuss'});
   expect(preview).not.toHaveProperty('details');
   expect(preview).not.toHaveProperty('delivery_route');
+  expect(preview).not.toHaveProperty('sender_message');
   expect((await visitor.request.get(`/api/shida/personal/meda/discovery/${reference}/`)).status()).toBe(401);
   await identity(visitor,'sender');
   const memberPage=await visitor.newPage();await memberPage.goto('/shida/meda/');
   const member=await api(memberPage,`discovery/${reference}/`);
   expect(member.status).toBe(200);
-  expect(member.data).toMatchObject({reference,delivery_route:{country:'CD'},details:{destination_mode:'both',
+  expect(member.data).toMatchObject({reference,sender_message:message,delivery_route:{country:'CD'},details:{destination_mode:'both',
    container_terms:{delivery_fee:{mode:'extra',currency:'EUR'}},cartons:[],bulky:{basis:'quote'},
   }});
   for(const field of ['dropoff_area','pickup_area','destination_delivery_area','destination_arrangements']){
@@ -398,7 +402,7 @@ for(const width of [320,360,390,430,1440])test(`Batch 05B airport terms fit and 
  await expect(review.locator('.meda-airport-deadline').last()).toContainText(width===390?'13:30':'13:00');
  if(width===390){
   await page.clock.setFixedTime(new Date('2027-03-03T12:30:00Z'));
-  await review.getByRole('button',{name:t.publish,exact:true}).click();
+  await review.locator('[name=declaration]').check();  await review.getByRole('button',{name:t.publish,exact:true}).click();
   await expect(form.getByRole('alert')).toHaveText(offerCopy.airportExpired);
   expect(fixture.writes).toHaveLength(0);
   await form.locator('[name=handover_local]').fill('2027-03-03T13:45');
@@ -438,7 +442,7 @@ test('Batch 05B recovers when the server clock expires an airport offer during p
  await terms.locator('[name=accepted_objects][value=documents]').check();
  await terms.locator('[name=pricing_mode][value=free]').check();
  await form.getByRole('button',{name:medaLuggageCopy.en.next,exact:true}).click();
- await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await form.locator('[name=declaration]').check(); await form.getByRole('button',{name:t.publish,exact:true}).click();
  await expect(form.locator('[data-step="0"]')).toBeVisible();
  await expect(form.getByRole('alert')).toHaveText(offerCopy.airportExpired);
  await expect.poll(()=>fixture.writes.length).toBe(2);
@@ -512,6 +516,23 @@ for(const width of [320,360,390,430,1440])test(`Batch 05C offer form and carton 
  await expect(title).toHaveValue(/Container.*Paris.*Kinshasa.*2027.*60 × 40 × 50 cm/i);
  expect((await title.inputValue()).length).toBeLessThanOrEqual(120);
  await title.fill('Edited title');
+ const message=form.getByLabel(providerCopy.message,{exact:true});
+ await message.fill('Contact me in Meda about handover.');
+ await expect(form.locator('.meda-review-message small')).toContainText('34 / 500');
+ const publish=form.getByRole('button',{name:t.publish,exact:true});
+ await expect(publish).toBeDisabled();
+ await form.locator('[name=declaration]').check();
+ await expect(publish).toBeEnabled();
+ if(width===390){
+  await form.getByRole('button',{name:providerCopy.editTerms,exact:true}).click();
+  await expect(form.locator('.meda-container-carton-card').nth(1)).toContainText('Revised carton');
+  await form.getByRole('button',{name:t.next,exact:true}).click();
+  await expect(title).toHaveValue('Edited title');
+  await expect(message).toHaveValue('Contact me in Meda about handover.');
+  await expect(publish).toBeDisabled();
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:info.outputPath('provider-recap.png'),fullPage:true});
  await form.getByRole('button',{name:t.cancel,exact:true}).click();
  const modal=page.getByRole('dialog',{name:offerCopy.leave});
  await expect(modal).toBeVisible();
@@ -735,10 +756,10 @@ test('Batch 05C recovers a lost container publish response with a clamped collec
  const next=form.getByRole('button',{name:t.next,exact:true});
  await next.click();
  await next.click();
- await form.getByRole('button',{name:t.publish,exact:true}).click();
+ await form.locator('[name=declaration]').check(); await form.getByRole('button',{name:t.publish,exact:true}).click();
  await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
  expect(fixture.writes).toHaveLength(3);
- expect(fixture.writes[1].body).toEqual({action:'publish',revision:5});
+ expect(fixture.writes[1].body).toEqual({action:'publish',revision:5,declaration:{accepted:true,version:1,category:'container'}});
  expect(fixture.writes[2]).toEqual(fixture.writes[1]);
 });
 
