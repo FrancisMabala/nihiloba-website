@@ -66,4 +66,11 @@ describe('Meda structured negotiation', () => {
     expect(html).toContain('Large carton · 60 × 40 × 30 cm · ≤ 15 kg');
     expect(html).toContain('1/20/2027 – 2/10/2027');
   });
+  it('does not claim that a completed transport has no reserved space',()=>{
+    const data:MedaEnquiry={...conversation,agreement:{...conversation.agreement!,mutual:true,confirmed:true},
+      transaction:{reference:'MDT_test',status:'completed',role:'provider',agreement_version:2,actions:[],
+        capacity:{unit:'kg',mode:'measured',offered:'5',originally_offered:'5',allocated:'3',reserved:'3',remaining:'2'}}};
+    const html=renderToStaticMarkup(<MedaNegotiation conversation={data} locale="en" call={vi.fn()}/>);
+    expect(html).not.toContain(medaNegotiationCopy.en.hold);
+  });
 });

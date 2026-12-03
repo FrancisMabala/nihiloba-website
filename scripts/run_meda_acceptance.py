@@ -13,6 +13,7 @@ allowed_databases={
  'playwright.meda-acceptance.config.ts':('meda_batch07b_test','meda07b_test',True),
  'playwright.meda-07b.config.ts':('meda_batch07b_test','meda07b_test',True),
  'playwright.meda-07c.config.ts':('meda_batch07c_test','postgres',False),
+ 'playwright.meda-07d.config.ts':('meda_batch07d_test','postgres',False),
 }
 if config not in allowed_databases:raise ValueError('Unknown acceptance configuration')
 if database_url:
@@ -22,9 +23,9 @@ if database_url:
      or parsed.path!='/'+expected_db or parsed.username!=expected_user
      or bool(parsed.password)!=needs_password or parsed.params or parsed.query or parsed.fragment):
   raise SystemExit('Acceptance database must be the approved loopback Meda fixture')
-elif config=='playwright.meda-07c.config.ts':
- raise SystemExit('Meda 07C acceptance requires its approved PostgreSQL fixture')
-env={k:v for k,v in os.environ.items() if k.upper() in {'PATH','SYSTEMROOT','WINDIR','TEMP','TMP','COMSPEC','PATHEXT','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMFILES','PROGRAMFILES(X86)','MEDA_ACCEPTANCE_DATABASE_URL','MEDA_07C_SCREENSHOTS'}}
+elif config in ('playwright.meda-07c.config.ts','playwright.meda-07d.config.ts'):
+ raise SystemExit('Meda acceptance requires its approved PostgreSQL fixture')
+env={k:v for k,v in os.environ.items() if k.upper() in {'PATH','SYSTEMROOT','WINDIR','TEMP','TMP','COMSPEC','PATHEXT','USERPROFILE','APPDATA','LOCALAPPDATA','PROGRAMFILES','PROGRAMFILES(X86)','MEDA_ACCEPTANCE_DATABASE_URL','MEDA_07C_SCREENSHOTS','MEDA_07D_SCREENSHOTS'}}
 env.update(CI='true',NEXT_TELEMETRY_DISABLED='1',PYTHONUTF8='1')
 for port in (8067,3067):
  with socket.socket() as check:

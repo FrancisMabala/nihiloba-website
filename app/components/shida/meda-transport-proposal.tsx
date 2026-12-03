@@ -101,7 +101,8 @@ export function MedaNegotiation({locale,conversation,call}:{
  const canConvert = proposal?.protocol!==2&&proposal?.can_decide&&!conversation.agreement?.mutual;
  const actions:NegotiationAction[] = structured?.actions??(canOffer?['offer']:canConvert?['counter']:[]);
  const labels = {offer:intent.propose,counter:copy.counter,withdraw:copy.withdraw,accept:intent.accept,decline:intent.decline};
- const confirmationHeld = conversation.agreement?.confirmation_available===false;
+ const confirmationHeld = conversation.agreement?.confirmation_available===false
+  &&!conversation.agreement?.confirmed&&!conversation.agreement?.mutual&&!conversation.transaction;
  if (!structured&&!actions.length&&!confirmationHeld) return null;
 
  async function submit(action:NegotiationAction, extra?:object) {

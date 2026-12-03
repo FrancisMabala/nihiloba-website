@@ -21,6 +21,7 @@ if database_url:
      or (parsed.path,parsed.username,bool(parsed.password)) not in {
       ('/meda_batch07b_test','meda07b_test',True),
       ('/meda_batch07c_test','postgres',False),
+      ('/meda_batch07d_test','postgres',False),
      } or parsed.params or parsed.query or parsed.fragment):
   raise SystemExit('Acceptance database must be an approved loopback Meda fixture')
 os.environ.update(APP_ENV='test',WEB_REGISTRATION_ENABLED='true',DATABASE_URL=database_url or 'sqlite:///'+str(Path(temporary.name)/'meda.db'),DASHBOARD_ALLOWED_ORIGINS='https://nihiloba.com',WHATSAPP_VERIFY_TOKEN='local-test-only',DASHBOARD_AUTH_PEPPER='meda-local-test-only',ADMIN_KEY='local-test-only')
