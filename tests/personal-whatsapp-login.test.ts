@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const jar = new Map<string, string>();
 const set = vi.fn((name: string, value: string) => { if (value) jar.set(name, value); else jar.delete(name); });
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (key: string) => jar.has(key) ? { value: jar.get(key) } : undefined, set }) }));
@@ -11,7 +11,19 @@ const req = (method: string, origin = "https://nihiloba.com") => new Request("ht
 const codeReq = (value: unknown = { code: "610294" }) => new Request("https://nihiloba.com/api/shida/personal/auth/whatsapp/", { method: "POST", headers: { origin: "https://nihiloba.com", "content-type": "application/json" }, body: JSON.stringify(value) });
 function bound() { jar.set("nihiloba_personal_challenge", `${ref}.${Date.now() + 300000}.${verifier}`); }
 beforeEach(() => { jar.clear(); set.mockClear(); vi.unstubAllGlobals(); });
+afterEach(() => vi.unstubAllEnvs());
 describe("Personal WhatsApp restricted gateway", () => {
+  it('forwards only a signed edge visitor source for registration',async()=>{
+    vi.stubEnv('REGISTRATION_PROXY_SECRET','synthetic-registration-proxy-secret-32-bytes');
+    const fetcher=vi.fn(async()=>Response.json({challenge_ref:ref,expires_at:new Date(Date.now()+300000).toISOString(),whatsapp_url:'https://wa.me/243000000000?text=fixture'},{headers:{'set-cookie':`shida_dashboard_challenge=${verifier}; HttpOnly`}}));
+    vi.stubGlobal('fetch',fetcher);
+    const request=req('POST');request.headers.set('X-Shida-Eligibility','adult-v1');
+    request.headers.set('cf-connecting-ip','203.0.113.1');request.headers.set('x-forwarded-for','198.51.100.10');
+    expect((await POST(request,ctx(['registration']))).status).toBe(201);
+    const options=(fetcher.mock.calls as unknown[][])[0][1] as RequestInit;
+    const headers=new Headers(options.headers);
+    expect(headers.get('X-Shida-Registration-Proxy')).toMatch(/^v1\.[0-9a-f]{64}\.[0-9]{10}\.[0-9a-f]{64}$/);
+  });
   it('rejects absent age confirmation and forwards the exact adult-only marker',async()=>{
     const fetcher=vi.fn(async()=>Response.json({challenge_ref:ref,expires_at:new Date(Date.now()+300000).toISOString(),whatsapp_url:'https://wa.me/243000000000?text=fixture'},{headers:{'set-cookie':`shida_dashboard_challenge=${verifier}; HttpOnly`}}));vi.stubGlobal('fetch',fetcher);
     for(const marker of ['', 'false', 'adult-v2']) {

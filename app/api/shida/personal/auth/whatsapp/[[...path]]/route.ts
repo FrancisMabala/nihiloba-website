@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { acceptsAdultDeclaration } from "../../../../../../lib/registration/eligibility";
 import { personalRequestOrigin } from "../../../../../../lib/personal-request-origin";
+import { registrationProxySource } from "../../../../../../lib/registration/source-proxy";
 import { clearEmploymentToken, privateEmploymentJson, setEmploymentToken } from "../../../../employment/route-utils";
 
 export const dynamic = "force-dynamic";
@@ -73,10 +74,13 @@ async function handle(request: Request, context: Context) {
     if (origin.protocol !== "https:" || origin.username || origin.password) throw new Error();
     const endpoint = registration && (create || exchange || resume) ? "registration/challenge" : "auth/whatsapp-challenge";
     const suffix = resume ? `/${ref}/resume` : path.length ? `/${path.join("/")}` : "";
+    const source = registration && (create || resume) && process.env.REGISTRATION_PROXY_SECRET
+      ? registrationProxySource(request, process.env.REGISTRATION_PROXY_SECRET) : null;
     const response = await fetch(`${origin.origin}/api/dashboard/${endpoint}${suffix}`, {
       method: request.method, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(8000),
       ...(exchange ? { body: codeBody } : {}),
       headers: { Accept: "application/json", Origin: publicOrigin,
+        ...(source ? {"X-Shida-Registration-Proxy":source} : {}),
         ...(create ? { "X-Shida-Language":language, ...(registration ? {"X-Shida-Eligibility":request.headers.get('x-shida-eligibility')!} : {}) } : {}),
         ...(exchange ? { "Content-Type": "application/json" } : {}),
         ...(!create ? { Cookie: `shida_dashboard_challenge=${verifier}` } : {}) },
