@@ -18,9 +18,12 @@ database_url=os.environ.pop('MEDA_ACCEPTANCE_DATABASE_URL',None)
 if database_url:
  parsed=urlparse(database_url)
  if (parsed.scheme!='postgresql' or parsed.hostname!='127.0.0.1' or parsed.port!=55483
-     or parsed.path!='/meda_batch07b_test' or parsed.username!='meda07b_test'
-     or not parsed.password or parsed.params or parsed.query or parsed.fragment):
-  raise SystemExit('Acceptance database must be the approved loopback Meda 07B fixture')
+     or (parsed.path,parsed.username,bool(parsed.password)) not in {
+      ('/meda_batch07b_test','meda07b_test',True),
+      ('/meda_batch07c_test','postgres',False),
+      ('/meda_batch07d_test','postgres',False),
+     } or parsed.params or parsed.query or parsed.fragment):
+  raise SystemExit('Acceptance database must be an approved loopback Meda fixture')
 os.environ.update(APP_ENV='test',WEB_REGISTRATION_ENABLED='true',DATABASE_URL=database_url or 'sqlite:///'+str(Path(temporary.name)/'meda.db'),DASHBOARD_ALLOWED_ORIGINS='https://nihiloba.com',WHATSAPP_VERIFY_TOKEN='local-test-only',DASHBOARD_AUTH_PEPPER='meda-local-test-only',ADMIN_KEY='local-test-only')
 from app.main import app
 from app.database.connection import SessionLocal

@@ -28,6 +28,17 @@ describe('Meda gateway',()=>{
   expect((await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://nihiloba.com'},'{}'),context(path))).status).toBe(200);
   vi.mocked(fetch).mockClear();expect((await POST(request(path,'POST',{'Content-Type':'application/json',Origin:'https://evil.example'},'{}'),context(path))).status).toBe(403);expect(fetch).not.toHaveBeenCalled();
  });
+ it('forwards transaction actions only with the bound session and same-origin request',async()=>{
+  const path='enquiries/MEQ_synthetic/transaction',body=JSON.stringify({action:'confirm_handover',revision:4,version:2,operation_key:'synthetic'});
+  const headers={'Content-Type':'application/json',Origin:'https://nihiloba.com'};
+  expect((await POST(request(path,'POST',headers,body),context(path))).status).toBe(200);
+  expect(String(vi.mocked(fetch).mock.calls[0][0])).toBe(`https://api.nihiloba.com/api/dashboard/personal/meda/${path}`);
+  vi.mocked(fetch).mockClear();
+  expect((await POST(request(path,'POST',{...headers,'x-shida-session':'wrong'},body),context(path))).status).toBe(401);
+  expect((await POST(request(path,'POST',{...headers,Origin:'https://evil.example'},body),context(path))).status).toBe(403);
+  expect((await GET(request(path),context(path))).status).toBe(404);
+  expect(fetch).not.toHaveBeenCalled();
+ });
  it.each(['questions','shipment-requests'])('forwards only a bound POST for %s',async action=>{
   const path='listings/MED_synthetic/'+action,headers={'Content-Type':'application/json',Origin:'https://nihiloba.com'};
   const body=JSON.stringify({operation_key:'synthetic-replay',body:'Synthetic question'});
