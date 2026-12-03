@@ -28,13 +28,19 @@ test('real Batch 06 owner filters, management tabs, privacy and mobile widths',a
  const privacy=page.getByRole('button',{name:'Reject all',exact:true});if(await privacy.isVisible())await privacy.click();
  const listing=await api(page,'listings/');expect(listing.status).toBe(200);const row=listing.data.items.find((item:{title:string})=>item.title==='Paris to Kinshasa');expect(row).toBeDefined();
  const filters=page.locator('.meda-owner-filters');await filters.locator('select').first().selectOption('published');await filters.locator('select').last().selectOption('offer');
- await expect(page.locator('.meda-listing-row').filter({hasText:row.title})).toBeVisible();
+ await expect(page.locator('.meda-listing-row').filter({has:page.getByRole('heading',{name:row.title,exact:true})})).toBeVisible();
  await page.setViewportSize({width:390,height:400});
  await page.evaluate(()=>window.scrollTo(0,250));
  const listingScrollY=await page.evaluate(()=>window.scrollY);expect(listingScrollY).toBeGreaterThan(0);
- const manageStart=Date.now();await page.locator('.meda-listing-row').filter({hasText:row.title}).locator('.listing-controls a').click();
+ const manageStart=Date.now();await page.locator('.meda-listing-row').filter({has:page.getByRole('heading',{name:row.title,exact:true})}).locator('.listing-controls a').click();
  await expect(page.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
  const manageMs=Date.now()-manageStart;
+ await page.locator('.meda-owner-actions a').click();
+ await expect(page.locator('.meda-detail')).toBeVisible();
+ await expect(page.getByRole('link',{name:medaManagementCopy.en.heading})).toBeVisible();
+ await expect(page.locator('.meda-detail').getByText('Report')).toHaveCount(0);
+ await page.getByRole('link',{name:medaManagementCopy.en.heading}).click();
+ await expect(page.getByRole('heading',{name:medaManagementCopy.en.heading})).toBeVisible();
  await expect(page.getByRole('navigation',{name:medaManagementCopy.en.heading}).getByRole('button',{name:medaManagementCopy.en.requests})).toHaveAttribute('aria-current','page');
  await expect(page.getByText(medaManagementCopy.en.noRequests)).toBeVisible();
  await page.getByRole('button',{name:medaManagementCopy.en.details,exact:true}).click();await expect(page.getByRole('region',{name:medaManagementCopy.en.details}).getByText('Paris, FR → Kinshasa, CD')).toBeVisible();
@@ -42,7 +48,7 @@ test('real Batch 06 owner filters, management tabs, privacy and mobile widths',a
  await expect(page.locator('.meda-owner-manage').getByText('Report')).toHaveCount(0);
  for(const width of [320,360,390,430]){await page.setViewportSize({width,height:844});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow at ${width}px`).toBe(true);await page.screenshot({path:info.outputPath(`owner-${width}.png`),fullPage:true});}
  await page.setViewportSize({width:390,height:400});
- const returnStart=Date.now();await page.locator('.meda-owner-back').click();await expect(filters.locator('select').first()).toHaveValue('published');await expect(filters.locator('select').last()).toHaveValue('offer');await expect(page.locator('.meda-listing-row').filter({hasText:row.title})).toBeVisible();await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThanOrEqual(listingScrollY-10);const returnMs=Date.now()-returnStart;
+ const returnStart=Date.now();await page.locator('.meda-owner-back').click();await expect(filters.locator('select').first()).toHaveValue('published');await expect(filters.locator('select').last()).toHaveValue('offer');await expect(page.locator('.meda-listing-row').filter({has:page.getByRole('heading',{name:row.title,exact:true})})).toBeVisible();await expect.poll(async()=>page.evaluate(()=>window.scrollY)).toBeGreaterThanOrEqual(listingScrollY-10);const returnMs=Date.now()-returnStart;
  const apiMs=await page.evaluate(async()=>{const binding=(await fetch('/api/shida/employment/session/').then(r=>r.json())).binding;const durations:number[]=[];for(let i=0;i<5;i++){const start=performance.now();const result=await fetch('/api/shida/personal/meda/listings/?page=1&status=published&side=offer',{headers:{'x-shida-session':binding},cache:'no-store'});if(!result.ok)throw Error('owner list failed');durations.push(Math.round(performance.now()-start));}return durations;});
  console.log('BATCH06_PERFORMANCE '+JSON.stringify({coldMs,manageMs,returnMs,initialMedaReads,apiMs}));
  await context.close();
@@ -152,11 +158,14 @@ test('real Mes annonces container draft, back navigation and explicit publicatio
  await form.getByRole('button',{name:t.next,exact:true}).click();await expect(form.getByText('34.50 USD',{exact:true})).toBeVisible();
  await form.getByRole('button',{name:t.next,exact:true}).click();await form.getByLabel(offerCopy.reviewTitle,{exact:true}).fill('Container Paris to Kinshasa');
  await form.locator('[name=declaration]').check(); await form.getByRole('button',{name:t.publish,exact:true}).click();
- await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();await page.reload();
+ await expect(page.locator('.meda-owner-manage').getByText(medaManagementCopy.en.published,{exact:true})).toBeVisible();await page.reload();
+ await expect(page.locator('.meda-owner-manage').getByText(medaManagementCopy.en.published,{exact:true})).toBeVisible();
+ await page.locator('.meda-owner-actions a').click();
  await expect(page.locator('.meda-detail').getByText(t.published,{exact:true})).toBeVisible();
  const facts=page.locator('.meda-detail');
  await expect(facts.getByText('Updated carton',{exact:true})).toBeVisible();
- await expect(facts.getByText('Kinshasa centre',{exact:true})).toBeVisible();
+ await expect(facts.getByText('Kinshasa centre',{exact:true})).toHaveCount(0);
+ await expect(facts.getByText('Paris West',{exact:true})).toHaveCount(0);
  await expect(facts.getByText('Extra charge · 4.25 EUR',{exact:true})).toBeVisible();
  const reference=new URL(page.url()).searchParams.get('ref');
  expect(reference).toMatch(/^MED_/);
@@ -168,6 +177,9 @@ test('real Mes annonces container draft, back navigation and explicit publicatio
    destination_delivery_area:'Kinshasa centre',accepted_goods:['clothes'],payment_timing:'deposit_balance'},
   cartons:[{name:'Large carton',packaging_supplier:'provider'},{name:'Updated carton',packaging_supplier:'provider'}],
  });
+ await page.getByRole('link',{name:medaManagementCopy.en.heading}).click();
+ await page.getByRole('button',{name:medaManagementCopy.en.details,exact:true}).click();
+ await expect(page.getByRole('region',{name:medaManagementCopy.en.details}).getByText('Kinshasa centre',{exact:true})).toBeVisible();
  await page.setViewportSize({width:390,height:844});await page.screenshot({path:info.outputPath('container-mobile.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
