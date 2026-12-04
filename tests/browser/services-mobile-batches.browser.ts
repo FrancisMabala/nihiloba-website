@@ -5,7 +5,7 @@ import {localDate} from '../../app/lib/shida-calendar';
 const evidence=process.env.SERVICES_EVIDENCE_DIR??process.env.SERVICES_TEST_OUTPUT!;
 const day=()=>localDate(new Date().toISOString(),'Africa/Kinshasa');
 async function fixture(page:Page){
- const state={empty:false,failed:false,delay:0,previewFail:false,saveFail:false,noEligible:false,denied:false,failPath:"",timezone:"Africa/Kinshasa",conflict:false,writes:[] as {path:string;body:Record<string,unknown>}[],reads:[] as string[]};
+ const state={empty:false,failed:false,delay:0,previewFail:false,saveFail:false,noEligible:false,catalogCase:false,denied:false,failPath:"",timezone:"Africa/Kinshasa",conflict:false,writes:[] as {path:string;body:Record<string,unknown>}[],reads:[] as string[]};
  const services=[{...servicesProviderOffering,booking_mode:'time_slots',service_name:'Consultation et accompagnement professionnel',category:'beauty_wellness',professional_profile:{name:'Cabinet de soins et accompagnement de proximité',photo:null},offer_terms:{delivery:{modes:['customer'],communes:['Limete','Lemba','Matete']}}},{...servicesProviderOffering,public_ref:'SVC_two',service_name:'Entretien à domicile',booking_mode:'flexible'}];
  const requests=[{request_ref:'SWR_new',offering_ref:'SVC_one',offering:services[0].service_name,requester:'Client de démonstration',status:'SUBMITTED',created_at:day()+'T09:00:00Z',revision:1,can_create_quote:true,actions:['review']},{request_ref:'SWR_quote',offering_ref:'SVC_two',offering:'Devis entretien',status:'IN_REVIEW',draft_quote_ref:'SQT_one',revision:1}];
  const reservations=[{reservation_ref:'RSV_pending',offering_ref:'SVC_one',service_name:'Consultation',status:'pending',requested_datetime:day()+' 14:00',revision:1},{reservation_ref:'RSV_active',offering_ref:'SVC_two',service_name:'Entretien',status:'in_progress',revision:1}];
@@ -18,7 +18,11 @@ async function fixture(page:Page){
   if(path.endsWith('/employment/session'))return reply({binding:'a'.repeat(64),user:{display_name:'Fixture Provider'}});
   if(path.endsWith('/capabilities'))return reply({capabilities:['profile','packages','reservations','messages','structured_availability','requests_quotes','manual_journal','bills','basic_totals']});
   if(path.endsWith('/services/onboarding'))return reply({progress:[],remaining_capacity:3,professional_profile:{public_ref:'SVI_one',revision:1,name:'Fixture Provider',primary_category:'beauty_wellness'}});
-  if(path.endsWith('/services'))return reply({profiles:services.map(row=>state.noEligible?{...row,requests_enabled:false}:row)});
+  if(path.endsWith('/services'))return reply({profiles:state.catalogCase?[
+   {...services[0],service_name:'Consultation et accompagnement professionnel de proximité',service_duration_minutes:90,active_service_limit:2,requests_enabled:false,packages:[{public_ref:'SPK_one',name:'Consultation',price:'50000',currency:'CDF',duration_minutes:90,description:null}]},
+   {...services[1],service_name:'Service en préparation',publication_origin:'unclassified',visible_to_customers:false,requests_enabled:false},
+   {...services[1],public_ref:'SVC_archived',service_name:'Ancien service',is_active:'no',visible_to_customers:false,requests_enabled:false},
+  ]:services.map(row=>state.noEligible?{...row,requests_enabled:false}:row)});
   if(path.endsWith('/reviews'))return reply({reviews:[]});
   if(state.failPath&&path.endsWith(state.failPath))return reply({},503);
   if(state.delay)await new Promise(resolve=>setTimeout(resolve,state.delay));
@@ -44,7 +48,7 @@ async function fixture(page:Page){
   if(path.endsWith('/proposals/SPF_one'))return reply({proposal_ref:'SPF_one',posted_ref:'SPR_one',offering_ref:'SVC_two',status:'DRAFT',request_status:'OPEN',revision:1,draft:{currency:'CDF',amount:'12500',pricing_description:'Prestation conservée',terms:'Conditions existantes'},draft_answers_current_brief:true,draft_digest:'fixture-digest',request:{posted_ref:'SPR_one',expires_at:'2030-01-01T00:00:00Z',summary:{description:'Proposition pour un autre service'}},clarifications:[]});
   if(path.endsWith('/competition/proposals'))return reply({proposals:state.empty?[]:[{proposal_ref:'SPF_one',posted_ref:'SPR_one',offering_ref:'SVC_two',status:'DRAFT',revision:1,request:{summary:{description:'Proposition pour un autre service'}}}],next_ref:null});
   if(path.endsWith('/finance/workspace'))return reply({start:day(),end:day(),currency:'CDF',totals:{billed:'0',received:'0',spent:'0',outstanding:'0'},days:[],entries:[],dues:[],methods:{},categories:{},jobs:[],previous:day(),previous_end:day(),previous_received:'0',advances:[],closes:[]});
-  if(path.endsWith('/share'))return reply({name:'Fixture Provider',url:'https://example.invalid/profile',qr_image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='});
+  if(path.endsWith('/share'))return reply({name:'Fixture Provider',url:`https://nihiloba.com/fr/shida/services/${path.includes('SVC_')?'SVC_one':'SVI_one'}`,qr_image:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII='});
   return reply({items:[],documents:[],totals:[],entries:[],events:[],has_more:false});
  });return state;
 }
@@ -151,6 +155,52 @@ test('Plus destinations, one return row, locale preservation, sheet focus and sa
  const share=await page.locator('.svc-profile-share').boundingBox(),nav=await page.locator('.management-mobile-nav').boundingBox();expect(share!.y+share!.height).toBeLessThanOrEqual(nav!.y);
  await page.locator('.management-mobile-nav').getByRole('button',{name:'Plus',exact:true}).click();await page.keyboard.press('Escape');await expect(page.locator('.management-mobile-nav').getByRole('button',{name:'Plus',exact:true})).toBeFocused();
  await page.locator('.management-mobile-nav').getByRole('button',{name:'Plus',exact:true}).click();await page.getByRole('button',{name:'Retour à mon espace',exact:false}).click();await expect(page).toHaveURL(/\/fr\/shida\/space/);
+});
+
+test('catalog statuses, entitlement, contextual actions and responsive layout',async({page})=>{
+ const state=await fixture(page);state.catalogCase=true;
+ for(const width of [320,390,768,1024,1440]){
+  await page.setViewportSize({width,height:844});await ready(page,'services');await fits(page);
+  if(width===320&&await page.getByRole('button',{name:'Tout refuser'}).isVisible())await page.getByRole('button',{name:'Tout refuser'}).click();
+  await expect(page.locator('.svc-professional-service')).toHaveCount(2);
+  await expect(page.locator('.svc-catalog-toolbar>.svc-status')).toContainText('2 services sur 2');
+  await expect(page.getByRole('button',{name:'Ajouter un service',exact:true})).toBeDisabled();
+  const published=page.locator('.svc-professional-service').first();
+  await expect(published).toContainText('1 h 30');await expect(published).toContainText('Demandes en pause');
+  await expect(published).toContainText('ne reçoit pas de nouvelles missions');
+  if(width===390||width===1440)await page.screenshot({path:`${evidence}/catalog-${width}.png`,fullPage:true});
+  const reads=state.reads.filter(path=>path==='/api/shida/personal/services').length;
+  await published.locator('.svc-service-actions summary').click();
+  await expect(published.getByRole('link',{name:'Voir la page publique'})).toHaveAttribute('href',/SVC_one/);
+  await expect(published.getByRole('button',{name:'Partager le service'})).toBeVisible();
+  await expect(published.getByRole('button',{name:'Gérer la publication'})).toBeVisible();
+  if(width===390||width===1440)await page.screenshot({path:`${evidence}/catalog-menu-${width}.png`,fullPage:true});
+  expect(state.reads.filter(path=>path==='/api/shida/personal/services').length).toBe(reads);
+  if(width<=390){const panel=await published.locator('.svc-service-menu').boundingBox();expect(panel!.y+panel!.height).toBeGreaterThan(800);}
+  await page.keyboard.press('Escape');await expect(published.locator('.svc-service-actions')).not.toHaveAttribute('open','');
+ }
+ await page.locator('.svc-professional-service').first().locator('.svc-service-actions summary').click();
+ await page.getByRole('button',{name:'Gérer la publication'}).click();
+ await expect(page.locator('.svc-service-editor .svc-editor-steps button').nth(3)).toHaveAttribute('aria-current','step');
+ await page.locator('.svc-editor-back').click();
+ await page.locator('.svc-professional-service').first().locator('.svc-service-actions summary').click();
+ await page.getByRole('button',{name:'Partager le service'}).click();
+ await expect(page.locator('.svc-sharing-actions')).toBeVisible();
+ await page.getByRole('button',{name:/Fermer/}).last().click();
+ await page.getByRole('button',{name:/Brouillons/}).click();await expect(page.locator('.svc-professional-service')).toHaveCount(1);
+ await page.locator('.svc-service-actions summary').click();await expect(page.getByRole('link',{name:'Voir la page publique'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Partager le service'})).toHaveCount(0);
+ await page.keyboard.press('Escape');await page.getByRole('button',{name:/Services archivés/}).click();await expect(page.locator('.svc-professional-service')).toHaveCount(1);
+ await page.locator('.svc-service-actions summary').click();await expect(page.getByRole('button',{name:'Gérer la publication'})).toBeVisible();
+ for(const [locale,options] of [['en','Service options'],['ln','Makambo ya mosala'],['sw','Chaguo za huduma']] as const){
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/seller/services?view=services`);
+  await expect(page.locator('.svc-professional-service')).toHaveCount(2);
+  await page.locator('.svc-service-actions summary').first().click();
+  await expect(page.locator('.svc-service-menu').first()).toContainText(options);
+ }
+ state.catalogCase=false;await page.goto('/fr/shida/seller/services?view=services');
+ await expect(page.locator('.svc-catalog-toolbar>.svc-status')).toContainText('2 services');
+ await expect(page.locator('.svc-catalog-toolbar>.svc-status')).not.toContainText('sur 5');
+ await expect(page.getByRole('button',{name:'Ajouter un service',exact:true})).toBeEnabled();
 });
 
 test('FR EN LN SW labels fit and denied responses cannot show empty work',async({page})=>{
