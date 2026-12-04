@@ -2,8 +2,13 @@
 import {useState} from "react";
 import {offerPrice} from "../../lib/service-catalog";
 import {counterCopy} from "../../lib/services-counter-copy";
+import {MarketplaceImage} from "./marketplace-image";
+import {ProfessionalCategoryArt} from "./professional-illustration";
+import {formatServiceDuration} from "./service-format";
 import type {ProviderLocale} from "../../lib/services-provider-copy";
 import type {Line,Offering} from "./services-counter";
+
+function shownPrice(value:string,locale:ProviderLocale){const [whole,fraction=""]=value.split(".");return new Intl.NumberFormat(locale).format(BigInt(whole))+(Number(fraction)?(locale==="fr"?",":".")+fraction:"");}
 
 export function CounterPicker({offerings,locale,currency,hasLines,onAdd,editLine,onCancel}:{
  offerings:Offering[];locale:ProviderLocale;currency:string;hasLines:boolean;
@@ -22,11 +27,11 @@ export function CounterPicker({offerings,locale,currency,hasLines,onAdd,editLine
   {active.map(service=>{
    const open=expanded===service.public_ref;
    const base=service.offer_terms?.pricing;
-   const simpleFixed=!editLine&&!service.packages.length&&base?.mode==="fixed"&&!!base.amount&&!!base.currency;
+   const simpleFixed=!editLine&&!service.packages.length&&base?.mode==="fixed"&&/^\d{1,16}(?:\.\d{1,2})?$/.test(base.amount??"")&&!!base.currency;
    const options: (Offering["packages"][number]|undefined)[]=simpleFixed?[]:[...service.packages,undefined];
    return <div key={service.public_ref} className="svc-counter-offering">
     <button type="button" aria-expanded={simpleFixed?undefined:open} onClick={()=>{if(!simpleFixed){setExpanded(open?"":service.public_ref);reset();}}}>
-     <span className="svc-counter-initial" aria-hidden="true">{service.service_name.slice(0,1)}</span><span className="svc-counter-offering-name">{service.service_name}{simpleFixed&&<small>{offerPrice(service.offer_terms,locale)}</small>}</span>{!simpleFixed&&<span aria-hidden="true">{open?"⌃":"⌄"}</span>}
+     <span className="svc-counter-initial" aria-hidden="true">{service.images?.[0]?.url?<MarketplaceImage src={service.images[0].url} alt="" fallback={service.service_name.slice(0,1)} sizes="44px"/>:<ProfessionalCategoryArt category={service.category??""}/>}</span><span className="svc-counter-offering-name">{service.service_name}<small>{[simpleFixed?shownPrice(base.amount!,locale)+" "+base.currency:offerPrice(service.offer_terms,locale),service.service_duration_minutes?formatServiceDuration(service.service_duration_minutes):""].filter(Boolean).join(" · ")}</small></span>{!simpleFixed&&<span aria-hidden="true">{open?"⌃":"⌄"}</span>}
     </button>
     {simpleFixed&&<button type="button" className="svc-counter-quick-add" disabled={hasLines&&base.currency!==currency} aria-label={`${t.add} · ${service.service_name}`} onClick={()=>onAdd(service,undefined,base.amount!,base.currency!,1)}>+</button>}
     {open&&options.map(pack=>{
@@ -40,7 +45,7 @@ export function CounterPicker({offerings,locale,currency,hasLines,onAdd,editLine
      function add(){if(onAdd(service,pack,fixed?listed:agreed,code,quantity))reset();}
      return <div key={ref} className="svc-counter-option" data-selected={selected}>
       <button type="button" disabled={mismatch} aria-pressed={selected} onClick={()=>{setChoice(ref);setAgreed("");if(fixed&&!editLine){if(onAdd(service,pack,listed,code,1))setQuantity(1);}}}>
-       <span>{label}</span><span>{basePrice?offerPrice(service.offer_terms,locale):fixed?pack!.price+" "+code:pack?.price|| (starting?t.from+" "+starting.price+" "+starting.currency:t.quote)}</span>
+       <span>{label}{pack?.duration_minutes&&<small> · {formatServiceDuration(pack.duration_minutes)}</small>}</span><span>{basePrice?offerPrice(service.offer_terms,locale):fixed?shownPrice(listed,locale)+" "+code:pack?.price|| (starting?t.from+" "+starting.price+" "+starting.currency:t.quote)}</span>
       </button>
       {mismatch&&<small>{t.mismatch} {currency}.</small>}
       {selected&&!mismatch&&(!fixed||editLine)&&<div className="svc-counter-agreed">
