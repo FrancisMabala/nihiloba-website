@@ -42,7 +42,7 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
   await area.getByRole("button",{name:"Rapports",exact:true}).click();
   if(width<600)await area.getByLabel("Période").selectOption("week");
   else await area.getByRole("button",{name:"Cette semaine",exact:true}).click();
-  if(width<600)await expect(area.locator("tbody td[data-label='Ventes et prestations facturées']")).toHaveCount(1);
+  if(width<600)await expect(area.locator("tbody td[data-label='Total facturé']")).toHaveCount(1);
   else await expect(area.getByRole("columnheader",{name:"Facturé (CDF)"})).toBeVisible();
   const downloadPromise=page.waitForEvent("download");
   await area.getByRole("button",{name:"Exporter le détail (CSV)"}).click();
