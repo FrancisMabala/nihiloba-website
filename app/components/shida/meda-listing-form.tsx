@@ -182,7 +182,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  const providerMessageId=useId();
  const photoCache=useRef<MedaPhotoCache>({urls:new Map(),pending:new Map(),controllers:new Set()});
  useEffect(()=>{const cache=photoCache.current;return()=>{for(const controller of cache.controllers)controller.abort();for(const url of cache.urls.values())URL.revokeObjectURL(url);cache.urls.clear();cache.pending.clear();cache.controllers.clear();};},[]);
- const [validation,setValidation]=useState(''),[dirty,setDirty]=useState(false),[changeToken,setChangeToken]=useState(0),[uploading,setUploading]=useState(false),[step,setStep]=useState(0),[category,setCategory]=useState<MedaListing['category']|''>(initial?.category??''),[side,setSide]=useState(initial?.side??initialSide);
+ const [validation,setValidation]=useState(''),[invalidField,setInvalidField]=useState(''),[attemptedStep,setAttemptedStep]=useState<number|null>(null),[dirty,setDirty]=useState(false),[changeToken,setChangeToken]=useState(0),[uploading,setUploading]=useState(false),[step,setStep]=useState(0),[category,setCategory]=useState<MedaListing['category']|''>(initial?.category??''),[side,setSide]=useState(initial?.side??initialSide);
  const [from,setFrom]=useState(initial?.origin_country??''),[to,setTo]=useState(initial?.destination_country??''),[basis,setBasis]=useState<'kg'|'total'|'discuss'>(initial?.price_basis==='total'?'total':'kg'),[free,setFree]=useState(initial?.price!=null&&Number(initial.price)===0),[objects,setObjects]=useState<SenderObjects>(initial?.side==='request'?d.objects??{...emptyObjects,contents:initial.description}:emptyObjects);
  const [flexible,setFlexible]=useState(d.flexible??(Boolean(initial)&&!d.desired_date)),[airports,setAirports]=useState<Airport[]>([]),[airportCode,setAirportCode]=useState(d.departure_airport_code??''),[arrivalAirportCode,setArrivalAirportCode]=useState(d.arrival_airport_code??''),[finalCountry,setFinalCountry]=useState(d.final_destination_country??''),[airportQuery,setAirportQuery]=useState(''),[arrivalQuery,setArrivalQuery]=useState(''),[airportError,setAirportError]=useState(false),[airportAttempt,setAirportAttempt]=useState(0);
  const [routeSummary,setRouteSummary]=useState(''),[carrierMessage,setCarrierMessage]=useState(initial?.carrier_message??''),[senderMessage,setSenderMessage]=useState(initial?.sender_message??''),[offerTitle,setOfferTitle]=useState<string|null>(initial?.side==='offer'&&initial.title?initial.title:null),[declared,setDeclared]=useState(false);
@@ -272,6 +272,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  useEffect(()=>{if(previousStep.current!==step){form.current?.querySelector<HTMLElement>('[aria-current="step"]')?.focus();previousStep.current=step;}},[step]);
  useEffect(()=>{if(!airport||airports.length)return;let active=true;void callRef.current('airports/').then(value=>{if(active){setAirports((value as unknown as {items:Airport[]}).items);setAirportError(false);}}).catch(()=>{if(active)setAirportError(true);});return()=>{active=false;};},[airport,airportAttempt,airports.length]);
  const field=(label:string,element:ReactNode)=><label>{label}{element}</label>;
+ const dateField=(name:string,label:string,required:boolean,value:string)=><div className="meda-date-field"><label>{label}<input type="date" name={name} required={required} aria-invalid={invalidField===name} aria-describedby={invalidField===name?'meda-date-error-'+name:undefined} defaultValue={value}/></label>{invalidField===name&&validation&&<small id={'meda-date-error-'+name} className="meda-field-error">{validation}</small>}</div>;
  const input=(name:string,label:string,required=false,maxLength=100,initialValue?:string|number|null)=>field(label,<input name={name} required={required} minLength={required?(name==='title'&&sender?1:name.endsWith('_city')?2:3):undefined} maxLength={maxLength} defaultValue={initialValue??''}/>);
  const text=(name:string,label:string,required=false,initialValue?:string,maxLength=1500)=>field(label,<textarea name={name} required={required} minLength={required?3:undefined} maxLength={maxLength} rows={3} defaultValue={initialValue??''}/>);
  const containerMode=(name:string,label:string,keys:('pickup'|'dropoff'|'both'|'collection'|'delivery')[],value?:string)=>
@@ -373,6 +374,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  function next(){
   if(uploading)return;
   setValidation('');
+  setInvalidField('');setAttemptedStep(step);
   const current=step===1?values():null;
   if(airportOffer&&current&&!validateAirportRoute(current.details))return;
   if(step===1&&!sender&&!structuredOffer&&!new FormData(form.current!).has('payment_methods')){
@@ -381,7 +383,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
   }
   const stepFields=form.current?.querySelector(`[data-step="${step}"]`);
   const invalid=Array.from(stepFields?.querySelectorAll<HTMLInputElement|HTMLTextAreaElement|HTMLSelectElement>('input,textarea,select')??[]).find(field=>!field.checkValidity());
-  if(invalid){invalid.closest('details')?.setAttribute('open','');invalid.reportValidity();return;}
+  if(invalid){setValidation(t.meda_invalid);setInvalidField(invalid.name);invalid.closest('details')?.setAttribute('open','');invalid.focus();invalid.reportValidity();return;}
   if(step===0&&!category){setValidation(s.chooseCategory);form.current?.querySelector<HTMLInputElement>('[name=transport]')?.focus();return;}
   if(step===0&&!sender){
    const data=new FormData(form.current!),get=(name:string)=>String(data.get(name)??'');
@@ -391,8 +393,8 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
     if(!validateAirportRoute(details))return;
     setAirportRoute(details);
    }
-   if(container&&get('arrival_to')&&!get('arrival_from')){setValidation(o.arrivalStartRequired);form.current?.querySelector<HTMLInputElement>('[name=arrival_from]')?.focus();return;}
-   if(containerOffer&&(get('collection_from')>get('collection_to')||get('collection_to')>get('journey_date')||Boolean(get('arrival_from')&&get('arrival_from')<get('journey_date'))||Boolean(get('arrival_to')&&get('arrival_to')<get('arrival_from')))){setValidation(o.dateOrder);return;}
+   const dateError=containerOffer?get('collection_from')>get('collection_to')?['collection_to',c.collectionTo]:get('collection_to')>get('journey_date')?['journey_date',o.plannedDeparture]:get('arrival_to')&&!get('arrival_from')?['arrival_from',o.arrivalFrom]:get('arrival_from')&&get('arrival_from')<get('journey_date')?['arrival_from',o.arrivalFrom]:get('arrival_to')&&get('arrival_to')<get('arrival_from')?['arrival_to',o.arrivalTo]:null:null;
+   if(dateError){const [name,label]=dateError;setInvalidField(name);setValidation(`${label}: ${name==='arrival_from'&&!get('arrival_from')?o.arrivalStartRequired:name==='arrival_to'?o.arrivalOrder:o.dateOrder}`);form.current?.querySelector<HTMLInputElement>(`[name=${name}]`)?.focus();return;}
    if(containerOffer)setContainerRoute(values());
   }
   if(airport&&sender&&step===1&&(!airportInfo||airportInfo.country!==from)){setValidation(c.airportSelect);form.current?.querySelector<HTMLSelectElement>('[name=departure_airport_code]')?.focus();return;}
@@ -445,7 +447,7 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
     setGeneratedTitle(`${kind} · ${shorten(current.origin_city)} → ${shorten(destination)}${suffix}`);
    }
    setReview(current);setDeclared(false);
-  }setStep(Math.min(2,step+1));}
+  }setAttemptedStep(null);setStep(Math.min(2,step+1));}
  async function saveDraft(){
   if(busy||uploading)return;
   if(!category){setValidation(s.chooseCategory);return;}
@@ -507,8 +509,8 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
  const recapTitle=<label className="meda-offer-title">{o.reviewTitle}
   <input name="title" required minLength={3} maxLength={120} value={offerTitle??generatedTitle} onChange={event=>setOfferTitle(event.currentTarget.value)}/>
  </label>;
- const changeStep=(nextStep:number)=>{setValidation('');if(nextStep<2)setDeclared(false);setStep(nextStep);};
- return <><WenzeLeaveDialog locale={locale} title={sender?undefined:o.leave} onSave={async()=>{if(!onSaveDraftStay||!category||uploading)throw new Error('draft unavailable');await onSaveDraftStay(values(),operation.current);operation.current=crypto.randomUUID();initialSnapshot.current=snapshot();setDirty(false);}}/><form ref={form} className="meda-panel meda-form" noValidate onFocus={event=>{lastField.current=event.target;}} onChange={event=>{setChangeToken(v=>v+1);if(!(event.target instanceof HTMLInputElement&&event.target.name==='declaration'))setDeclared(false);}} onSubmit={e=>void submit(e)}><h2>{sender?s.title:o.title}</h2><ol className="meda-form-steps">{(sender?s.steps:o.steps).split('|').map((label,index)=><li key={label} aria-current={step===index?'step' :undefined} tabIndex={-1}><span aria-hidden="true">{index<step?'✓':index+1}</span>{label}</li>)}</ol><fieldset disabled={busy}>
+ const changeStep=(nextStep:number)=>{setValidation('');setInvalidField('');setAttemptedStep(null);if(nextStep<2)setDeclared(false);setStep(nextStep);};
+ return <><WenzeLeaveDialog locale={locale} title={sender?undefined:o.leave} onSave={async()=>{if(!onSaveDraftStay||!category||uploading)throw new Error('draft unavailable');await onSaveDraftStay(values(),operation.current);operation.current=crypto.randomUUID();initialSnapshot.current=snapshot();setDirty(false);}}/><form ref={form} className="meda-panel meda-form" data-attempted={attemptedStep===step?'true':undefined} noValidate onFocus={event=>{lastField.current=event.target;}} onChange={event=>{setChangeToken(v=>v+1);if(event.target instanceof HTMLInputElement&&event.target.name===invalidField){setInvalidField('');setValidation('');}if(!(event.target instanceof HTMLInputElement&&event.target.name==='declaration'))setDeclared(false);}} onSubmit={e=>void submit(e)}><h2>{sender?s.title:o.title}</h2><ol className="meda-form-steps">{(sender?s.steps:o.steps).split('|').map((label,index)=><li key={label} aria-current={step===index?'step' :undefined} tabIndex={-1}><span aria-hidden="true">{index<step?'✓':index+1}</span>{label}</li>)}</ol><fieldset disabled={busy}>
  <div className="meda-form-grid" data-step="0" hidden={step!==0}>
   <fieldset className="meda-intentions meda-form-wide" disabled={Boolean(initial&&initial.status!=='draft')}><legend>{c.intention}</legend>{(['request','offer'] as const).map(k=><label className="meda-choice" key={k}><input type="radio" name="intention" checked={side===k} onChange={()=>setSide(k)}/>{c[k]}</label>)}</fieldset>
   <fieldset className={`meda-intentions meda-form-wide${sender?' meda-sender-categories':' meda-offer-categories'}`} disabled={Boolean(initial&&initial.status!=='draft')}><legend>{sender?c.transport:o.transport}</legend>{(['luggage','airport','container'] as const).map(k=><label className="meda-choice" key={k}><input type="radio" name="transport" value={k} checked={category===k} onChange={()=>{setCategory(k);if(k==='airport')setAirportVisited(true);}}/><strong>{sender?s[k]:c[k]}</strong>{!sender&&<small>{k==='luggage'?o.luggageHelp:k==='airport'?o.airportHelp:o.containerHelp}</small>}</label>)}</fieldset>
@@ -525,16 +527,16 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
   <div className="meda-country-field"><label htmlFor="meda-final-country">{o.finalDestination}</label><RegistrationCountry id="meda-final-country" value={finalCountry} onChange={setFinalCountry} locale={locale}/></div>
  {input('airline',`${x.airline} (${c.optional})`,false,100,d.airline)}
   {input('flight',`${x.flight} (${c.optional})`,false,30,d.flight)}<aside className="meda-warning meda-form-wide"><strong>{s.warningTitle}</strong><p>{o.airWarning}</p></aside></>}
-  {!sender&&category&&!airport&&<>{field(containerOffer?o.plannedDeparture:o.journeyDate,<input name="journey_date" type="date" required defaultValue={initialJourneyDate}/>)}{!containerOffer&&<>{field(o.journeyTime,<input name="journey_time" type="time" step="any" defaultValue={initialJourneyTime}/>)}{input('airline',`${x.airline} (${c.optional})`,false,100,d.airline)}{input('flight',`${x.flight} (${c.optional})`,false,30,d.flight)}<aside className="meda-warning meda-form-wide"><strong>{s.warningTitle}</strong><p>{o.airWarning}</p></aside></>}</>}
+  {!sender&&category&&!airport&&<>{dateField('journey_date',containerOffer?o.plannedDeparture:o.journeyDate,true,initialJourneyDate)}{!containerOffer&&<>{field(o.journeyTime,<input name="journey_time" type="time" step="any" defaultValue={initialJourneyTime}/>)}{input('airline',`${x.airline} (${c.optional})`,false,100,d.airline)}{input('flight',`${x.flight} (${c.optional})`,false,30,d.flight)}<aside className="meda-warning meda-form-wide"><strong>{s.warningTitle}</strong><p>{o.airWarning}</p></aside></>}</>}
   {containerOffer&&<>
    {legacyContainer?<>
     {containerMode('collection_mode',c.collectionMode,['pickup','dropoff','both'],d.collection_mode)}
     {input('collection_area',o.collectionArea,true,150,d.collection_area)}
    </>:<ContainerCollection locale={locale} details={d}/>}
-   {field(c.collectionFrom,<input type="date" name="collection_from" required defaultValue={d.collection_from??''}/>)}
-   {field(c.collectionTo,<input type="date" name="collection_to" required defaultValue={d.collection_to??''}/>)}
-   {field(o.arrivalFrom,<input type="date" name="arrival_from" defaultValue={initialArrivalFrom}/>)}
-   {field(o.arrivalTo,<input type="date" name="arrival_to" defaultValue={initialArrivalTo}/>)}
+   {dateField('collection_from',c.collectionFrom,true,d.collection_from??'')}
+   {dateField('collection_to',c.collectionTo,true,d.collection_to??'')}
+   {dateField('arrival_from',o.arrivalFrom,false,initialArrivalFrom)}
+   {dateField('arrival_to',o.arrivalTo,false,initialArrivalTo)}
   </>}
  </div>
  <div className="meda-form-grid" data-step="1" hidden={step!==1}>
@@ -736,6 +738,6 @@ export function MedaListingForm({locale,initial,identity,initialSide='request',b
   </div>
  </div>
  {(sender||structuredOffer||containerOffer)&&dirty&&initial&&['published','paused'].includes(initial.status)&&(sender?objects.photos:luggagePhotos).some(ref=>d.objects?.photos.includes(ref))&&<p className="meda-hint">{sender?o.copyPhotoNotice:l.copyPhoto}</p>}
- <div role="alert">{validation}</div><div className="meda-actions">{step>0&&<button type="button" onClick={()=>changeStep(step-1)}>{t.previous}</button>}{step<2&&<button type="button" className="button button-primary" disabled={uploading} onClick={next}>{structuredOffer&&step===1?l.next:t.next}</button>}{(sender||structuredOffer||containerOffer)&&step<2&&(!initial||initial.status==='draft')&&<button type="button" disabled={uploading||!category} onClick={()=>void saveDraft()}>{r.saveDraft}</button>}{!sender&&<button type="button" onClick={()=>void leaveWork().then(ok=>{if(ok)onCancel();})}>{t.cancel}</button>}</div>
+ {validation&&<p className="meda-form-error" role="alert">{validation}</p>}<div className="meda-actions">{step>0?<button type="button" className="meda-action-back" onClick={()=>changeStep(step-1)}>{t.previous}</button>:<button type="button" className="meda-action-back" onClick={()=>void leaveWork().then(ok=>{if(ok)onCancel();})}>{t.cancel}</button>}{(sender||structuredOffer||containerOffer)&&step<2&&(!initial||initial.status==='draft')&&<button type="button" className="meda-action-draft" disabled={uploading||!category} onClick={()=>void saveDraft()}>{r.saveDraft}</button>}{step<2&&<button type="button" className="button button-primary meda-action-next" disabled={uploading} onClick={next}>{structuredOffer&&step===1?l.next:t.next} <span aria-hidden="true">→</span></button>}</div>
  </fieldset></form></>;
 }
