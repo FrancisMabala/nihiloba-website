@@ -144,7 +144,7 @@ test('discovery tabs keep drafts across services, precise empty/error states and
 
 test('Plus destinations, one return row, locale preservation, sheet focus and safe-area clearance',async({page})=>{
  await page.setViewportSize({width:320,height:844});await fixture(page);await ready(page,'overview');
- for(const [label,view] of [['Trouver des missions','available'],['Services et tarifs','services'],['Comptoir','counter'],['Finances','finance']]){
+ for(const [label,view] of [['Trouver des missions','available'],['Mes services','services'],['Comptoir','counter'],['Finances','finance']]){
   await page.locator('.management-mobile-nav').getByRole('button',{name:'Plus',exact:true}).tap();const sheet=page.locator('.management-more-sheet');await expect(sheet.getByRole('button',{name:'Mon activité',exact:true})).toHaveCount(0);await sheet.getByRole('button',{name:label,exact:true}).tap();await expect(sheet).not.toBeVisible();await expect(page).toHaveURL(new RegExp('view='+view));await expect(page.locator('.svc-content')).toBeVisible();
  }
  await ready(page,'overview');await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));
