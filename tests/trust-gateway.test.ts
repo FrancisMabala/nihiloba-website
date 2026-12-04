@@ -30,6 +30,20 @@ it('forwards a content substitution report for an exact Meda conversation throug
  expect(JSON.parse(String(init?.body))).toEqual(substitution);
  expect(response.headers.get('cache-control')).toContain('no-store');
 });
+it('allows Meda transaction safety reasons only for an exact transaction reference',async()=>{
+ const body={marketplace:'meda',target_type:'transaction',target_ref:'MTX_test',reason:'parcel_mismatch',message:'Contents differ',language:'en'};
+ expect((await POST(request('reports','POST',body),context('reports'))).status).toBe(200);
+ expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual(body);
+ expect((await POST(request('reports','POST',{...body,photo_refs:['MPH_test']}),context('reports'))).status).toBe(200);
+ vi.mocked(fetch).mockClear();
+ for(const change of [{marketplace:'wenze'},{target_type:'conversation'},{target_ref:'MEQ_test'},{reason:'unknown_reason'},
+  {photo_refs:['MPH_test','MPH_test']},{photo_refs:['foreign_ref']},{photo_refs:Array.from({length:6},(_,i)=>`MPH_${i}`)}]){
+  expect((await POST(request('reports','POST',{...body,...change}),context('reports'))).status).toBe(422);
+ }
+ expect(fetch).not.toHaveBeenCalled();
+ const review='activities/meda/MEQ_test/review';
+ expect((await PUT(request(review,'PUT',{rating:5,comment:'x'.repeat(501)}),context(review))).status).toBe(422);
+});
 it.each([
  {marketplace:'wenze'},
  {target_type:'publication'},
