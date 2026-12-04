@@ -282,6 +282,8 @@
 .sf-workspace .sf-metrics section{padding:.85rem}
 .sf-workspace .sf-metrics strong{overflow-wrap:anywhere}
 .sf-workspace .sf-recent{margin-top:.75rem}
+.sf-workspace .sf-report-types{padding:0;margin:0 0 .75rem;gap:.35rem}
+.sf-workspace .sf-report-types button{min-height:44px}
 .sf-workspace .sf-card>p{margin:.35rem 0;color:#5a685f}
 @media(max-width:1050px){.sf-workspace>.sf-toolbar{grid-template-columns:1fr}.sf-workspace .sf-filter-fields{grid-column:1;grid-row:2}}
 @media(max-width:600px){

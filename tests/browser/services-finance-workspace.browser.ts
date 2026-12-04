@@ -40,6 +40,8 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
   await expect(area.getByText("À confirmer",{exact:true})).toBeVisible();
   expect(writes[0]).toMatchObject({kind:"schedule",currency:"CDF",amount:"35000",category:"utilities"});
   await area.getByRole("button",{name:"Rapports",exact:true}).click();
+  await expect(area.getByRole("group",{name:"Rapports"}).getByRole("button",{name:"Rapport financier"})).toBeVisible();
+  await expect(area.getByRole("heading",{name:"Rapport financier"})).toHaveCount(0);
   if(width<600)await area.getByLabel("Période").selectOption("week");
   else await area.getByRole("button",{name:"Cette semaine",exact:true}).click();
   if(width<600)await expect(area.locator("tbody td[data-label='Total facturé']")).toHaveCount(1);
