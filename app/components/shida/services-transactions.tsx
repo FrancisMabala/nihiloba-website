@@ -41,6 +41,12 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
  const visible=useRef(activeView);useEffect(()=>{visible.current=activeView;},[activeView]);
  const [filter,setFilter]=useState<WorkFilter>(initialFilter);
  const [missionTab,setMissionTab]=useState(initialFilter==='jobs'),[service,setService]=useState(offeringRef||''),[sources,setSources]=useState<Record<Kind,Row[]>|null>(null);
+ const sourceCache=useRef<Record<Kind,Row[]>|null>(null),messagesLoaded=useRef(false);
+ const readInFlight=useRef<Promise<void>|null>(null);
+ const revoked=useRef(false);
+ const startupPending=useRef(true);
+ const [draftFilter,setDraftFilter]=useState<WorkFilter>('all'),[draftService,setDraftService]=useState('');
+ const filterDialog=useRef<HTMLDialogElement>(null);
  const wt=(key:string)=>workText(locale,key);
  const t=useCallback((key:string)=>servicesText(locale,key),[locale]);
  const [kind,setKind]=useState<Kind>(initialKind),[offset,setOffset]=useState(0);
@@ -61,25 +67,31 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
  const generation=useRef(0),alive=useRef(false),denied=useRef(onDenied);
  useEffect(()=>{denied.current=onDenied;},[onDenied]);
  const clear=useCallback(()=>{setDetail(null);setLifecycle(null);setQuotes([]);setQuote(null);setForm(null);setFields({});setStale(false);},[]);
+ const revoke=useCallback(()=>{revoked.current=true;generation.current++;sourceCache.current=null;messagesLoaded.current=false;setSources(null);clear();denied.current();},[clear]);
  const call=useCallback((path:string)=>financialRequest<Row>(binding,`${base}/transactions/${path}`),[base,binding]);
  const error=useCallback((value:unknown)=>{
   if(value instanceof Error&&value.name==='AbortError')return;
   const status=value instanceof Error?value.message:'';
-  if(['401','403','404'].includes(status)){clear();denied.current();}
+  if(['401','403','404'].includes(status))revoke();
   else{setReadFailed(true);setNotice(t('load_failed'));}
- },[clear,t]);
- useEffect(()=>{let active=true;if(command.status==='denied')queueMicrotask(()=>{if(active){generation.current++;clear();denied.current();}});return()=>{active=false;};},[command.status,clear]);
- useEffect(()=>{const invalidate=()=>{generation.current++;clear();denied.current();};const storage=(event:StorageEvent)=>{if(event.key===PERSONAL_SESSION_EVENT)invalidate();};window.addEventListener(PERSONAL_SESSION_EVENT,invalidate);window.addEventListener('storage',storage);return()=>{window.removeEventListener(PERSONAL_SESSION_EVENT,invalidate);window.removeEventListener('storage',storage);};},[clear]);
- const clearHistoryAccess=useCallback(()=>{clear();denied.current();},[clear]);
+ },[revoke,t]);
+ useEffect(()=>{let active=true;if(command.status==='denied')queueMicrotask(()=>{if(active)revoke();});return()=>{active=false;};},[command.status,revoke]);
+ useEffect(()=>{const storage=(event:StorageEvent)=>{if(event.key===PERSONAL_SESSION_EVENT)revoke();};window.addEventListener(PERSONAL_SESSION_EVENT,revoke);window.addEventListener('storage',storage);return()=>{window.removeEventListener(PERSONAL_SESSION_EVENT,revoke);window.removeEventListener('storage',storage);};},[revoke]);
+ const clearHistoryAccess=revoke;
  const invalidateReads=useCallback(()=>{generation.current++;},[]);
- const load=useCallback(async()=>{
-  const ticket=++generation.current;clear();setSources(null);setReadFailed(false);setNotice('');setBusy(true);
+ const load=useCallback(async(force=false)=>{
+  if(readInFlight.current)await readInFlight.current;
+  if(!alive.current||revoked.current)return;
+  const operation=(async()=>{
+  const cached=sourceCache.current;
+  const readKinds:Kind[]=force||!cached?['requests','reservations',...(kind==='messages'?['messages' as const]:[])]:kind==='messages'&&!messagesLoaded.current?['messages']:[];
+  const hasTarget=kind==='reservations'&&!!pendingBooking.current||pendingLink.current?.kind===kind;
+  if(readKinds.length===0&&!hasTarget)return;
+  const ticket=++generation.current;clear();setReadFailed(false);setNotice('');setBusy(true);
   try{
    const current=()=>alive.current&&ticket===generation.current;
-   const [requests,reservations,messages]=await Promise.all(
-    (['requests','reservations','messages'] as const).map(source=>readWorkList(base,binding,source,current))
-   );
-   if(current())setSources({requests,reservations,messages});
+   if(readKinds.length){const rows=await Promise.all(readKinds.map(source=>readWorkList(base,binding,source,current)));
+    if(current()){const next={requests:cached?.requests??[],reservations:cached?.reservations??[],messages:cached?.messages??[]};readKinds.forEach((source,index)=>{next[source]=rows[index];});sourceCache.current=next;if(readKinds.includes('messages'))messagesLoaded.current=true;setSources(next);}}
    if(kind==='reservations'&&pendingBooking.current&&ticket===generation.current){const target=pendingBooking.current;pendingBooking.current=null;const booking=await call(`reservations/${target}`);const life=await call(`reservations/${target}/lifecycle`);if(alive.current&&ticket===generation.current){setDetail(booking);setLifecycle(life);}}
    if(pendingLink.current?.kind===kind&&alive.current&&ticket===generation.current){const target=pendingLink.current;pendingLink.current=null;
     const detail=await call(`${kind}/${target.ref}`);const lifecycle=kind==='reservations'?await call(`reservations/${target.ref}/lifecycle`):null;
@@ -88,9 +100,10 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
     if(selectedQuote&&str(selectedQuote,"request_ref")!==target.ref)throw new Error("404");
     if(alive.current&&ticket===generation.current){setDetail(detail);setLifecycle(lifecycle);setQuotes(history?list(history,'quotes'):[]);setQuoteOffset(0);setQuoteMore(!!history?.has_more);setQuote(selectedQuote);setMessageOffset(0);}}}
   catch(e){if(alive.current&&ticket===generation.current)error(e);}finally{if(alive.current&&ticket===generation.current)setBusy(false);}
+  })();readInFlight.current=operation;try{await operation;}finally{if(readInFlight.current===operation)readInFlight.current=null;}
  },[base,binding,call,clear,error,kind]);
  useEffect(()=>{const target=serviceTransactionLink(window.location.search);if(!target||initialTask)return;let active=true;queueMicrotask(()=>{if(active){pendingLink.current=target;if(kind===target.kind)void load();else setKind(target.kind);}});return()=>{active=false;};},[]); // eslint-disable-line react-hooks/exhaustive-deps
- useEffect(()=>{let mounted=true;alive.current=true;queueMicrotask(()=>{if(mounted)void load();});const focus=()=>{if(!visible.current||document.hidden)return;const draft=activeDraft.current;if(pendingCommand.current)return;if(!draft){void load();return;}const ticket=generation.current;void call(draft.path).then(value=>{if(alive.current&&ticket===generation.current&&value.revision!==draft.revision){setStale(true);setNotice(t('stale'));}}).catch(value=>{if(alive.current&&ticket===generation.current)error(value);});};window.addEventListener('focus',focus);return()=>{mounted=false;alive.current=false;invalidateReads();window.removeEventListener('focus',focus);};},[load,call,error,t,invalidateReads]);
+ useEffect(()=>{let mounted=true;alive.current=true;queueMicrotask(()=>{const target=startupPending.current?(initialTask?.kind??serviceTransactionLink(window.location.search)?.kind):null;if(mounted&&(!target||target===kind)){startupPending.current=false;void load();}});const focus=()=>{if(!visible.current||document.hidden||readInFlight.current||revoked.current)return;const draft=activeDraft.current;if(pendingCommand.current)return;if(!draft){void load(true);return;}const ticket=generation.current;void call(draft.path).then(value=>{if(alive.current&&ticket===generation.current&&value.revision!==draft.revision){setStale(true);setNotice(t('stale'));}}).catch(value=>{if(alive.current&&ticket===generation.current)error(value);});};window.addEventListener('focus',focus);return()=>{mounted=false;alive.current=false;invalidateReads();window.removeEventListener('focus',focus);};},[load,call,error,t,invalidateReads,kind,initialTask]);
  useEffect(()=>{let active=true;queueMicrotask(async ()=>{if(!active||!initialTask)return;if(pendingCommand.current||!(await leaveWork())||!active)return;pendingLink.current=initialTask.ref?initialTask:null;if(kind===initialTask.kind&&offset===0)void load();else{setKind(initialTask.kind);setOffset(0);}});return()=>{active=false;};},[initialTask]); // eslint-disable-line react-hooks/exhaustive-deps
  async function open(row:Row,afterSave=false){
   if(!afterSave&&(pendingCommand.current||!(await leaveWork())))return;
@@ -130,7 +143,7 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
   if(result&&alive.current&&ticket===generation.current){await open(current,true);setNotice(t(action==='reply'?'reply_saved':'saved'));}
  }
  const refreshGuard=useRef(false);
- async function refresh(){if(refreshGuard.current)return;refreshGuard.current=true;try{if(!pendingCommand.current&&(await leaveWork())){command.clear();await load();}}finally{refreshGuard.current=false;}}
+ async function refresh(){if(refreshGuard.current)return;refreshGuard.current=true;try{if(!pendingCommand.current&&(await leaveWork())){command.clear();await load(true);}}finally{refreshGuard.current=false;}}
  useEffect(()=>{if(refreshToken)refresh();},[refreshToken]); // eslint-disable-line react-hooks/exhaustive-deps
  async function choose(next:Kind,nextFilter:WorkFilter='all',missions=nextFilter==='jobs'){
   if(pendingCommand.current||!(await leaveWork()))return;
@@ -150,6 +163,10 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
  const start=Math.min(offset,Math.floor(Math.max(0,filtered.length-1)/pageSize)*pageSize);
  const visibleRows=filtered.slice(start,start+pageSize);
  const filteredEmpty=!!service||filter!=='all';
+ const filterOptions=kind==='requests'?['all','new','quotes','sent','closed']:missionTab?['all','jobs','closed']:['all','bookings','closed'];
+ const activeFilterCount=Number(!!service)+Number(filter!=='all');
+ function openFilters(){setDraftService(service);setDraftFilter(filter);filterDialog.current?.showModal();}
+ function applyFilters(){setService(draftService);setFilter(draftFilter);setOffset(0);filterDialog.current?.close();}
  const scheduling=(lifecycle?.rescheduling??{}) as Row,proposal=scheduling.proposal as Row|undefined;
  const title=(row:Row)=>str(row,'offering')||str(row,'selected_offering_name')||str(row,'service_name')||str(row,'title');
  const stamp=(value:unknown)=>typeof value==='string'?serviceTimestamp(value,locale):'';
@@ -162,10 +179,11 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
  const reasonChoices=form==='decline'?kind==='requests'?['NOT_AVAILABLE','OUTSIDE_SCOPE','CANNOT_SERVE_LOCATION','INSUFFICIENT_INFORMATION','OTHER']:['provider_unavailable','slot_unavailable','request_mismatch','area_too_far','insufficient_information','other']:form==='cancel'?['UNAVAILABLE','EMERGENCY','SCHEDULING_ISSUE','CANNOT_PERFORM_SERVICE','OTHER']:form==='dispute'?(lifecycle?.dispute_reasons as string[]??[]):[];
  if(command.status==='denied')return <p role="alert">{t('denied')}</p>;
  return <section className="services-transactions svc-financial-panel svc-work" aria-label={t('workspace')}>
-  {!detail&&<><ServicesWorkSummary requests={scoped('requests')} reservations={scoped('reservations')} locale={locale} onSelect={choose} failed={readFailed} disabled={busy||command.busy||!!command.pending}/>
-  <fieldset disabled={busy||command.busy||!!command.pending}><div className="svc-work-toolbar"><div ref={tabs} className="svc-work-tabs" role="group" aria-label={t('workspace')}>{(['requests','reservations','missions','messages'] as const).map(tab=><button type="button" key={tab} aria-pressed={missionTab?tab==='missions':kind===tab} onClick={()=>choose(tab==='missions'?'reservations':tab,tab==='missions'?'jobs':'all',tab==='missions')}>{tab==='missions'?wt('missions'):tab==='requests'?wt('requestList'):t(tab)}</button>)}</div></div>
+  {!detail&&<><ServicesWorkSummary requests={scoped('requests')} reservations={scoped('reservations')} locale={locale} onSelect={choose} failed={readFailed&&!sources} disabled={busy||command.busy||!!command.pending}/>
+  <fieldset disabled={busy||command.busy||!!command.pending}><div className="svc-work-toolbar"><div ref={tabs} className="svc-work-tabs" role="group" aria-label={t('workspace')}>{(['requests','reservations','missions','messages'] as const).map(tab=><button type="button" key={tab} aria-pressed={missionTab?tab==='missions':kind===tab} onClick={()=>choose(tab==='missions'?'reservations':tab,tab==='missions'?'jobs':'all',tab==='missions')}>{tab==='missions'?wt('missions'):tab==='requests'?wt('requestList'):t(tab)}</button>)}</div><button type="button" className="svc-icon-button" aria-label={t("refresh")} aria-busy={busy} disabled={busy||command.busy} onClick={()=>void refresh()}><ServicesRefreshIcon/></button></div>
+  {(offerings.length>1||kind!=='messages')&&<button type="button" className="svc-work-mobile-filter-open" onClick={openFilters}>{wt('filters')}{activeFilterCount>0&&` (${activeFilterCount})`}</button>}
   <div className="svc-work-filters">{offerings.length>1&&<label>{wt('service')}<select value={service} onChange={e=>{setService(e.target.value);setOffset(0);}}><option value="">{wt('allServices')}</option>{offerings.map(row=><option key={row.public_ref} value={row.public_ref}>{row.service_name}</option>)}</select></label>}
-  {kind!=='messages'&&<label>{wt('status')}<select value={filter} onChange={e=>{setFilter(e.target.value as WorkFilter);setOffset(0);}}>{(kind==='requests'?['all','new','quotes','sent','closed']:missionTab?['all','jobs','closed']:['all','bookings','closed']).map(value=><option key={value} value={value}>{wt(value)}</option>)}</select></label>}<button type="button" className="svc-icon-button" aria-label={t("refresh")} aria-busy={busy} disabled={busy||command.busy} onClick={()=>void refresh()}><ServicesRefreshIcon/></button></div></fieldset></>}
+  {kind!=='messages'&&<label>{wt('status')}<select value={filter} onChange={e=>{setFilter(e.target.value as WorkFilter);setOffset(0);}}>{filterOptions.map(value=><option key={value} value={value}>{wt(value)}</option>)}</select></label>}</div></fieldset><dialog ref={filterDialog} className="svc-work-filter-dialog" aria-label={wt('filters')}><h3>{wt('filters')}</h3>{offerings.length>1&&<label>{wt('service')}<select value={draftService} onChange={event=>setDraftService(event.target.value)}><option value="">{wt('allServices')}</option>{offerings.map(row=><option key={row.public_ref} value={row.public_ref}>{row.service_name}</option>)}</select></label>}{kind!=='messages'&&<label>{wt('status')}<select value={draftFilter} onChange={event=>setDraftFilter(event.target.value as WorkFilter)}>{filterOptions.map(value=><option key={value} value={value}>{wt(value)}</option>)}</select></label>}<div className="svc-work-filter-actions"><button type="button" onClick={()=>filterDialog.current?.close()}>{wt('cancel')}</button><button type="button" onClick={()=>{setDraftFilter('all');setDraftService('');}}>{wt('reset')}</button><button type="button" onClick={applyFilters}>{wt('apply')}</button></div></dialog></>}
   {(busy||command.busy)&&<p role="status" aria-live="polite">{t('loading')}</p>}{notice&&<p role="status">{notice}</p>}
   {command.status&&command.status!=='saved'&&<p role="status">{t(command.status)}</p>}
   {command.pending&&<button type="button" disabled={busy||command.busy} onClick={()=>void retry()}>{t('retry')}</button>}

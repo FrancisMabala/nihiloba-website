@@ -83,8 +83,29 @@ it('keeps the retained inactive Work panel from refreshing on window focus',asyn
  vi.stubGlobal('fetch',fetcher);
  renderToStaticMarkup(<ServicesTransactions activeView={false} base="/api/shida/personal/services" binding="test" locale="fr" billAvailable={false} financeAvailable={false} onDenied={()=>{}}/>);
  for(const effect of lifecycle.effects){const stop=effect();if(stop)stops.push(stop);}
- for(let i=0;i<10;i++)await tick();const initial=fetcher.mock.calls.length;expect(initial).toBe(3);
+ for(let i=0;i<10;i++)await tick();const initial=fetcher.mock.calls.length;expect(initial).toBe(2);
  window.dispatchEvent(new Event('focus'));for(let i=0;i<10;i++)await tick();expect(fetcher).toHaveBeenCalledTimes(initial);
+});
+it('deduplicates initial Work list reads when an exact request link is present',async()=>{
+ vi.stubGlobal('window',Object.assign(new EventTarget(),{location:new URL('http://127.0.0.1/shida/seller/services/?request=SWR_test')}));
+ vi.stubGlobal('document',{hidden:false});
+ const paths:string[]=[];
+ vi.stubGlobal('fetch',vi.fn((path:string)=>{paths.push(path);return new Promise((_resolve,reject)=>rejects.push(()=>reject(Error('Synthetic cleanup'))));}));
+ renderToStaticMarkup(<ServicesTransactions base="/api/shida/personal/services" binding="test" locale="fr" billAvailable={false} financeAvailable={false} onDenied={()=>{}}/>);
+ for(const effect of lifecycle.effects){const stop=effect();if(stop)stops.push(stop);}
+ for(let i=0;i<10;i++)await tick();
+ expect(paths.filter(path=>path.includes('/transactions/requests?'))).toHaveLength(1);
+ expect(paths.filter(path=>path.includes('/transactions/reservations?'))).toHaveLength(1);
+});
+it('defers Work list reads until a cross-kind booking link selects its tab',async()=>{
+ vi.stubGlobal('window',Object.assign(new EventTarget(),{location:new URL('http://127.0.0.1/shida/seller/services/?booking=RSV_test')}));
+ vi.stubGlobal('document',{hidden:false});
+ const fetcher=vi.fn(async()=>new Response(JSON.stringify({requests:[],reservations:[],has_more:false})));
+ vi.stubGlobal('fetch',fetcher);
+ renderToStaticMarkup(<ServicesTransactions base="/api/shida/personal/services" binding="test" locale="fr" billAvailable={false} financeAvailable={false} onDenied={()=>{}}/>);
+ for(const effect of lifecycle.effects){const stop=effect();if(stop)stops.push(stop);}
+ for(let i=0;i<10;i++)await tick();
+ expect(fetcher).not.toHaveBeenCalled();
 });
 it('starts the calendar timeout only when its queued read is dispatched',async()=>{
  vi.useFakeTimers();const held:Array<()=>void>=[];let calendarAborted:boolean|undefined;
