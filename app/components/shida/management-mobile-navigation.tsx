@@ -15,6 +15,7 @@ function DestinationIcon({name}:{name:string}) {
  return <SellerWorkspaceIcon name={icon}/>;
 }
 function MoreHorizontal(){return <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg>;}
+function ChevronRight(){return <svg className="management-nav-chevron" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="m9 18 6-6-6-6"/></svg>;}
 function X(){return <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" strokeWidth="1.5"><path d="m6 6 12 12M18 6 6 18"/></svg>;}
 export function ManagementMobileNavigation({locale,items,current,primary,onNavigate,disabled=false,extra,identity,variant}:{locale:keyof typeof words;items:MobileDestination[];current?:string;primary:string[];onNavigate:(key:string)=>void|boolean|Promise<void|boolean>;disabled?:boolean;extra?:ReactNode;identity?:ReactNode;variant?:"services"}) {
  const copy=words[locale],id=useId(),dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null),nav=useRef<HTMLElement>(null),lock=useRef(false);
@@ -64,7 +65,7 @@ export function ManagementMobileNavigation({locale,items,current,primary,onNavig
    </nav>
    <dialog ref={dialog} id={id} className={`management-more-sheet ${variant==="services"?"management-services-sheet":""}`} aria-labelledby={`${id}-title`} onClose={()=>{setOpen(false);requestAnimationFrame(()=>trigger.current?.focus());}} onClick={event=>{if(event.target===dialog.current)close();}}>
      <div className="management-sheet-content"><header><h2 id={`${id}-title`}>{copy.more}</h2><button type="button" aria-label={copy.close} onClick={close}><X/></button></header>{identity}
-       <nav aria-label={copy.navigation}>{remaining.map(item=><button type="button" key={item.key} aria-label={item.label} disabled={disabled||busy} aria-current={selected(item)?"page":undefined} onClick={()=>void choose(item.key)}><DestinationIcon name={item.key}/><span>{item.label}</span></button>)}</nav>{extra}
+       <nav aria-label={copy.navigation}>{remaining.map(item=><button type="button" key={item.key} aria-label={item.label} disabled={disabled||busy} aria-current={selected(item)?"page":undefined} onClick={()=>void choose(item.key)}><DestinationIcon name={item.key}/><span>{item.label}</span><ChevronRight/></button>)}</nav>{extra}
      </div>
    </dialog>
  </>;

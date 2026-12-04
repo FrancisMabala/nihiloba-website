@@ -139,12 +139,12 @@ test('discovery tabs keep drafts across services, precise empty/error states and
  state.failed=true;await page.locator('.svc-request:visible .svc-discovery-controls button').click();await expect(page.locator('.svc-request:visible [role=alert]')).toBeVisible();await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toHaveCount(0);
  state.failed=false;state.empty=true;await page.locator('.svc-request:visible [role=alert] button').click();await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Aucune demande pour le moment');await page.getByRole('button',{name:'Changer de service'}).click();await expect(page.locator('#svc-discovery-service')).toBeFocused();
  await page.getByRole('button',{name:'Mes propositions',exact:true}).click();await page.locator('.svc-request:visible .svc-discovery-controls button').click();await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Aucune proposition');
- state.noEligible=true;await ready(page,'available');await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Aucun service disponible');await page.locator('.svc-discovery-empty button').click();await expect(page).toHaveURL(/view=services/);
+ state.noEligible=true;await ready(page,'available');await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Réactivez les demandes');await page.locator('.svc-discovery-empty button').click();await expect(page).toHaveURL(/view=services/);
 });
 
 test('Plus destinations, one return row, locale preservation, sheet focus and safe-area clearance',async({page})=>{
  await page.setViewportSize({width:320,height:844});await fixture(page);await ready(page,'overview');
- for(const [label,view] of [['Trouver des missions','available'],['Services et tarifs','services'],['Comptoir','counter'],['Finances','finance']]){
+ for(const [label,view] of [['Trouver des missions','available'],['Mes services','services'],['Comptoir','counter'],['Finances','finance']]){
   await page.locator('.management-mobile-nav').getByRole('button',{name:'Plus',exact:true}).tap();const sheet=page.locator('.management-more-sheet');await expect(sheet.getByRole('button',{name:'Mon activité',exact:true})).toHaveCount(0);await sheet.getByRole('button',{name:label,exact:true}).tap();await expect(sheet).not.toBeVisible();await expect(page).toHaveURL(new RegExp('view='+view));await expect(page.locator('.svc-content')).toBeVisible();
  }
  await ready(page,'overview');await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight));

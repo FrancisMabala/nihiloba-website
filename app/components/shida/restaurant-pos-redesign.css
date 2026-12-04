@@ -107,6 +107,6 @@
  body:has(.management-mobile-nav[data-keyboard=true]) .rst-selling-mobile-summary{position:static}
  .management-more-sheet:has(.rst-more-identity) .rst-more-identity{font-size:.875rem;margin-bottom:12px}.rst-more-identity .rst-restaurant-identity{padding:0;border:0;margin:0;gap:8px}.rst-more-identity .rst-identity-photo{width:32px;height:32px}.rst-more-identity .rst-restaurant-identity details{display:none}
  :is(.seller-design,.app-frame) .management-more-sheet:has(.rst-more-identity) nav{gap:0}
- :is(.seller-design,.app-frame) .management-more-sheet:has(.rst-more-identity) nav button{border:0;border-bottom:1px solid #ded8ce;border-radius:0;padding:10px 4px;min-height:48px;gap:12px}.management-more-sheet:has(.rst-more-identity) nav button:after{content:'›';margin-left:auto}
+ :is(.seller-design,.app-frame) .management-more-sheet:has(.rst-more-identity) nav button{border:0;border-bottom:1px solid #ded8ce;border-radius:0;padding:10px 4px;min-height:48px;gap:12px}
  .rst-more-return{display:flex;align-items:center;min-height:48px;padding:10px 4px;color:inherit;font:inherit}
 }
