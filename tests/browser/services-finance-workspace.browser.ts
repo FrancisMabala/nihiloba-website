@@ -9,10 +9,12 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
     const url=new URL(route.request().url()), path=url.pathname.replace(/\/$/,"");
     const reply=(json:unknown)=>route.fulfill({json});
     if(path.endsWith("/employment/session"))return reply({binding:"a".repeat(64),user:{display_name:"Atelier Grâce"}});
-    if(path.endsWith("/capabilities"))return reply({capabilities:["profile","manual_journal","basic_totals","operational_reports","financial_reports"]});
+    if(path.endsWith("/capabilities"))return reply({capabilities:["profile","manual_journal","basic_totals","operational_reports","financial_reports","quote_templates","bill_templates","bills"]});
     if(path.endsWith("/onboarding"))return reply({progress:[],remaining_capacity:4,professional_profile:{public_ref:"SVI_one",name:"Atelier Grâce"}});
     if(path.endsWith("/services"))return reply({profiles:[service]});
     if(path.endsWith("/reviews"))return reply({reviews:[]});
+    if(path.endsWith("/transactions/templates"))return reply({templates:[]});
+    if(path.endsWith("/transactions/bill-presentation"))return reply({display_name:null,accent:"slate",revision:1,fallback_display_name:"Atelier Grâce",preview:{display_name:"Atelier Grâce",accent:"slate"}});
     if(path.endsWith("/finance/workspace")){
       if(route.request().method()==="POST"){writes.push(route.request().postDataJSON());return reply({ref:"SFE_due"});}
       reads.push(url.search);
@@ -26,6 +28,29 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
   await expect(area.getByText("Flux de trésorerie")).toBeVisible();
   if(width<=760)await expect(page.locator(".svc-view-heading h1")).toBeVisible();
   else expect((await page.locator(".svc-view-heading>div:first-child").boundingBox())?.width).toBeLessThan(3);
+  await expect(area.locator(".sf-metrics section")).toHaveCount(5);
+  if(width===390||width===1440)await area.locator('nav.sf-tabs').first().getByRole('button',{name:'Encaissements',exact:true}).click();
+  const settings=page.getByRole("button",{name:"Paramètres des documents"});
+  await expect(settings).toBeVisible();await settings.click();
+  await expect(page.getByRole("heading",{name:"Paramètres des documents"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Modèles de devis"})).toBeVisible();
+  if(width===390||width===1440){
+    await page.getByRole('button',{name:'Modèles de facture'}).click();
+    expect(new URL(page.url()).searchParams.get('tab')).toBe('bill');
+  }
+  await page.getByRole("button",{name:/Retour aux finances/}).click();
+  if(width===390||width===1440){
+    expect(new URL(page.url()).searchParams.get('tab')).toBe('receipts');
+    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Encaissements',exact:true})).toHaveAttribute('aria-current','page');
+    await page.reload();
+    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Encaissements',exact:true})).toHaveAttribute('aria-current','page');
+    await settings.click();
+    expect(new URL(page.url()).searchParams.get('tab')).toBe('quote');
+    await page.reload();
+    await expect(page.getByRole('button',{name:'Modèles de devis'})).toHaveAttribute('aria-pressed','true');
+    await page.getByRole('button',{name:/Retour aux finances/}).click();
+    await area.locator('nav.sf-tabs').first().getByRole('button',{name:'Vue d’ensemble',exact:true}).click();
+  }
   await expect(area.locator(".sf-metrics section")).toHaveCount(5);
   const initialReads=reads.length;
   await area.getByRole("button",{name:"Dépenses",exact:true}).click();
@@ -51,4 +76,11 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
   const file=await (await downloadPromise).path();
   expect(await readFile(file!,"utf8")).toContain('"Total","410000","360000","60000"');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  if(width===390){
+    await page.goto('/fr/shida/seller/services?view=reports');
+    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Rapports',exact:true})).toHaveAttribute('aria-current','page');
+    await settings.click();await page.getByRole('button',{name:/Retour aux finances/}).click();
+    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Rapports',exact:true})).toHaveAttribute('aria-current','page');
+    expect(new URL(page.url()).searchParams.get('tab')).toBe('reports');
+  }
 });

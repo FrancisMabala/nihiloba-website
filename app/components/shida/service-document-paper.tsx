@@ -37,7 +37,8 @@ function pages(paper:Paper,locale:ProviderLocale){
  paragraph(paper.issuer,22,true,true,accent,39);band(y-10,1.2,accent);y+=12;paragraph(t[paper.kind],30,true,true,accent,27);
  paragraph([paper.state,paper.reference,paper.date].filter(Boolean).join(' · '));paragraph(t.client+' · '+paper.client);
  const d=paper.document;
- for(const key of ['subject','description','included','excluded'] as const){if(d[key]){paragraph(t[key],12,true);paragraph(d[key]);}}
+ const sections=paper.kind==='quote'?['subject','description','included','excluded'] as const:['description','included','excluded'] as const;
+ for(const key of sections){if(d[key]){paragraph(t[key],12,true);paragraph(d[key]);}}
  const head=()=>{room(30);band(y-14,21,'#eef1e9');add(t.label,10,true);add(t.qty,10,true,false,accent,319,true);add(t.unit,10,true,false,accent,432,true);add(t.amount,10,true,false,accent,555,true);y+=22;};
  if(d.items?.length){head();for(const item of d.items){
    const chunks:string[]=[];let label=item.label;do{const len=fit(label,223,42,11,false,false);chunks.push(label.slice(0,len));label=label.slice(len).trimStart();}while(label);if(y+chunks.length*18>775){result.push([]);y=48;head();}
