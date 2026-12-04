@@ -21,15 +21,14 @@ export function CounterPicker({offerings,locale,currency,hasLines,onAdd,editLine
   {!active.length&&<><p>{t.noServices}</p><a href={settingsPath}>{t.addService}</a></>}
   {active.map(service=>{
    const open=expanded===service.public_ref;
-   const options: (Offering["packages"][number]|undefined)[]=[...service.packages,undefined];
+   const base=service.offer_terms?.pricing;
+   const simpleFixed=!editLine&&!service.packages.length&&base?.mode==="fixed"&&!!base.amount&&!!base.currency;
+   const options: (Offering["packages"][number]|undefined)[]=simpleFixed?[]:[...service.packages,undefined];
    return <div key={service.public_ref} className="svc-counter-offering">
-    <button type="button" aria-expanded={open} onClick={()=>{setExpanded(open?"":service.public_ref);reset();if(!open&&!service.packages.length){
-      const p=service.offer_terms?.pricing;
-      if(!editLine&&p?.mode==="fixed"&&p.amount&&p.currency&&(!hasLines||p.currency===currency))onAdd(service,undefined,p.amount,p.currency,1);
-      setChoice(service.public_ref);
-     }}}>
-     <span className="svc-counter-initial" aria-hidden="true">{service.service_name.slice(0,1)}</span>{service.service_name}<span aria-hidden="true">{open?"⌃":"⌄"}</span>
+    <button type="button" aria-expanded={simpleFixed?undefined:open} onClick={()=>{if(!simpleFixed){setExpanded(open?"":service.public_ref);reset();}}}>
+     <span className="svc-counter-initial" aria-hidden="true">{service.service_name.slice(0,1)}</span><span className="svc-counter-offering-name">{service.service_name}{simpleFixed&&<small>{offerPrice(service.offer_terms,locale)}</small>}</span>{!simpleFixed&&<span aria-hidden="true">{open?"⌃":"⌄"}</span>}
     </button>
+    {simpleFixed&&<button type="button" className="svc-counter-quick-add" disabled={hasLines&&base.currency!==currency} aria-label={`${t.add} · ${service.service_name}`} onClick={()=>onAdd(service,undefined,base.amount!,base.currency!,1)}>+</button>}
     {open&&options.map(pack=>{
      const ref=pack?.public_ref??service.public_ref,selected=choice===ref;
      const basePrice=!pack?service.offer_terms?.pricing:undefined;

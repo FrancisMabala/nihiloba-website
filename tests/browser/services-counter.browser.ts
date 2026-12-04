@@ -4,6 +4,33 @@ import {providerCopy} from '../../app/lib/services-provider-copy';
 import {workplaceCopy} from "../../app/lib/services-workplace-copy";
 import {counterCopy} from '../../app/lib/services-counter-copy';
 
+test('fixed-price sale remains intact across refresh and mobile review',async({page})=>{
+ await page.setViewportSize({width:390,height:844});
+ let reads=0;
+ await page.route('**/api/**',route=>{
+  const path=new URL(route.request().url()).pathname.replace(/\/$/,'');
+  if(path.endsWith('/employment/session'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Owner'}}});
+  if(path.endsWith('/capabilities'))return route.fulfill({json:{capabilities:['profile','bills','manual_journal']}});
+  if(path.endsWith('/services'))return route.fulfill({json:{profiles:[{...servicesProviderOffering,service_name:'Maquillage',offer_terms:{pricing:{mode:'fixed',amount:'50000',currency:'CDF'}}}]}});
+  if(path.endsWith('/bill-presentation'))return route.fulfill({json:{preview:{display_name:'Atelier'}}});
+  if(path.endsWith('/counter')){reads++;return route.fulfill({json:{sales:[],next_offset:null}});}
+  if(path.endsWith('/reviews'))return route.fulfill({json:{reviews:[]}});
+  return route.fulfill({status:404,json:{}});
+ });
+ await page.goto('/fr/shida/seller/services/?view=counter');
+ const plus=page.getByRole('button',{name:'Ajouter une prestation · Maquillage'});
+ await expect(plus).toBeVisible();await plus.click();
+ await expect(page.locator('.svc-counter-mobile-switch')).toContainText('50 000 CDF');
+ await page.locator('.svc-view-heading .svc-refresh').click();
+ await expect.poll(()=>reads).toBeGreaterThan(1);
+ await page.locator('.svc-counter-mobile-switch button[aria-pressed=false]').click();
+ await expect(page.locator('.svc-counter-basket')).toContainText('Maquillage');
+ await expect(page.locator('.svc-counter-basket')).toContainText('50 000 CDF');
+ await expect(page.getByRole('button',{name:counterCopy.fr.checkout})).toBeEnabled();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:'test-results/services-counter-mobile-sale-390.png',fullPage:true});
+});
+
 for(const [locale,width] of [['en',1440],['fr',390],['ln',820],['sw',320]] as const)test(`Counter sale and receipt ${locale} ${width}`,async({page})=>{
  const t=counterCopy[locale],navCopy=providerCopy[locale];let saved=false,body:Record<string,unknown>|undefined;
  const sale={sale_ref:'SCS_one',customer_name:null,presentation:{display_name:'Belleza Salon'},currency:'USD',total:'35.00',received:'10.00',outstanding:'25.00',effective_date:'2026-10-26',lines:[{offering_ref:'SVC_one',package_ref:'SPK_one',service_name:'Hair styling',package_name:'Wash and braids',quantity:1,unit_price:'35.00',amount:'35.00'}],payments:[{receipt_ref:'SCR_one',amount:'10.00',method:'cash',effective_date:'2026-10-26'}]};
@@ -21,12 +48,13 @@ for(const [locale,width] of [['en',1440],['fr',390],['ln',820],['sw',320]] as co
   return route.fulfill({status:404,json:{detail:'unavailable'}});
  });
  await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/services?view=counter`);
- await expect(page.getByRole('heading',{name:t.title,exact:true}).first()).toBeVisible();
+ await expect(page.getByRole('heading',{name:t.title,exact:true}).first()).toHaveCount(1);
  await expect(page.locator('.svc-view-heading button').filter({hasText:navCopy.share})).toHaveCount(0);
  const form=page.locator('.svc-counter-form').first();
  await form.getByRole("button",{name:/Hair styling/}).click();
  await form.getByRole("button",{name:/Wash and braids/}).click();
  await expect(form.getByRole('button',{name:new RegExp(t.custom)})).toBeEnabled();
+ if(width<=900)await page.locator('.svc-counter-mobile-switch button[aria-pressed=false]').click();
  await form.getByRole('button',{name:t.checkout,exact:true}).click();
  const payment=page.getByRole('dialog');
  await payment.getByRole('button',{name:t.back,exact:true}).click();
@@ -36,15 +64,19 @@ for(const [locale,width] of [['en',1440],['fr',390],['ln',820],['sw',320]] as co
  await page.screenshot({path:`test-results/counter-basket-${locale}-${width}.png`,fullPage:true});
  await payment.getByRole('button',{name:t.pay,exact:true}).click();
  await page.getByRole('button',{name:workplaceCopy[locale].receipt,exact:true}).click();
- await expect(page.locator('.svc-counter-receipt')).toContainText('Belleza Salon');
- await expect(page.locator('.svc-counter-receipt')).toContainText('Wash and braids');
- await expect(page.locator('.svc-counter-receipt')).toContainText('25.00');
+ await expect(page.getByRole('dialog').locator('.svc-counter-receipt')).toContainText('Belleza Salon');
+ await expect(page.getByRole('dialog').locator('.svc-counter-receipt')).toContainText('Wash and braids');
+ await expect(page.getByRole('dialog').locator('.svc-counter-receipt')).toContainText('25.00');
  expect(body?.cash_tendered).toBe('10.00');
  expect(body?.paid_amount).toBe('10.00');
  expect(body?.lines).toEqual([{offering_ref:'SVC_one',package_ref:'SPK_one',quantity:1,unit_price:'35.00'}]);
+ await page.getByRole('dialog').locator('summary').click();
  await page.getByRole("combobox",{name:t.format,exact:true}).selectOption('58');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:`test-results/services-counter-${locale}-${width}.png`,fullPage:true});
+ await page.getByRole('dialog').locator('header button').click();
+ await page.getByRole('button',{name:t.archive,exact:true}).click();
+ await page.locator('.svc-counter-history li button').first().click();
  const downloading=page.waitForEvent("download");
  await page.getByRole("button",{name:t.pdf,exact:true}).click();
  expect((await downloading).suggestedFilename()).toBe("SCR_one.pdf");
@@ -57,6 +89,7 @@ for(const [locale,width] of [['en',1440],['fr',390],['ln',820],['sw',320]] as co
   await page.locator(".svc-counter-history li button").first().click();
  }
  await page.evaluate(()=>{window.print=()=>{};});
+ await page.locator('.svc-counter-controls summary').click();
  await page.getByRole('button',{name:t.print,exact:true}).click();
  await page.emulateMedia({media:'print'});
  await expect(page.locator('.svc-counter-print .svc-counter-receipt')).toBeVisible();
@@ -102,7 +135,7 @@ test("quoted ticket, mixed currencies and retry after a lost sale response",asyn
   return route.fulfill({status:404,json:{}});
  });
  await page.goto("/fr/shida/seller/services/?view=counter");
- await expect(page.locator(".svc-secondary-tools").getByRole("button",{name:t.title})).toBeVisible();
+ await expect(page.locator('.svc-counter-tabs').getByRole('button',{name:t.newSale})).toBeVisible();
  await page.getByRole("button",{name:/Maquillage/}).first().click();
  await page.getByRole("button",{name:/Maquillage de jour/}).click();
  await page.getByLabel(t.agreed).fill("40000");
@@ -131,7 +164,9 @@ test("quoted ticket, mixed currencies and retry after a lost sale response",asyn
  await page.getByRole("button",{name:workplaceCopy.fr.receipt}).click();
  expect(attempts).toHaveLength(2);expect(attempts[1]).toEqual(attempts[0]);
  expect(JSON.parse(attempts[0].body)).toMatchObject({paid_amount:"40000.00",cash_tendered:"50000.00"});
- await expect(page.locator(".svc-counter-receipt")).toContainText("SCR_one");
+ await expect(page.getByRole('dialog').locator('.svc-counter-receipt')).toContainText("SCR_one");
+ await page.getByRole('dialog').locator('header button').click();
+ await page.getByRole('button',{name:t.archive,exact:true}).click();
  await page.locator(".svc-counter-history select").selectOption("due");
  await expect(page.getByRole("button",{name:t.showAll})).toBeVisible();
  await page.getByRole("button",{name:t.showAll}).click();
