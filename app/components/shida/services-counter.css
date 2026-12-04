@@ -76,3 +76,16 @@
 .svc-counter-history>ul button>*{min-width:0;word-break:normal;overflow-wrap:anywhere}.svc-counter-basket li>b{flex-shrink:0}.svc-counter-history>ul button>strong{grid-column:1/-1}.svc-counter-history>ul button>span:last-of-type{white-space:nowrap}.svc-counter-pay .svc-pay-total{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
 
 .svc-counter-basket li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}.svc-counter-basket li>div:first-child{grid-column:1/-1;min-width:0}.svc-counter-basket .svc-counter-quantity{grid-column:1;justify-self:start}.svc-counter-basket li>b{grid-column:2/-1}.svc-counter-basket li>button{max-width:100%;white-space:normal}.svc-counter-option>button{flex-wrap:wrap}.svc-counter-option>button>span:first-child{min-width:0;flex:1 1 12rem;word-break:normal;overflow-wrap:anywhere}.svc-counter-option>button>span:last-child{white-space:nowrap}.svc-counter .svc-counter-sale{align-items:start}
+
+/* Comptoir: keep the current sale visible without repeating the workspace heading. */
+@media(min-width:761px){.svc-workspace[data-services-view="counter"] .svc-view-heading>div:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.svc-workspace[data-services-view="counter"] .svc-view-heading{justify-content:flex-end;padding-bottom:.5rem;margin-bottom:.75rem}}
+.svc-counter-mobile-switch{display:none}
+.svc-counter-offering{position:relative}
+.svc-counter-offering:has(.svc-counter-quick-add)>button:first-child{padding-right:3.5rem}
+.svc-counter-offering-name{min-width:0;flex:1;overflow-wrap:anywhere}
+.svc-counter-offering-name small{display:block;font:400 .82rem/1.35 Arial,sans-serif;color:#52655c;margin-top:.25rem}
+.svc-counter-offering>.svc-counter-quick-add{position:absolute;right:.7rem;top:50%;transform:translateY(-50%);width:2.5rem;height:2.5rem;border-radius:.4rem;background:#184a37;color:#fff;font-size:1.5rem;padding:0}
+.svc-counter-day-close{display:flex;justify-content:flex-start;border-top:1px solid #dedbd0;margin-top:1.5rem;padding-top:1rem}
+.svc-counter-day-close button{background:transparent;color:#194333;border:1px solid #9cad9e;border-radius:.45rem;padding:.65rem .85rem}
+@media(max-width:900px){.svc-counter-mobile-switch{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:.5rem;margin-top:1rem;position:sticky;top:0;z-index:2;background:#faf7ed;padding:.35rem 0}.svc-counter-mobile-switch button{min-width:0;padding:.7rem .35rem;border:1px solid #aebdaf;border-radius:.45rem;background:#fff;color:#194333;font-size:.85rem}.svc-counter-mobile-switch button[aria-pressed=true]{background:#194333;color:#fff}.svc-counter .svc-counter-sale[data-mobile-sale=false]>.svc-counter-sale-items,.svc-counter .svc-counter-sale[data-mobile-sale=true]>.svc-counter-picker{display:none}.svc-counter .svc-counter-sale{margin-top:.7rem}.svc-counter-checkout{position:static}}
+@media(max-width:760px){.svc-workspace[data-services-view="counter"] .svc-view-heading p{display:none}.svc-workspace[data-services-view="counter"] .svc-view-heading{padding-bottom:.5rem;margin-bottom:.75rem}}
