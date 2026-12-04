@@ -48,7 +48,8 @@ import "./services-mobile-pages.css";
 import "./shida-presentation.css";
 import "./services-work-pilot.css";
 import {servicesMobileCopy} from "../../lib/services-mobile-copy";
-import {ServicesRefreshIcon,ShareIcon,ServicesArrowLeftIcon,ServicesExternalLinkIcon} from "./services-mobile-controls";
+import {ServicesRefreshIcon,ShareIcon,ServicesArrowLeftIcon} from "./services-mobile-controls";
+import {ShopIcon} from "./wenze-shop-icons";
 import {ServicesPublication, workspaceCopy} from "./services-workspace-ui";
 import type {WorkFilter} from "../../lib/services-work-model";
 
@@ -335,12 +336,12 @@ export function ServicesManagement({binding,locale,accountName="",offeringRef=nu
    {!atLimit&&settingUp&&<section className="svc-add-disclosure">{newServiceForm}</section>}
    </div></>}
    {current&&editorOpen&&<div className="svc-service-editor" key={current.public_ref}>
-    <button type="button" className="svc-editor-back" onClick={async ()=>{if((await leaveWork())){setEditorOpen(false);draftScope.current=null;setDraft(draftFor(current));setPackageDraft({});setSocialLink(current.social_link??"");}}}><ServicesArrowLeftIcon/>{cat.list}</button>
-    <header className="svc-editor-heading"><div><h2>{current.service_name}</h2><p>{current.professional_profile?.name||current.name}</p></div><span className={`svc-status ${current.is_active==="yes"&&current.visible_to_customers===true?"is-live":""}`}>{current.is_active!=="yes"?lc.archived:current.visible_to_customers===true?t.published:current.publication_origin==="pilot"?visibilityCopy[lang].hidden:current.publication_origin==="historical"?ui.history:cat.draft}</span></header>
+    <div className="svc-editor-top"><button type="button" className="svc-editor-back" onClick={async ()=>{if((await leaveWork())){setEditorOpen(false);draftScope.current=null;setDraft(draftFor(current));setPackageDraft({});setSocialLink(current.social_link??"");}}}><ServicesArrowLeftIcon/>{cat.list}</button>
+    <header className="svc-editor-heading"><h2>{current.service_name}</h2><span className={`svc-status ${current.is_active==="yes"&&current.visible_to_customers===true?"is-live":""}`}>{current.is_active!=="yes"?lc.archived:current.visible_to_customers===true?t.published:current.publication_origin==="pilot"?visibilityCopy[lang].hidden:current.publication_origin==="historical"?ui.history:cat.draft}</span></header>
+    {current.is_active==="yes"&&current.visible_to_customers===true&&<div className="svc-public-link"><Link prefetch={false} href={`${lang==="en"?"":`/${lang}`}/shida/services/${encodeURIComponent(current.public_ref)}`} onClick={async event=>{event.preventDefault();const href=event.currentTarget.href;if(await leaveWork())window.location.assign(href);}}><ShopIcon name="eye"/>{cat.publicLink}</Link> {can("profile")&&<button type="button" onClick={()=>setShareTarget(current.public_ref)}><ShareIcon/>{shareLabels[1]}</button>}</div>}</div>
     <nav className="svc-editor-steps" aria-label={pro.info}>{[cat.intro,cat.place,cat.prices,cat.preview].map((label,index)=><button key={label} type="button" aria-current={editorStep===index+1?"step":undefined} onClick={()=>setEditorStep(index+1)}><span>{index+1}</span>{label}</button>)}</nav>
     {catalogDirty&&<p className="svc-editor-draft" role="status">{{fr:"Modifications non enregistrées",en:"Unsaved changes",ln:"Mbongwana ebombami naino te",sw:"Mabadiliko hayajahifadhiwa"}[lang]}</p>}
     {current.is_active==="yes"&&<>
-    {current.visible_to_customers===true&&<p className="svc-public-link"><Link prefetch={false} href={`${lang==="en"?"":`/${lang}`}/shida/services/${encodeURIComponent(current.public_ref)}`} onClick={async event=>{event.preventDefault();const href=event.currentTarget.href;if(await leaveWork())window.location.assign(href);}}>{cat.publicLink}<ServicesExternalLinkIcon/></Link> {can("profile")&&<button type="button" onClick={()=>setShareTarget(current.public_ref)}>{shareLabels[1]}</button>}</p>}
     <div hidden={editorStep!==4}><div className="svc-catalog-preview"><div className="svc-preview-controls">
      <ServicesPublication onField={key=>{if(key==="availability"){void openHours();return;}setEditorStep(["name","service_name","category","description"].includes(key)?1:2);requestAnimationFrame(()=>document.getElementById("svc-field-"+({commune:"coverage",home_service_available:"deliveryModes",service_location_type:"deliveryModes"}[key]??key))?.focus());}} locale={lang} missing={current.missing_fields} labels={fieldLabels} dirty={catalogDirty} published={current.visible_to_customers===true} canPublish={current.publication_origin==="unclassified"} publishLabel={cat.publish} onPublish={()=>void act(`/${current.public_ref}/pilot-review`,"PATCH",{expected_revision:current.revision})}/>
      {current.visible_to_customers&&<section className="svc-editor-card"><h3>{cat.accept}</h3><p>{cat.published} · {current.requests_enabled?cat.accepting:cat.paused}</p><button type="button" disabled={busy||catalogDirty} onClick={()=>void act(`/${current.public_ref}/request-capability`,"PATCH",{expected_revision:current.revision,enabled:!current.requests_enabled})}>{current.requests_enabled?cat.pause:cat.resume}</button></section>}
@@ -349,7 +350,6 @@ export function ServicesManagement({binding,locale,accountName="",offeringRef=nu
      {current.packages.map(p=><p key={p.public_ref}>{p.name} · {p.price===null?cat.quote:p.price+" "+p.currency} · {p.duration_minutes} min</p>)}<span className="svc-preview-action">{current.requests_enabled?current.booking_mode==="time_slots"?cat.choose:cat.send:cat.paused}</span></article></div>
 </div>
     <form hidden={editorStep!==1} className="svc-editor-card svc-catalog-fields" onSubmit={async e=>{e.preventDefault();await saveDetails(1);}}>
-     <label>{cat.by}<output>{current.professional_profile?.name||current.name}</output></label>
      {input("service_name",cat.name)}{fieldMessage("service_name")}
      <label>{lc.category}<select id="svc-field-category" value={draft.category??""} onChange={e=>set("category",e.target.value)}>{categories.map(v=><option key={v} value={v}>{categoryLabels[lang][v]}</option>)}</select></label>
      {experience?.description&&<small id="svc-category-help">{experience.description}</small>}<label>{t.description}<textarea id="svc-field-description" maxLength={4000} required placeholder={experience?.description} value={draft.description??""} onChange={e=>set("description",e.target.value)}/></label>{fieldMessage("description")}
