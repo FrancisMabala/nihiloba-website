@@ -2,12 +2,12 @@ name: Validation
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: ['feature/**', 'fix/**', 'chore/**']
+  schedule:
+    - cron: '45 2 * * *'
 permissions:
   contents: read
 concurrency:
-  group: validation-${{ github.workflow }}-${{ github.ref }}
+  group: validation-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 jobs:
   frontend:
@@ -17,6 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -25,8 +26,51 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
-      - run: npm ci --no-audit --no-fund
-      - run: python scripts/validate_frontend.py
+      - name: Select bounded validation from changed paths
+        id: preflight
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_ACTION: ${{ github.event.action }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            if [ "$PR_ACTION" = "opened" ] && [ "$GITHUB_RUN_ATTEMPT" = "1" ]; then
+              python scripts/select_frontend_ci.py --base "$PR_BASE_SHA" --output "$GITHUB_OUTPUT" --allow-docs --preflight
+            else
+              echo 'scope=full' >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo 'scope=full' >> "$GITHUB_OUTPUT"
+          fi
+      - run: python -m unittest discover -s tests -p 'test_frontend_ci_selection.py'
+      - if: steps.preflight.outputs.scope != 'docs'
+        run: npm ci --no-audit --no-fund
+      - name: Select affected component and consumer tests
+        id: scope
+        if: steps.preflight.outputs.scope != 'docs'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_ACTION: ${{ github.event.action }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ] && [ "$PR_ACTION" = "opened" ] && [ "$GITHUB_RUN_ATTEMPT" = "1" ]; then
+            python scripts/select_frontend_ci.py --base "$PR_BASE_SHA" --output "$GITHUB_OUTPUT" --allow-docs
+          else
+            echo 'scope=full' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Validate changed source
+        if: steps.preflight.outputs.scope != 'docs'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          VALIDATION_SCOPE: ${{ steps.scope.outputs.scope }}
+        run: |
+          if [ "$VALIDATION_SCOPE" = "full" ]; then
+            python scripts/validate_frontend.py
+          elif [ "$VALIDATION_SCOPE" = "focused" ]; then
+            python scripts/validate_frontend.py build typecheck lint
+            python scripts/validate_frontend.py test --changed-base "$PR_BASE_SHA"
+          else
+            echo 'Unrecognized Website CI scope' >&2
+            exit 1
+          fi
   secrets:
     name: Secret scan
     runs-on: ubuntu-24.04

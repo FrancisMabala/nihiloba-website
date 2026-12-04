@@ -23,7 +23,9 @@ if tuple(map(int, version.lstrip('v').split('.'))) < (22, 13, 0):
     raise SystemExit('Node >=22.13.0 is required.')
 parser = argparse.ArgumentParser()
 parser.add_argument("checks", nargs="*", choices=("build", "typecheck", "lint", "test"))
-checks = parser.parse_args().checks or ("build", "typecheck", "lint", "test")
+parser.add_argument("--changed-base")
+options = parser.parse_args()
+checks = options.checks or ("build", "typecheck", "lint", "test")
 failed = []
 # Build first generates Next route types required by a fresh checkout's typecheck.
 for name in checks:
@@ -33,7 +35,10 @@ for name in checks:
         # Preserve URL-contract fixtures; setup blocks real fetch/socket access.
         for key in ('SHIDA_API_BASE_URL', 'NEXT_PUBLIC_APP_ORIGIN', 'RESTAURANT_GUEST_PROXY_SECRET'):
             check_env.pop(key, None)
-    if subprocess.run([npm, 'run', name], cwd=ROOT, env=check_env).returncode:
+    command = [npm, 'run', name]
+    if name == 'test' and options.changed_base:
+        command.extend(('--', '--changed', options.changed_base))
+    if subprocess.run(command, cwd=ROOT, env=check_env).returncode:
         failed.append(name)
 if failed:
     raise SystemExit('Failed checks: ' + ', '.join(failed))
