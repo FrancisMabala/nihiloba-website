@@ -139,7 +139,7 @@ test('discovery tabs keep drafts across services, precise empty/error states and
  state.failed=true;await page.locator('.svc-request:visible .svc-discovery-controls button').click();await expect(page.locator('.svc-request:visible [role=alert]')).toBeVisible();await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toHaveCount(0);
  state.failed=false;state.empty=true;await page.locator('.svc-request:visible [role=alert] button').click();await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Aucune demande pour le moment');await page.getByRole('button',{name:'Changer de service'}).click();await expect(page.locator('#svc-discovery-service')).toBeFocused();
  await page.getByRole('button',{name:'Mes propositions',exact:true}).click();await page.locator('.svc-request:visible .svc-discovery-controls button').click();await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Aucune proposition');
- state.noEligible=true;await ready(page,'available');await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Aucun service disponible');await page.locator('.svc-discovery-empty button').click();await expect(page).toHaveURL(/view=services/);
+ state.noEligible=true;await ready(page,'available');await expect(page.locator('.svc-request:visible .svc-discovery-empty')).toContainText('Réactivez les demandes');await page.locator('.svc-discovery-empty button').click();await expect(page).toHaveURL(/view=services/);
 });
 
 test('Plus destinations, one return row, locale preservation, sheet focus and safe-area clearance',async({page})=>{

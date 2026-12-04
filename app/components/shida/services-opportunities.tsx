@@ -3,6 +3,7 @@ import {ShopIcon} from "./wenze-shop-icons";
 import {scheduleCopy} from "../../lib/services-calendar-copy";
 import {ServicesRefreshIcon} from "./services-mobile-controls";
 import {servicesMobileCopy} from "../../lib/services-mobile-copy";
+import {opportunityEligibilityCopy, type OpportunityEligibility} from "../../lib/services-opportunity-eligibility-copy";
 import type {ProviderView} from "../../lib/services-provider-copy";
 import {ServiceProviderSummary} from "./service-provider-summary";
 import {useEffect, useRef, useState} from "react";
@@ -33,7 +34,9 @@ function Opportunities({base, binding, locale, services, mine, onDenied, initial
   const mobile=servicesMobileCopy(locale);
   const eligible=services.filter(row=>row.is_active==="yes"&&row.requests_enabled&&row.visible_to_customers!==false);
   const t = opportunityWords(locale), common = requestWords(locale), c = comparisonWords(locale);
-  const [offering, setOffering] = useState(initialOffering ?? eligible[0]?.public_ref ?? services[0]?.public_ref ?? "");
+  const [offering, setOffering] = useState(
+    mine ? initialOffering ?? services[0]?.public_ref ?? ""
+      : eligible.find(row => row.public_ref === initialOffering)?.public_ref ?? eligible[0]?.public_ref ?? "");
   const [requests, setRequests] = useState<PostedRequest[]>([]), [proposals, setProposals] = useState<PrivateProposal[]>([]);
   const [cursor, setCursor] = useState<string | null>(null), [proposal, setProposal] = useState<PrivateProposal | null>(null);
   const [form, setForm] = useState<Form>(formFor()), [question, setQuestion] = useState("");
@@ -72,7 +75,7 @@ function Opportunities({base, binding, locale, services, mine, onDenied, initial
     const entryRequest = !entryConsumed.current ? exact(initialRequest ?? entry.get("request"), "SPR") : undefined;
     const entryOffering = !entryConsumed.current ? exact(initialOffering ?? entry.get("offering"), "SVC") : undefined;
     if (!offering||(!mine&&!entryProposal&&!eligible.some(row=>row.public_ref===offering))) {queueMicrotask(()=>{if(active)setLoading(false);});return () => {active=false;alive.current = false;};}
-    const selected = entryOffering && services.some(row => row.public_ref === entryOffering) ? entryOffering : offering;
+    const selected = entryOffering && (mine ? services : eligible).some(row => row.public_ref === entryOffering) ? entryOffering : offering;
     if (selected !== offering) {queueMicrotask(() => {if (active) setOffering(selected);}); return () => {active = false; controller.abort();};}
     const path = mine ? `proposals?offering_ref=${offering}` : `postings/available?offering_ref=${offering}`;
     const listing = entryProposal ? Promise.resolve({}) :
@@ -172,12 +175,15 @@ function Opportunities({base, binding, locale, services, mine, onDenied, initial
   const selectedService=services.find(row=>row.public_ref===offering);
   const areas=selectedService?.offer_terms?.delivery?.communes??(selectedService?.commune?[selectedService.commune]:[]);
   const writable = proposal?.request_status === "OPEN" && !["ACCEPTED", "NOT_SELECTED"].includes(proposal.status);
+  const eligibilityReason:OpportunityEligibility = !services.length ? "none"
+    : services.some(row => row.is_active === "yes" && row.visible_to_customers === true) ? "paused" : "unpublished";
+  const eligibilityHelp=opportunityEligibilityCopy(locale,eligibilityReason);
   return <section className="svc-request" lang={locale} aria-label={mine ? t.mine : t.available}>
     <header className="svc-discovery-heading"><h2>{mine ? t.mine : t.available}</h2></header>
     {message && <p className="svc-request-notice" role="status">{message}</p>}
     {pending && !busy && <button onClick={() => void run(pending)}>{common.retry}</button>}
     {conflict && proposal && <button disabled={busy} onClick={() => void open(proposal.proposal_ref)}>{common.reload}</button>}
-    {(!services.length||!mine&&!proposal&&!loading&&!listFailed&&!eligible.some(row=>row.public_ref===offering)) ? <div className="svc-discovery-empty"><p>{mobile.noEligible}</p>{onNavigate&&<button onClick={()=>onNavigate("services")}>{mobile.manage} →</button>}</div> : <>
+    {(!mine&&!proposal&&!loading&&!listFailed&&!eligible.length) ? <div className="svc-discovery-empty"><ShopIcon name="search"/><h3>{eligibilityHelp.message}</h3>{onNavigate&&<button onClick={()=>onNavigate("services")}>{eligibilityHelp.action}</button>}</div> : <>
       <div className="svc-discovery-controls">{!mine && !proposal && <label>{scheduleCopy[locale].service}<select id="svc-discovery-service" disabled={disabled||loading} value={offering} onChange={async event => {
         const next=event.target.value;if (!(await leaveWork())) return; setOffering(next); setProposal(null); setForm(formFor()); setQuestion(""); setLoading(true); setMessage("");
       }}>{eligible.map(row => <option value={row.public_ref} key={row.public_ref}>{row.service_name}</option>)}</select></label>}{!proposal&&<button className="svc-icon-button" aria-label={scheduleCopy[locale].refresh} aria-busy={loading} disabled={disabled||loading} onClick={()=>void refreshList()}><ServicesRefreshIcon/></button>}</div>{!mine&&areas.length>0&&<p className="svc-discovery-areas"><ShopIcon name="pin"/>{areas.join(", ")}</p>}
@@ -232,7 +238,7 @@ function Opportunities({base, binding, locale, services, mine, onDenied, initial
         {mine ? proposals.length ? proposals.map(row => <article className="svc-brief-card" key={row.proposal_ref}>
           <span className="svc-request-tag">{c[row.status]}</span>{row.request && summary(row.request)}
           <button disabled={disabled} onClick={() => void open(row.proposal_ref)}>{t.open}</button>
-        </article>) : <div className="svc-discovery-empty"><p>{mobile.noProposals}</p><p>{mobile.proposalsHelp}</p>{onNavigate&&<button onClick={()=>onNavigate("available")}>{t.available} →</button>}</div> : requests.length ? requests.map(row => <article className="svc-brief-card" key={row.posted_ref}>
+        </article>) : <div className="svc-discovery-empty"><p>{mobile.noProposals}</p><p>{mobile.proposalsHelp}</p>{onNavigate&&<button onClick={()=>onNavigate("available")}>{t.available}</button>}</div> : requests.length ? requests.map(row => <article className="svc-brief-card" key={row.posted_ref}>
           {summary(row)}<button className="button button-primary" disabled={disabled} onClick={() => void run({kind: "start",
             path: `postings/${row.posted_ref}/proposals`, body: JSON.stringify({operation_id: crypto.randomUUID(), offering_ref: offering})})}>{t.prepare}</button>
           <ServicesRequestSupport reference={row.posted_ref} url={row.support_url} locale={locale}/>
