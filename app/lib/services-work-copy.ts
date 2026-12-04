@@ -4,6 +4,7 @@ const copy:Record<string,[string,string,string,string]>={
  allServices:['All my services','Tous mes services','Misala na ngai nyonso','Huduma zangu zote'],
  requestList:['Requests and quotes','Demandes et devis','Masengi mpe devis','Maombi na makadirio'],missions:['Jobs','Missions','Misala','Kazi'],
  reset:['Reset filters','Réinitialiser les filtres','Longola baponami','Ondoa vichujio'],
+ filters:['Filters','Filtres','Ba filtre','Vichujio'],apply:['Apply','Appliquer','Salela','Tumia'],cancel:['Cancel','Annuler','Tika','Ghairi'],
  noJobs:['No jobs yet','Aucune mission pour le moment','Mosala ezali naino te','Hakuna kazi bado'],
  noPending:['No bookings to confirm','Aucune réservation à confirmer','Rendez-vous ya kondima ezali te','Hakuna nafasi za kuthibitisha'],
  viewRequest:['View request','Voir la demande','Tala bosenga','Angalia ombi'],prepare:['Prepare quote','Préparer le devis','Bongisa devis','Andaa makadirio'],viewJob:['Open job','Ouvrir la mission','Fungola mosala','Fungua kazi'],viewBooking:['View booking','Voir la réservation','Tala réservation','Angalia nafasi'],viewThread:['Open conversation','Ouvrir la conversation','Fungola lisolo','Fungua mazungumzo'],
