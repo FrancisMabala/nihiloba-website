@@ -203,6 +203,53 @@ test('catalog statuses, entitlement, contextual actions and responsive layout',a
  await expect(page.getByRole('button',{name:'Ajouter un service',exact:true})).toBeEnabled();
 });
 
+test('compact service editing shell keeps fields, actions and drafts across widths',async({page})=>{
+ test.setTimeout(120000);const state=await fixture(page);state.catalogCase=true;
+ for(const width of [320,390,768,1024,1440]){
+  await page.setViewportSize({width,height:844});await ready(page,'services');
+  if(width===320&&await page.getByRole('button',{name:'Tout refuser'}).isVisible())await page.getByRole('button',{name:'Tout refuser'}).click();
+  await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
+  const editor=page.locator('.svc-service-editor');await expect(editor).toBeVisible();await fits(page);
+  await expect(editor.locator('.svc-editor-steps button')).toHaveCount(4);
+  await expect(editor.locator('.svc-editor-heading h2')).toContainText('Consultation');
+  await expect(editor.getByText('Proposé par',{exact:true})).toHaveCount(0);
+  await expect(editor.locator('.svc-public-link a')).toHaveAttribute('href',/SVC_one/);
+  await expect(editor.locator('.svc-public-link svg')).toHaveCount(2);
+  const firstField=await editor.locator('#svc-field-service_name').boundingBox();expect(firstField!.y).toBeLessThan(width<768?740:600);
+  if(width===390||width===1440)await page.screenshot({path:`${evidence}/editor-intro-${width}.png`,fullPage:true});
+  if(width===390){const save=editor.getByRole('button',{name:'Enregistrer les modifications'});await save.scrollIntoViewIfNeeded();const box=await save.boundingBox(),nav=await page.locator('.management-mobile-nav').boundingBox();expect(box!.y+box!.height).toBeLessThan(nav!.y);}
+  const reads=state.reads.filter(path=>path==='/api/shida/personal/services').length;
+  for(let step=2;step<=4;step++){
+   await editor.locator('.svc-editor-steps button').nth(step-1).click();await fits(page);
+   await expect(editor.locator('.svc-editor-steps button').nth(step-1)).toHaveAttribute('aria-current','step');
+   if(width===390&&step===4)await page.screenshot({path:`${evidence}/editor-publication-${width}.png`,fullPage:true});
+  }
+  expect(state.reads.filter(path=>path==='/api/shida/personal/services').length).toBe(reads);
+  await editor.locator('.svc-editor-steps button').first().click();
+  if(width===390){
+   await editor.getByRole('button',{name:'Partager ce service'}).click();
+   await expect(page.locator('.svc-sharing-actions')).toBeVisible();
+   await page.getByRole('dialog').getByRole('button',{name:'Fermer'}).click();
+  }
+  await editor.locator('.svc-editor-back').click();await expect(editor).toHaveCount(0);
+ }
+ await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
+ const name=page.locator('#svc-field-service_name');await name.fill('Texte non enregistré');
+ await page.locator('.svc-editor-steps button').nth(1).click();await page.locator('.svc-editor-steps button').first().click();
+ await expect(name).toHaveValue('Texte non enregistré');
+ await page.setViewportSize({width:320,height:844});
+ for(const locale of ['en','ln','sw']){
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/seller/services?view=services`);
+  await page.locator('.svc-professional-service').first().getByRole('button').first().click();
+  await expect(page.locator('.svc-editor-steps button')).toHaveCount(4);await fits(page);
+ }
+ await ready(page,'services');await page.locator('.svc-professional-service').nth(1).getByRole('button',{name:'Modifier',exact:true}).click();
+ await expect(page.locator('.svc-editor-top .svc-public-link')).toHaveCount(0);
+ await page.locator('.svc-editor-back').click();await page.getByRole('button',{name:/Services archivés/}).click();
+ await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
+ await expect(page.locator('.svc-editor-top .svc-public-link')).toHaveCount(0);
+});
+
 test('FR EN LN SW labels fit and denied responses cannot show empty work',async({page})=>{
  await page.setViewportSize({width:320,height:844});const state=await fixture(page);
  for(const lang of ['fr','en','ln','sw']){await page.goto(`${lang==='en'?'':'/'+lang}/shida/seller/services?view=work`);await expect(page.locator('.svc-work-kpi').first()).toContainText('1');await fits(page);await expect(page.locator('.management-mobile-nav button')).toHaveCount(4);}
