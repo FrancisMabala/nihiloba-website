@@ -5,7 +5,7 @@ import {localDate} from '../../app/lib/shida-calendar';
 const evidence=process.env.SERVICES_EVIDENCE_DIR??process.env.SERVICES_TEST_OUTPUT!;
 const day=()=>localDate(new Date().toISOString(),'Africa/Kinshasa');
 async function fixture(page:Page){
- const state={empty:false,failed:false,delay:0,previewFail:false,saveFail:false,noEligible:false,catalogCase:false,denied:false,failPath:"",timezone:"Africa/Kinshasa",conflict:false,writes:[] as {path:string;body:Record<string,unknown>}[],reads:[] as string[]};
+ const state={empty:false,failed:false,delay:0,previewFail:false,saveFail:false,noEligible:false,catalogCase:false,pausedFlexible:false,denied:false,failPath:"",timezone:"Africa/Kinshasa",conflict:false,writes:[] as {path:string;body:Record<string,unknown>}[],reads:[] as string[]};
  const services=[{...servicesProviderOffering,booking_mode:'time_slots',service_name:'Consultation et accompagnement professionnel',category:'beauty_wellness',professional_profile:{name:'Cabinet de soins et accompagnement de proximité',photo:null},offer_terms:{delivery:{modes:['customer'],communes:['Limete','Lemba','Matete']}}},{...servicesProviderOffering,public_ref:'SVC_two',service_name:'Entretien à domicile',booking_mode:'flexible'}];
  const requests=[{request_ref:'SWR_new',offering_ref:'SVC_one',offering:services[0].service_name,requester:'Client de démonstration',status:'SUBMITTED',created_at:day()+'T09:00:00Z',revision:1,can_create_quote:true,actions:['review']},{request_ref:'SWR_quote',offering_ref:'SVC_two',offering:'Devis entretien',status:'IN_REVIEW',draft_quote_ref:'SQT_one',revision:1}];
  const reservations=[{reservation_ref:'RSV_pending',offering_ref:'SVC_one',service_name:'Consultation',status:'pending',requested_datetime:day()+' 14:00',revision:1},{reservation_ref:'RSV_active',offering_ref:'SVC_two',service_name:'Entretien',status:'in_progress',revision:1}];
@@ -22,7 +22,7 @@ async function fixture(page:Page){
    {...services[0],service_name:'Consultation et accompagnement professionnel de proximité',service_duration_minutes:90,active_service_limit:2,requests_enabled:false,packages:[{public_ref:'SPK_one',name:'Consultation',price:'50000',currency:'CDF',duration_minutes:90,description:null}]},
    {...services[1],service_name:'Service en préparation',publication_origin:'unclassified',visible_to_customers:false,requests_enabled:false},
    {...services[1],public_ref:'SVC_archived',service_name:'Ancien service',is_active:'no',visible_to_customers:false,requests_enabled:false},
-  ]:services.map(row=>state.noEligible?{...row,requests_enabled:false}:row)});
+  ]:services.map(row=>state.noEligible||state.pausedFlexible&&row.public_ref==='SVC_two'?{...row,requests_enabled:false}:row)});
   if(path.endsWith('/reviews'))return reply({reviews:[]});
   if(state.failPath&&path.endsWith(state.failPath))return reply({},503);
   if(state.delay)await new Promise(resolve=>setTimeout(resolve,state.delay));
@@ -33,6 +33,7 @@ async function fixture(page:Page){
   if(path.endsWith('/manual-appointment')){state.writes.push({path,body:req.postDataJSON()});return reply({},state.conflict?409:200);}
   if(path.endsWith('/schedule-preview'))return reply({slots:[{start_time:'09:00'}]});
   if(path.endsWith('/proposals/SPF_one/save')){state.writes.push({path,body:req.postDataJSON()});return reply({proposal_ref:'SPF_one'},state.conflict?409:200);}
+  if(path.endsWith('/details')&&req.method()==='PATCH'){const body=req.postDataJSON(),service=path.includes('/SVC_two/')?services[1]:services[0];state.writes.push({path,body});return reply({...service,...body,revision:2,offer_terms:{delivery:body.delivery??{modes:['customer'],communes:['Limete','Lemba','Matete']},pricing:body.pricing??{mode:'fixed',amount:'50000',currency:'CDF'}}});}
   if(req.method()!=='GET')throw Error('Unexpected write: '+path);
   if(state.failed)return reply({},503);
   if(path.endsWith('/today')){const queue={items:[],has_more:false};return reply({date:day(),timezone:'Africa/Kinshasa',requests:state.empty?queue:{items:requests.slice(0,1),has_more:false},pending:queue,upcoming:queue,messages:queue});}
@@ -248,6 +249,77 @@ test('compact service editing shell keeps fields, actions and drafts across widt
  await page.locator('.svc-editor-back').click();await page.getByRole('button',{name:/Services archivés/}).click();
  await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
  await expect(page.locator('.svc-editor-top .svc-public-link')).toHaveCount(0);
+});
+
+test('service editing sections expose location, pricing and publication clearly',async({page})=>{
+ test.setTimeout(120000);const state=await fixture(page);state.catalogCase=true;
+ for(const width of [320,390,768,1024,1440]){
+  await page.setViewportSize({width,height:844});await ready(page,'services');
+  if(width===320&&await page.getByRole('button',{name:'Tout refuser'}).isVisible())await page.getByRole('button',{name:'Tout refuser'}).click();
+  await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
+  const editor=page.locator('.svc-service-editor');await editor.locator('.svc-editor-steps button').nth(1).click();await fits(page);
+  await expect(editor.locator('.svc-location-options label')).toHaveCount(4);
+  await expect(editor.locator('.svc-coverage summary')).toContainText('3 communes sélectionnées');
+  await editor.locator('.svc-coverage summary').click();await editor.getByLabel('Rechercher une commune').fill('Lime');
+  await expect(editor.locator('.svc-coverage fieldset label')).toHaveCount(1);
+  await expect(editor.locator('.svc-duration-fields input').first()).toHaveValue('1');
+  await expect(editor.locator('.svc-duration-fields input').last()).toHaveValue('30');
+  await editor.locator('.svc-location-options label').filter({hasText:'Chez le client'}).click();
+  await expect(editor.locator('.svc-coverage')).toHaveCount(0);
+  await editor.locator('.svc-location-options label').filter({hasText:'Chez le client'}).click();
+  await expect(editor.locator('.svc-coverage summary')).toContainText('3 communes sélectionnées');
+  if(width===390||width===1440)await page.screenshot({path:`${evidence}/editor-location-${width}.png`,fullPage:true});
+  await editor.locator('.svc-editor-steps button').nth(2).click();await fits(page);
+  await expect(editor.getByText('Prix du service')).toBeVisible();
+  await editor.getByRole('radio',{name:'Sur devis'}).check();await expect(editor.getByText('Le prix est convenu après la demande du client.')).toBeVisible();
+  await expect(editor.locator('#svc-field-baseAmount')).toHaveCount(0);
+  await editor.locator('.svc-editor-steps button').nth(3).click();await fits(page);
+  await expect(editor.getByText('Publication du service')).toBeVisible();
+  await expect(editor.getByText('Visibilité:',{exact:false})).toBeVisible();
+  await expect(editor.getByText('Demandes:',{exact:false})).toBeVisible();
+  await expect(editor.getByText('Avis des clients')).toBeVisible();
+  await expect(editor.getByText('Archiver le service').first()).toBeVisible();
+  if(width===390||width===1440)await page.screenshot({path:`${evidence}/editor-sections-${width}.png`,fullPage:true});
+  await editor.locator('.svc-editor-back').click();
+ }
+ await page.setViewportSize({width:320,height:844});
+ for(const locale of ['en','ln','sw']){
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/seller/services?view=services`);
+  await page.locator('.svc-professional-service').first().getByRole('button').first().click();
+  await page.locator('.svc-editor-steps button').nth(1).click();await fits(page);
+  await expect(page.locator('.svc-location-options label')).toHaveCount(4);
+  await page.locator('.svc-editor-steps button').nth(2).click();await fits(page);
+  await page.locator('.svc-editor-steps button').nth(3).click();await fits(page);
+ }
+});
+
+test('duration editing and commune search serialize only on explicit save',async({page})=>{
+ const state=await fixture(page);state.catalogCase=true;await page.setViewportSize({width:390,height:844});await ready(page,'services');
+ await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
+ const editor=page.locator('.svc-service-editor');await editor.locator('.svc-editor-steps button').nth(1).click();
+ await editor.locator('.svc-coverage summary').click();await editor.getByLabel('Rechercher une commune').fill('Lime');await editor.getByLabel('Rechercher une commune').press('Enter');
+ expect(state.writes).toHaveLength(0);
+ const duration=editor.locator('.svc-duration-fields input');await duration.first().fill('');await expect(duration.first()).toHaveValue('');
+ await duration.first().fill('2');await duration.last().fill('30');
+ await editor.locator('#svc-details-save').click();await expect.poll(()=>state.writes.length).toBe(1);
+ expect(state.writes[0].body).toMatchObject({service_duration_minutes:150,booking_mode:'time_slots'});
+});
+
+test('switching services keeps each duration and preview avoids an invented request action',async({page})=>{
+ const state=await fixture(page);state.catalogCase=true;await ready(page,'services');
+ await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
+ await page.locator('.svc-editor-steps button').nth(1).click();await expect(page.locator('.svc-duration-fields input').last()).toHaveValue('30');
+ await page.locator('.svc-editor-back').click();
+ await page.locator('.svc-professional-service').nth(1).getByRole('button',{name:'Modifier',exact:true}).click();
+ await page.locator('.svc-editor-steps button').nth(1).click();const duration=page.locator('.svc-duration-fields input');
+ await expect(duration.first()).toHaveValue('1');await expect(duration.last()).toHaveValue('0');
+ await duration.first().fill('2');await page.locator('#svc-details-save').click();await expect.poll(()=>state.writes.length).toBe(1);
+ expect(state.writes[0].path).toContain('/SVC_two/details');expect(state.writes[0].body).toMatchObject({service_duration_minutes:120});
+ await expect(page.locator('.svc-editor-heading')).toContainText('Entretien à domicile');
+ await page.locator('.svc-editor-back').click();state.catalogCase=false;state.pausedFlexible=true;await ready(page,'services');
+ await page.locator('.svc-professional-service').nth(1).getByRole('button',{name:'Modifier',exact:true}).click();
+ await page.locator('.svc-editor-steps button').nth(3).click();await expect(page.locator('.svc-customer-preview')).toBeVisible();
+ await expect(page.locator('.svc-customer-preview .svc-preview-action')).toHaveCount(0);
 });
 
 test('FR EN LN SW labels fit and denied responses cannot show empty work',async({page})=>{
