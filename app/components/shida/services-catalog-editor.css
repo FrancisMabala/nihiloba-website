@@ -84,3 +84,25 @@
 @media(max-width:650px){.svc-provider .svc-workspace:has(.svc-service-editor){padding-top:16px}.svc-workspace .svc-catalog .svc-service-editor{gap:.6rem}.svc-workspace .svc-catalog .svc-editor-steps{gap:.25rem;margin:.25rem 0 .4rem}.svc-workspace .svc-catalog .svc-editor-steps button{font-size:.78rem;padding:.5rem .35rem}.svc-provider .svc-editor-top .svc-public-link{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.svc-editor-top .svc-public-link :is(a,button){justify-content:center;text-align:center;padding:.5rem .35rem;font-size:.78rem}}
 
 @media(min-width:851px){.svc-catalog-toolbar>.svc-catalog-filters{flex:1;min-width:0}.svc-catalog .svc-catalog-toolbar>.svc-primary{margin-left:0}.svc-catalog-toolbar>.svc-status{white-space:nowrap}}
+
+/* Batch 04C: readable section controls with the existing save and publication flow. */
+.svc-catalog-fields .svc-location-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem}
+.svc-location-options legend{grid-column:1/-1}
+.svc-workspace .svc-catalog .svc-location-options label{display:grid;grid-template-columns:22px minmax(0,1fr) 22px;gap:.65rem;align-items:center;min-height:48px;padding:.7rem;border:1px solid #d7d2c8;border-radius:.55rem;background:#fffdfa;cursor:pointer}
+.svc-workspace .svc-catalog .svc-location-options label:has(:checked){border-color:#164d39;background:#edf3e6}
+.svc-location-options svg{width:21px;height:21px;color:#164d39}.svc-location-options label>span{min-width:0;overflow-wrap:anywhere}
+.svc-location-options input{justify-self:end}
+.svc-coverage{border:1px solid #d7d2c8;border-radius:.55rem;padding:.7rem;background:#fffdfa}
+.svc-coverage summary{display:flex;justify-content:space-between;align-items:center;gap:.6rem;min-height:44px;list-style:none;font-weight:600}
+.svc-coverage summary::-webkit-details-marker{display:none}.svc-coverage summary>span:last-child{text-decoration:underline;color:#164d39;white-space:nowrap}
+.svc-coverage-content>label{display:grid;gap:.4rem;font-weight:600}.svc-coverage-content input[type=search]{width:100%;box-sizing:border-box;min-height:44px;padding:.6rem;border:1px solid #bebdb3;border-radius:.4rem}
+.svc-catalog-fields .svc-coverage fieldset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem .7rem;max-height:14rem;overflow:auto;padding:.35rem 0}
+.svc-coverage fieldset label{min-height:44px}
+.svc-catalog-fields .svc-duration-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.svc-duration-fields legend{grid-column:1/-1}
+.svc-duration-fields label{display:grid;gap:.35rem;font-weight:600}.svc-duration-fields input{width:100%;box-sizing:border-box}
+.svc-catalog-preview>.svc-section-title{grid-column:1/-1;margin:.3rem 0;font:500 1.25rem Georgia,serif;color:#153f31}
+.svc-customer-preview .svc-preview-note{font-size:.85rem;color:#596a60;margin:.4rem 0}
+.svc-catalog-base .svc-field-hint,.svc-packages .svc-field-hint,.svc-packages .svc-package-empty{font-size:.85rem;line-height:1.45;color:#526459;margin:0}
+.svc-catalog-base>h3,.svc-archive-card h3{margin:0 0 .45rem;font:500 1.2rem Georgia,serif;color:#153f31}
+.svc-catalog .svc-archive-card>div{min-width:0}
+@media(max-width:650px){.svc-catalog-fields .svc-location-options,.svc-catalog-fields .svc-coverage fieldset{grid-template-columns:minmax(0,1fr)}.svc-coverage summary{flex-wrap:wrap}.svc-catalog .svc-archive-card button{align-self:stretch;min-height:44px}}
