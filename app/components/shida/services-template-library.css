@@ -4,3 +4,5 @@
 .svc-branding-profile{display:flex;align-items:center;gap:12px;padding:18px;background:#f3f4ed;border-radius:10px;margin:20px 0;flex-wrap:wrap}.svc-branding-profile>span{display:grid;place-items:center;background:#e5eadf;color:#163e32;border-radius:12px;width:48px;height:48px;font:26px Georgia,serif}.svc-branding-profile>div{flex:1;min-width:120px}.svc-branding-profile p{margin:5px 0 0;font-size:12px}.svc-branding-controls>fieldset{display:grid;gap:24px}
 
 .svc-template-date{font-size:12px;color:#61716e;margin-left:10px}.svc-template-library form{background:#fffefa!important;border:0!important;padding:0!important}.svc-branding-controls>fieldset{grid-template-columns:1fr!important}
+
+.svc-template-tabs{flex-wrap:wrap}.svc-template-tabs button{min-height:44px}.svc-template-list article{padding:14px 0}.svc-template-empty{padding:28px 15px}.svc-template-info{padding:0;margin-top:16px}.svc-template-info summary{cursor:pointer;min-height:44px;padding:12px 16px;font-weight:600}.svc-template-info p,.svc-template-info button{margin:0 16px 16px}.svc-template-row-actions button,.svc-template-row-actions summary{min-height:44px}.svc-template-date{display:inline-block}

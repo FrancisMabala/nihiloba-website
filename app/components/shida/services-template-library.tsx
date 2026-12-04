@@ -6,7 +6,7 @@ import {useCallback,useEffect,useRef,useState} from "react";
 import {requestWords} from "../../lib/services-request-copy";
 import {serviceAmount} from "../../lib/service-time";
 import {templateDesign as design} from "../../lib/services-template-design";
-import {docWords,itemTotal,lineAmount,type DocumentFields} from "../../lib/service-document";
+import {docWords,itemTotal,lineAmount,money,type DocumentFields} from "../../lib/service-document";
 import {DocumentEditor} from "./service-document-editor";
 import type {OfferTerms} from "../../lib/service-catalog";
 import "./services-template-library.css";
@@ -24,6 +24,15 @@ const copy={
 } as const;
 const emptyLine=():Line=>({label:"",amount:"",private_detail:""});
 const asLines=(value:unknown):Line[]=>Array.isArray(value)?value.map(item=>({label:String(item.label??""),amount:String(item.amount??""),private_detail:String(item.private_detail??"")})):[emptyLine()];
+const newHeading={en:{quote:"New quote template",bill:"New bill template"},fr:{quote:"Nouveau modèle de devis",bill:"Nouveau modèle de facture"},ln:{quote:"Modèle ya sika ya devis",bill:"Modèle ya sika ya facture"},sw:{quote:"Kiolezo kipya cha makadirio",bill:"Kiolezo kipya cha bili"}} as const;
+const replaceCopy={en:{title:"Replace template details?",help:"This copies the selected service or package over current wording, price, currency, duration and line items. Selecting a service also replaces the template name. Private notes stay.",action:"Replace details"},fr:{title:"Remplacer les informations du modèle ?",help:"Ce choix remplace les textes, le prix, la devise, la durée et les lignes du modèle. Choisir un service remplace aussi son nom. Les notes privées restent.",action:"Remplacer"},ln:{title:"Kobongola makambo ya modèle?",help:"Oyo ekobongola maloba, ntalo, mbongo, ntango mpe milongo ya modèle. Kopona mosala ekobongola mpe nkombo. Manôti ya sekele ekotikala.",action:"Bongola makambo"},sw:{title:"Ubadilishe maelezo ya kiolezo?",help:"Chaguo hili hubadilisha maandishi, bei, sarafu, muda na vipengee vya kiolezo. Kuchagua huduma hubadilisha pia jina lake. Maelezo ya faragha hubaki.",action:"Badilisha maelezo"}} as const;
+function templatePrice(row:Template){
+ const content=row.content,document=content.document as DocumentFields|undefined;
+ if(document?.items?.length)return itemTotal(document.items);
+ if(content.amount!==undefined)return String(content.amount);
+ if(Array.isArray(content.lines))return itemTotal(content.lines.map((line:{label?:string;amount?:string})=>({label:line.label??"",quantity:1,unit_price:String(line.amount??"")})));
+ return "";
+}
 const recovery={
  en:{invalid:"Check the name, amounts, currency and duration, then try again.",denied:"Saved quotes and bills are unavailable for your current access."},
  fr:{invalid:"Vérifiez le nom, les montants, la devise et la durée, puis réessayez.",denied:"Les devis et factures enregistrés ne sont pas accessibles avec vos droits actuels."},
@@ -61,7 +70,7 @@ function TemplateLibrary({base,binding,locale,kind,issuer,accent,offerings=[],on
  const {request:ask,confirmation}=useConfirmation(locale);
  const leave=leaveFormConfirmation[locale];
  const d=design[locale],w=docWords(locale);
- const [document,setDocument]=useState<DocumentFields>({}),[source,setSource]=useState("");
+ const [document,setDocument]=useState<DocumentFields>({}),[source,setSource]=useState(""),[packageRef,setPackageRef]=useState("");
  const sourceService=offerings.find(row=>row.public_ref===source);
  const t=copy[locale],common=requestWords(locale),{rows,error,loading,denied,call,reload}=useTemplates(base,binding,kind);
  const [selected,setSelected]=useState<Template|null>(null),[name,setName]=useState(""),[amount,setAmount]=useState(""),[currency,setCurrency]=useState("USD"),[duration,setDuration]=useState("");
@@ -76,7 +85,7 @@ function TemplateLibrary({base,binding,locale,kind,issuer,accent,offerings=[],on
   const legacy=Array.isArray(row?.content.lines)?asLines(row.content.lines):[];
   const items=saved.items??legacy.map(i=>({label:i.label,quantity:1,unit_price:i.amount}));
   setDocument({...saved,items,description:saved.description??String(row?.content.pricing_description??""),conditions:saved.conditions??String(row?.content.terms??"")});
-  if(items.length)setAmount(itemTotal(items));setNotice("");setSource("");}
+  if(items.length)setAmount(itemTotal(items));setNotice("");setSource("");setPackageRef("");}
  function content(){
   const items=document.items??[],normal={...document,items:items.map(i=>({...i,unit_price:serviceAmount(i.unit_price)}))};
   const price=serviceAmount(items.length?itemTotal(items):amount);
@@ -108,22 +117,27 @@ function TemplateLibrary({base,binding,locale,kind,issuer,accent,offerings=[],on
  }
  function archive(row:Template){if(pending)return;const command:Pending={path:`/${row.template_ref}/archive`,method:"POST",archive:true,body:{revision:row.revision,idempotency_key:crypto.randomUUID()}};ask({title:`${t.archive}: ${row.name}`,description:d.archiveConfirm,confirmLabel:t.archive,severity:"warning",onConfirm:()=>run(command,true)});}
  if(denied)return <p role="alert">{recovery[locale].denied}</p>;
+ function confirmReplacement(action:()=>void){
+  if(!name&&!amount&&!duration&&currency==="USD"&&!Object.values(document).some(value=>Array.isArray(value)?value.length:Boolean(value))){action();return;}
+  const message=replaceCopy[locale];
+  ask({title:message.title,description:message.help,confirmLabel:message.action,severity:"warning",onConfirm:action});
+ }
  function seed(ref:string){
-  setSource(ref);const service=offerings.find(row=>row.public_ref===ref);if(!service)return;
-  setName(service.service_name);setDocument({subject:service.service_name,description:service.description||""});setDuration(String(service.service_duration_minutes||""));
+  setSource(ref);setPackageRef("");const service=offerings.find(row=>row.public_ref===ref);if(!service)return;
+  setName(service.service_name);setDocument(previous=>({...previous,subject:service.service_name,description:service.description||"",items:[]}));setDuration(String(service.service_duration_minutes||""));
   const price=service.offer_terms?.pricing;setAmount(price?.amount??"");if(price?.currency)setCurrency(price.currency);
  }
- function seedPackage(ref:string){const p=sourceService?.packages.find(item=>item.public_ref===ref);if(!p)return;setDocument({subject:p.name,description:p.description||p.name,items:[{label:p.name,quantity:1,unit_price:p.price??""}]});setAmount(p.price??"");if(p.currency)setCurrency(p.currency);setDuration(String(p.duration_minutes));}
+ function seedPackage(ref:string){const p=sourceService?.packages.find(item=>item.public_ref===ref);if(!p)return;setPackageRef(ref);setDocument(previous=>({...previous,subject:p.name,description:p.description||p.name,items:[{label:p.name,quantity:1,unit_price:p.price??""}]}));setAmount(p.price??"");if(p.currency)setCurrency(p.currency);setDuration(String(p.duration_minutes));}
  return <section className="svc-template-library" aria-label={kind==="quote"?t.quote:t.bill}>{confirmation}
-  <header className="svc-template-toolbar"><div><h2>{selected?(kind==="quote"?w.editQuote:w.editBill):(kind==="quote"?w.quotes:w.bills)}</h2><p>{d.reusable}</p></div>{!selected&&<button className="svc-primary" disabled={busy||!!pending||loading||!!error} type="button" onClick={()=>begin()}>＋ {locale==="fr"?(kind==="quote"?"Créer un modèle de devis":"Créer un modèle de facture"):t.new+" · "+w[kind]}</button>}</header>
+  <header className="svc-template-toolbar"><div><h2>{selected?(selected.template_ref?(kind==="quote"?w.editQuote:w.editBill):newHeading[locale][kind]):(kind==="quote"?w.quotes:w.bills)}</h2>{selected&&<p>{d.reusable}</p>}</div>{!selected&&<button className="svc-primary" disabled={busy||!!pending||loading||!!error} type="button" onClick={()=>begin()}>+ {newHeading[locale][kind]}</button>}</header>
   {loading&&<p role="status">{common.loading}</p>}{error&&<p role="alert">{t.failed}</p>}{notice&&<p className="svc-notice" role="status">{notice}</p>}
   {error&&<button disabled={busy||!!pending} onClick={()=>void reload()}>{common.retry}</button>}{pending&&!busy&&<button onClick={()=>void run(pending)}>{common.retry}</button>}
-  {!selected&&<>{!loading&&!error&&rows.length===0&&<div className="svc-template-empty"><span aria-hidden="true">▤</span><h3>{t.empty}</h3><p>{d.empty}</p></div>}<div className="svc-template-list">{rows.map(row=><article key={row.template_ref}><span className="svc-template-icon" aria-hidden="true">▤</span><div><h3>{row.name}</h3><p>{String(row.content.pricing_description??(kind==="bill"?d.itemized:d.pricing))}</p><span className="svc-template-chip">{String(row.content.currency??"—")}</span>{row.updated_at&&!Number.isNaN(Date.parse(row.updated_at))&&<time dateTime={row.updated_at} className="svc-template-date">{new Intl.DateTimeFormat(locale,{dateStyle:"medium"}).format(new Date(row.updated_at))}</time>}{row.archived&&<span className="svc-template-chip">{t.archived}</span>}</div>{!row.archived&&<div className="svc-template-row-actions"><button disabled={busy||!!pending} type="button" onClick={()=>begin(row)}>{t.edit}</button><details><summary aria-label={`${d.actions}: ${row.name}`}>⋮</summary><div><button disabled={busy||!!pending} type="button" onClick={()=>begin({...row,template_ref:"",revision:0})}>{d.duplicate}</button><button disabled={busy||!!pending} type="button" onClick={()=>archive(row)}>{t.archive}</button></div></details></div>}</article>)}</div><aside className="svc-template-info"><strong>{d.about}</strong><p>{d.snapshot}</p>{onUse&&<button type="button" onClick={onUse}>{d.useHelp} →</button>}</aside></>}
+  {!selected&&<>{!loading&&!error&&rows.length===0&&<div className="svc-template-empty"><span aria-hidden="true">▤</span><h3>{t.empty}</h3><p>{d.empty}</p></div>}<div className="svc-template-list">{rows.map(row=><article key={row.template_ref}><span className="svc-template-icon" aria-hidden="true">▤</span><div><h3>{row.name}</h3><p>{String(row.content.pricing_description??(kind==="bill"?d.itemized:d.pricing))}</p>{templatePrice(row)&&<span className="svc-template-chip">{money(templatePrice(row),locale)} {String(row.content.currency??"—")}</span>}{row.updated_at&&!Number.isNaN(Date.parse(row.updated_at))&&<time dateTime={row.updated_at} className="svc-template-date">{new Intl.DateTimeFormat(locale,{dateStyle:"medium"}).format(new Date(row.updated_at))}</time>}{row.archived&&<span className="svc-template-chip">{t.archived}</span>}</div>{!row.archived&&<div className="svc-template-row-actions"><button disabled={busy||!!pending} type="button" onClick={()=>begin(row)}>{t.edit}</button><details><summary aria-label={`${d.actions}: ${row.name}`}>⋮</summary><div><button disabled={busy||!!pending} type="button" onClick={()=>begin({...row,template_ref:"",revision:0})}>{d.duplicate}</button><button disabled={busy||!!pending} type="button" onClick={()=>archive(row)}>{t.archive}</button></div></details></div>}</article>)}</div><details className="svc-template-info"><summary>{d.about}</summary><p>{d.snapshot}</p>{onUse&&<button type="button" onClick={onUse}>{d.useHelp} →</button>}</details></>}
   {selected&&<form ref={form} onSubmit={save}><fieldset disabled={busy||!!pending} className="svc-doc-container">
-    <DocumentEditor locale={locale} change={setDocument} amount={setAmount} currency={setCurrency} paper={{kind,issuer:issuer||offerings[0]?.name||w[kind],accent,client:w.sample,state:w.sample,document,currency,amount}}>
+    <DocumentEditor locale={locale} change={setDocument} amount={setAmount} currency={setCurrency} paper={{kind,issuer:issuer||offerings[0]?.name||w[kind],accent,client:w.sample,state:d.previewOnly,document,currency,amount}}>
      <label>{t.name}<input required maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label>
-     <label>{d.source}<select value={source} onChange={e=>seed(e.target.value)}><option value="">{d.general}</option>{offerings.filter(r=>r.is_active==="yes").map(r=><option key={r.public_ref} value={r.public_ref}>{r.service_name}</option>)}</select></label>
-     {!!sourceService?.packages.length&&<label>{d.package}<select defaultValue="" onChange={e=>seedPackage(e.target.value)}><option value="">{d.choosePackage}</option>{sourceService.packages.map(p=><option value={p.public_ref} key={p.public_ref}>{p.name}</option>)}</select></label>}
+     <label>{d.source}<select value={source} onChange={e=>{const ref=e.target.value;if(!ref){setSource("");setPackageRef("");return;}confirmReplacement(()=>seed(ref));}}><option value="">{d.general}</option>{offerings.filter(r=>r.is_active==="yes").map(r=><option key={r.public_ref} value={r.public_ref}>{r.service_name}</option>)}</select></label>
+     {!!sourceService?.packages.length&&<label>{d.package}<select value={packageRef} onChange={e=>{const ref=e.target.value;if(!ref){setPackageRef("");return;}confirmReplacement(()=>seedPackage(ref));}}><option value="">{d.choosePackage}</option>{sourceService.packages.map(p=><option value={p.public_ref} key={p.public_ref}>{p.name}</option>)}</select></label>}
      {kind==="quote"&&<label>{t.duration}<input type="number" min={1} value={duration} onChange={e=>setDuration(e.target.value)}/></label>}
     </DocumentEditor><footer className="svc-doc-footer"><button type="button" onClick={()=>ask({title:leave.title,description:leave.description,confirmLabel:leave.action,severity:"warning",onConfirm:()=>setSelected(null)})}>{t.cancel}</button><button className="svc-primary" type="submit">{t.save}</button></footer>
    </fieldset></form>}

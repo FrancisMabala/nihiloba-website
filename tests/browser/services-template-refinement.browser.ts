@@ -1,10 +1,11 @@
+import {statisticsCopy} from '../../app/lib/website-statistics-consent';
 import {readFile} from 'node:fs/promises';
 import {docWords} from "../../app/lib/service-document";
 import {test,expect} from '@playwright/test';
 import {templateDesign} from '../../app/lib/services-template-design';
 import {providerCopy} from '../../app/lib/services-provider-copy';
 
-const labels={en:{name:'Template name',amount:'Amount',save:'Save template',new:'New template',line:'Line description',detail:'Private detail',terms:'Scope & conditions',edit:'Edit',billName:'Business or professional name',brandSave:'Save presentation'},fr:{name:'Nom du modèle',amount:'Montant',save:'Enregistrer le modèle',new:'Nouveau modèle',line:'Description de ligne',detail:'Détail privé',terms:'Portée et conditions',edit:'Modifier',billName:'Nom de l’entreprise ou nom professionnel',brandSave:'Enregistrer'},ln:{name:'Nkombo ya modèle',amount:'Motango',save:'Bomba modèle',new:'Modèle ya sika',line:'Ndimbola ya molongo',detail:'Ndimbola ya sekele',terms:'Makambo mpe mibeko',edit:'Bongisa',billName:'Nkombo ya entreprise to ya mosala',brandSave:'Bomba'},sw:{name:'Jina la kiolezo',amount:'Kiasi',save:'Hifadhi kiolezo',new:'Kiolezo kipya',line:'Maelezo ya mstari',detail:'Maelezo ya faragha',terms:'Wigo na masharti',edit:'Hariri',billName:'Jina la biashara au la kitaaluma',brandSave:'Hifadhi'}} as const;
+const labels={en:{name:'Template name',amount:'Amount',save:'Save template',new:'New template',line:'Line description',detail:'Private detail',terms:'Scope & conditions',edit:'Edit',billName:'Name on documents',brandSave:'Save presentation'},fr:{name:'Nom du modèle',amount:'Montant',save:'Enregistrer le modèle',new:'Nouveau modèle',line:'Description de ligne',detail:'Détail privé',terms:'Portée et conditions',edit:'Modifier',billName:'Nom sur les documents',brandSave:'Enregistrer'},ln:{name:'Nkombo ya modèle',amount:'Motango',save:'Bomba modèle',new:'Modèle ya sika',line:'Ndimbola ya molongo',detail:'Ndimbola ya sekele',terms:'Makambo mpe mibeko',edit:'Bongisa',billName:'Nkombo na mikanda',brandSave:'Bomba'},sw:{name:'Jina la kiolezo',amount:'Kiasi',save:'Hifadhi kiolezo',new:'Kiolezo kipya',line:'Maelezo ya mstari',detail:'Maelezo ya faragha',terms:'Wigo na masharti',edit:'Hariri',billName:'Jina kwenye hati',brandSave:'Hifadhi'}} as const;
 const cases=[['en',360,'beauty_wellness'],['en',390,'professional_services'],['en',768,'repair_maintenance'],['en',1024,'education_training'],['en',1440,'professional_services'],['fr',390,'professional_services'],['ln',768,'beauty_wellness'],['sw',360,'repair_maintenance']] as const;
 for(const [locale,width,category] of cases)test(`templates and settings ${locale} ${width} ${category}`,async({page})=>{
  await page.setViewportSize({width,height:1000});await page.addInitScript(lang=>localStorage.setItem('shida-language',lang),locale);
@@ -29,12 +30,14 @@ for(const [locale,width,category] of cases)test(`templates and settings ${locale
   return reply({},404);
  });
  await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/services?view=templates`);
+ await page.getByRole('button',{name:statisticsCopy[locale].decline,exact:true}).click();
  const panel=page.locator('.svc-templates');await expect(panel.getByText(d.empty)).toBeVisible();
  await page.screenshot({path:`test-results/template-empty-${locale}-${width}.png`,fullPage:true});
  const w=docWords(locale);
  const create=()=>panel.locator('.svc-template-toolbar button').click();
  await create();await panel.getByLabel(d.source).selectOption('SVC_0');await expect(panel.getByLabel(t.name)).toHaveValue('Consultation');
  await panel.getByRole('combobox',{name:d.package,exact:true}).selectOption('PKG_0');
+ await panel.locator('dialog.shida-confirmation .shida-confirmation-submit').click();
  await expect(panel.getByLabel(w.unit,{exact:true})).toHaveValue('50.00');
  await panel.locator('.svc-doc-fields details summary').click();await panel.getByRole('textbox',{name:w.conditions,exact:true}).fill('Advice only. Representation excluded.');
  await panel.getByRole('textbox',{name:w.private,exact:true}).fill('Private stock note');
@@ -58,12 +61,12 @@ for(const [locale,width,category] of cases)test(`templates and settings ${locale
  await panel.getByRole('button',{name:t.save,exact:true}).click();await panel.getByRole('button',{name:ui.retry,exact:true}).click();
  await expect(panel.getByRole('heading',{name:'Consultation',exact:true})).toBeVisible();expect(bodies[0]).toBe(bodies[1]);
  expect(templates[0].content).toMatchObject({amount:'50.00',currency:'USD',terms:'Advice only. Representation excluded.'});
- await panel.locator('summary').click();await panel.getByRole('button',{name:d.duplicate,exact:true}).click();await expect(panel.getByLabel(t.name)).toHaveValue('Consultation');
+ await panel.locator('article summary').click();await panel.getByRole('button',{name:d.duplicate,exact:true}).click();await expect(panel.getByLabel(t.name)).toHaveValue('Consultation');
  await panel.getByLabel(t.name).fill('Second consultation');await panel.getByRole('button',{name:t.save,exact:true}).click();await expect(panel.locator('article')).toHaveCount(2);
  await page.getByRole('button',{name:w.bills,exact:true}).click();await create();await panel.getByLabel(t.name).fill('General bill');await panel.getByLabel(w.amount,{exact:true}).fill('80');
  if(locale==='fr'||width===1440){
-  await panel.getByRole('combobox',{name:'CDF / USD'}).selectOption('CDF');
-  await panel.getByRole('combobox',{name:w.bill,exact:true}).selectOption('items');
+  await panel.getByRole('combobox',{name:({en:'Currency',fr:'Devise',ln:'Mbongo',sw:'Sarafu'} as const)[locale]}).selectOption('CDF');
+  await panel.getByRole('combobox',{name:({en:'Price calculation',fr:'Mode de calcul',ln:'Lolenge ya kotánga ntalo',sw:'Namna ya kukokotoa bei'} as const)[locale]}).selectOption('items');
   await panel.getByLabel(w.label,{exact:true}).first().fill('Prise murale');await panel.getByLabel(w.qty,{exact:true}).first().fill('3');await panel.getByLabel(w.unit,{exact:true}).first().fill('10000');
   await panel.getByRole('button',{name:new RegExp(w.add)}).click();await panel.getByLabel(w.label,{exact:true}).last().fill('Main-d’œuvre');await panel.getByLabel(w.unit,{exact:true}).last().fill('40000');
   await panel.getByRole('textbox',{name:w.private,exact:true}).fill('stock privé');
@@ -74,8 +77,8 @@ for(const [locale,width,category] of cases)test(`templates and settings ${locale
  }
  await panel.getByRole('textbox',{name:w.private,exact:true}).fill('Private cost note');await panel.getByRole('button',{name:t.save,exact:true}).click();await expect(panel.locator('article')).toHaveCount(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/services?view=settings`);
- const branding=page.locator('.svc-branding');await expect(branding.locator('.svc-branding-profile strong')).toHaveText('Horizon');await branding.getByLabel(t.billName).fill('Horizon Practice');await branding.getByRole('radio',{name:({en:'Plum',fr:'Prune',ln:'Violet',sw:'Zambarau'} as const)[locale],exact:true}).check();
+ await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/services?view=settings`);await page.waitForLoadState('networkidle');
+ const branding=page.locator('.svc-branding');await expect(branding.locator('.svc-branding-profile strong')).toHaveText('Horizon');await branding.getByLabel(t.billName).fill('Horizon Practice');await expect(branding.locator('.svc-document-pages')).toContainText('Horizon Practice');const plum=branding.getByRole('radio',{name:({en:'Plum',fr:'Prune',ln:'Violet',sw:'Zambarau'} as const)[locale],exact:true});await plum.locator('..').click();await expect(plum).toBeChecked();
  await expect(branding.locator('.svc-document-pages')).toContainText('Horizon Practice');await branding.getByRole('button',{name:t.brandSave,exact:true}).click();
  await page.screenshot({path:`test-results/template-settings-${locale}-${width}.png`,fullPage:true});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  expect(writes).toEqual(['template','template','template','branding']);
