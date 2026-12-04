@@ -264,3 +264,43 @@
 .sf-recent li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:1rem}.sf-recent small{display:block;color:#5f6c62;margin-top:.3rem}.sf-recent strong{overflow-wrap:anywhere}
 @media(max-width:1050px){.sf-workspace>.sf-toolbar{grid-template-columns:minmax(0,1fr) minmax(5rem,7rem)}.sf-workspace>.sf-toolbar>.sf-tabs{grid-column:1/-1}.sf-workspace .sf-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){.sf-workspace .sf-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.sf-workspace .sf-metrics section:last-child{grid-column:1/-1}.sf-workspace .sf-metrics strong{font-size:1.2rem}.sf-workspace>.sf-toolbar{padding:.65rem;gap:.6rem}.sf-workspace>.sf-toolbar>.sf-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.sf-recent li{grid-template-columns:minmax(0,1fr) auto;gap:.5rem}.sf-recent li>.sf-link{justify-self:start;grid-column:1/-1;min-height:44px}}
+
+/* Finance keeps one accessible heading, with the primary navigation as its visible desktop title. */
+@media(min-width:761px){.svc-workspace[data-services-view="finance"] .svc-view-heading>div:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.svc-workspace[data-services-view="finance"] .svc-view-heading{justify-content:flex-end;margin-bottom:.5rem;padding:0;border:0}}
+@media(max-width:760px){.svc-workspace[data-services-view="finance"] .svc-view-heading p{display:none}.svc-workspace[data-services-view="finance"] .svc-view-heading{margin-bottom:.65rem;padding:0;border:0}.svc-workspace[data-services-view="finance"] .svc-view-heading h1{font-size:1.35rem;line-height:1.2}}
+
+.sf-workspace>.sf-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(13rem,25rem);align-items:end}
+.sf-workspace>.sf-toolbar>.sf-tabs{grid-column:1;grid-row:1}
+.sf-workspace .sf-filter-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(5rem,7rem);gap:.65rem;grid-column:2;grid-row:1}
+.sf-workspace .sf-date-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem;grid-column:1/-1}
+.sf-workspace>.sf-toolbar>.sf-period-mobile,.sf-workspace>.sf-toolbar>.sf-filter-toggle{display:none}
+.sf-workspace .sf-range-label{margin:.5rem 0;color:#526258;font-variant-numeric:tabular-nums}
+.sf-workspace .sf-actions>.sf-primary{font-weight:600}
+.sf-workspace .sf-split{grid-template-columns:minmax(0,1fr)}
+.sf-workspace .sf-split>.sf-form-panel{position:fixed;inset:0 0 0 auto;z-index:80;width:min(34rem,100vw);height:100dvh;overflow-y:auto;box-sizing:border-box;padding:1rem;background:#fffefa;box-shadow:-12px 0 38px #123e3230}
+.sf-workspace .sf-form-panel .sf-form{margin:0}
+.sf-workspace .sf-metrics section{padding:.85rem}
+.sf-workspace .sf-metrics strong{overflow-wrap:anywhere}
+.sf-workspace .sf-recent{margin-top:.75rem}
+.sf-workspace .sf-card>p{margin:.35rem 0;color:#5a685f}
+@media(max-width:1050px){.sf-workspace>.sf-toolbar{grid-template-columns:1fr}.sf-workspace .sf-filter-fields{grid-column:1;grid-row:2}}
+@media(max-width:600px){
+ .sf-workspace>.sf-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.6rem}
+ .sf-workspace>.sf-toolbar>.sf-period-buttons{display:none}
+ .sf-workspace>.sf-toolbar>.sf-period-mobile{display:grid;grid-column:1;grid-row:1}
+ .sf-workspace>.sf-toolbar>.sf-filter-toggle{display:block;grid-column:2;grid-row:1;min-height:44px;align-self:end}
+ .sf-workspace .sf-filter-fields{display:none;grid-column:1/-1;grid-row:2;grid-template-columns:1fr}
+ .sf-workspace .sf-filter-fields-open{display:grid}
+ .sf-workspace .sf-date-fields{grid-column:1/-1;grid-row:auto}
+ .sf-workspace .sf-split>.sf-form-panel{inset:0;width:100vw;padding:env(safe-area-inset-top) .8rem env(safe-area-inset-bottom)}
+ .sf-workspace .sf-row header{grid-template-columns:minmax(0,1fr) auto;gap:.35rem}
+ .sf-workspace .sf-row header>:first-child{grid-column:1/-1}
+ .sf-workspace .sf-row header>:nth-child(3){grid-column:2;grid-row:2}
+ .sf-workspace .sf-row header>:nth-child(4){grid-column:1/-1;justify-self:start}
+ .sf-workspace .sf-table-scroll{overflow:visible}
+ .sf-workspace table,.sf-workspace tbody,.sf-workspace tfoot,.sf-workspace tr{display:block;width:100%}
+ .sf-workspace thead{display:none}
+ .sf-workspace tr{border:1px solid #d8d6cc;border-radius:.5rem;padding:.5rem;margin:.5rem 0;box-sizing:border-box}
+ .sf-workspace tr>*{display:flex;justify-content:space-between;text-align:start!important;border:0;padding:.3rem;gap:.6rem}
+ .sf-workspace tr>[data-label]::before{content:attr(data-label);font-weight:600}
+}

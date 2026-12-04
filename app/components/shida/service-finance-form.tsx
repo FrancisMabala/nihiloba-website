@@ -54,7 +54,7 @@ export function ServiceFinanceForm({draft,report,offerings,locale,binding,base,o
       {report.jobs.filter(j=>j.in_period).map(j=><details key={j.ref}><summary>{j.name} · {t(j.status)}</summary>{t("billed")} {j.billed} · {t("outstanding")} {j.outstanding}<ul>{Object.entries(j.costs).map(([k,v])=><li key={k}>{t(k)} {v}</li>)}</ul></details>)}</>}
       <label>{t("note")}<textarea name="note" maxLength={500}/></label></>:<>
       {isReceive&&<label>{t("source")}<select value={kind} onChange={e=>setKind(e.target.value as "receipt"|"advance")}><option value="receipt">{t("mission")}</option><option value="advance">{t("advance")}</option></select></label>}
-      {!isAllocation&&<label>{t("label")}<input name="label" required maxLength={200} readOnly={isPay} defaultValue={plan?.label}/></label>}
+      {!isAllocation&&<label>{t(isSpend?"expenseName":"label")}<input name="label" required maxLength={200} readOnly={isPay} defaultValue={plan?.label}/></label>}
       {isAllocation&&<p>{draft.label}</p>}
       <label>{t(isPay?"actual":isSpend&&frequency==="monthly"?"expectedAmount":"amount")} ({report.currency})<input name="amount" required inputMode="decimal" type="number" step=".01" min=".01" defaultValue={plan?.amount}/></label>
       {isSpend&&!isPay&&<><label>{t("category")}<select name="category" defaultValue={plan?.category||"rent"}>{options(["rent","utilities","supplies","inventory_purchase","transport","maintenance","professional_fees","salary_wages","general","other_expense"])}</select></label>
