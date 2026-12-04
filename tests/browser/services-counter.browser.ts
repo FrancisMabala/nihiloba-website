@@ -18,8 +18,14 @@ test('fixed-price sale remains intact across refresh and mobile review',async({p
   return route.fulfill({status:404,json:{}});
  });
  await page.goto('/fr/shida/seller/services/?view=counter');
+ await page.getByRole('button',{name:'Tout refuser'}).click();
  const plus=page.getByRole('button',{name:'Ajouter une prestation · Maquillage'});
- await expect(plus).toBeVisible();await plus.click();
+ await expect(plus).toBeVisible();
+ await page.screenshot({path:'test-results/services-counter-mobile-picker-390.png',fullPage:true});
+ await plus.click();
+ await expect(page.locator('.svc-counter-offering-name')).toContainText('1 h');
+ await expect(page.locator('.svc-counter-initial svg')).toBeVisible();
+ expect((await plus.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  await expect(page.locator('.svc-counter-mobile-switch')).toContainText('50 000 CDF');
  await page.locator('.svc-view-heading .svc-refresh').click();
  await expect.poll(()=>reads).toBeGreaterThan(1);
@@ -77,6 +83,7 @@ for(const [locale,width] of [['en',1440],['fr',390],['ln',820],['sw',320]] as co
  await page.getByRole('dialog').locator('header button').click();
  await page.getByRole('button',{name:t.archive,exact:true}).click();
  await page.locator('.svc-counter-history li button').first().click();
+ await expect(page.locator('.svc-counter-history li').first()).toContainText('SCS_one');
  const downloading=page.waitForEvent("download");
  await page.getByRole("button",{name:t.pdf,exact:true}).click();
  expect((await downloading).suggestedFilename()).toBe("SCR_one.pdf");
