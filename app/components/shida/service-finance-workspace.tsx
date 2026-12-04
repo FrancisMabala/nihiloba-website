@@ -3,13 +3,14 @@ import {useEffect,useState,type ReactNode} from "react";
 import {financialRequest} from "@/app/lib/services-financial-state";
 import {leaveWork} from "@/app/lib/restaurant-work";
 import {financeLabel,type FinanceLocale} from "@/app/lib/service-finance-workspace-copy";
+import {counterCopy} from "@/app/lib/services-counter-copy";
 import {type Report,type Offering,type Draft,type FinanceTab,period,localToday,exportDays} from "@/app/lib/service-finance-workspace";
 import {ServiceFinanceForm} from "./service-finance-form";
 import "./service-finance-workspace.css";
 
 type Props={openJob:(ref:string)=>void;base:string;binding:string;locale:FinanceLocale;offerings:Offering[];initialTab:FinanceTab;manual:boolean;
-  journal:ReactNode;counter:(doc?:{sale:string;receipt:string})=>ReactNode;mission:ReactNode;activity:ReactNode;reports:boolean;initialClose:boolean};
-export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,initialTab,manual,journal,counter,mission,activity,reports,initialClose}:Props){
+  journal:ReactNode;counter:(doc?:{sale:string;receipt:string})=>ReactNode;openCounterHistory?:()=>void;mission:ReactNode;activity:ReactNode;reports:boolean;initialClose:boolean};
+export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,initialTab,manual,journal,counter,openCounterHistory,mission,activity,reports,initialClose}:Props){
   const t=(k:string)=>financeLabel(locale,k), money=(v:unknown)=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(Number(v));
   const [tab,setTab]=useState(initialTab),[activityOpen,setActivityOpen]=useState(false);
   const [mobileFiltersOpen,setMobileFiltersOpen]=useState(false);
@@ -72,6 +73,7 @@ export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,i
       {e.kind==="spent"&&e.category==="inventory_purchase"&&!e.job&&Number(e.amount)>0&&<button onClick={()=>void open({kind:"material",source:e.ref,label:e.label})}>{t("inventory")}</button>}</article>)}
     {!entries.length&&!(tab==="expenses"&&report.dues.length)&&<p>{t(tab==="expenses"?"emptyExpenses":"emptyReceipts")}</p>}
     {tab==="receipts"&&report.advances.filter(a=>Number(a.remaining)>0).map(a=><p key={a.ref}>{t("advance")} · {a.label} · {money(a.remaining)} {currency} <button onClick={()=>void open({kind:"apply",source:a.ref,label:a.label})}>{t("apply")}</button></p>)}
+    {tab==="receipts"&&openCounterHistory&&<button type="button" onClick={openCounterHistory}>{counterCopy[locale].history}</button>}
     <button onClick={()=>setShowHistory(!showHistory)} aria-expanded={showHistory}>{t("history")}</button></section>
     {manual&&draft&&<div className="sf-form-panel"><ServiceFinanceForm key={JSON.stringify(draft)+version} draft={draft} base={base} binding={binding} report={report} locale={locale} offerings={offerings} onSaved={()=>{setDraft(null);setVersion(n=>n+1);}} onCancel={()=>setDraft(null)}/></div>}</div>}
 
