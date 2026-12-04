@@ -14,15 +14,15 @@ const copy={
  ln:{title:'Bokumbi ya Meda endimami',help:'Bato nyonso mibale bandimi boyokani. Bafutaka bango moko, na nzela ya SHIDA te.',view:'Tala lisolo',empty:'Bokumbi ya Meda oyo endimami ezali te.',failed:'Bokumbi ya Meda ezali te sikoyo.',retry:'Meka lisusu',previous:'Ya liboso',next:'Ya sima'},
  sw:{title:'Usafiri wa Meda uliothibitishwa',help:'Makubaliano yamethibitishwa na washiriki wote wawili. Malipo hufanyika moja kwa moja kati yao.',view:'Tazama mazungumzo',empty:'Hakuna usafiri wa Meda uliothibitishwa.',failed:'Usafiri wa Meda haupatikani kwa sasa.',retry:'Jaribu tena',previous:'Iliyotangulia',next:'Inayofuata'},
 } as const;
-const nextActionOrder=['confirm_handover','confirm_custody','report_mismatch','confirm_amendment','decline_amendment','depart','declare_delivery','confirm_receipt','propose_amendment','cancel'] as const;
+const nextActionOrder=['confirm_cancellation','dispute_cancellation','confirm_handover','confirm_custody','confirm_amendment','decline_amendment','depart','declare_delivery','confirm_receipt','propose_amendment','request_cancellation'] as const;
 export function medaTransactionPresentation(locale:MarketplaceLocale,transaction:Pick<MedaTransaction,'status'|'actions'|'recovery'>){
  const t=medaExecutionCopy[locale];
  const status=transaction.status==='completed'?t.completed:transaction.status==='cancelled'?t.cancelled:
   transaction.status==='reserved'?t.reservedStatus:transaction.status==='handover_pending'||transaction.status==='handover_confirmed'?t.handover:
   transaction.status==='in_transit'?t.transit:transaction.status==='delivery_pending'?t.delivery:
-  transaction.status==='discrepancy'?t.discrepancy:t.pending;
+  transaction.status==='cancellation_pending'?t.cancellation_pending:transaction.status==='discrepancy'?t.discrepancy:t.pending;
  const action=nextActionOrder.find(value=>transaction.actions.includes(value));
- return {status,next:action?`${t.nextAction}: ${t[action]}`:null,recovery:transaction.recovery==='support_required'?t.supportDisposition:null};
+ return {status,next:action?`${t.nextAction}: ${t[action]}`:null,recovery:transaction.recovery==='support_required'?t.supportDisposition:transaction.recovery==='support_resolved'?t.supportResolved:null};
 }
 
 function valid(value:unknown):value is Page{
@@ -34,7 +34,7 @@ function valid(value:unknown):value is Page{
    &&(row.transaction==null||(typeof row.transaction.status==='string'&&row.transaction.status.length<=40
     &&(row.transaction.role==='sender'||row.transaction.role==='provider')&&Array.isArray(row.transaction.actions)
     &&row.transaction.actions.length<=12&&row.transaction.actions.every(action=>typeof action==='string'&&action.length<=40)
-    &&(row.transaction.recovery==null||row.transaction.recovery==='support_required'))));
+    &&(row.transaction.recovery==null||row.transaction.recovery==='support_required'||row.transaction.recovery==='support_resolved'))));
 }
 
 export function MedaConfirmedTransactions({binding,locale,onUnauthorized}:{binding:string;locale:MarketplaceLocale;onUnauthorized:()=>void}){

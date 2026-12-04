@@ -22,6 +22,8 @@ describe('Meda transport execution presentation',()=>{
   expect(medaTransactionPresentation('fr',{status:'delivery_pending',actions:['confirm_receipt']}).next).toContain(medaExecutionCopy.fr.confirm_receipt);
   expect(medaTransactionPresentation('fr',{status:'reserved',actions:[]}).status).toBe(medaExecutionCopy.fr.reservedStatus);
   expect(medaTransactionPresentation('fr',{status:'reserved',actions:[]}).next).toBeNull();
+  expect(medaTransactionPresentation('fr',{status:'reserved',actions:['report_safety','confirm_handover']}).next).toContain(medaExecutionCopy.fr.confirm_handover);
+  expect(medaTransactionPresentation('fr',{status:'discrepancy',actions:[],recovery:'support_resolved'}).recovery).toBe(medaExecutionCopy.fr.supportResolved);
  });
  it.each(['en','fr','ln','sw'] as const)('shows recorded capacity, physical inspection and no invented milestones in %s',locale=>{
   const html=renderToStaticMarkup(<MedaTransportExecution locale={locale} conversation={enquiry} call={vi.fn()} binding="synthetic"/>);
@@ -56,5 +58,24 @@ describe('Meda transport execution presentation',()=>{
   const html=renderToStaticMarkup(<MedaTransportExecution locale={locale} conversation={data} call={vi.fn()} binding="synthetic"/>);
   expect(html).toContain(medaExecutionCopy[locale].supportDisposition);
   expect(html).not.toContain(`<button type="button" class="button button-primary">${medaExecutionCopy[locale].confirm_custody}`);
+ });
+ it.each(['en','fr','ln','sw'] as const)('keeps a requested withdrawal pending and its capacity visible in %s',locale=>{
+  const data:MedaEnquiry={...enquiry,transaction:{...transaction,status:'cancellation_pending',actions:['confirm_cancellation','dispute_cancellation'],cancellation:{requested_by:'sender',requested_at:'2026-12-03T11:00:00Z',reason:'Change of plans'}}};
+  const html=renderToStaticMarkup(<MedaTransportExecution locale={locale} conversation={data} call={vi.fn()} binding="synthetic"/>);
+  expect(html).toContain(medaExecutionCopy[locale].cancellation_pending);
+  expect(html).toContain(medaExecutionCopy[locale].cancellationHeld);
+  expect(html).toContain(medaExecutionCopy[locale].confirm_cancellation);
+  expect(html).toContain(medaExecutionCopy[locale].dispute_cancellation);
+  expect(html).toContain('Change of plans');
+  expect(html).toContain('3 kg');
+  expect(medaTransactionPresentation(locale,{status:'cancellation_pending',actions:['confirm_cancellation']}).status).toBe(medaExecutionCopy[locale].cancellation_pending);
+ });
+ it('asks for a reason before submitting withdrawal and never offers the legacy cancel action',()=>{
+  const data:MedaEnquiry={...enquiry,transaction:{...transaction,actions:['request_cancellation','cancel','report_safety']}};
+  const html=renderToStaticMarkup(<MedaTransportExecution locale="en" conversation={data} call={vi.fn()} binding="synthetic"/>);
+  expect(html).toContain('name="reason"');
+  expect(html).toContain(medaExecutionCopy.en.request_cancellation);
+  expect(html).toContain(medaExecutionCopy.en.report_safety);
+  expect(html).not.toContain(`<button type="button">${medaExecutionCopy.en.cancel}</button>`);
  });
 });
