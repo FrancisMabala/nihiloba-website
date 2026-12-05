@@ -7,6 +7,8 @@ import {wenzeDiscoveryQuery} from "../../lib/wenze-discovery";
 import {getWenzeProducts} from "../../services/shida/public-client";
 import {SharedProfileIdentity} from "./shared-public-profile";
 import {PublicWenzeProfileReport} from "./public-profile-report";
+import {WenzeSellerActions} from "./wenze-seller-actions";
+import {WenzeSellerArticles} from "./wenze-seller-articles";
 import {wenzeSellerPath} from "../../lib/shared-public-profile";
 import {sharedProfileCopy} from "../../lib/shared-public-profile-copy";
 import {advertisedPriceCapability} from '../../lib/wenze-advertised-price';
@@ -299,21 +301,16 @@ export async function WenzeSellerPage({l,id,cursor}:{l:Locale;id:string;cursor?:
   catch(error){if(error instanceof ShidaApiError&&error.kind==="not-found")notFound();}
   if(!seller)return <MarketplaceState>{publicCopy[l].unavailable}</MarketplaceState>;
   const {profile,items,next_cursor}=seller, t=sharedProfileCopy[l];
-  const route=wenzeSellerPath(l,id);
-  return <WenzeBuyerProvider locale={l}><div className="wenze-public wzp-boutique container">
-    <p><Link href={marketplacePath(l,"/shida/wenze")}>{t.back}</Link></p>
-    <header className="wzp-store-heading wzp-seller-heading">
+  return <WenzeBuyerProvider locale={l}><div className="wenze-public wzp-boutique wzp-seller-page container">
+    <p className="wzp-seller-back"><Link href={marketplacePath(l,"/shida/wenze")} aria-label={t.back}>← Wenze</Link></p>
+    <header className="wzp-seller-heading">
       <div className="wzp-store-identity">
-        <h1>{profile.display_name}</h1>
         <SharedProfileIdentity value={profile} locale={l} fallback={t.seller} expanded showName={false}/>
+        <div><h1>{profile.display_name}</h1><p>{t.seller}</p></div>
       </div>
-      <PublicWenzeProfileReport locale={l} value={profile} source={{kind:"wenze_seller",reference:id}}/>
+      <WenzeSellerActions locale={l} profile={profile}/>
     </header>
-    <section aria-labelledby="wenze-seller-articles">
-      <h2 id="wenze-seller-articles">{t.available}</h2>
-      {items.length?<div className="marketplace-grid wenze-product-grid">{items.map(item=><ProductCard key={item.public_ref} p={item} l={l}/>)}</div>:<p>{t.empty}</p>}
-      {next_cursor&&<p><Link href={route+"?cursor="+encodeURIComponent(next_cursor)}>{t.next}</Link></p>}
-    </section>
+    <WenzeSellerArticles locale={l} profile={id} initialItems={items} initialCursor={next_cursor}/>
   </div></WenzeBuyerProvider>;
 }
 

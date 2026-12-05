@@ -1,5 +1,72 @@
 import {test,expect} from '@playwright/test';
 
+test('individual seller identity, actions, and private-data boundary fit phone and desktop',async({page})=>{
+  const ref='PPR_'+'a'.repeat(32);
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  await page.setViewportSize({width:320,height:844});
+  await page.goto(`/fr/shida/wenze/sellers/${ref}/`);
+  await page.getByRole('button',{name:'Tout refuser'}).click();
+  await expect(page.getByRole('heading',{name:'Amina Seller With a Long Public Name'})).toBeVisible();
+  await expect(page.locator('.wzp-seller-heading')).toContainText('Kinshasa');
+  await expect(page.locator('.wzp-seller-heading')).toContainText('Téléphone vérifié');
+  await expect(page.locator('.wzp-seller-heading')).toContainText('juillet 2026');
+  await expect(page.locator('body')).not.toContainText('PRIVATE_TEST_ADDRESS');
+  await expect(page.locator('.wenze-product-card')).toHaveCount(1);
+  await expect(page.locator('.wenze-product-card')).not.toContainText('Amina Seller With a Long Public Name');
+  await expect(page.getByRole('button',{name:'Voir plus d’articles'})).toBeVisible();
+  await page.evaluate(()=>history.replaceState(history.state,'',location.pathname+'?cursor=secret#private'));
+  await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async (value:unknown)=>{sessionStorage.setItem('test-shared-profile',JSON.stringify(value));}}));
+  await page.getByRole('button',{name:'Partager le profil'}).click();
+  expect(JSON.parse(await page.evaluate(()=>sessionStorage.getItem('test-shared-profile')||'{}')).url).toBe(`http://127.0.0.1:3027/fr/shida/wenze/sellers/${ref}/`);
+  await page.evaluate(()=>history.replaceState(history.state,'',location.pathname));
+  await page.locator('.wzp-seller-more summary').click();
+  await expect(page.getByRole('button',{name:'Signaler le profil'})).toBeVisible();
+  expect(await page.locator('.wzp-seller-more-panel').evaluate(element=>{const box=element.getBoundingClientRect();return box.left>=0&&box.right<=innerWidth})).toBe(true);
+  await page.getByRole('button',{name:'Signaler le profil'}).click();
+  await expect(page.getByRole('region',{name:'Se connecter'})).toBeVisible();
+  const relay=await page.request.get(`/api/shida/wenze-sellers/${ref}/?cursor=fixture-seller-next`);
+  expect(relay.ok()).toBe(true);
+  expect(await relay.text()).not.toContain('PRIVATE_TEST_ADDRESS');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.setViewportSize({width:768,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.setViewportSize({width:1440,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.getByRole('button',{name:'Voir plus d’articles'}).click();
+  await expect(page.locator('.wenze-product-card')).toHaveCount(2);
+  await expect(page.getByRole('button',{name:'Voir plus d’articles'})).toHaveCount(0);
+  await page.locator('.wenze-product-card h2').getByRole('link',{name:'Refurbished phone'}).click();
+  await expect(page).toHaveURL(/WNP_PHONE/);
+  await page.goBack();
+  await expect(page.locator('.wenze-product-card')).toHaveCount(2);
+});
+
+test('individual seller omits unavailable trust claims and shows an empty article state',async({page})=>{
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`/shida/wenze/sellers/PPR_${'b'.repeat(32)}/`);
+  await page.getByRole('button',{name:'Reject all'}).click();
+  await expect(page.getByRole('heading',{name:'New Seller'})).toBeVisible();
+  await expect(page.locator('.wzp-seller-heading')).not.toContainText('Phone verified');
+  await expect(page.locator('.wzp-seller-heading')).not.toContainText('Member since');
+  await expect(page.getByRole('heading',{name:'0 available articles'})).toBeVisible();
+  await expect(page.getByText('No articles are currently available.')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+for(const [locale,share,more] of [
+  ['ln','Kabola profil','Tala biloko mosusu'],
+  ['sw','Shiriki wasifu','Tazama bidhaa zaidi'],
+] as const)test(`${locale} individual seller controls remain localized and fit a phone`,async({page})=>{
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  await page.setViewportSize({width:320,height:844});
+  await page.goto(`/${locale}/shida/wenze/sellers/PPR_${'a'.repeat(32)}/`);
+  await expect(page.getByRole('heading',{name:'Amina Seller With a Long Public Name'})).toBeVisible();
+  await expect(page.getByRole('button',{name:share})).toBeVisible();
+  await expect(page.getByRole('button',{name:more})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
 for(const [locale,headings] of Object.entries({
   en:['New arrivals','Shops to discover','Products to discover'],
   fr:['Nouveautés','Boutiques à découvrir','Produits à découvrir'],
