@@ -5,8 +5,16 @@ import { orderRoutes, validOrderBody, validOrderQuery } from '../app/lib/restaur
 import { workText } from '../app/lib/restaurant-work-copy';
 import { counterCopy }
 from '../app/lib/restaurant-counter-copy';
+import {cashChange,cashShortcuts} from '../app/lib/restaurant-counter-values';
 
 describe('POS and Free counter contract',()=>{
+ it('offers larger cash amounts without losing decimal precision',()=>{
+  expect(cashShortcuts('11000.00','CDF')).toEqual(['20000.00','50000.00']);
+  expect(cashShortcuts('11.50','USD')).toEqual(['20.00','50.00']);
+  expect(cashChange('20000.00','11000.00')).toBe('9000.00');
+  expect(cashChange('11.49','11.50')).toBe('0.00');
+  expect(cashShortcuts('999999999999999.00','CDF')).toEqual([]);
+ });
  it('allows only exact counter operations and minimum read query',()=>{
   const allows=(p:string,m:string)=>orderRoutes.some(([pattern,methods])=>pattern.test(p)&&methods.includes(m));
   expect(allows('RST_one/pos','GET')).toBe(true);

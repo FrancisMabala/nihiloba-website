@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {moneyCents,moneyDecimal,formatMoney} from '../app/lib/restaurant-finance-display';
+import {moneyCents,moneyDecimal,formatMoney,formatCompactMoney} from '../app/lib/restaurant-finance-display';
 describe('finance display amounts',()=>{
  it('adds decimal receipts exactly without losing cents on large totals',()=>{
   expect(moneyDecimal(moneyCents('999999999999999.99')+moneyCents('0.01'))).toBe('1000000000000000.00');
@@ -11,5 +11,10 @@ describe('finance display amounts',()=>{
   expect(formatMoney('12345.67','fr').replace(/\s/g,' ')).toBe('12 345,67');
   expect(formatMoney('-300.00','en')).toBe('-300.00');
   expect(()=>moneyCents('1.001')).toThrow();
+ });
+ it('omits only zero fractional digits in the compact summary',()=>{
+  expect(formatCompactMoney('2500.00','fr').replace(/\s/g,' ')).toBe('2 500');
+  expect(formatCompactMoney('2500.50','fr').replace(/\s/g,' ')).toBe('2 500,50');
+  expect(formatCompactMoney('-300.00','en')).toBe('-300');
  });
 });

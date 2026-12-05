@@ -9,10 +9,23 @@ import {medaParticipationCopy} from '../app/lib/meda-participation-copy';
 import {medaDestination} from '../app/lib/meda-navigation';
 import {ObjectFields,emptyObjects} from '../app/components/shida/meda-participation';
 import type {MedaEnquiry} from '../app/components/shida/meda-participation';
-import {MedaConversationHistory,captureMedaHistoryPosition,restoreMedaHistoryPosition} from '../app/components/shida/meda-marketplace';
+import {MedaConversationHistory,captureMedaHistoryPosition,restoreMedaHistoryPosition,medaDetailDate,medaDetailPrice} from '../app/components/shida/meda-marketplace';
 
 const draft:MedaListing={reference:'MED_layout_fixture',revision:1,status:'draft',title:'Paris to Kinshasa books',side:'request',category:'container',origin_country:'FR',origin_city:'Paris',destination_country:'CD',destination_city:'Kinshasa',departure_at:'2027-02-20T14:00:00Z',deadline_at:'2027-02-19T14:00:00Z',capacity:null,unit:'m3',description:'Books packed in two small boxes.',price:null,currency:null,price_basis:'discuss',details:{volume_unknown:true,collection_area:'Paris centre',objects:{photos:[],contents:'Books packed in two small boxes.',weight_kg:'3',packages:2,dimensions_cm:'20 x 30 x 40'}}};
 const escape=(value:string)=>value.replaceAll('&','&amp;').replaceAll("'",'&#x27;').replaceAll('"','&quot;');
+
+describe('Meda listing detail facts',()=>{
+ it('keeps rate units and container carton pricing visible at detail level',()=>{
+  expect(medaDetailPrice({...draft,side:'offer',category:'luggage',price:15,currency:'USD',price_basis:'kg'},'en')).toBe('15 USD / kg');
+  expect(medaDetailPrice({...draft,side:'offer',category:'container',details:{cartons:[{name:'Box',length_cm:20,width_cm:30,height_cm:40,price:40,currency:'USD',max_weight_kg:null,supplied:false}]}},'en')).toContain('40 USD /');
+ });
+ it('distinguishes flexible parcel dates and airport departure dates from missing dates',()=>{
+  expect(medaDetailDate({...draft,category:'luggage',departure_at:null,details:{flexible:true}},'fr')).toBe('Je suis flexible');
+  expect(medaDetailDate({...draft,category:'airport',details:{},departure_at:'2027-02-20T14:00:00Z'},'en')).not.toBe('Date not provided');
+  expect(medaDetailDate({...draft,category:'airport',details:{timezone:'Africa/Kinshasa'},departure_at:'2027-02-20T23:30:00Z'},'fr')).toBe('21 févr. 2027');
+  expect(medaDetailDate({...draft,category:'luggage',departure_at:null,details:{}},'en')).toBe('Date not provided');
+ });
+});
 
 describe('Meda mobile form structure and preserved contracts',()=>{
  for(const locale of ['en','fr','ln','sw'] as const){
@@ -58,7 +71,7 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    const html=renderToStaticMarkup(<MedaSearch locale={locale} filters={{...defaultMedaFilters,category:'container',side:'request',after:'2027-01-02'}} setFilters={vi.fn()} onSearch={vi.fn()} busy={false}/>);
    expect(html).toContain('role="search"');
    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
-   expect(html.match(/aria-pressed="false"/g)).toHaveLength(4);
+   expect(html.match(/aria-pressed="false"/g)).toHaveLength(5);
    expect(html).toContain('type="date" value="2027-01-02"');
   });
  }

@@ -5,6 +5,7 @@ import { onboardingBody } from './restaurant-onboarding-contract';
 import { isOrderPath, orderRoutes, validOrderBody, validOrderQuery } from './restaurant-orders-contract';
 import {serviceRoutes,isServicePath,validServiceBody,validServiceQuery} from './restaurant-service-contract';
 import {dailyRoutes,isDailyPath,validDailyBody,validDailyQuery} from './restaurant-daily-contract';
+import {validLocationBody} from './restaurant-location-contract';
 // Exact Personal seller surface, not a general Dashboard proxy.
 export const sellerRoutes: [RegExp, readonly string[]][] = [
   [/^RST_[A-Za-z0-9_-]+\/today-orders$/, ['GET']],
@@ -23,6 +24,7 @@ export const sellerRoutes: [RegExp, readonly string[]][] = [
   ...serviceRoutes.map(([pattern,methods]):[RegExp,readonly string[]]=>[new RegExp(pattern.source.replace('(?:service|stations/service)','service')),methods]),
   ...dailyRoutes,
   [/^RST_[A-Za-z0-9_-]+\/capabilities$/, ["GET"]],
+  [/^RST_[A-Za-z0-9_-]+\/location$/, ["GET", "PATCH"]],
   [/^RST_[A-Za-z0-9_-]+\/inventory$/, ["GET"]],
   [/^RST_[A-Za-z0-9_-]+\/inventory\/bindings$/, ["GET"]],
   [/^RST_[A-Za-z0-9_-]+\/inventory\/items$/, ["POST"]],
@@ -86,6 +88,7 @@ export function validSellerQuery(path: string, method: string, query: URLSearchP
 }
 function object(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value); }
 export function validSellerBody(path: string, method: string, value: unknown): boolean {
+  if(/^RST_[A-Za-z0-9_-]+\/location$/.test(path))return method==='PATCH'&&validLocationBody(value);
   if (path === 'onboarding' || path.startsWith('onboarding/')) return onboardingBody(path, method, value);
   if (isPhotoPath(path)) return method === "POST" && path.endsWith("/attach") && validPhotoAttachment(value);
   if (path.includes('/reservations')) {
@@ -122,7 +125,7 @@ export function validSellerBody(path: string, method: string, value: unknown): b
   return Object.keys(value.fields).every(key => allowed.includes(key));
 }
 
-export const sellerErrorCodes = new Set(['restaurant_service_closed','restaurant_service_limit',"restaurant_inventory_duplicate", "restaurant_inventory_invalid_input", "restaurant_inventory_invalid_quantity", "restaurant_inventory_insufficient", "restaurant_inventory_entitlement_required", "restaurant_inventory_uninitialized", "restaurant_inventory_binding_invalid", "restaurant_inventory_legacy_obligation", "restaurant_inventory_item_in_use", "restaurant_stale", "restaurant_idempotency_conflict", "restaurant_incomplete", "restaurant_location_confirmation_required", "restaurant_invalid_profile", "restaurant_menu_invalid", "restaurant_menu_currency_conflict", "restaurant_operation_key_required", "restaurant_time_invalid", "restaurant_time_ambiguous", "restaurant_time_overlap", "restaurant_time_expired", "restaurant_time_confirmation_required", "restaurant_timezone_unavailable", "restaurant_hours_timezone_conflict", "restaurant_invalid_input", "restaurant_unavailable", "restaurant_destination_unavailable"]);
+export const sellerErrorCodes = new Set(['restaurant_service_closed','restaurant_service_limit',"restaurant_inventory_duplicate", "restaurant_inventory_invalid_input", "restaurant_inventory_invalid_quantity", "restaurant_inventory_insufficient", "restaurant_inventory_entitlement_required", "restaurant_inventory_uninitialized", "restaurant_inventory_binding_invalid", "restaurant_inventory_legacy_obligation", "restaurant_inventory_item_in_use", "restaurant_stale", "restaurant_idempotency_conflict", "restaurant_incomplete", "restaurant_location_confirmation_required", "restaurant_invalid_location", "restaurant_invalid_profile", "restaurant_menu_invalid", "restaurant_menu_currency_conflict", "restaurant_operation_key_required", "restaurant_time_invalid", "restaurant_time_ambiguous", "restaurant_time_overlap", "restaurant_time_expired", "restaurant_time_confirmation_required", "restaurant_timezone_unavailable", "restaurant_hours_timezone_conflict", "restaurant_invalid_input", "restaurant_unavailable", "restaurant_destination_unavailable"]);
 
 export function validShare(value: unknown, ref: string, destination: string): value is { establishment_ref: string; destination: string; public_url: string; qr_content: string } {
   if (!object(value) || value.establishment_ref !== ref || value.destination !== destination) return false;

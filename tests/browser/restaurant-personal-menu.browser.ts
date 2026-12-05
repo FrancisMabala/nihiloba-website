@@ -46,7 +46,44 @@ async function seed(page:Page){
   return send({},404);
  });return state;
 }
-async function enter(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr'){await page.goto(`/${locale}/shida/seller/restaurants`);await managementNavigation(page,sellerDesignCopy[locale].menu);await expect(page.locator('.rst-menu-card')).toHaveCount(1);}
+async function enter(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr'){await page.goto(`/${locale}/shida/seller/restaurants`);const notice=page.locator('.website-statistics-notice');if(await notice.isVisible())await notice.locator('.website-statistics-actions button').nth(1).click();await managementNavigation(page,sellerDesignCopy[locale].menu);await expect(page.locator('.rst-menu-card')).toHaveCount(1);}
+test('menu editor keeps category creation contextual and returns to filtered list',async({page})=>{
+ await seed(page);await enter(page);
+ await expect(page.locator('.rst-menu-card .rst-menu-thumb svg')).toBeVisible();
+ await expect(page.locator('.rst-menu-badge')).toHaveCount(0);
+ await page.locator('.rst-menu-options summary').click();
+ await expect(page.locator('.rst-menu-options').getByRole('button',{name:menuText('fr','batch'),exact:true})).toBeVisible();
+ await page.locator('.rst-menu-options summary').click();
+ await page.locator('.rst-menu-filters input').fill('Pondu');
+ await page.locator('.rst-menu-actions .button-primary').click();
+ const form=page.locator('.rst-menu-form');
+ const category=form.getByRole('combobox',{name:'Catégorie',exact:true});
+ await expect(category).toHaveValue('');
+ await expect(form.getByRole('textbox',{name:menuText('fr','categoryNew')})).toHaveCount(0);
+ await category.selectOption('__new__');
+ await expect(form.getByRole('textbox',{name:menuText('fr','categoryNew')})).toBeVisible();
+ await category.selectOption('RMC_one');
+ await expect(form.getByRole('textbox',{name:menuText('fr','categoryNew')})).toHaveCount(0);
+ await form.getByRole('button',{name:restaurantText('fr','cancel'),exact:true}).click();
+ await page.getByRole('dialog',{name:'Quitter ce formulaire ?'}).getByRole('button',{name:'Quitter le formulaire'}).click();
+ await expect(page.locator('.rst-menu-filters input')).toHaveValue('Pondu');
+ await expect(page.locator('.rst-menu-card')).toHaveCount(1);
+});
+test('new category is sent by name without a placeholder reference',async({page})=>{
+ const state=await seed(page);await enter(page);
+ await page.locator('.rst-menu-actions .button-primary').click();
+ const form=page.locator('.rst-menu-form');
+ await form.getByLabel('Nom',{exact:true}).fill('Légumes vapeur');
+ await form.getByRole('combobox',{name:'Catégorie',exact:true}).selectOption('__new__');
+ await form.getByRole('textbox',{name:menuText('fr','categoryNew')}).fill('Légumes');
+ await form.getByLabel('Prix',{exact:true}).fill('2000');
+ await form.getByLabel('Pour quelle quantité ?',{exact:true}).fill('portion');
+ await form.getByRole('button',{name:menuText('fr','later'),exact:true}).click();
+ await expect(form).toHaveCount(0);
+ const batch=state.writes.find(write=>write.path.endsWith('/menu-batches'))?.body;
+ expect(batch).toMatchObject({category_name:'Légumes'});
+ expect(batch).not.toHaveProperty('category_ref');
+});
 for(const locale of ['fr','en','ln','sw'] as const)test(`Menu bootstrap keeps preparation routing locale-free ${locale}`,async({page,baseURL})=>{
  if(!baseURL)throw new Error('Menu regression requires an isolated loopback baseURL.');
  const target=new URL(baseURL);
@@ -93,7 +130,7 @@ test('save hidden, server filters, validation retains form and pagination',async
 });
 
 test('unknown refresh state can recover without claiming availability',async({page})=>{
- const state=await seed(page);await enter(page);state.failItems=true;await page.locator('.rst-menu-options summary').click();await page.locator('.rst-menu-actions').getByRole('button').last().click();await expect(page.locator('.rst-menu-workspace [role=alert]')).toBeVisible();await expect(page.locator('.rst-menu-badge')).toHaveText(menuText('fr','unknown'));state.failItems=false;await page.locator('.rst-menu-actions').getByRole('button').last().click();await expect(page.locator('.rst-menu-badge')).toHaveText(menuText('fr','available'));
+ const state=await seed(page);await enter(page);await expect(page.locator('.rst-menu-badge')).toHaveCount(0);state.failItems=true;await page.locator('.rst-menu-actions').getByRole('button',{name:menuText('fr','refresh')}).click();await expect(page.locator('.rst-menu-workspace [role=alert]')).toBeVisible();await expect(page.locator('.rst-menu-badge')).toHaveText(menuText('fr','unknown'));state.failItems=false;await page.locator('.rst-menu-actions').getByRole('button',{name:menuText('fr','refresh')}).click();await expect(page.locator('.rst-menu-badge')).toHaveCount(0);await expect(page.getByRole('switch',{name:/Disponibilité/})).toHaveAttribute('aria-checked','true');
 });
 test('stock restriction is displayed and prevents enabling',async({page})=>{
  const state=await seed(page);state.items[0].menu_state='sold_out';state.items[0].enable_blocker='sold_out';state.items[0].availability='temporarily_unavailable';await enter(page);await expect(page.locator('.rst-menu-badge')).toHaveText(menuText('fr','unavailable'));await expect(page.getByRole('switch',{name:/Disponibilité/})).toBeDisabled();

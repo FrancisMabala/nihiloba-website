@@ -12,9 +12,9 @@ export function RestaurantGuestAutoAccept({path,binding,locale,onFailure}:{path:
   const api=useWorkRequest(binding,onFailure), copy={...guestAutoCopy[locale],description:`${guestAutoCopy[locale].description} ${receivingCopy[locale].qrLimit}`};
   const {request:confirm,confirmation}=useConfirmation(locale),latest=useRef(api);
   useEffect(()=>{latest.current=api;},[api]);
-  const [setting,setSetting]=useState<Setting|null>(null),[fresh,setFresh]=useState(false),[desired,setDesired]=useState<boolean|null>(null);
-  useRestaurantReturn(`${binding}:${path}:qr`,api.busy,refresh,()=>setFresh(false));
-  async function refresh(){const value=await api.run<Setting>(`${path}/guest-auto-accept`);if(value){setSetting(value);setFresh(true);if(api.conflict){api.reset();setDesired(null);}}}
+  const [setting,setSetting]=useState<Setting|null>(null),[fresh,setFresh]=useState(false),[loaded,setLoaded]=useState(false),[desired,setDesired]=useState<boolean|null>(null);
+  useRestaurantReturn(`${binding}:${path}:qr`,api.busy,refresh,()=>{if(!navigator.onLine)setFresh(false);});
+  async function refresh(){const value=await api.run<Setting>(`${path}/guest-auto-accept`);if(value){setSetting(value);setFresh(true);if(api.conflict){api.reset();setDesired(null);}}else setFresh(false);setLoaded(true);}
   async function change(enabled:boolean){
     if(api.busy)return;const current=await api.run<Setting>(`${path}/guest-auto-accept`);if(!current){setFresh(false);return;}setSetting(current);setFresh(true);
     const body={operation_key:crypto.randomUUID(),expected_revision:current.revision,enabled};
@@ -27,7 +27,7 @@ export function RestaurantGuestAutoAccept({path,binding,locale,onFailure}:{path:
     }});
   }
   const d=(key:Parameters<typeof intakeDesignText>[1])=>intakeDesignText(locale,key);
-  return <section className="rst-card rst-work rst-qr-choices" lang={locale}>{confirmation}<h2>{d('qr')}</h2><fieldset disabled={api.busy||!api.online||api.conflict||!!api.pending}><label><input type="radio" name="qr-acceptance" checked={fresh&&setting?.enabled===false} onChange={()=>void change(false)}/><span><strong>{d('manual')}</strong><small>{d('manualHelp')}</small></span></label><label><input type="radio" name="qr-acceptance" checked={fresh&&setting?.enabled===true} onChange={()=>void change(true)}/><span><strong>{d('automatic')}</strong>{fresh&&setting?.enabled&&<small>{d('automaticHelp')}</small>}</span></label></fieldset>
-  {!fresh&&<p role="status">{d('error')} <button type="button" disabled={api.busy} onClick={()=>void refresh()}>{copy.refresh}</button></p>}{api.pending&&<p role="status">{copy.uncertain} <button type="button" disabled={api.busy||api.conflict} onClick={()=>void change(desired??false)}>{copy.retry}</button></p>}{api.message&&<p role="status">{api.message==='saved'?'✓':api.message==='uncertain'?copy.uncertain:copy.stale}</p>}
+  return <section className="rst-card rst-work rst-qr-choices" lang={locale}>{confirmation}<h2>{d('qr')}</h2><fieldset disabled={!fresh||api.busy||!api.online||api.conflict||!!api.pending}><label><input type="radio" name="qr-acceptance" checked={fresh&&setting?.enabled===false} onChange={()=>void change(false)}/><span><strong>{d('manual')}</strong><small>{d('manualHelp')}</small></span></label><label><input type="radio" name="qr-acceptance" checked={fresh&&setting?.enabled===true} onChange={()=>void change(true)}/><span><strong>{d('automatic')}</strong>{fresh&&setting?.enabled&&<small>{d('automaticHelp')}</small>}</span></label></fieldset>
+  {loaded&&!fresh&&<p role="status">{d('error')} <button type="button" disabled={api.busy} onClick={()=>void refresh()}>{copy.refresh}</button></p>}{api.pending&&<p role="status">{copy.uncertain} <button type="button" disabled={api.busy||api.conflict} onClick={()=>void change(desired??false)}>{copy.retry}</button></p>}{api.message&&<p role="status">{api.message==='saved'?'✓':api.message==='uncertain'?copy.uncertain:copy.stale}</p>}
   <details><summary>{d('details')}</summary><p>{copy.description}</p></details></section>;
 }

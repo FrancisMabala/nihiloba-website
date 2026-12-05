@@ -14,3 +14,10 @@ export function formatMoney(value:string,locale:string):string {
  const separator=new Intl.NumberFormat(language).formatToParts(1.1).find(part=>part.type==='decimal')?.value??'.';
  return `${amount<BigInt(0)?'-':''}${new Intl.NumberFormat(language).format(absolute/BigInt(100))}${separator}${String(absolute%BigInt(100)).padStart(2,'0')}`;
 }
+
+export function formatCompactMoney(value:string,locale:string):string {
+ const amount=moneyCents(value);
+ if(amount%BigInt(100)!==BigInt(0))return formatMoney(value,locale);
+ const language=locale==='ln'?'fr':locale;
+ return new Intl.NumberFormat(language).format(amount/BigInt(100));
+}

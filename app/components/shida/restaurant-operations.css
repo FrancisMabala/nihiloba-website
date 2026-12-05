@@ -34,6 +34,7 @@
 .rst-today .rst-ops-metrics .rst-metric-stock-attention i{background:#fce2c8;color:#874c13}
 .rst-today .rst-ops-metrics .rst-metric-visits i{background:#e9e0f5;color:#624187}
 .rst-today .rst-ops-money{background:#eef5ee;border-color:#cfdfcf}
+.rst-today .rst-ops-date h2{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .rst-money-explanation{margin:.5rem 0;font-size:.85rem;line-height:1.5}
 .rst-money-explanation summary{cursor:pointer;min-height:44px;display:flex;align-items:center;text-decoration:underline}
 .rst-money-explanation summary:focus-visible{outline:2px solid #173e32;outline-offset:3px}
@@ -43,7 +44,7 @@
  :is(.rst-management,.rst-business-management) .rst-today .rst-ops-heading{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px}
  .rst-today .rst-ops-date{flex:1;min-width:0}
  .rst-today .rst-ops-date p{margin:0;font-size:1rem}
- .rst-today .rst-ops-date h2,.rst-menu-page-heading{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .rst-menu-page-heading{position:absolute;width:1px;height:1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .rst-today .rst-ops-heading .rst-ops-actions{display:contents}
  .rst-today .rst-ops-actions .primary{order:2;flex:1 0 100%;width:100%;margin:0}
  .rst-today .rst-ops-actions .rst-today-refresh{width:44px;height:44px;min-width:44px;padding:0}

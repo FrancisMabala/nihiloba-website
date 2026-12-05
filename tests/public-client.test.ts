@@ -52,7 +52,7 @@ describe("SHIDA public client", () => {
       .mockResolvedValueOnce(Response.json({new_products:[{published_at:null}],discover_stores:[]}))
       .mockResolvedValueOnce(Response.json({new_products:[],discover_stores:Array.from({length:9},()=>({}))}));
     vi.stubGlobal("fetch",fetchMock);
-    expect(await getWenzeDiscovery({city:"Kinshasa"})).toEqual({new_products:[],discover_stores:[]});
+    expect(await getWenzeDiscovery({city:"Kinshasa"})).toEqual({new_products:[],discover_stores:[],discover_products:[]});
     expect(fetchMock.mock.calls[0][0]).toBe("https://api.nihiloba.com/api/public/shida/wenze/discovery?city=Kinshasa");
     expect(fetchMock.mock.calls[0][1]).toEqual(expect.objectContaining({cache:"no-store",headers:{}}));
     await expect(getWenzeDiscovery()).rejects.toMatchObject({kind:"malformed"});
