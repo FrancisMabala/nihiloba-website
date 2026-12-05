@@ -56,11 +56,11 @@ async function fixture(page:Page,loggedIn=true){
   return reply({saved:state.saved,following:state.following});
  });return state;
 }
-test('signed-in buyer follows, saves privately, reads and writes a verified review',async({page})=>{
+test('signed-in buyer saves privately and writes a verified review',async({page})=>{
  const state=await fixture(page);await page.goto('/shida/wenze/WNZ_VFNON8');
- await page.getByRole('button',{name:'Follow boutique',exact:true}).click();await expect(page.getByRole('button',{name:'Following',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('button',{name:'Follow boutique',exact:true})).toHaveCount(0);
  await page.locator('.wenze-product-card').getByRole('button',{name:'♡ Favourite',exact:true}).click();await expect(page.locator('.wenze-product-card').getByRole('button',{name:'♥ Saved',exact:true})).toBeVisible();
- await page.getByRole('link',{name:'My favourites',exact:true}).click();await expect(page.locator('.saved-items-space').getByRole('link',{name:'Chemise Blanc'})).toBeVisible();await page.goBack();
+ await expect(page.getByRole('link',{name:'My favourites',exact:true})).toHaveCount(0);
  await page.getByLabel('Comment (optional)').fill('Great shirt');await page.getByRole('button',{name:'Publish review'}).click();await expect(page.locator('#reviews article')).toContainText('Verified SHIDA order');
  expect(state.writes.find(w=>w.path.endsWith('/review'))?.body).toEqual({rating:5,comment:'Great shirt',expected_revision:null});
  await page.setViewportSize({width:1440,height:1000});await page.evaluate(()=>{document.documentElement.style.scrollBehavior='auto';window.scrollTo(0,0);});await expect.poll(()=>page.evaluate(()=>window.scrollY)).toBe(0);await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));await page.screenshot({path:'docs/evidence/wenze-premium/desktop.png',fullPage:true});
@@ -68,7 +68,7 @@ test('signed-in buyer follows, saves privately, reads and writes a verified revi
  state.loggedIn=false;await page.evaluate(()=>window.dispatchEvent(new Event('shida-personal-session-changed')));await expect(page.getByLabel('Comment (optional)')).toHaveCount(0);
 });
 test('guests can read reviews and receive a working sign-in prompt',async({page})=>{
- await fixture(page,false);await page.goto('/shida/wenze/WNZ_VFNON8');await expect(page.getByText('No reviews yet',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Follow boutique',exact:true}).click();await expect(page.getByRole('region',{name:'Sign in',exact:true})).toBeVisible();await expect(page.getByLabel('Comment (optional)')).toHaveCount(0);
+ await fixture(page,false);await page.goto('/shida/wenze/WNZ_VFNON8');await expect(page.getByText('No reviews yet',{exact:true})).toBeVisible();await page.locator('.wzp-buyer-actions .wzp-relation-icon button').click();await expect(page.getByRole('region',{name:'Sign in',exact:true})).toBeVisible();await expect(page.getByLabel('Comment (optional)')).toHaveCount(0);
 });
 test('stale cart refreshes before a deliberate retry and stock conflicts show their cause',async({page})=>{
  const state=await fixture(page,false);state.stale=true;await page.goto('/shida/wenze/WNZ_VFNON8');await page.getByRole('button',{name:'Add to cart',exact:true}).click();await expect(page.locator('.wenze-cart-action-error')).toContainText('cart changed');await page.getByRole('button',{name:'Add to cart',exact:true}).click();await expect(page.getByText('Added to cart',{exact:false})).toBeVisible();expect(state.writes.filter(w=>w.path.endsWith('/cart/items')).map(w=>w.body.expected_version)).toEqual([1,3]);

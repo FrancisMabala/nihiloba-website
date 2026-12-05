@@ -31,7 +31,7 @@ import{WenzeVariantSelector}from"./wenze-variant-selector";
 import{WenzeDeliveryAreas,WenzeFulfillmentInfo}from"./wenze-fulfillment";
 import{WenzeCartActions}from"./wenze-cart-actions";
 import{MarketplaceBreadcrumb}from"./marketplace-primitives";
-import {WenzeBuyerProvider,WenzeRelation,WenzeFavourites,WenzeReviews} from "./wenze-buyer";
+import {WenzeBuyerProvider,WenzeRelation,WenzeFavourites,WenzeReviews,WenzeStoreRating} from "./wenze-buyer";
 import {WenzePublicProductShare} from "./wenze-public-product-share";
 import {WenzePaymentSummary} from "./wenze-public-payment-summary";
 import {WenzeStickyPurchase} from "./wenze-sticky-purchase";
@@ -76,7 +76,7 @@ function WenzeProductSeller({p,l,expanded=false}:{p:WenzeProduct;l:Locale;expand
     :<Link className="wzp-product-seller" href={href}>{identity}</Link>;
 }
 
-function ProductCard({p,l,store,detailOnly=false}:{p:WenzeProduct;l:Locale;store?:WenzeStoreSummary;detailOnly?:boolean}){
+function ProductCard({p,l,store,detailOnly=false,ownStore=false}:{p:WenzeProduct;l:Locale;store?:WenzeStoreSummary;detailOnly?:boolean;ownStore?:boolean}){
   const t=copy[l], discovery=marketplaceDiscoveryCopy[l];
   const path=productPath(l,p), price=wenzePrice(p.price,p.currency,l);
   const image=p.images.map(i=>({alt:i.alt,url:safePublicImageUrl(i.url)})).find(i=>i.url);
@@ -104,7 +104,7 @@ function ProductCard({p,l,store,detailOnly=false}:{p:WenzeProduct;l:Locale;store
     <div className="marketplace-card-body">
       <h2><Link href={path}>{p.name}</Link></h2>
       {price&&<strong className="wenze-card-price">{price}</strong>}
-      <WenzeProductSeller p={p.store||!store?p:{...p,store}} l={l}/>
+      {!ownStore&&<WenzeProductSeller p={p.store||!store?p:{...p,store}} l={l}/>}
       {(condition||priceType||availability)&&<p className="wenze-card-meta">
         {[condition,priceType,availability].filter(Boolean).join(" · ")}
       </p>}
@@ -113,7 +113,7 @@ function ProductCard({p,l,store,detailOnly=false}:{p:WenzeProduct;l:Locale;store
           ?<WenzeCartActions locale={l} productReference={p.public_ref} negotiationUrl={action} allowAdvertisedPrice={directEligible} compact/>
           :directEligible
             ?<WenzeCartActions locale={l} productReference={p.public_ref} allowAdvertisedPrice={!!proposal} compact/>
-            :<Link className="wzp-card-detail-link" href={path}>{t.viewProduct}</Link>}
+            :ownStore?null:<Link className="wzp-card-detail-link" href={path}>{t.viewProduct}</Link>}
       </div>}
     </div>
   </article>;
@@ -125,7 +125,7 @@ function StoreCard({s,l}:{s:WenzeStore;l:Locale}) {
   <div className="marketplace-card-body"><p className="wenze-store-type">{s.selling_mode==="individual"?quickSellCopy[l].individual:wenzeStoreTypeLabel(s.store_type,l)}</p><h2><Link href={href}>{s.selling_mode==="individual"?quickSellCopy[l].individual:s.name}</Link></h2>{where&&<p className="marketplace-location">{where}</p>}{s.description&&<p className="marketplace-description">{s.description}</p>}<ButtonLink href={href}>{t.details}</ButtonLink></div>
  </article>;
 }
-const basePublicCopy={en:{discover:"Shops to discover",clear:"Clear filters",filters:"More filters",seller:"Seller area",browse:"Browse products",back:"All shops",unavailable:"This marketplace is temporarily unavailable.",shown:"shops shown",shownOne:"shop shown",shopInfo:"About this shop"},fr:{discover:"Boutiques à découvrir",clear:"Effacer les filtres",filters:"Plus de filtres",seller:"Espace vendeur",browse:"Voir les produits",back:"Toutes les boutiques",unavailable:"Ce marché est temporairement indisponible.",shown:"boutiques affichées",shownOne:"boutique affichée",shopInfo:"À propos de la boutique"}};
+const basePublicCopy={en:{discover:"Shops to discover",clear:"Clear filters",filters:"More filters",seller:"Seller area",browse:"Browse products",back:"Shops",unavailable:"This marketplace is temporarily unavailable.",shown:"shops shown",shownOne:"shop shown",shopInfo:"About this shop"},fr:{discover:"Boutiques à découvrir",clear:"Effacer les filtres",filters:"Plus de filtres",seller:"Espace vendeur",browse:"Voir les produits",back:"Boutiques",unavailable:"Ce marché est temporairement indisponible.",shown:"boutiques affichées",shownOne:"boutique affichée",shopInfo:"À propos de la boutique"}};
 const publicCopy={...basePublicCopy,
  ln:{seller:"Esika ya motɛki",browse:"Tala biloko",shopInfo:"Na ntina na butiki",discover:"Baboutique ya kotala",clear:"Longola baponami",filters:"Baponami mosusu",back:"Baboutique",unavailable:"Wenze ezali kosala te. Meka lisusu.",shown:"baboutique elakisami",shownOne:"boutique elakisami"},
  sw:{seller:"Eneo la muuzaji",browse:"Tazama bidhaa",shopInfo:"Kuhusu duka hili",discover:"Gundua maduka",clear:"Ondoa vichujio",filters:"Vichujio zaidi",back:"Maduka",unavailable:"Wenze haipatikani. Jaribu tena.",shown:"maduka yameonyeshwa",shownOne:"duka limeonyeshwa"}
@@ -154,10 +154,10 @@ function BusinessContact({url,l}:{url?:string|null;l:Locale}){
  return <a href={href} target="_blank" rel="noreferrer">{{en:"Contact shop on WhatsApp",fr:"Contacter la boutique sur WhatsApp",ln:"Sololá na butiki na WhatsApp",sw:"Wasiliana na duka kwenye WhatsApp"}[l]}</a>;
 }
 const publicDetailCopy={
- en:{openingHours:"Opening hours",returnTerms:"Returns and exchanges",bread:"Breadcrumb",inShop:"In this boutique",about:"About",reviews:"Customer reviews",actions:"More actions",filter:"Filter products",payment:"Payment methods accepted by this shop",description:"Description",photos:"Product photos"},
- fr:{openingHours:"Horaires d’ouverture",returnTerms:"Retours et échanges",bread:"Fil d’Ariane",inShop:"Dans cette boutique",about:"À propos",reviews:"Avis clients",actions:"Plus d’actions",filter:"Filtrer les produits",payment:"Moyens de paiement acceptés par la boutique",description:"Description",photos:"Photos du produit"},
- ln:{openingHours:"Bangonga ya kofungola",returnTerms:"Kozongisa mpe kobongola biloko",bread:"Nzela ya lokasa",inShop:"Na butiki oyo",about:"Na ntina na",reviews:"Makanisi ya basombi",actions:"Misala mosusu",filter:"Pona biloko",payment:"Ndenge ya kofuta oyo butiki endimaka",description:"Ndimbola",photos:"Bililingi ya eloko"},
- sw:{openingHours:"Saa za kufungua",returnTerms:"Marejesho na kubadilisha bidhaa",bread:"Njia ya ukurasa",inShop:"Katika duka hili",about:"Kuhusu",reviews:"Maoni ya wateja",actions:"Vitendo zaidi",filter:"Chuja bidhaa",payment:"Njia za malipo zinazokubaliwa na duka",description:"Maelezo",photos:"Picha za bidhaa"},
+ en:{openingHours:"Opening hours",returnTerms:"Returns and exchanges",bread:"Breadcrumb",inShop:"In this boutique",about:"About",reviews:"Customer reviews",actions:"More actions",filter:"Filters",payment:"Payment methods accepted by this shop",deliveryLabel:"Delivery and pickup",description:"Description",photos:"Product photos",categoryLabel:"Category",locationLabel:"Location",typeLabel:"Shop type"},
+ fr:{openingHours:"Horaires d’ouverture",returnTerms:"Retours et échanges",bread:"Fil d’Ariane",inShop:"Dans cette boutique",about:"À propos",reviews:"Avis clients",actions:"Plus d’actions",filter:"Filtres",payment:"Moyens de paiement acceptés par la boutique",deliveryLabel:"Livraison et retrait",description:"Description",photos:"Photos du produit",categoryLabel:"Catégorie",locationLabel:"Lieu",typeLabel:"Type de boutique"},
+ ln:{openingHours:"Bangonga ya kofungola",returnTerms:"Kozongisa mpe kobongola biloko",bread:"Nzela ya lokasa",inShop:"Na butiki oyo",about:"Na ntina na",reviews:"Makanisi ya basombi",actions:"Misala mosusu",filter:"Baponami",payment:"Ndenge ya kofuta oyo butiki endimaka",deliveryLabel:"Komema mpe kozwa",description:"Ndimbola",photos:"Bililingi ya eloko",categoryLabel:"Lolenge",locationLabel:"Esika",typeLabel:"Lolenge ya butiki"},
+ sw:{openingHours:"Saa za kufungua",returnTerms:"Marejesho na kubadilisha bidhaa",bread:"Njia ya ukurasa",inShop:"Katika duka hili",about:"Kuhusu",reviews:"Maoni ya wateja",actions:"Vitendo zaidi",filter:"Vichujio",payment:"Njia za malipo zinazokubaliwa na duka",deliveryLabel:"Uwasilishaji na kuchukua",description:"Maelezo",photos:"Picha za bidhaa",categoryLabel:"Aina",locationLabel:"Mahali",typeLabel:"Aina ya duka"},
 } as const;
 
 export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
@@ -176,10 +176,10 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
   const action=safePublicActionUrl(s.order_url)||safePublicActionUrl(s.whatsapp_url);
   const hasLocation=hasPhysicalStore(s)&&Boolean(s.commune||s.quartier||s.area||s.address||s.landmark);
   const paymentMethods=s.fulfillment.accepted_payment_methods?.filter(method=>["cash","mobile_money","other"].includes(method))??[];
-  const hasFulfillment=Boolean(s.fulfillment.methods.length||paymentMethods.length||action);
+  const hasFulfillment=Boolean(s.fulfillment.methods.length||paymentMethods.length);
   const hours=!individual&&hasPhysicalStore(s)?s.opening_hours?.trim():null;
   const returnTerms=!individual?s.return_exchange_terms?.trim():null;
-  const hasAbout=Boolean(s.description||hasLocation||hasFulfillment||hours||returnTerms);
+  const hasAbout=Boolean(category||where||type||s.description||hasLocation||hasFulfillment||hours||returnTerms);
   const count=s.products.length;
   const shown={
     en:count===1?"item shown":"items shown",fr:count===1?"article affiché":"articles affichés",
@@ -189,7 +189,6 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
 
   return <WenzeBuyerProvider locale={l}><div className="wenze-public wzp-boutique container">
     <div className="wzp-topline">
-      <MarketplaceBreadcrumb label={detail.bread} items={[{label:"SHIDA",href:marketplacePath(l,"/shida")},{label:"Wenze",href:marketplacePath(l,"/shida/wenze")}]}/>
       <Link href={marketplacePath(l,"/shida/wenze")+"?view=shops"}>← {u.back}</Link>
     </div>
     <header className="wzp-store-heading wzp-compact-store">
@@ -200,15 +199,14 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
       <div className="wzp-store-identity">
         <h1>{name}</h1>
         <p className="wzp-store-location">{[category,where,individual?null:type].filter(Boolean).join(" · ")}</p>
-        {s.description&&<p className="wzp-store-preview">{s.description}</p>}
+        <WenzeStoreRating locale={l}/>
       </div>
       <div className="wzp-buyer-actions">
-        <WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} follow/>
         <WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} iconOnly/>
-        <ProfessionalShare locale={l} path={storePath(l,s)} name={name}/>
+        <ProfessionalShare locale={l} path={storePath(l,s)} name={name} iconOnly/>
         <details className="wzp-store-menu">
-          <summary>{detail.actions}</summary>
-          <div><BusinessContact url={s.business_contact_url} l={l}/>
+          <summary aria-label={detail.actions}><span aria-hidden="true">•••</span></summary>
+          <div>{action?<a href={action} target="_blank" rel="noreferrer">{{en:"Contact shop on WhatsApp",fr:"Contacter la boutique sur WhatsApp",ln:"Sololá na butiki na WhatsApp",sw:"Wasiliana na duka kwenye WhatsApp"}[l]}</a>:<BusinessContact url={s.business_contact_url} l={l}/>}
             <WenzeShopReport locale={l} shop={{reference:s.public_ref,name:individual?sharedProfileCopy[l].seller:name}}/>
           </div>
         </details>
@@ -220,20 +218,22 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
         {hasAbout&&<a href="#about">{detail.about}</a>}
         <a href="#reviews">{detail.reviews}</a>
       </nav>
-      <WenzeFavourites locale={l}/>
     </div>
     <section id="products" aria-labelledby="wenze-products" className="wzp-catalog">
-      <div className="wzp-section-title"><h2 id="wenze-products">{t.products}</h2>{count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}</div>
-      {count>0?<><Link className="wzp-store-filter" href={catalog}>{detail.filter}</Link>
-        <div className="marketplace-grid wenze-product-grid">{s.products.map(p=><ProductCard key={p.public_ref} p={p} l={l} store={s}/>)}</div>
+      <div className="wzp-section-title"><h2 id="wenze-products">{t.products}</h2>{count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}{count>0&&<Link className="wzp-store-filter" href={catalog}>{detail.filter}</Link>}</div>
+      {count>0?<>
+        <div className="marketplace-grid wenze-product-grid">{s.products.map(p=><ProductCard key={p.public_ref} p={p} l={l} store={s} ownStore/>)}</div>
       </>:<div className="wenze-empty-products"><p>{t.noProducts}</p></div>}
     </section>
     {hasAbout&&<section id="about" className="wzp-about" aria-labelledby="wenze-about">
       <div className="wzp-about-story">
         <h2 id="wenze-about">{individual?quickSellCopy[l].individual:u.shopInfo}</h2>
-        {s.description&&(s.description.length>300?<details className="wenze-store-description">
-          <summary>{t.more}</summary><p className="wzp-story-copy">{s.description}</p>
-        </details>:<p className="wzp-story-copy">{s.description}</p>)}
+        {s.description&&<p className="wzp-story-copy">{s.description}</p>}
+        <dl className="marketplace-property-details">
+          {category&&<div><dt>{detail.categoryLabel}</dt><dd>{category}</dd></div>}
+          {where&&<div><dt>{detail.locationLabel}</dt><dd>{where}</dd></div>}
+          {type&&<div><dt>{detail.typeLabel}</dt><dd>{type}</dd></div>}
+        </dl>
         {hours&&<><h3>{detail.openingHours}</h3><p className="wzp-story-copy">{hours}</p></>}
         {returnTerms&&<><h3>{detail.returnTerms}</h3><p className="wzp-story-copy">{returnTerms}</p></>}
         {hasLocation&&<dl className="marketplace-property-details">
@@ -245,11 +245,10 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
         </dl>}
       </div>
       {hasFulfillment&&<aside className="wzp-shop-info">
-        <h2>{t.fulfillment}</h2>
+        {s.fulfillment.methods.length>0&&<h2>{detail.deliveryLabel}</h2>}
         <WenzeFulfillmentInfo fulfillment={s.fulfillment} locale={l} city={s.city} compact/>
         <WenzeDeliveryAreas fulfillment={s.fulfillment} locale={l} city={s.city}/>
-        {paymentMethods.length>0&&<WenzePaymentSummary locale={l} fulfillment={s.fulfillment} cashFlow={false}/>}
-        {action&&<ButtonLink href={action} external>{t.open}</ButtonLink>}
+        {paymentMethods.length>0&&<WenzePaymentSummary locale={l} fulfillment={s.fulfillment} cashFlow={false} heading={detail.payment}/>}
       </aside>}
     </section>}
     <WenzeReviews locale={l} storeRef={s.public_ref}/>

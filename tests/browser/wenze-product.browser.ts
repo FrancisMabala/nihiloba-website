@@ -1,5 +1,46 @@
 import {test,expect} from '@playwright/test';
 
+test('boutique page keeps identity compact and products first across widths',async({page})=>{
+  await page.route('**/api/**',route=>new URL(route.request().url()).pathname.startsWith('/api/shida/wenze-reviews/')?route.fulfill({json:{items:[],total:0,summary:{average:null,count:0}}}):route.fulfill({status:401,json:{}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/fr/shida/wenze/WNZ_FIXTURE/');
+  await page.getByRole('button',{name:'Tout refuser'}).click();
+  const boutique=page.locator('.wzp-boutique');
+  await expect(boutique.getByRole('heading',{name:'Controlled Boutique'})).toBeVisible();
+  await expect(boutique.locator('.wzp-public-store-cover')).toHaveCount(0);
+  await expect(boutique.locator('.wzp-store-heading')).not.toContainText('Isolated review shop.');
+  await expect(boutique.locator('#about')).toContainText('Isolated review shop.');
+  await expect(boutique.getByRole('button',{name:'Suivre la boutique'})).toHaveCount(0);
+  await expect(boutique.getByRole('link',{name:'Mes favoris'})).toHaveCount(0);
+  await expect(boutique.locator('.wenze-product-card')).toHaveCount(4);
+  await expect(boutique.locator('.wenze-product-card').first()).not.toContainText('Controlled Boutique');
+  await expect(boutique.getByRole('link',{name:'Filtres'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'test-results/wenze-boutique-mobile.png',fullPage:true});
+  await page.setViewportSize({width:1440,height:900});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'test-results/wenze-boutique-desktop.png',fullPage:true});
+  await boutique.getByRole('link',{name:'À propos'}).click();
+  await expect(page).toHaveURL(/#about$/);
+});
+
+test('unavailable boutique cover collapses and accepted payment methods show configured facts',async({page})=>{
+  let reviewReads=0;
+  await page.route('**/api/**',route=>{if(new URL(route.request().url()).pathname.startsWith('/api/shida/wenze-reviews/')){reviewReads++;return route.fulfill({json:{items:[{review_ref:'RVW_fixture',rating:5,comment:'Good service',verified_experience:true}],total:2,summary:{average:4.5,count:2}}});}return route.fulfill({status:401,json:{}});});
+  await page.setViewportSize({width:768,height:900});
+  await page.goto('/shida/wenze/WNZ_PAY/');
+  await page.getByRole('button',{name:'Reject all'}).click();
+  const boutique=page.locator('.wzp-boutique');
+  await expect(boutique.locator('.wzp-public-store-cover')).toBeHidden();
+  await expect(boutique.locator('.wzp-payment-summary')).toContainText('Payment methods accepted by this shop');
+  await expect(boutique.locator('.wzp-payment-summary')).toContainText('Mobile Money');
+  await expect(boutique.locator('.wzp-store-rating')).toContainText('4.5 ★ · 2');
+  expect(reviewReads).toBe(1);
+  await expect(boutique.locator('.wzp-store-menu summary')).toHaveAttribute('aria-label','More actions');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'test-results/wenze-boutique-tablet.png',fullPage:true});
+});
+
 for(const locale of ['en','fr','ln','sw'] as const)test(`${locale} public product reading order, payment and purchase`,async({page})=>{
   await page.route('**/api/**',route=>route.fulfill({status:401,json:{}}));
   await page.setViewportSize({width:390,height:844});
