@@ -1,5 +1,4 @@
 import { managementNavigation } from './restaurant-management-navigation';
-import { managementCopy } from '../../app/lib/restaurant-management-copy';
 import { sellerDesignCopy } from '../../app/lib/restaurant-seller-design-copy';
 import { test, expect, type Page } from '@playwright/test';
 import fs from 'node:fs';
@@ -105,7 +104,7 @@ test('slow upload keeps target locked and shows progress without attaching',asyn
 });
 for(const [locale,width] of [['en',360],['fr',430],['ln',768],['sw',1024]] as const)test(`seller photo and existing batch layout ${locale} ${width}`,async({page})=>{
  await sellerFixture(page);await page.setViewportSize({width,height:width===1024?768:1024});await openSeller(page,locale);await managementNavigation(page,sellerDesignCopy[locale].profile);await page.locator('.rst-profile-photo button').click();await expect(page.locator('.rst-photo-pickers')).toBeVisible();await noOverflow(page);await page.screenshot({path:`.s3a-local/photos/seller-photo-${locale}-${width}.png`,fullPage:true});
- await managementNavigation(page,sellerDesignCopy[locale].menu);await page.locator('.rst-menu-actions').getByRole('button',{name:menuText(locale,'batch'),exact:true}).click();await expect(page.locator('.rst-batch-row')).toHaveCount(2);await noOverflow(page);await page.screenshot({path:`.s3a-local/photos/batch-${locale}-${width}.png`,fullPage:true});
+ await managementNavigation(page,sellerDesignCopy[locale].menu);await page.locator('.rst-menu-options summary').click();await page.locator('.rst-menu-options').getByRole('button',{name:menuText(locale,'batch'),exact:true}).click();await expect(page.locator('.rst-batch-row')).toHaveCount(2);await noOverflow(page);await page.screenshot({path:`.s3a-local/photos/batch-${locale}-${width}.png`,fullPage:true});
 });
 
 for(const [locale,width] of [['en',360],['fr',430],['ln',768],['sw',1024]] as const)test(`private guest menu and authority loss ${locale} ${width}`,async({page})=>{

@@ -1,0 +1,13 @@
+.rst .rst-review-management{display:grid;gap:16px;min-width:0}
+.rst .rst-review-management>header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rst .rst-review-management>header h2{margin:0;font:700 1.8rem Georgia,serif}
+.rst .rst-review-management>header>div,.rst .rst-review-actions,.rst .rst-review-action{display:flex;flex-wrap:wrap;gap:8px}
+.rst .rst-review-management button{min-height:44px}
+.rst .rst-review-empty{padding:24px 0;border-top:1px solid #dcd7cb;border-bottom:1px solid #dcd7cb}
+.rst .rst-review-empty h3{margin:0 0 8px;font:600 1.5rem Georgia,serif}
+.rst .rst-review-empty p{margin:0}
+.rst .rst-review-summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,1fr);gap:20px;padding:14px 0;border-block:1px solid #dcd7cb}
+.rst .rst-review-summary p{margin:0}.rst .rst-review-summary p>strong{font:700 2.4rem Georgia,serif;color:#164b38}.rst .rst-review-summary p>span{display:block}
+.rst .rst-review-summary dl{margin:0}.rst .rst-review-summary dl>div{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px}.rst .rst-review-summary dd{display:flex;align-items:center;gap:8px;margin:0}.rst .rst-review-summary meter{width:100%;accent-color:#216b4c}.rst .rst-review-summary dd span{min-width:2ch;text-align:right}
+.rst .rst-review-list article{padding:16px 0;border-bottom:1px solid #dcd7cb}.rst .rst-review-list article>header{display:flex;gap:10px;align-items:center}.rst .rst-review-avatar{display:grid;place-items:center;flex:0 0 40px;height:40px;border-radius:50%;background:#e8ede4;color:#164b38}.rst .rst-review-list header p{margin:4px 0 0;color:#58635b;font-size:.9rem}.rst .rst-review-list article>p{margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}.rst .rst-review-response{padding:10px 12px;background:#eef2e9;border-radius:6px}.rst .rst-review-action label{flex:1 1 100%;display:grid;gap:6px}.rst .rst-review-action :is(textarea,select){width:100%;min-height:44px}.rst .rst-review-action textarea{min-height:90px}
+@media(max-width:700px){.rst .rst-review-management>header{align-items:flex-start;flex-direction:column}.rst .rst-review-summary{grid-template-columns:minmax(0,1fr)}.rst .rst-review-management>header>div{width:100%}.rst .rst-review-management>header>div button{flex:1}}

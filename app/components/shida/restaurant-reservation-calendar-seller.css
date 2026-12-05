@@ -4,3 +4,15 @@
 .rst .rst-res-redesign{font-family:Arial,sans-serif}.rst .rst-res-redesign button{font-family:inherit}.rst .rst-res-toolbar form>button{flex-shrink:0;white-space:nowrap}.rst .rst-res-toolbar>button{flex-shrink:0}
 
 @media(min-width:801px){.rst .rst-res-dialog{margin:auto 20px auto auto;max-height:calc(100dvh - 40px)}}
+
+/* Keep the shared section heading and toolbar while retaining an accessible title. */
+@media(min-width:801px){.rst .rst-res-redesign .rst-res-header>div{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}}
+.rst .rst-res-redesign .rst-res-header{justify-content:flex-end;margin:0;gap:8px}
+.rst .rst-res-redesign .rst-res-header>button{min-height:44px}
+.rst .rst-res-redesign .rst-res-arrivals>button.rst-res-upcoming{background:#fffefa;border:1px solid #d5ccbb;border-radius:8px;text-decoration:none;padding:9px 14px;text-align:center;display:block;font-weight:400}
+.rst .rst-res-redesign .rst-res-toolbar :is(input,button),.rst .rst-res-redesign .rst-res-filters :is(input,select,button){min-height:44px}
+@media(max-width:800px){.rst .rst-res-body.with-arrivals{display:grid;grid-template-columns:1fr}.rst .rst-res-arrivals{display:grid}.rst .rst-res-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.rst .rst-res-toolbar>span{grid-column:1/-1;order:0}.rst .rst-res-toolbar form{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;width:100%}.rst .rst-res-toolbar form label{min-width:0}.rst .rst-res-toolbar>button{grid-column:2;justify-self:end}.rst .rst-res-filters{display:grid;grid-template-columns:1fr 1fr}.rst .rst-res-filters label{min-width:0}.rst .rst-res-filters button{grid-column:1/-1}}
+@media(max-width:420px){.rst .rst-res-toolbar form{grid-template-columns:1fr}.rst .rst-res-toolbar form button{width:100%}.rst .rst-res-toolbar>button{grid-column:1/-1;width:100%}.rst .rst-res-filters{grid-template-columns:1fr}}
+@media(max-width:800px){.rst-management-content[data-restaurant-tab=reservations] .rst-res-body.with-arrivals{display:grid;grid-template-columns:1fr}.rst-management-content[data-restaurant-tab=reservations] .rst-res-arrivals{display:grid}.rst-management-content[data-restaurant-tab=reservations] .rst-res-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto}}
+@media(max-width:600px){.rst-management-content[data-restaurant-tab=reservations] .rst-focus-toolbar .rst-desktop-fullscreen{display:block}}
+@media(max-width:420px){.rst-management-content[data-restaurant-tab=reservations] .rst-res-toolbar>button{grid-column:1/-1;width:100%}}

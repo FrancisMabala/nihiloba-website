@@ -2,3 +2,17 @@
 @media(max-width:700px){.rst .rst-statistics-design{gap:14px}.rst .rst-statistics-design h2{font-size:2rem}.rst .rst-stats-main{grid-template-columns:1fr}.rst .rst-stats-three{gap:7px}.rst .rst-stats-three article{padding:10px 7px;display:flex;flex-direction:column;text-align:center}.rst .rst-stats-three h3{font-size:.85rem;line-height:1.3}.rst .rst-stats-three strong{font-size:2rem;margin-top:auto}.rst .rst-stats-three article>span{font-size:22px;padding:2px 8px}.rst .rst-stats-panel{padding:13px}.rst .rst-stats-popular ol[data-expanded=false] li:nth-child(n+4){display:none}.rst .rst-stats-presets{gap:5px}.rst .rst-stats-presets button{padding:8px 10px;font-size:.88rem;flex:1 1 auto}.rst .rst-stats-chart{gap:5px}.rst .rst-stats-chart time{font-size:.75rem}.rst .rst-statistics-design>header{align-items:flex-start}.rst .rst-statistics-design>header>button{padding:8px;font-size:.85rem}.rst .rst-stats-visibility>header{flex-wrap:wrap}}
 @media(max-width:350px){.rst .rst-stats-three{grid-template-columns:1fr}.rst .rst-stats-three article{display:grid;grid-template-columns:30px 1fr auto;text-align:left}.rst .rst-stats-three strong{font-size:1.7rem}.rst .rst-stats-three article>span{grid-row:auto}.rst .rst-stats-chart{gap:3px}}.rst .rst-stats-popular li{margin:0;line-height:1.3}.rst .rst-statistics-design h2{font-weight:700}.rst .rst-statistics-design h3{font-weight:700}.rst .rst-stats-chart{margin:12px 0}.rst .rst-stats-panel>details{margin-top:8px}
 .rst .rst-statistics-design.rst-statistics-design>header h2{font-size:2.5rem;font-weight:700}.rst .rst-statistics-design>header>button{flex-shrink:0;white-space:nowrap}@media(max-width:700px){.rst .rst-statistics-design.rst-statistics-design>header h2{font-size:2rem}}
+.rst .rst-statistics-design>.rst-stats-heading{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.rst .rst-stats-presets{align-items:center;padding:8px 0;border-bottom:1px solid #dedbd1}
+.rst .rst-stats-presets .rst-stats-refresh{margin-left:auto}
+.rst .rst-stats-status{text-align:left;border-bottom:1px solid #dedbd1;padding-bottom:8px}
+.rst .rst-stats-status>summary{font-weight:600}
+.rst .rst-stats-status dl{margin:8px 0}
+.rst .rst-stats-status dl>div{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;background:#fff;border-radius:6px}
+.rst .rst-stats-today-value{display:flex;align-items:baseline;gap:14px}
+.rst .rst-stats-today-value strong{font:700 2rem Georgia,serif;color:#164b38}
+.rst .rst-stats-food-image{display:grid;place-items:center;width:38px;height:38px;border-radius:7px;background:#e8ede4;color:#164b38;font:600 1.2rem Georgia,serif}
+.rst .rst-stats-popular li{grid-template-columns:24px 38px minmax(0,1fr) auto;align-items:center}
+.rst .rst-stats-popular li .rst-stats-rank{background:transparent;color:inherit}
+.rst .rst-stats-explanation{margin-top:0}
+@media(max-width:700px){.rst .rst-stats-presets .rst-stats-refresh{margin-left:0}.rst .rst-stats-popular li{gap:7px}.rst .rst-stats-main{grid-template-columns:minmax(0,1fr)}}

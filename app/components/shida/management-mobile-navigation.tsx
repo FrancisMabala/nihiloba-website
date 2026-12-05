@@ -11,7 +11,7 @@ function DestinationIcon({name}:{name:string}) {
  if(name==='services')return <SellerWorkspaceIcon name="catalog"/>;
  if(name==='pos'||name==='counter')return <ShopIcon name="shop"/>;
  if(name==='shop')return <ShopIcon name="shop"/>;
- const icon=/today|overview/.test(name)?'overview':/order|work|application/.test(name)?'work':/catalog|inventory|stock|product/.test(name)?'stock':/money|finance|daily|report/.test(name)?'finance':/calendar|agenda|reservation/.test(name)?'calendar':/item|menu|offering/.test(name)?'catalog':/shop|activity|profile|team|candidate/.test(name)?'profile':'settings';
+ const icon=/today|overview/.test(name)?'overview':/statistic|insight|analytics|activity/.test(name)?'reports':/order|work|application/.test(name)?'work':/catalog|inventory|stock|product/.test(name)?'stock':/money|finance|daily/.test(name)?'finance':/report/.test(name)?'reports':/calendar|agenda|reservation/.test(name)?'calendar':/item|menu|offering/.test(name)?'catalog':/shop|profile|team|candidate/.test(name)?'profile':'settings';
  return <SellerWorkspaceIcon name={icon}/>;
 }
 function MoreHorizontal(){return <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg>;}
