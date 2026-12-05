@@ -18,6 +18,11 @@ describe('restaurant public availability',()=>{
   const response=await GET(new Request('https://nihiloba.test/status'),params('RST_test'));
   expect(response.status).toBe(200);expect(await response.json()).toEqual({available:true});expect(publicRead).toHaveBeenCalledWith('/api/public/shida/restaurants/RST_test',false,undefined,'public');
  });
+ it('returns only a safe public logo for the printable share card',async()=>{
+  publicRead.mockResolvedValueOnce({public_ref:'RST_test',name:'Public restaurant',logo:{url:'https://res.cloudinary.com/dbrxpvmzp/image/upload/logo.png',alt:'Public logo'},location:{},hours:{status:'unknown',basis:'unknown'},private_address:'Never share'});
+  const response=await GET(new Request('https://nihiloba.test/status'),params('RST_test'));
+  expect(await response.json()).toEqual({available:true,logo_url:'https://res.cloudinary.com/dbrxpvmzp/image/upload/logo.png'});
+ });
  it('separates a missing public page from a failed check',async()=>{
   publicRead.mockRejectedValueOnce(new ShidaApiError('not-found',404)).mockRejectedValueOnce(new ShidaApiError('unavailable',503));
   const missing=await GET(new Request('https://nihiloba.test/status'),params('RST_test'));

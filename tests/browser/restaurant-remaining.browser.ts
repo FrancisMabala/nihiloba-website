@@ -9,13 +9,14 @@ import {managementCopy} from '../../app/lib/restaurant-management-copy';
 import {soloCopy} from '../../app/lib/restaurant-solo-copy';
 import {settingsCopy} from '../../app/lib/restaurant-settings-copy';
 import {restaurantProfileEditCopy} from '../../app/lib/restaurant-profile-edit-copy';
+import {restaurantSharingCopy} from '../../app/lib/restaurant-sharing-copy';
 import {mkdirSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 const evidence=process.env.RESTAURANT_EVIDENCE_DIR??join(tmpdir(),`shida-restaurant-evidence-${Date.now()}`);mkdirSync(evidence,{recursive:true});
 const revision='2026-11-15T08:00:00Z';
 async function seed(page:Page){
- const state={stock:0,stockError:false,stockDelay:0,reviewError:false,reviewStale:false,reviewGone:false,reviewWriteUnavailable:false,reviews:0,reviewPages:[] as number[],reviewResponse:null as string|null,reviewWrites:[] as {path:string;body:Record<string,unknown>}[],profileWrites:[] as {path:string;body:{expected_updated_at:string;fields:Record<string,unknown>}}[],locationConflict:false,pointConflict:false,failProfileRefresh:false,makePublic:()=>{},publicAvailable:true,publicError:false,empty:true,hoursKnown:true,hoursConflict:false,hoursConflictNextKnown:false,qrEnabled:true,failSave:false,writes:[] as {path:string;body:{fields?:{confirm?:boolean;closures?:unknown;windows?:unknown[]}}}[]};
+ const state={stock:0,stockError:false,stockDelay:0,reviewError:false,reviewStale:false,reviewGone:false,reviewWriteUnavailable:false,reviews:0,reviewPages:[] as number[],reviewResponse:null as string|null,reviewWrites:[] as {path:string;body:Record<string,unknown>}[],profileWrites:[] as {path:string;body:{expected_updated_at:string;fields:Record<string,unknown>}}[],locationConflict:false,pointConflict:false,failProfileRefresh:false,makePublic:()=>{},publicAvailable:true,publicError:false,publicLogo:null as string|null,empty:true,hoursKnown:true,hoursConflict:false,hoursConflictNextKnown:false,qrEnabled:true,failSave:false,writes:[] as {path:string;body:{fields?:{confirm?:boolean;closures?:unknown;windows?:unknown[]}}}[]};
  const restaurant={public_ref:'RST_refine',revision,status:'active',menu_currency:'CDF',location_confirmed:true,missing_publication_fields:[],actions:['read','edit','menu','hours','preview','links','unpublish'],profile:{name:'Restaurant SHIDA Test',description:'Cuisine congolaise : pondu, fumbwa et poisson braisé.',food_business_type:'malewa',country_code:'CD',city:'Kinshasa',commune:'Lemba',quartier:'Gombele',public_address:'Adresse privée de test',address_visibility:'broad',timezone_name:'Africa/Kinshasa',service_modes:'eat_there,takeaway',establishment_photo_url:null,logo_url:'https://example.invalid/private-logo'}};
  const location={revision,country_code:'CD',city:'Kinshasa',commune:'Lemba',quartier:'Gombele',public_address:'Adresse privée de test',landmark:null as string|null,address_visibility:'broad',timezone_name:'Africa/Kinshasa',private_avenue:'Rue privée',private_number:'12',private_latitude:null as number|null,private_longitude:null as number|null,location_confirmed:true};
  state.makePublic=()=>{restaurant.profile.address_visibility='public';location.address_visibility='public';location.public_address='Old published address';};
@@ -28,7 +29,7 @@ async function seed(page:Page){
  if(p.endsWith('/employment/session'))return send({user:{display_name:'Fixture'},binding:'a'.repeat(64)});
  if(p.endsWith('/capabilities'))return send({capabilities:['restaurant.pos','restaurant.inventory','restaurant.reservations'].map(capability=>({capability,available:true}))});
  if(p.endsWith('/restaurants'))return send({items:[restaurant],total:1,page:1,page_size:20,actions:['create']});
- if(p.endsWith('/restaurant-public-status/RST_refine'))return send(state.publicError?{}:{available:state.publicAvailable},state.publicError?503:200);
+ if(p.endsWith('/restaurant-public-status/RST_refine'))return send(state.publicError?{}:{available:state.publicAvailable,...(state.publicLogo?{logo_url:state.publicLogo}:{})},state.publicError?503:200);
  if(p.endsWith('/RST_refine/location')){if(req.method()==='PATCH'){const body=req.postDataJSON();state.profileWrites.push({path:p,body});if(state.locationConflict){state.locationConflict=false;location.revision='2026-12-05T01:00:00Z';location.landmark='Another editor';if(state.pointConflict){location.private_latitude=-4.5;location.private_longitude=16.5;}return send({detail:'restaurant_conflict'},409);}if(state.failSave)return send({},503);Object.assign(location,body.fields);Object.assign(restaurant.profile,body.fields);}return send(location);}
  if(p.endsWith('/RST_refine')){if(req.method()==='PATCH'){const body=req.postDataJSON();state.profileWrites.push({path:p,body});if(state.failSave)return send({},503);Object.assign(restaurant.profile,body.fields);}if(state.failProfileRefresh&&state.profileWrites.some(write=>write.path.endsWith('/location')))return send({},503);return send(restaurant);}
  if(p.endsWith('/preview'))return send({...restaurant,preview:{name:restaurant.profile.name,description:restaurant.profile.description,location:'Lemba, Kinshasa'}});
@@ -60,7 +61,7 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  await managementNavigation(page,restaurantReviewCopy[locale].reviews);await expect(page.getByRole('heading',{name:c.emptyReviews,exact:true})).toBeVisible();await expect(page.getByText('0 / 5')).toHaveCount(0);
  if(locale==='fr')await page.screenshot({path:`${evidence}/reviews-${width}.png`,fullPage:true});
  await managementNavigation(page,managementCopy[locale].settings);await expect(page.getByRole('heading',{name:c.seated,exact:true})).toBeVisible();if(locale==='fr')await page.screenshot({path:`${evidence}/settings-${width}.png`,fullPage:true});
- await managementNavigation(page,sellerDesignCopy[locale].sharing);await expect(page.locator('.rst-share-panel canvas')).toBeVisible();await expect(page.getByRole('button',{name:c.download,exact:true})).toBeEnabled();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await managementNavigation(page,sellerDesignCopy[locale].sharing);await expect(page.locator('.rst-share-panel canvas')).toBeVisible();await expect(page.getByRole('button',{name:restaurantSharingCopy[locale].standalone,exact:true})).toBeEnabled();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(locale==='fr')await page.screenshot({path:`${evidence}/sharing-${width}.png`,fullPage:true});
  await managementNavigation(page,sellerDesignCopy[locale].hours);if(locale==='fr')await page.screenshot({path:`${evidence}/hours-overview-${width}.png`,fullPage:true});await page.locator('.rst-hours-flat').getByRole('button',{name:restaurantText(locale,'edit'),exact:true}).click();await expect(page.locator('.rst-week-day')).toHaveCount(7);await expect(page.getByText(c.nextDay,{exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);if(locale==='fr')await page.screenshot({path:`${evidence}/hours-${width}.png`,fullPage:true});
 });
@@ -158,13 +159,73 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,8
 test('truthful failures, stock states, review pagination and QR output',async({page})=>{
  const state=await seed(page);await page.goto('/fr/shida/seller/restaurants/');const today=page.locator('.rst-today');await expect(today.getByText(operationsCopy.fr.empty,{exact:true})).toBeVisible();state.stock=3;state.empty=false;await today.getByRole('button',{name:'Actualiser',exact:true}).click();await expect(today.locator('.rst-metric-stock-attention strong')).toHaveText('3');await expect(today.locator('.rst-ops-work')).toHaveCount(1);state.stockError=true;await today.getByRole('button',{name:'Actualiser',exact:true}).click();await expect(today.locator('.rst-metric-stock strong')).toHaveText('3');await expect(today.locator('.rst-metric-stock').getByRole('button',{name:/Réessayer/})).toBeVisible();state.stockError=false;state.stock=0;state.stockDelay=800;await today.locator('.rst-metric-stock').getByRole('button',{name:'Réessayer'}).click();await expect(today.locator('.rst-metric-stock')).toBeVisible();await expect(today.locator('.rst-metric-stock strong')).toHaveText('0');
  state.reviewError=true;await managementNavigation(page,'Avis clients');await expect(page.locator('.rst-reviews').getByRole('alert')).toBeVisible();await expect(page.getByRole('heading',{name:'Pas encore d’avis'})).toHaveCount(0);state.reviewError=false;state.reviews=24;await page.locator('.rst-reviews').getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.rst-review-summary')).toContainText('4,3');await expect(page.locator('.rst-review-summary')).toContainText('24');await expect(page.locator('.rst-review-summary meter')).toHaveCount(5);await expect(page.locator('.rst-review-list')).toContainText('Modifié');await page.locator('.rst-review-list').getByRole('button',{name:'Réponse du restaurant'}).click();await page.locator('.rst-review-action textarea').fill('Merci pour votre retour');await page.locator('.rst-review-action').getByRole('button',{name:'Publier la réponse'}).click();await expect(page.locator('.rst-review-response')).toContainText('Merci pour votre retour');expect(state.reviewWrites).toHaveLength(1);await page.locator('.rst-reviews').getByRole('button',{name:'Suivant',exact:true}).click();await expect(page.locator('.rst-reviews')).toContainText('24');
- await managementNavigation(page,'Partager mon restaurant');await expect(page.getByRole('button',{name:'Télécharger le QR'})).toBeEnabled();const download=page.waitForEvent('download');await page.getByRole('button',{name:'Télécharger le QR'}).click();expect((await download).suggestedFilename()).toBe('SHIDA-menu-QR.png');
+ await managementNavigation(page,'Partager mon restaurant');await page.locator('.rst-sharing-destinations').getByRole('button',{name:restaurantSharingCopy.fr.menuWa}).click();await expect(page.getByRole('button',{name:restaurantSharingCopy.fr.standalone})).toBeEnabled();const download=page.waitForEvent('download');await page.getByRole('button',{name:restaurantSharingCopy.fr.standalone}).click();expect((await download).suggestedFilename()).toBe('SHIDA-menu-QR.png');
  await page.context().grantPermissions(['clipboard-read','clipboard-write']);await page.getByRole('button',{name:'Copier le lien',exact:true}).click();await expect(page.getByText('Lien copié',{exact:true})).toBeVisible();expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('https://nihiloba.com/go/TEST_menu');
  await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:()=>Promise.reject(new DOMException('cancelled','AbortError'))}));await page.locator('.rst-share-panel').getByRole('button',{name:'Partager',exact:true}).click();await expect(page.locator('.rst-share-panel').getByText(refinementCopy.fr.failure)).toHaveCount(0);
- const printWindow=page.waitForEvent('popup');await page.getByRole('button',{name:'Imprimer',exact:true}).click();const printed=await printWindow;await expect(printed.getByRole('heading',{name:'Menu sur WhatsApp'})).toBeVisible();await expect(printed.locator('nav,aside')).toHaveCount(0);await printed.close();
+ const printWindow=page.waitForEvent('popup');await page.getByRole('button',{name:'Imprimer',exact:true}).click();const printed=await printWindow;await expect(printed.locator('img')).toHaveAttribute('alt','Restaurant SHIDA Test · Menu sur WhatsApp');await expect(printed.locator('nav,aside')).toHaveCount(0);await printed.close();
  const pixels=await page.locator('.rst-share-panel canvas').evaluate((canvas:HTMLCanvasElement)=>({data:Array.from(canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height).data),width:canvas.width,height:canvas.height}));
  const {RGBLuminanceSource,BinaryBitmap,HybridBinarizer,QRCodeReader}=await import('@zxing/library');const rgba=pixels.data;const rgb=Int32Array.from({length:pixels.width*pixels.height},(_,i)=>(rgba[i*4]<<16)|(rgba[i*4+1]<<8)|rgba[i*4+2]);expect(new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(rgb,pixels.width,pixels.height)))).getText()).toBe('https://nihiloba.com/go/TEST_menu');
- await page.getByRole('button',{name:'Restaurant sur WhatsApp',exact:true}).click();await expect(page.getByRole('link',{name:'Tester le lien'})).toHaveAttribute('href','https://nihiloba.com/go/TEST_restaurant');expect(state.writes.every(write=>write.path.includes('/links/'))).toBe(true);
+ await page.locator('.rst-sharing-destinations').getByRole('button',{name:restaurantSharingCopy.fr.malewaWa,exact:true}).click();await expect(page.getByRole('link',{name:'Tester le lien'})).toHaveAttribute('href','https://nihiloba.com/go/TEST_restaurant');expect(state.writes.every(write=>write.path.includes('/links/'))).toBe(true);
+});
+for(const locale of ['fr','en','ln','sw'] as const)test(`sharing destinations ${locale}`,async({page})=>{
+ const state=await seed(page);await page.setViewportSize({width:locale==='fr'?320:390,height:844});
+ await page.goto(`${locale==='en'?'':'/'+locale}/shida/seller/restaurants/?establishment=RST_refine&tab=sharing`);
+ const notice=page.locator('.website-statistics-notice .website-statistics-close');await notice.waitFor({state:'visible',timeout:5000}).catch(()=>{});if(await notice.isVisible())await notice.click();
+ const share=page.locator('.rst-sharing-flat'),copy=restaurantSharingCopy[locale];await expect(share).toBeVisible();
+ await expect(page.locator('.management-mobile-nav')).toBeAttached();
+ await expect(share.getByRole('link',{name:refinementCopy[locale].test})).toHaveAttribute('href',`https://nihiloba.com${locale==='en'?'':'/'+locale}/shida/restaurants/RST_refine`);
+ await expect(share).toContainText(copy.malewaPage);await expect(share).toContainText(copy.onlineMenu);
+ await share.getByRole('button',{name:copy.onlineMenu,exact:true}).click();
+ await expect(share.getByRole('link',{name:refinementCopy[locale].test})).toHaveAttribute('href',`https://nihiloba.com${locale==='en'?'':'/'+locale}/shida/restaurants/RST_refine/menu`);
+ await share.getByRole('button',{name:copy.malewaWa,exact:true}).click();
+ await expect(share.getByRole('link',{name:refinementCopy[locale].test})).toHaveAttribute('href','https://nihiloba.com/go/TEST_restaurant');
+ await share.getByRole('button',{name:copy.menuWa,exact:true}).click();
+ await expect(share.getByRole('link',{name:refinementCopy[locale].test})).toHaveAttribute('href','https://nihiloba.com/go/TEST_menu');
+ expect(state.writes.filter(write=>write.path.includes('/links/'))).toHaveLength(2);
+ const pixels=await share.locator('canvas').evaluate((canvas:HTMLCanvasElement)=>({data:Array.from(canvas.getContext('2d')!.getImageData(0,0,canvas.width,canvas.height).data),width:canvas.width,height:canvas.height}));
+ const {RGBLuminanceSource,BinaryBitmap,HybridBinarizer,QRCodeReader}=await import('@zxing/library');const rgba=pixels.data;const rgb=Int32Array.from({length:pixels.width*pixels.height},(_,i)=>(rgba[i*4]<<16)|(rgba[i*4+1]<<8)|rgba[i*4+2]);expect(new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(rgb,pixels.width,pixels.height)))).getText()).toBe('https://nihiloba.com/go/TEST_menu');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(locale==='fr'){const download=page.waitForEvent('download');await share.getByRole('button',{name:copy.branded}).click();expect((await download).suggestedFilename()).toBe('SHIDA-menu.png');await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur();});await page.screenshot({path:`${evidence}/sharing-320.png`,fullPage:true});}
+});
+test('sharing copies the exact link, prints the poster and keeps fallback behavior',async({page})=>{
+ const state=await seed(page);await page.goto('/fr/shida/seller/restaurants/?establishment=RST_refine&tab=sharing');
+ const share=page.locator('.rst-sharing-flat');await expect(share.locator('canvas')).toBeVisible();
+ await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+ await share.getByRole('button',{name:refinementCopy.fr.copyLink}).click();
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('https://nihiloba.com/fr/shida/restaurants/RST_refine');
+ await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:undefined}));
+ await share.getByRole('button',{name:refinementCopy.fr.shareAction}).click();
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('https://nihiloba.com/fr/shida/restaurants/RST_refine');
+ await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:()=>Promise.reject(new Error('unsupported'))}));
+ await share.getByRole('button',{name:refinementCopy.fr.shareAction}).click();
+ expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('https://nihiloba.com/fr/shida/restaurants/RST_refine');
+ const popup=page.waitForEvent('popup');await share.getByRole('button',{name:refinementCopy.fr.print}).click();
+ const printed=await popup;await expect(printed.locator('img')).toHaveAttribute('alt','Restaurant SHIDA Test · Page du Malewa');
+ await expect(printed.locator('img')).toHaveAttribute('src',/^data:image\/png;base64,/);
+ const posterPixels=await printed.locator('img').evaluate(async(img:HTMLImageElement)=>{await img.decode();const sheet=document.createElement('canvas');sheet.width=800;sheet.height=1050;const context=sheet.getContext('2d')!;context.drawImage(img,0,0);const region=context.getImageData(144,280,512,512);return {data:Array.from(region.data),width:512,height:512};});
+ const {RGBLuminanceSource,BinaryBitmap,HybridBinarizer,QRCodeReader}=await import('@zxing/library');const rgba=posterPixels.data;const rgb=Int32Array.from({length:posterPixels.width*posterPixels.height},(_,i)=>(rgba[i*4]<<16)|(rgba[i*4+1]<<8)|rgba[i*4+2]);
+ expect(new QRCodeReader().decode(new BinaryBitmap(new HybridBinarizer(new RGBLuminanceSource(rgb,512,512)))).getText()).toBe('https://nihiloba.com/fr/shida/restaurants/RST_refine');
+ await printed.close();
+ expect(state.writes.filter(write=>write.path.includes('/links/'))).toHaveLength(0);
+});
+test('switching destination invalidates a delayed branded QR export',async({page})=>{
+ const state=await seed(page);state.publicLogo='https://res.cloudinary.com/dbrxpvmzp/image/upload/test-logo.png';
+ await page.route('https://res.cloudinary.com/dbrxpvmzp/image/upload/test-logo.png',async route=>{await new Promise(resolve=>setTimeout(resolve,900));await route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')});});
+ await page.goto('/fr/shida/seller/restaurants/?establishment=RST_refine&tab=sharing');
+ const share=page.locator('.rst-sharing-flat');await expect(share.locator('canvas')).toBeVisible();
+ const downloads:string[]=[];page.on('download',download=>downloads.push(download.suggestedFilename()));
+ await share.getByRole('button',{name:restaurantSharingCopy.fr.branded}).click({noWaitAfter:true});
+ await share.getByRole('button',{name:restaurantSharingCopy.fr.onlineMenu,exact:true}).click();
+ await expect(share.getByRole('link',{name:refinementCopy.fr.test})).toHaveAttribute('href','https://nihiloba.com/fr/shida/restaurants/RST_refine/menu');
+ await page.waitForTimeout(1700);expect(downloads).toEqual([]);
+});
+test('sharing never offers a private or unverified destination',async({page})=>{
+ const state=await seed(page);state.publicAvailable=false;await page.goto('/fr/shida/seller/restaurants/?establishment=RST_refine&tab=sharing');
+ const share=page.locator('.rst-sharing-flat');await expect(share).toContainText(restaurantSharingCopy.fr.unpublished);
+ await expect(share.locator('canvas')).toHaveCount(0);await expect(share.getByRole('link',{name:'Tester le lien'})).toHaveCount(0);
+ await share.getByRole('button',{name:restaurantSharingCopy.fr.menuWa}).click();await expect(share).toContainText(restaurantSharingCopy.fr.unpublished);
+ expect(state.writes.filter(write=>write.path.includes('/links/'))).toHaveLength(0);
+ state.publicError=true;await share.getByRole('button',{name:refinementCopy.fr.retry}).click();await expect(share).toContainText(restaurantSharingCopy.fr.unavailable);
 });
 for(const locale of ['fr','en','ln','sw'] as const)test(`hours overview and closure editing ${locale}`,async({page})=>{
  const state=await seed(page);await page.setViewportSize({width:locale==='fr'?320:390,height:844});
