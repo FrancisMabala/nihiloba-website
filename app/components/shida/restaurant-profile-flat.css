@@ -40,3 +40,22 @@
 .rst-management-content .rst-profile-editor .rst-profile-photo-change{grid-column:1/-1;justify-self:start}
 @media(max-width:760px){.rst-management-content .rst-profile-overview{padding:0!important}.rst-management-content .rst-profile-identity{gap:12px}.rst-management-content .rst-profile-actions>*{flex:1 1 135px}.rst-management-content .rst-profile-section{margin:12px 0 0;padding:14px 0}}
 @media(max-width:760px){.rst-management-content .rst-profile-editor .rst-fields{grid-template-columns:minmax(0,1fr)}.rst-management-content .rst-profile-editor .rst-fields>*{grid-column:1/-1}}
+.rst-management-content .rst-hours-flat{min-width:0;margin:0 0 96px;color:#183d32}
+.rst-management-content .rst-hours-heading{display:flex;align-items:start;justify-content:space-between;gap:16px;padding-bottom:14px;border-bottom:1px solid #dedad0}
+.rst-management-content .rst-hours-heading h2{margin:0;font:500 clamp(1.45rem,2.4vw,2rem)/1.2 Georgia,serif}
+.rst-management-content .rst-hours-heading p{margin:8px 0 0;color:#52655b}
+.rst-management-content .rst-hours-heading small{font-size:.8em}
+.rst-management-content .rst-hours-heading button{flex:none;min-height:44px}
+.rst-management-content .rst-hours-flat .rst-hours-week{margin:10px 0 0}
+.rst-management-content .rst-hours-flat .rst-hours-week>div{border-bottom:1px solid #dedad0;padding:13px 10px}
+.rst-management-content .rst-hours-flat .rst-hours-week>[aria-current=date]{background:#e8efe7;border-radius:6px}
+.rst-management-content .rst-hours-closures-overview,.rst-management-content .rst-hours-closures{margin:20px 0 0;padding-top:18px;border-top:1px solid #dedad0}
+.rst-management-content .rst-hours-closures-overview h3,.rst-management-content .rst-hours-closures h3{margin:0 0 12px;font:500 1.25rem Georgia,serif}
+.rst-management-content .rst-hours-closures-overview p{margin:8px 0}
+.rst-management-content .rst-hours-editor{max-width:1000px}
+.rst-management-content .rst-hours-closures .rst-hours-closure{display:flex;align-items:end;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid #dedad0}
+.rst-management-content .rst-hours-closure label{flex:1 1 190px;min-width:0}
+.rst-management-content .rst-hours-closure input{width:100%;min-height:44px}
+.rst-management-content .rst-hours-closure button,.rst-management-content .rst-hours-closures>button{min-height:44px}
+.rst-management-content .rst-hours-closures>button{margin-top:14px}
+@media(max-width:650px){.rst-management-content .rst-hours-heading{align-items:stretch}.rst-management-content .rst-hours-heading button{align-self:start}.rst-management-content .rst-hours-flat .rst-hours-week>div{grid-template-columns:minmax(100px,.7fr) minmax(0,1fr)}.rst-management-content .rst-hours-closure button{width:100%}}
