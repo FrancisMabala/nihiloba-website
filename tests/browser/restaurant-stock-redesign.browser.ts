@@ -21,7 +21,7 @@ async function fixture(page:Page, kind:'malewa'|'restaurant'|'fast_food'|'cafe'=
   if(path.endsWith('/orders'))return respond({items:[],total:0,as_of:at});
   if(path.endsWith('/inventory/bindings'))return respond({tracking_active:true,bindings:[]});
   if(path.endsWith('/menu/items'))return respond({revision:at,currency:'CDF',result:{items:[{public_ref:'RMI_food',name:'Menu portion',pricing_model:'UNIT_PRICED',availability:'available'}],total:1,page:1,page_size:50}});
-  if(path.endsWith('/inventory')){const q=url.searchParams.get('search')?.toLowerCase()??'';const kind=url.searchParams.get('stock_kind');const rows=stock.filter(row=>row.name.toLowerCase().includes(q)&&(!kind||kind==='other'?!kind||row.stock_kind===null:row.stock_kind===kind));const size=Number(url.searchParams.get('page_size')??20),start=(Number(url.searchParams.get('page')??1)-1)*size;return respond({tracking_active:true,timezone_name:'Africa/Kinshasa',total:rows.length,items:rows.slice(start,start+size)});}
+  if(path.endsWith('/inventory')){const q=url.searchParams.get('search')?.toLowerCase()??'';const kind=url.searchParams.get('stock_kind'),state=url.searchParams.get('stock_state');const rows=stock.filter(row=>row.name.toLowerCase().includes(q)&&(!kind||kind==='other'?!kind||row.stock_kind===null:row.stock_kind===kind)&&(!state||(state==='out'?Number(row.available)<=0:row.low_stock)));const size=Number(url.searchParams.get('page_size')??20),start=(Number(url.searchParams.get('page')??1)-1)*size;return respond({tracking_active:true,timezone_name:'Africa/Kinshasa',total:rows.length,items:rows.slice(start,start+size)});}
   if(/\/inventory\/items\/RII_[^/]+$/.test(path)&&request.method()==='GET')return respond(stock.find(row=>path.endsWith(row.item_ref)));
   if(path.endsWith('/history')){const ref=path.match(/(RII_[^/]+)\/history$/)?.[1]??'';return respond({entries:movements[ref]??[],next_before_id:null});}
   if(path.endsWith('/archive')&&request.method()==='POST'){const body=request.postDataJSON();writes.push({body,path});if(seen.has(body.operation_key))return respond(seen.get(body.operation_key));const ref=path.match(/(RII_[^/]+)\/archive$/)?.[1]??'';const row=stock.find(entry=>entry.item_ref===ref)!;if(body.expected_revision!==row.revision)return respond({detail:'restaurant_stale'},409);row.status='archived';row.revision++;seen.set(body.operation_key,row);if(uncertain){uncertain=false;return route.abort();}return respond(row);}
@@ -36,16 +36,29 @@ async function fixture(page:Page, kind:'malewa'|'restaurant'|'fast_food'|'cafe'=
 }
 
 for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,390,430,820,1440])test(`simple stock ${locale} ${width}`,async({page})=>{
- await page.setViewportSize({width,height:950});await fixture(page,'cafe');await page.goto(`/${locale}/shida/seller/restaurants`);await managementNavigation(page,managementCopy[locale].stock);
+ await page.setViewportSize({width,height:950});await fixture(page,'cafe');await page.goto(`/${locale}/shida/seller/restaurants`);await managementNavigation(page,managementCopy[locale].stock);await page.locator('.website-statistics-notice .website-statistics-actions button').nth(1).click();
  const stock=page.locator('.rst-stock');await expect(stock.locator('.rst-stock-row')).toHaveCount(1);
+ await expect(stock.locator('.rst-stock-filter-panel')).toHaveCount(0);
+ await expect(stock.locator('.rst-stock-status-filter select')).toBeVisible();
+ await expect(page.locator('.rst-focus-toolbar summary')).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(locale==='fr'&&[375,390,1440].includes(width))await page.screenshot({path:`${evidence}/stock-${width}.png`,fullPage:true});
  await stock.locator('.rst-stock-head .button-primary').click();await expect(stock.locator('.rst-stock-types')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(width<=520)await expect(page.locator('.management-mobile-nav')).toBeVisible();
  if(locale==='fr'&&[375,390,1440].includes(width))await page.screenshot({path:`${evidence}/stock-create-${width}.png`,fullPage:true});
 });
 
+test('direct stock status filter keeps its selection beside search',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await fixture(page,'cafe');await page.goto('/fr/shida/seller/restaurants');await managementNavigation(page,managementCopy.fr.stock);
+ const stock=page.locator('.rst-stock'),filter=stock.locator('.rst-stock-status-filter select');
+ await filter.selectOption('out');await expect(filter).toHaveValue('out');
+ await expect(stock.locator('.rst-stock-row')).toHaveCount(0);
+ await filter.selectOption('all');await expect(stock.locator('.rst-stock-row')).toHaveCount(1);
+ await expect(stock.getByRole('searchbox')).toBeVisible();
+});
+
 test('distinct quantity actions, history, stale correction and immutable uncertain retry',async({page})=>{
- await page.setViewportSize({width:390,height:900});const state=await fixture(page,'cafe');state.stock[0].on_hand='24.000';state.stock[0].available='24.000';await page.goto('/fr/shida/seller/restaurants');await managementNavigation(page,managementCopy.fr.stock);
+ await page.setViewportSize({width:390,height:900});const state=await fixture(page,'cafe');state.stock[0].on_hand='24.000';state.stock[0].available='24.000';await page.goto('/fr/shida/seller/restaurants');await managementNavigation(page,managementCopy.fr.stock);await page.locator('.website-statistics-notice .website-statistics-actions button').nth(1).click();
  const stock=page.locator('.rst-stock'),row=stock.locator('.rst-stock-row').first();
  await row.getByRole('button',{name:'Ajouter une quantité'}).click();await stock.getByLabel('Combien avez-vous reçu ?').fill('12');await expect(stock.locator('output')).toContainText('36 bouteilles');await stock.getByRole('button',{name:'Enregistrer',exact:true}).click();await expect(row).toContainText('36 bouteilles');
  await row.getByRole('button',{name:'Retirer une quantité'}).click();await stock.getByLabel('Combien retirez-vous ?').fill('2');await expect(stock.locator('output')).toContainText('34 bouteilles');state.makeUncertain();await stock.getByRole('button',{name:'Enregistrer',exact:true}).click();await stock.getByRole('button',{name:'Réessayer la même opération'}).click();await expect(row).toContainText('34 bouteilles');expect(state.writes.at(-1)?.body).toEqual(state.writes.at(-2)?.body);
@@ -54,7 +67,7 @@ test('distinct quantity actions, history, stale correction and immutable uncerta
 });
 
 test('blank quantity stays blank; zero, decimals, optional warning and bounded pages',async({page})=>{
- const state=await fixture(page,'malewa',true);await page.goto('/en/shida/seller/restaurants');await managementNavigation(page,managementCopy.en.stock);const stock=page.locator('.rst-stock');
+ const state=await fixture(page,'malewa',true);await page.goto('/en/shida/seller/restaurants');await managementNavigation(page,managementCopy.en.stock);await page.locator('.website-statistics-notice .website-statistics-actions button').nth(1).click();const stock=page.locator('.rst-stock');
  await stock.getByRole('button',{name:'Add a product'}).click();await expect(stock.getByLabel('How much do you have now?')).toHaveValue('');await stock.getByLabel('What is it called?').fill('Rice');await stock.locator('.rst-stock-types select').selectOption('ingredient');await stock.getByLabel('How much do you have now?').fill('0.250');await stock.getByRole('switch').check();await stock.getByLabel('Warn me when there is…').fill('0.500');await expect(stock.getByText(/No message is sent/)).toBeVisible();await stock.getByRole('button',{name:'Add to my stock'}).click();await expect(stock.locator('.rst-stock-row')).toContainText('0.25 kg');expect(state.writes[0].body).toMatchObject({opening_quantity:'0.250',purpose:'ingredient',low_stock_threshold:'0.500'});
  for(let i=0;i<24;i++)state.stock.push(item(`RII_${i}`,`Water ${i}`,'packaged','bottle',0,null));await stock.getByRole('button',{name:'Refresh',exact:true}).click();await expect(stock.locator('.rst-stock-row')).toHaveCount(20);await stock.locator('.rst-stock-pagination').getByRole('button',{name:'Next'}).click();await expect(stock.locator('.rst-stock-row')).toHaveCount(5);await stock.getByRole('searchbox').fill('Rice');await expect(stock.locator('.rst-stock-row')).toHaveCount(1);await expect(stock.locator('.rst-stock-pagination')).toHaveCount(0);
 });
@@ -62,7 +75,7 @@ test('blank quantity stays blank; zero, decimals, optional warning and bounded p
 
 test('stock touch navigation with enlarged text retains reachable controls',async({browser})=>{
  const context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:1});const page=await context.newPage();
- try{await fixture(page,'cafe');await page.goto('/fr/shida/seller/restaurants');await managementNavigation(page,managementCopy.fr.stock);
+ try{await fixture(page,'cafe');await page.goto('/fr/shida/seller/restaurants');await managementNavigation(page,managementCopy.fr.stock);await page.locator('.website-statistics-notice .website-statistics-actions button').nth(1).click();
  await page.addStyleTag({content:'html {font-size:200% !important}'});const stock=page.locator('.rst-stock');await stock.getByRole('searchbox').fill('');
  await stock.locator('.rst-stock-head .button-primary').tap();await expect(stock.locator('.rst-stock-types select')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
