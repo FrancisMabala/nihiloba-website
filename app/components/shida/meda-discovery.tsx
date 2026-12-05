@@ -24,8 +24,8 @@ export type MedaPublicPreview=Pick<MedaListing,'reference'|'title'|'category'|'s
  publisher_profile?:{display_name:string;avatar?:{url:string}|null}|null;
 };
 export type MedaFilters={origin:string;destination:string;category:string;side:string;after:string};
-export const defaultMedaFilters:MedaFilters={origin:'',destination:'',category:'',side:'offer',after:''};
-export function readMedaFilters(params:URLSearchParams):MedaFilters{return {origin:(params.get('origin')??'').slice(0,100),destination:(params.get('destination')??'').slice(0,100),category:['luggage','airport','container'].includes(params.get('category')??'')?params.get('category')!:'',side:params.get('side')==='request'?'request':'offer',after:/^\d{4}-\d{2}-\d{2}$/.test(params.get('after')??'')?params.get('after')!:''};}
+export const defaultMedaFilters:MedaFilters={origin:'',destination:'',category:'',side:'',after:''};
+export function readMedaFilters(params:URLSearchParams):MedaFilters{return {origin:(params.get('origin')??'').slice(0,100),destination:(params.get('destination')??'').slice(0,100),category:['luggage','airport','container'].includes(params.get('category')??'')?params.get('category')!:'',side:['request','offer'].includes(params.get('side')??'')?params.get('side')!:'',after:/^\d{4}-\d{2}-\d{2}$/.test(params.get('after')??'')?params.get('after')!:''};}
 export function routeLabel(value:string,locale:MedaLocale){if(!/^[A-Z]{2}$/.test(value))return value;try{return new Intl.DisplayNames([locale==='ln'?'fr':locale],{type:'region'}).of(value)??value}catch{return value}}
 export function medaDate(value:string|null,locale:MedaLocale){return value&&Number.isFinite(Date.parse(value))?new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(value)):medaDiscoveryCopy[locale].unknownDate;}
 export function MedaHero({locale}:{locale:MedaLocale}){return <IllustratedMarketplaceHero tone="meda" className="meda-hero" title="Meda" slogan="Mema to tinda biloko na SHIDA!" intro={medaDiscoveryCopy[locale].intro} art={<Image src="/images/marketplace-heroes/meda.png" alt="" width={1536} height={1024} sizes="(max-width: 767px) 0px, 320px"/>}/>;}
@@ -46,15 +46,16 @@ function RouteField({label,value,onChange,locale}:{label:string;value:string;onC
 }
 export function MedaSearch({locale,filters,setFilters,onSearch,busy}:{locale:MedaLocale;filters:MedaFilters;setFilters:(v:MedaFilters)=>void;onSearch:(v:MedaFilters)=>void;busy:boolean}){
  const t=medaCopy[locale],v=medaDiscoveryCopy[locale],extra=useRef<HTMLDetailsElement>(null);
+ const [draftOrigin,setDraftOrigin]=useState(filters.origin),[draftDestination,setDraftDestination]=useState(filters.destination),[draftAfter,setDraftAfter]=useState(filters.after);
  const change=(values:Partial<MedaFilters>)=>{const next={...filters,...values};setFilters(next);onSearch(next)};
- const active=[filters.origin,filters.destination,filters.category,filters.after].filter(Boolean).length+(filters.side==='request'?1:0);
- return <form className="meda-search" role="search" aria-label={t.search} onSubmit={e=>{e.preventDefault();onSearch(filters)}}>
-  <div className="mp-search-primary meda-route-search"><RouteField label={v.origin} value={filters.origin} onChange={origin=>setFilters({...filters,origin})} locale={locale}/><RouteField label={v.destination} value={filters.destination} onChange={destination=>setFilters({...filters,destination})} locale={locale}/><button className="button button-primary" disabled={busy}>{t.search}</button></div>
+ const active=[filters.origin,filters.destination,filters.category,filters.after,filters.side].filter(Boolean).length;
+ return <form className="meda-search" role="search" aria-label={t.search} onSubmit={e=>{e.preventDefault();const next={...filters,origin:draftOrigin,destination:draftDestination,after:draftAfter};setFilters(next);onSearch(next);if(extra.current)extra.current.open=false;}}>
+  <div className="mp-search-primary meda-route-search"><RouteField label={v.origin} value={draftOrigin} onChange={setDraftOrigin} locale={locale}/><RouteField label={v.destination} value={draftDestination} onChange={setDraftDestination} locale={locale}/><button className="button button-primary" disabled={busy}>{t.search}</button></div>
   <div className="meda-categories" role="group" aria-label={t.all}>{(['','luggage','airport','container'] as const).map(category=><button key={category} type="button" aria-pressed={filters.category===category} disabled={busy} onClick={()=>change({category})}><SpaceIcon name={category?medaCategoryIcon[category]:'grid'}/>{category==='airport'?v.airport:category?t[category]:v.all}</button>)}</div>
-  <div className="meda-search-secondary"><div className="meda-sides" role="group" aria-label={`${v.available} / ${v.needed}`}>{(['offer','request'] as const).map(side=><button key={side} type="button" disabled={busy} aria-pressed={filters.side===side} onClick={()=>change({side})}>{v[side==='offer'?'available':'needed']}</button>)}</div>
-   <details ref={extra} className="marketplace-advanced-filters meda-filter-details"><summary><SpaceIcon name="filters"/>{v.filters}{filters.after&&<span className="meda-filter-count">1</span>}</summary><div><label>{t.after}<input type="date" value={filters.after} onChange={e=>setFilters({...filters,after:e.target.value})}/></label><button className="button button-primary" disabled={busy} onClick={()=>{if(extra.current)extra.current.open=false}}>{t.search}</button></div></details>
+  <div className="meda-search-secondary"><div className="meda-sides" role="group" aria-label={v.listingTypes}>{(['','offer','request'] as const).map(side=><button key={side||'all'} type="button" disabled={busy} aria-pressed={filters.side===side} onClick={()=>change({side})}>{side?v[side==='offer'?'available':'needed']:v.allListings}</button>)}</div>
+   <details ref={extra} className="marketplace-advanced-filters meda-filter-details"><summary><SpaceIcon name="filters"/>{v.filters}{filters.after&&<span className="meda-filter-count">1</span>}</summary><div><label>{t.after}<input type="date" value={draftAfter} onChange={e=>setDraftAfter(e.target.value)}/></label><button className="button button-primary" disabled={busy}>{t.search}</button></div></details>
   </div>
-  {active>0&&<div className="mp-active-filters meda-active-filters" aria-label={v.active}><span>{v.active}: {active}</span>{filters.origin&&<span>{v.origin}: {routeLabel(filters.origin,locale)}</span>}{filters.destination&&<span>{v.destination}: {routeLabel(filters.destination,locale)}</span>}{filters.after&&<span>{t.after}: {filters.after}</span>}<button type="button" disabled={busy} onClick={()=>{setFilters(defaultMedaFilters);onSearch(defaultMedaFilters)}}>{v.reset}</button></div>}
+  {active>0&&<div className="mp-active-filters meda-active-filters" aria-label={v.active}><span>{v.active}: {active}</span>{filters.origin&&<span>{v.origin}: {routeLabel(filters.origin,locale)}</span>}{filters.destination&&<span>{v.destination}: {routeLabel(filters.destination,locale)}</span>}{filters.after&&<span>{t.after}: {filters.after}</span>}<button type="button" disabled={busy} onClick={()=>{setDraftOrigin('');setDraftDestination('');setDraftAfter('');setFilters(defaultMedaFilters);onSearch(defaultMedaFilters)}}>{v.reset}</button></div>}
  </form>;
 }
 export function MedaResultCard({row,locale,binding,busy,onOpen,selected=false}:{row:Omit<MedaListing,'price_basis'>&{price_basis:MedaPublicPreview['price_basis']};locale:MedaLocale;binding?:string;busy:boolean;onOpen:()=>void;selected?:boolean}){
@@ -69,6 +70,7 @@ export function MedaPublicCard({row,locale,onOpen}:{row:MedaPublicPreview;locale
  const avatar=row.publisher_profile?.avatar?.url;
  const photo=avatar?.startsWith(`/api/meda/listings/${row.reference}/avatar/`)?avatar.replace('/api/meda/','/api/shida/meda/'):null;
  return <article className="meda-card meda-public-card" data-side={row.side}>
+  <div className="meda-public-media" aria-hidden="true"><SpaceIcon name={medaCategoryIcon[row.category]}/></div>
   <p className="meda-eyebrow"><SpaceIcon name={medaCategoryIcon[row.category]}/>{c[row.side]} · {c[row.category]}</p>
   <h2>{row.title}</h2>
    {row.publisher_profile&&<p className="meda-public-person">{photo&&<Image src={photo} alt="" width={40} height={40} unoptimized/>}<span>{row.publisher_profile.display_name}</span></p>}
@@ -76,7 +78,8 @@ export function MedaPublicCard({row,locale,onOpen}:{row:MedaPublicPreview;locale
    <p>{medaDate(row.desired_date??row.departure_at,locale)}</p>
   {row.side==='offer'&&row.capacity!==null&&<p>{Number(row.capacity).toLocaleString(locale)} {row.unit==='m3'?'m³':'kg'}</p>}
   {row.side==='request'&&row.weight_kg!==null&&row.weight_kg!==undefined&&<p>{Number(row.weight_kg).toLocaleString(locale)} kg</p>}
-  <strong className="meda-price">{row.price_basis==='free'?c.free:row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''} / ${unit}`}</strong>
+  <strong className="meda-price">{row.price_basis==='free'?c.free:row.price===null?t.negotiable:Number(row.price)===0?c.free:`${Number(row.price).toLocaleString(locale)} ${row.currency??''}`}</strong>
+  {row.price!==null&&row.price_basis!=='free'&&<small>{unit}</small>}
   <button type="button" onClick={onOpen}>{t.details}<span aria-hidden="true"> →</span></button>
  </article>;
 }

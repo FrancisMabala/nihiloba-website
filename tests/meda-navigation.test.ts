@@ -16,7 +16,9 @@ describe('Meda shared destinations and discovery',()=>{
  });
  it('restores only supported discovery filter values',()=>{
   expect(readMedaFilters(new URLSearchParams('side=request&category=airport&origin=Paris&destination=CD&after=2027-01-02'))).toEqual({side:'request',category:'airport',origin:'Paris',destination:'CD',after:'2027-01-02'});
-  expect(readMedaFilters(new URLSearchParams('side=admin&category=secret&after=invalid'))).toMatchObject({side:'offer',category:'',after:''});
+  expect(readMedaFilters(new URLSearchParams('side=admin&category=secret&after=invalid'))).toMatchObject({side:'',category:'',after:''});
+  expect(readMedaFilters(new URLSearchParams())).toEqual({origin:'',destination:'',category:'',side:'',after:''});
+  expect(readMedaFilters(new URLSearchParams('side=offer&category=luggage'))).toMatchObject({side:'offer',category:'luggage'});
   expect(routeLabel('CD','fr')).toMatch(/Congo/);expect(routeLabel('Kinshasa','fr')).toBe('Kinshasa');
  });
 });

@@ -58,7 +58,7 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    const html=renderToStaticMarkup(<MedaSearch locale={locale} filters={{...defaultMedaFilters,category:'container',side:'request',after:'2027-01-02'}} setFilters={vi.fn()} onSearch={vi.fn()} busy={false}/>);
    expect(html).toContain('role="search"');
    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
-   expect(html.match(/aria-pressed="false"/g)).toHaveLength(4);
+   expect(html.match(/aria-pressed="false"/g)).toHaveLength(5);
    expect(html).toContain('type="date" value="2027-01-02"');
   });
  }
