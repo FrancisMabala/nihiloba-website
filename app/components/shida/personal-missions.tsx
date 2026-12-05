@@ -1,5 +1,4 @@
 'use client';
-import Image from 'next/image';
 import {useSearchParams} from 'next/navigation';
 import {medaCopy} from '../../lib/meda-copy';
 import {medaDiscoveryCopy} from '../../lib/meda-discovery-copy';
@@ -20,6 +19,7 @@ import {FinanceSheet} from './finance-sheet';
 import {useWorkDraft,WenzeLeaveDialog,leaveWork} from '../../lib/wenze-work';
 import {MissionPeople} from './mission-people';
 import {SpaceIcon} from './account-space-icon';
+import {ListingArtwork} from './listing-artwork';
 import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
 import {PersonalEmployerPhoto} from './personal-employer-photo';
 import {isArticleRef} from '../../lib/individual-article-manager';
@@ -32,7 +32,7 @@ import {personalSpaceMobileCopy} from '../../lib/personal-space-mobile-copy';
 
 type Status='draft'|'closed'|'open'|'paused'|'available'|'online'|'hidden'|'sold'|'pending'|'archived';
 type Kind='article'|'job'|'service';
-type Row={type:Kind;reference:string;title:string;status:Status;location?:string;photo?:string;count?:number;price?:string;currency?:string};
+type Row={type:Kind;reference:string;title:string;status:Status;category?:string|null;location?:string;photo?:string;count?:number;price?:string;currency?:string};
 type Work={example?:string;name:string;city:string;communes:string[];days:string[];slots:string[];frequency:string[];missions:{name:string;category:string;tasks:string[];experience:string;rate:string;amount:string;currency:string;unit:string}[];message?:string};
 type Model=Row&{locations?:{kinshasa_communes:string[];quartiers:Record<string,string[]>};rows:Row[];version:string;values:MissionValues;profile:Work|null;application?:string;allowed_actions?:string[]};
 type Props={locale:MissionLocale;binding:string};
@@ -177,14 +177,6 @@ const actionLabels = {article:'sell',job:'post',service:'provide'} as const;
 const typeLabels = {article:'articleType',job:'jobType',service:'serviceType'} as const;
 const manageLabels = {article:'articleAction',job:'jobAction',service:'serviceAction'} as const;
 
-function ListingThumbnail({row}:{row:Row}) {
- const [failed,markFailed]=useState(false);
- const photo=row.type==='article' && row.photo && /^https:\/\//i.test(row.photo) && !failed;
- return <div className="listing-thumbnail">{photo && row.photo
-   ? <Image src={row.photo} unoptimized width={64} height={64} alt="" referrerPolicy="no-referrer" onError={()=>markFailed(true)}/>
-   : <SpaceIcon name={icons[row.type]}/>}</div>;
-}
-
 function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,initialMedaPage}:Props & {initial:typeof filters[number];initialMedaStatus:string;initialMedaSide:string;initialMedaPage:number}) {
  const {data,error,retry} = useMission(binding,'catalogue','');
  const [tab,choose] = useState(initial);
@@ -194,7 +186,7 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
  useEffect(()=>{if(tab!=='all'&&tab!=='meda')return;const controller=new AbortController();const params=new URLSearchParams({page:String(tab==='all'?1:medaPage)});if(tab==='meda'){if(medaStatus)params.set('status',medaStatus);if(medaSide)params.set('side',medaSide)}void fetch(`/api/shida/personal/meda/listings/?${params}`,{headers:{'x-shida-session':binding},cache:'no-store',signal:controller.signal}).then(async response=>{if(!response.ok)throw Error();const result=await response.json();if(!controller.signal.aborted){setMeda(result);setMedaError(false)}}).catch(()=>{if(!controller.signal.aborted)setMedaError(true)});return()=>controller.abort()},[binding,medaPage,medaAttempt,tab,medaStatus,medaSide]);
  function updateMedaFilter(status:string,side:string,page=1){setMeda(null);setMedaStatus(status);setMedaSide(side);setMedaPage(page);const url=new URL(location.href);for(const [key,value] of [['meda_status',status],['meda_side',side],['meda_page',page>1?String(page):'']]){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key)}history.replaceState({...history.state,shidaListings:{path:url.pathname+url.search,scrollY:window.scrollY}},'',url);}
  const [articleCount,setArticleCount]=useState<number|null>(null);
- const [menu,open] = useState(initial==='meda');
+ const [menu,open] = useState(false);
  const strip=useRef<HTMLDivElement>(null),restored=useRef(false);
  useEffect(()=>{const sync=()=>{const value=new URLSearchParams(location.search).get('tab');choose(filters.find(k=>k===value)||'all')};window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[]);
  useEffect(()=>{const button=strip.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]');if(button&&strip.current&&tab!=='article'){const box=button.getBoundingClientRect(),parent=strip.current.getBoundingClientRect();if(box.left<parent.left)strip.current.scrollLeft-=parent.left-box.left;else if(box.right>parent.right)strip.current.scrollLeft+=box.right-parent.right;}},[tab,data]);
@@ -234,10 +226,10 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
        {t(job?(count===1?'viewApplication':'viewApplications'):(count===1?'viewRequest':'viewRequests')).replace('{n}',String(count))}
      </a>;
    return <article className="personal-listing" key={row.type+row.reference}>
-     <ListingThumbnail key={row.photo} row={row}/>
+     <ListingArtwork key={row.photo} marketplace={row.type} category={row.category} photo={row.photo}/>
      <div className="listing-identity"><small>{t(typeLabels[row.type])}</small><h2>{row.title||t('untitled')}</h2></div>
      <div className="listing-meta">{row.location&&<span>{row.location}</span>}{row.price&&<span>{row.price} {row.currency}</span>}{responses&&<span>{responses}</span>}</div>
-     <div className="listing-controls"><span className="listing-status">{t(row.status)}</span><a className="button" href={manage} aria-label={`${t(manageLabels[row.type])}: ${row.title||t('untitled')}`}>{t(row.status==='draft'?'resumeDraft':'manage')} <span aria-hidden="true">›</span></a></div>
+     <div className="listing-controls"><span className="listing-status" data-status={row.status}>{t(row.status)}</span><a className="button" href={manage} aria-label={`${t(manageLabels[row.type])}: ${row.title||t('untitled')}`}>{t(row.status==='draft'?'resumeDraft':'manage')}</a></div>
    </article>;
  }
  const categoryNavigation=<div className="listing-filters" ref={strip} role="group" aria-label={t('list')}>{filters.map(key=><button className={'button'+(tab===key?' button-primary':'')} key={key} aria-pressed={key===tab} onClick={()=>selectTab(key)}>
