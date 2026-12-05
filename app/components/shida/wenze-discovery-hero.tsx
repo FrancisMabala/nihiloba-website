@@ -3,7 +3,6 @@ import {WENZE_SLOGAN} from '../../lib/brand';
 import {marketplaceDiscoveryCopy} from '../../lib/marketplace-discovery-copy';
 import {marketplacePath} from './marketplace';
 import {IllustratedMarketplaceHero,StorefrontIllustration} from './illustrated-marketplace-hero';
-import {WenzeFavourites} from './wenze-buyer';
 import type {ServiceLocale} from '../../lib/services-i18n';
 export const wenzeRefinementCopy={
  en:{intro:'Sell, buy and discuss prices. Clothes, phones and home essentials — find them on SHIDA.',discover:'Discover products',categories:'Categories'},
@@ -22,7 +21,6 @@ export function WenzePublicTabs({locale,shops=false}:{locale:ServiceLocale;shops
      <Link href={root} aria-current={!shops?'page':undefined}>{t.products}</Link>
      <Link href={root+'?view=shops'} aria-current={shops?'page':undefined}>{t.shops}</Link>
    </nav>
-   <div id="saved-articles" className="wz-discovery-favourites"><WenzeFavourites locale={locale}/></div>
  </div>;
 }
 

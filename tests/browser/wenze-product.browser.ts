@@ -1,5 +1,59 @@
 import {test,expect} from '@playwright/test';
 
+for(const [locale,headings] of Object.entries({
+  en:['New arrivals','Shops to discover','Products to discover'],
+  fr:['Nouveautés','Boutiques à découvrir','Produits à découvrir'],
+  ln:['Biloko ya sika','Baboutique ya kotala','Biloko ya kotala'],
+  sw:['Bidhaa mpya','Gundua maduka','Bidhaa za kugundua'],
+}))test(`${locale} Wenze discovery sections fit a phone`,async({page})=>{
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/wenze/`);
+  for(const heading of headings)await expect(page.getByRole('heading',{name:heading,exact:true})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('discovery catalogue loads more without navigation and retains browsing context',async({page})=>{
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  await page.setViewportSize({width:768,height:900});
+  await page.goto('/fr/shida/wenze/catalog/?sort=discover');
+  await expect(page.locator('.wenze-product-card')).toHaveCount(4);
+  await expect(page).toHaveURL(/rotation_window=123/);
+  await page.getByRole('button',{name:'Voir plus de produits'}).click();
+  await expect(page.getByRole('heading',{name:'Additional shirt'})).toBeVisible();
+  await expect(page.locator('.wenze-product-card')).toHaveCount(5);
+  await expect(page.getByRole('button',{name:'Voir plus de produits'})).toHaveCount(0);
+  await page.locator('.wenze-product-card h2').getByRole('link',{name:'Additional shirt'}).scrollIntoViewIfNeeded();
+  await page.locator('.wenze-product-card h2').getByRole('link',{name:'Additional shirt'}).click();
+  const clickedScroll=await page.evaluate(()=>JSON.parse(Object.entries(sessionStorage).find(([key])=>key.startsWith('wenze-products:fr:'))![1]).scrollY as number);
+  await expect(page).toHaveURL(/WNP_EXTRA/);
+  await page.goBack();
+  await expect(page).toHaveURL(/sort=discover/);
+  await expect(page).toHaveURL(/rotation_ceiling=WNP_AUDIO/);
+  await expect(page.getByRole('heading',{name:'Additional shirt'})).toBeVisible();
+  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-clickedScroll)).toBeLessThan(80);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('boutique catalogue adds more shops in place',async({page})=>{
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/fr/shida/wenze/?view=shops');
+  await expect(page.locator('.wenze-store-card')).toHaveCount(1);
+  await page.getByRole('button',{name:'Voir plus de boutiques'}).click();
+  await expect(page.locator('.wenze-store-card')).toHaveCount(2);
+  await expect(page.getByRole('heading',{name:'Additional Boutique'})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Voir plus de boutiques'})).toHaveCount(0);
+  await page.locator('.wenze-store-card h2').getByRole('link',{name:'Additional Boutique'}).scrollIntoViewIfNeeded();
+  await page.locator('.wenze-store-card h2').getByRole('link',{name:'Additional Boutique'}).click();
+  const clickedScroll=await page.evaluate(()=>JSON.parse(Object.entries(sessionStorage).find(([key])=>key.startsWith('wenze-stores:fr:'))![1]).scrollY as number);
+  await expect(page).toHaveURL(/WNZ_EXTRA/);
+  await page.goBack();
+  await expect(page.getByRole('heading',{name:'Additional Boutique'})).toBeVisible();
+  await expect.poll(async()=>Math.abs((await page.evaluate(()=>window.scrollY))-clickedScroll)).toBeLessThan(80);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
 test('boutique page keeps identity compact and products first across widths',async({page})=>{
   await page.route('**/api/**',route=>new URL(route.request().url()).pathname.startsWith('/api/shida/wenze-reviews/')?route.fulfill({json:{items:[],total:0,summary:{average:null,count:0}}}):route.fulfill({status:401,json:{}}));
   await page.setViewportSize({width:390,height:844});

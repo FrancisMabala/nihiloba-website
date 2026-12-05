@@ -14,12 +14,13 @@ import { getWenzeDiscovery, getWenzeProducts } from "../../services/shida/public
 import { marketplacePath } from "./marketplace";
 import { ProductCard, StoreCard } from "./wenze";
 import { WenzeBuyerProvider } from "./wenze-buyer";
+import {WenzeProductsLoadMore} from "./wenze-products-load-more";
 
 const organicCopy={
-  en:{nearby:"Near you",recent:"New arrivals",shops:"Shops to discover",all:"All products",browseShops:"Browse shops"},
-  fr:{nearby:"Près de chez vous",recent:"Nouveautés",shops:"Boutiques à découvrir",all:"Tous les produits",browseShops:"Voir les boutiques"},
-  ln:{nearby:"Pene na yo",recent:"Biloko ya sika",shops:"Baboutique ya kotala",all:"Biloko nyonso",browseShops:"Tala baboutique"},
-  sw:{nearby:"Karibu nawe",recent:"Bidhaa mpya",shops:"Gundua maduka",all:"Bidhaa zote",browseShops:"Tazama maduka"},
+  en:{nearby:"Near you",recent:"New arrivals",shops:"Shops to discover",discover:"Products to discover",all:"All products",browseShops:"All shops",sort:"Sort",newest:"New arrivals",rotation:"Discover",priceLow:"Price: low to high",priceHigh:"Price: high to low",chooseCurrency:"Choose a currency to sort by price"},
+  fr:{nearby:"Près de chez vous",recent:"Nouveautés",shops:"Boutiques à découvrir",discover:"Produits à découvrir",all:"Tous les produits",browseShops:"Toutes les boutiques",sort:"Trier",newest:"Nouveautés",rotation:"À découvrir",priceLow:"Prix croissant",priceHigh:"Prix décroissant",chooseCurrency:"Choisissez une devise pour trier par prix"},
+  ln:{nearby:"Pene na yo",recent:"Biloko ya sika",shops:"Baboutique ya kotala",discover:"Biloko ya kotala",all:"Biloko nyonso",browseShops:"Baboutique nyonso",sort:"Molɔngɔ",newest:"Biloko ya sika",rotation:"Tala biloko",priceLow:"Ntalo: moke liboso",priceHigh:"Ntalo: monene liboso",chooseCurrency:"Pona mbongo mpo na kotala ntalo"},
+  sw:{nearby:"Karibu nawe",recent:"Bidhaa mpya",shops:"Gundua maduka",discover:"Bidhaa za kugundua",all:"Bidhaa zote",browseShops:"Maduka yote",sort:"Panga",newest:"Bidhaa mpya",rotation:"Gundua",priceLow:"Bei: chini kwanza",priceHigh:"Bei: juu kwanza",chooseCurrency:"Chagua sarafu kupanga kwa bei"},
 } as const;
 const sellerFilterCopy={
   en:{price:"Price type",fixed:"Fixed price",negotiable:"Negotiable",seller:"Seller type",individual:"Individual",shop:"Shop"},
@@ -50,19 +51,22 @@ export async function WenzeCatalog({locale,raw,landing=false}:{
   const categories=Object.fromEntries(productCategories.map(row=>[row.code,row.labels[locale]]));
   const root=marketplacePath(locale,landing?"/shida/wenze":"/shida/wenze/catalog");
   function categoryHref(category?:string) {
-    const query=wenzeDiscoveryQuery({...search,category},null);
+    const query=wenzeDiscoveryQuery({...search,category,rotation_window:undefined,rotation_ceiling:undefined},null);
     return query?`${root}?${query}`:root;
   }
   const query=wenzeDiscoveryQuery(search);
   const filtered=Boolean(wenzeDiscoveryQuery(search,null));
   const organic=landing&&!query?await getWenzeDiscovery().catch(()=>null):null;
   const newProducts=organic?.new_products.filter(product=>Boolean(product.published_at))??[];
+  const recentRefs=new Set(newProducts.map(product=>product.public_ref));
+  const discoverProducts=organic?.discover_products.filter(product=>!recentRefs.has(product.public_ref))??[];
   const shops=organic?.discover_stores??[];
+  const hasOrganicContent=Boolean(newProducts.length||discoverProducts.length||shops.length);
   const discovery=organicCopy[locale];
   const sellerFilters=sellerFilterCopy[locale];
   const catalogPath=marketplacePath(locale,"/shida/wenze/catalog");
   const shopsPath=marketplacePath(locale,"/shida/wenze")+"?view=shops";
-  const data=newProducts.length?null:await getWenzeProducts(search).catch(()=>null);
+  const data=hasOrganicContent?null:await getWenzeProducts(search).catch(()=>null);
   const city=search.city?.normalize("NFC").toLowerCase();
   const nearby=city&&/\p{L}.*\p{L}/u.test(city)&&!wenzeDiscoveryQuery({...search,city:undefined})&&
     (data?.items.length??0)>=2&&data?.items.every(product=>product.store?.city?.trim().normalize("NFC").toLowerCase()===city);
@@ -79,6 +83,11 @@ export async function WenzeCatalog({locale,raw,landing=false}:{
         <label><span>{t.city}</span><input name="city" placeholder={t.city} defaultValue={search.city}/></label>
         <MarketplaceSearchSubmit label={t.search}/>
       </div>
+      {!landing&&<label className="wzp-sort"><span>{discovery.sort}</span><select name="sort" defaultValue={search.sort||"newest"}>
+        <option value="newest">{discovery.newest}</option><option value="discover">{discovery.rotation}</option>
+        <option value="price_asc" disabled={!search.currency}>{discovery.priceLow}</option>
+        <option value="price_desc" disabled={!search.currency}>{discovery.priceHigh}</option>
+      </select>{!search.currency&&<small>{discovery.chooseCurrency}</small>}</label>}
       {search.category&&<input type="hidden" name="category" value={search.category}/>}
       <details>
         <summary>{compactMarketplaceCopy[locale].filters}</summary>
@@ -122,19 +131,19 @@ export async function WenzeCatalog({locale,raw,landing=false}:{
     {newProducts.length>0?<DiscoverySection id="wenze-new-products" title={discovery.recent} href={catalogPath} linkLabel={discovery.all}>
       <div className="marketplace-grid wenze-product-grid">{newProducts.map(p=><ProductCard key={p.public_ref} p={p} l={locale} detailOnly/>)}</div>
     </DiscoverySection>:data&&data.items.length>0?<section aria-labelledby="wenze-catalog-products">
-      <h2 id="wenze-catalog-products" className="wz-products-heading">{nearby?`${discovery.nearby} · ${search.city}`:filtered?t.products:r.discover}</h2>
-      <div className="marketplace-grid wenze-product-grid">{data.items.map(p=><ProductCard key={p.public_ref} p={p} l={locale}/>)}</div>
-    </section>:!data?<div role="alert" className="wz-results-state">
+      <h2 id="wenze-catalog-products" className="wz-products-heading">{!landing?discovery.all:nearby?`${discovery.nearby} · ${search.city}`:filtered?t.products:r.discover}</h2>
+      <WenzeProductsLoadMore key={query} initialItems={data.items} initialCursor={data.next_cursor} search={search} locale={locale}
+        rotationWindow={data.rotation_window} rotationCeiling={data.rotation_ceiling}/>
+    </section>:!data&&!hasOrganicContent?<div role="alert" className="wz-results-state">
       <p>{t.failed}</p><Link className="button button-secondary" href={query?`${root}?${query}`:root}>{t.retry}</Link>
     </div>:welcome?<MarketplaceWelcome locale={locale} market="wenze"><WenzeSellingInvitations compact locale={locale}/></MarketplaceWelcome>
-      :<div className="wz-results-state"><p>{t.empty}</p><Link href={root}>{t.clear}</Link></div>}
+      :data?<div className="wz-results-state"><p>{t.empty}</p><Link href={root}>{t.clear}</Link></div>:null}
     {shops.length>0&&<DiscoverySection id="wenze-discover-shops" title={discovery.shops} href={shopsPath} linkLabel={discovery.browseShops}>
       <div className="marketplace-grid wenze-store-grid">{shops.map(s=><StoreCard key={s.public_ref} s={s} l={locale}/>)}</div>
     </DiscoverySection>}
-    {(search.cursor||data?.next_cursor)&&<nav className="wzp-discovery-actions" aria-label={t.products}>
-      {search.cursor&&<Link href={`${root}?${wenzeDiscoveryQuery(search,null)}`}>{t.first}</Link>}
-      {data?.next_cursor&&<Link className="button button-secondary" href={`${root}?${wenzeDiscoveryQuery(search,data.next_cursor)}`}>{t.next} →</Link>}
-    </nav>}
-    {(newProducts.length>0||Boolean(data?.items.length))&&!filtered&&!search.cursor&&<WenzeSellingInvitations locale={locale}/>}
+    {discoverProducts.length>0&&<DiscoverySection id="wenze-discover-products" title={discovery.discover} href={catalogPath+"?sort=discover"} linkLabel={discovery.all}>
+      <div className="marketplace-grid wenze-product-grid">{discoverProducts.map(p=><ProductCard key={p.public_ref} p={p} l={locale} detailOnly/>)}</div>
+    </DiscoverySection>}
+    {(hasOrganicContent||Boolean(data?.items.length))&&!filtered&&!search.cursor&&<WenzeSellingInvitations locale={locale}/>}
   </div></div></WenzeBuyerProvider>;
 }
