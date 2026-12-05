@@ -57,6 +57,41 @@ async function seed(page:Page){
 async function enter(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr'){await page.goto(`/${locale}/shida/seller/restaurants`);await managementNavigation(page,financeText(locale,'title'));await expect(page.locator('.rst-finance-redesign')).toBeVisible();await expect(page.locator('[data-metric=received] strong')).not.toContainText('—');const notice=page.getByRole('button',{name:locale==='en'?'Close cookie notice':locale==='sw'?'Funga taarifa ya vidakuzi':locale==='ln'?'Kanga liyebisi ya ba cookies':'Fermer l’avis sur les cookies'});if(await notice.isVisible())await notice.click();}
 for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,390,430,820,1440])test(`finance layout ${locale} ${width}`,async({page})=>{await page.setViewportSize({width,height:width===390?844:1000});await seed(page);await enter(page,locale);await expect(page.locator('.rst-finance-tabs button')).toHaveCount(4);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);if(locale==='fr'&&[375,390,1440].includes(width))await page.screenshot({path:`${evidence}/finance-${width}.png`,fullPage:true});});
 test('day totals, currency and current invoices are separate',async({page})=>{const s=await seed(page);await enter(page);await expect(page.locator('[data-metric=received] strong')).toContainText('85');await page.locator('.rst-finance-filters>details>summary').click();await page.getByRole('button',{name:'Hier',exact:true}).click();await expect(page.locator('.rst-finance-outstanding').getByText(/14.*000/)).toBeVisible();await page.getByRole('button',{name:'USD',exact:true}).click();await expect(page.locator('[data-metric=received] strong')).toContainText('25');await page.getByRole('button',{name:'CDF',exact:true}).click();await page.locator('.rst-finance-outstanding button').last().click();await expect(page.locator('.rst-invoice-list')).toContainText('RSG_test');expect(s.queries.at(-1)?.get('status')).toBe('refund');});
+test('invoice search spans dates and statuses with one currency selector',async({page})=>{
+ const state=await seed(page);await enter(page);await page.locator('.rst-finance-tabs').getByRole('button',{name:'Factures',exact:true}).click();
+ await expect(page.locator('.rst-finance-filters')).toHaveCount(0);
+ await expect(page.locator('.rst-invoice-toolbar')).toContainText('Toutes les dates');
+ await expect(page.locator('.rst-invoice-toolbar button')).toHaveCount(2);
+ await page.locator('.rst-invoices input[type=search]').fill('42');await page.locator('.rst-invoices form button').click();
+ await expect.poll(()=>state.queries.at(-1)?.get('search')).toBe('42');
+ expect(state.queries.at(-1)?.get('status')).toBe('all');
+ await expect(page.locator('.rst-invoice-row')).toContainText('À encaisser');
+ await expect(page.locator('.rst-invoice-row')).not.toContainText('À encaisser · À encaisser');
+ const listReads=state.queries.length;await page.locator('.rst-invoices input[type=search]').fill('RSG_test');await page.locator('.rst-invoices form button').click();
+ await expect(page.getByRole('dialog')).toBeVisible();expect(state.queries).toHaveLength(listReads);
+});
+test('unpaid protected document shows historical items without payment proof',async({page})=>{
+ await page.setViewportSize({width:375,height:812});await seed(page);
+ const totals={chargeable:'40000.00',net_allocated:'0.00',balance_due:'40000.00',refund_owed:'0.00'};
+ const round={order_ref:'RTO_one',state:'completed',currency:'CDF',amount:'40000.00',submitted_at:stamp,immutable_terms:{food_subtotal:'38000.00',delivery_fee:'2000.00',order_total:'40000.00',currency:'CDF',food:{standalone:[{name:'Pondu',quantity:2,unit_price:'19000.00',subtotal:'38000.00'}],plates:[]}},customer_receipt:{restaurant:'Maison Pondu',number:'RTO_one',date:stamp,currency:'CDF',total:'40000.00',paid:false,standalone:[],plates:[],payments:[],url:null,food_subtotal:'38000.00',delivery_fee:'2000.00'}};
+ await page.route(/\/groups\/RSG_test\/bill\/?$/,route=>route.fulfill({json:{group_ref:'RSG_test',group_revision:1,payment_revision:0,bill_revision:'revision-1',state:'checkout',chargeable_rounds:[{...round,items:[{name:'Pondu',quantity:2,unit_price:'19000.00',subtotal:'38000.00'}],delivery_fee:'2000.00'}],pending_rounds:[],excluded_rounds:[],currencies:{CDF:totals,USD:{chargeable:'0',net_allocated:'0',balance_due:'0',refund_owed:'0'}},entries:[]}}));
+ await page.route(/\/groups\/RSG_test\/receipt\/?/,route=>route.fulfill({json:{group_ref:'RSG_test',bill_revision:'revision-1',payment_revision:0,state:'checkout',original_rounds:[round],entries:[],currencies:{CDF:totals,USD:{chargeable:'0',net_allocated:'0',balance_due:'0',refund_owed:'0'}},settled_in_restaurant_records:false,statement:'record',settlement_statement:'open'}}));
+ await enter(page);await page.locator('.rst-finance-tabs').getByRole('button',{name:'Factures',exact:true}).click();await page.locator('.rst-invoice-row').click();
+ const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Voir le document'}).click();
+ await expect(dialog.locator('.rst-invoice-document')).toContainText('Note à payer');
+ await expect(dialog.locator('.rst-invoice-document')).toContainText('Maison Pondu');
+ await expect(dialog.locator('.rst-invoice-document table')).toContainText('Pondu');
+ await expect(dialog.locator('.rst-invoice-document')).not.toContainText('Reçu de paiement');
+ expect(await dialog.locator('.rst-invoice-document').evaluate(element=>element.scrollWidth<=element.clientWidth+1)).toBe(true);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await dialog.locator('.rst-invoice-document').screenshot({path:`${evidence}/invoice-document-375.png`});
+ await page.route(/\/money\/receipts\/?$/,route=>route.fulfill({status:503,json:{detail:'unavailable'}}));
+ await dialog.getByRole('button',{name:'Encaisser',exact:true}).click();
+ const form=dialog.locator('fieldset');await form.getByRole('combobox',{name:'Mode',exact:true}).first().selectOption('PM_cash');await form.getByRole('combobox',{name:'Devise',exact:true}).selectOption('CDF');await form.getByLabel('Montant réel',{exact:true}).fill('40000');
+ await form.getByRole('button',{name:'Confirmer l’argent effectivement reçu',exact:true}).click();await page.locator('.shida-confirmation-submit').click();
+ await expect(dialog.locator('.rst-invoice-document')).toHaveCount(0);
+ await expect(dialog.getByRole('button',{name:'Imprimer le document'})).toHaveCount(0);
+});
 test('summary uses compact money, a local period and typed operation',async({page})=>{
  await page.setViewportSize({width:375,height:667});await seed(page);await enter(page);
  await expect(page.locator('.rst-finance-filters>details>summary')).not.toContainText('Africa/Kinshasa');
