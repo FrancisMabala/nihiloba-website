@@ -26,7 +26,7 @@ const keys=['name','category_ref','description','pricing_model','currency','sale
 const priceKeys=['pricing_model','currency','sale_unit_label','unit_price','allowed_amounts','minimum_amount','amount_mode','amount_step'];
 const toFields=(row:Item,currency:string)=>Object.fromEntries(keys.map(key=>[key,key==='category_ref'?row.category?.public_ref??'':Array.isArray(row[key])?(row[key] as string[]).join(';'):String(row[key]??({pricing_model:'UNIT_PRICED',currency,amount_mode:'configured',visible:'false',availability:'temporarily_unavailable',permanent:'true',presentation:'fixed_dish'} as Record<string,string>)[key]??'')]));
 
-export function RestaurantMenuWorkspace({path,binding,locale,establishmentName,onOpen,onFailure,onComplete,createOnOpen=false}:{path:string;binding:string;locale:RestaurantLocale;establishmentName:string;onOpen:(tab:string)=>void;onFailure:(error:unknown)=>void;onComplete?:(ref?:string)=>void;createOnOpen?:boolean}){
+export function RestaurantMenuWorkspace({path,binding,locale,establishmentName,onOpen,onFailure,onComplete,onSaved,createOnOpen=false}:{path:string;binding:string;locale:RestaurantLocale;establishmentName:string;onOpen:(tab:string)=>void;onFailure:(error:unknown)=>void;onComplete?:(ref?:string)=>void;onSaved?:()=>void;createOnOpen?:boolean}){
  const m=(key:MenuCopyKey)=>menuText(locale,key),t=(key:string)=>['amount_mode','configured','flexible','amount_step'].includes(key)?basicText(locale,key):restaurantText(locale,key);
  const [data,setData]=useState<Envelope<Page<Item>>|null>(null),[parent,setParent]=useState<Establishment|null>(null),[categories,setCategories]=useState<Row[]>([]);
  const [search,setSearch]=useState(''),[category,setCategory]=useState(''),[state,setState]=useState(''),[page,setPage]=useState(1),[refresh,setRefresh]=useState(0);
@@ -102,7 +102,7 @@ export function RestaurantMenuWorkspace({path,binding,locale,establishmentName,o
     j.stage='done';
    }
    const current=await read<Envelope<Item>>(`${path}/menu/items/${j.ref}?overview=true`);
-   journey.current=null;setBlocked(false);setLatest(null);setRefresh(n=>n+1);setDuplicate(false);
+   journey.current=null;setBlocked(false);setLatest(null);setRefresh(n=>n+1);setDuplicate(false);onSaved?.();
    if(j.draft.file){setPhotoTarget({ref:j.ref!,file:j.draft.file});setDraft(null);setMessage(m('photoContinue'));}
    else{if(onComplete){setDraft(null);onComplete(j.ref);return;}setDraft(null);setMessage(current.result.menu_state==='unpublished'?m('unpublished'):m('saved'));requestAnimationFrame(()=>window.scrollTo({top:scroll.current}));}
   }catch(e){fail(e);}finally{lock.current=false;if(alive.current)setBusy(false);}
@@ -126,7 +126,7 @@ export function RestaurantMenuWorkspace({path,binding,locale,establishmentName,o
    if(!alive.current)return;
    togglePending.current=null;
    setData(old=>old?{...old,revision:result.revision,result:{...old.result,items:old.result.items.map(item=>item.public_ref===row.public_ref?result.result:item)}}:old);
-   setRefresh(n=>n+1);setMessage(m('saved'));
+   setRefresh(n=>n+1);setMessage(m('saved'));onSaved?.();
   }catch(error){
    if(!alive.current)return;
    if(error instanceof DashboardApiError&&error.status<500){togglePending.current=null;if([401,403,404].includes(error.status)){fail(error);return;}setRefresh(n=>n+1);setMessage(error.status===409?m('toggleConflict'):m('toggleError'));}

@@ -17,7 +17,7 @@ import { emptySchedule, validSchedule, scheduleCopy, type WeeklySchedule } from 
 import { WeeklyEditor, WeeklySummary } from './restaurant-weekly-schedule';
 
 type Kind='pickup'|'delivery';
-export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen}:{path:string;binding:string;locale:RestaurantLocale;timezone:string|null;onFailure:(e:unknown)=>void;onOpen?:(tab:string)=>void}) {
+export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,onSaved}:{path:string;binding:string;locale:RestaurantLocale;timezone:string|null;onFailure:(e:unknown)=>void;onOpen?:(tab:string)=>void;onSaved?:()=>void}) {
  const r=receivingCopy[locale],t=(k:string)=>workText(locale,k),api=useWorkRequest(binding,onFailure);
  const d=(key:Parameters<typeof intakeDesignText>[1])=>intakeDesignText(locale,key);
  const toggleLock=useRef(false);
@@ -49,7 +49,7 @@ export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen}
   if(!config)return;
   // Empty pickup windows invoke the Backend's existing pause-with-preservation path.
   const result=await api.run(`${path}/${kind}-intake`,'PUT',{operation_key:crypto.randomUUID(),expected_updated_at:config.revision,enabled,windows:scheduleWrite||keepPickupPeriods?[]:windows,...(scheduleWrite?{schedule:weekly}:{}),...(kind==='delivery'?{fee,areas}:{})});
-  if(result){setFresh(false);setDirty(false);setReview(false);const value=await api.run<Configuration>(`${path}/order-configuration`);if(value){fill(value,kind);setEditing(false);}}
+  if(result){setFresh(false);setDirty(false);setReview(false);onSaved?.();const value=await api.run<Configuration>(`${path}/order-configuration`);if(value){fill(value,kind);setEditing(false);}}
  }
  const modern=config?.schedules!==undefined;
  const scheduleWrite=modern&&validSchedule(weekly);
@@ -87,7 +87,7 @@ export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen}
   </form>) : null;
  function configured(k:Kind,value=config){return !!value?.[k]&&((value.schedules?.[k]?.weekly_periods.length??0)>0||(value[k]?.windows.length??0)>0)&&(k==='pickup'||!!value.delivery?.areas.length&&value.delivery.fee.amount!=='');}
  function state(k:Kind){if(!verified||!status)return 'unknown';if(!config?.intake_released)return 'blocked';if(!configured(k))return 'setup';if(!config?.[k]?.enabled)return 'paused';if(status[k].web.available||status[k].whatsapp.available)return 'ready';if([...status[k].web.reasons,...status[k].whatsapp.reasons].some(v=>['hours','closure'].includes(v)))return 'closed';return 'blocked';}
- async function toggle(k:Kind){if(toggleLock.current||api.busy)return;toggleLock.current=true;try{const current=await api.run<Configuration>(`${path}/order-configuration`);if(!current)return;if(!configured(k,current)){fill(current,k);setEditing(true);return;}const enabled=!current[k]!.enabled;const saved=current.schedules?.[k];const schedule=saved?{weekly_periods:saved.weekly_periods,minimum_lead_minutes:saved.minimum_lead_minutes,cutoff_minutes:saved.cutoff_minutes,allow_tomorrow:saved.allow_tomorrow}:null;const result=await api.run(`${path}/${k}-intake`,'PUT',{operation_key:crypto.randomUUID(),expected_updated_at:current.revision,enabled,windows:current.schedules?.[k]||k==='pickup'&&!enabled?[]:current[k]!.windows.map(w=>({starts_at:localInstant(w.starts_at,timezone),ends_at:localInstant(w.ends_at,timezone)})),...(schedule?{schedule}:{}),...(k==='delivery'?{fee:current.delivery!.fee,areas:current.delivery!.areas}:{})});if(result)await refresh(false);else setFresh(false);}finally{toggleLock.current=false;}}
+ async function toggle(k:Kind){if(toggleLock.current||api.busy)return;toggleLock.current=true;try{const current=await api.run<Configuration>(`${path}/order-configuration`);if(!current)return;if(!configured(k,current)){fill(current,k);setEditing(true);return;}const enabled=!current[k]!.enabled;const saved=current.schedules?.[k];const schedule=saved?{weekly_periods:saved.weekly_periods,minimum_lead_minutes:saved.minimum_lead_minutes,cutoff_minutes:saved.cutoff_minutes,allow_tomorrow:saved.allow_tomorrow}:null;const result=await api.run(`${path}/${k}-intake`,'PUT',{operation_key:crypto.randomUUID(),expected_updated_at:current.revision,enabled,windows:current.schedules?.[k]||k==='pickup'&&!enabled?[]:current[k]!.windows.map(w=>({starts_at:localInstant(w.starts_at,timezone),ends_at:localInstant(w.ends_at,timezone)})),...(schedule?{schedule}:{}),...(k==='delivery'?{fee:current.delivery!.fee,areas:current.delivery!.areas}:{})});if(result){onSaved?.();await refresh(false);}else setFresh(false);}finally{toggleLock.current=false;}}
  function todayHours(k:Kind){const local=localInstant(status?.evaluated_at,timezone);if(!local)return '';const weekday=(new Date(local.slice(0,10)+'T12:00:00Z').getUTCDay()+6)%7;return config?.schedules?.[k]?.weekly_periods.filter(p=>p.weekday===weekday).map(p=>p.start+'–'+p.end).join(' · ')??'';}
  const friendlyZone=(timezone??'').split('/').pop()?.replaceAll('_',' ')??'';
  const checked=status?new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{timeZone:timezone??'UTC',hour:'2-digit',minute:'2-digit'}).format(new Date(status.evaluated_at)):'';

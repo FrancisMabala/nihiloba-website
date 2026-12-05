@@ -6,6 +6,7 @@ const replacement=readFileSync('public/images/restaurants/malewa-comptoir-480.we
 const processed=readFileSync('public/shida-marketplace-menu.jpeg');
 async function fixture(page:Page,locale='en',kind='restaurant'){
   let version=1,completed=false,uploads=0,attachments=0,failSelection=false;
+  let intake={pickupEnabled:false,pickupPlanned:false,deliveryPlanned:false,menuReady:false,pickupAddressMissing:false};
   const draft={draft_ref:'RON_'+ 'a'.repeat(48),revision:'1'.repeat(64),status:'active',establishment_ref:null as string|null,fields:{food_business_type:kind,address_visibility:'broad',confirm_location:false} as Record<string,unknown>};
   const writes:{path:string;body:Record<string,unknown>}[]=[];
   const photoRequests:{url:string;method:string;binding:string|undefined;body:Buffer|null}[]=[];
@@ -32,6 +33,8 @@ async function fixture(page:Page,locale='en',kind='restaurant'){
     if(path.endsWith('/personal/restaurants'))return reply({items:completed?[establishment]:[],total:completed?1:0,page:1,page_size:20,actions:['create']});
     if(path.endsWith('/RST_fixture')){if(failSelection){failSelection=false;return reply({detail:'fixture unavailable'},503);}return reply(establishment);}
     if(path.endsWith('/capabilities'))return reply({capabilities:[]});
+    if(path.endsWith('/order-configuration'))return reply({pickup:{enabled:intake.pickupEnabled,windows:intake.pickupPlanned?[{starts_at:'2026-12-05T12:00:00Z',ends_at:'2026-12-05T13:00:00Z'}]:[]},delivery:intake.deliveryPlanned?{enabled:false,windows:[{starts_at:'2026-12-05T12:00:00Z',ends_at:'2026-12-05T13:00:00Z'}]}:null,receiving:{in_person:{available:false,reasons:intake.menuReady?[]:['menu']},pickup:{activation_blockers:intake.pickupAddressMissing?['profile','address']:['profile']}}});
+    if(path.endsWith('/hours'))return reply({result:{schedule:null,confirmed_at:null}});
     return reply({items:[],total:0,count:0,result:{items:[],total:0},capabilities:[]});
   });
   await page.goto(`${locale==='en'?'':'/'+locale}/shida/seller/restaurants?create=restaurant`);
@@ -40,7 +43,7 @@ async function fixture(page:Page,locale='en',kind='restaurant'){
   await notice.locator('.website-statistics-actions button').nth(1).click();
   await expect(notice).toBeHidden();
   await expect(page.locator('.rc-content form')).toBeVisible();
-  return {writes,draft,photoRequests,photoCounts:()=>({uploads,attachments}),failNextSelection:()=>{failSelection=true;}};
+  return {writes,draft,photoRequests,photoCounts:()=>({uploads,attachments}),failNextSelection:()=>{failSelection=true;},setIntake:(next:typeof intake)=>{intake=next;}};
 }
 for(const width of [360,390,768,1024,1440])test(`private three-step creation at ${width}`,async({page})=>{
   await page.setViewportSize({width,height:1000});const state=await fixture(page);
@@ -59,12 +62,19 @@ for(const width of [360,390,768,1024,1440])test(`private three-step creation at 
   await page.getByRole('button',{name:/Continue/}).click();
   expect(state.draft.fields).toMatchObject({country_code:'CD',city:'Kinshasa',timezone_name:'Africa/Kinshasa',address_visibility:'broad',confirm_location:true});
   await expect(page.locator('.rc-review')).toContainText('Controlled Malewa');
-  await expect(page.getByRole('button',{name:/Create my private establishment/})).toBeDisabled();
-  await page.getByRole('checkbox',{name:/I confirm these details/}).check();
+  await expect(page.locator('.rc-review')).not.toContainText('confirm_location');
+  await expect(page.getByRole('heading',{name:/Everything is ready/})).toBeVisible();
+  await expect(page.getByRole('button',{name:/Create my malewa/})).toBeEnabled();
+  await expect(page.locator('.rc-review')).not.toContainText('Africa/Kinshasa');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:`test-results/restaurant-onboarding/review-${width}.png`,fullPage:true});
-  await page.getByRole('button',{name:/Create my private establishment/}).click();
-  await expect(page.getByRole('heading',{name:'Prepare your establishment'})).toBeVisible();
+  await page.getByRole('button',{name:/Create my malewa/}).click();
+  await expect(page.getByRole('heading',{name:'Prepare to publish'})).toBeVisible();
+  await expect(page.locator('.rst-setup-checklist')).toContainText('Draft created');
+  await expect(page.locator('.rst-setup-checklist')).toContainText('To publish:');
+  await page.reload();
+  await expect(page.getByRole('heading',{name:'Prepare to publish'})).toBeVisible();
+  await expect(page.locator('.rst-setup-checklist')).toContainText('Draft created');
   expect(state.writes.filter(write=>write.path.endsWith('/confirm'))).toHaveLength(1);
   expect(state.writes.find(write=>write.path.endsWith('/confirm'))?.body).toMatchObject({confirmed:true});
   expect(state.writes.some(write=>JSON.stringify(write.body).includes('"status":"active"'))).toBe(false);
@@ -86,6 +96,39 @@ test('a supported existing Café draft keeps its type across recovery',async({pa
   expect(state.draft.fields.food_business_type).toBe('cafe');
   await page.reload();
   await expect(page.getByRole('radio',{name:/Café/})).toBeChecked();
+});
+test('long identity stays inside mobile review and legacy type keeps a neutral action',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  await fixture(page,'en','cafe');
+  await page.getByRole('textbox',{name:'Name *',exact:true}).fill('M'.repeat(200));
+  await page.getByRole('button',{name:/Continue/}).click();
+  await page.getByRole('combobox',{name:/Country/}).selectOption('CD');
+  await page.getByRole('textbox',{name:'City *'}).fill('Goma');
+  await page.getByRole('button',{name:/Continue/}).click();
+  await expect(page.getByRole('button',{name:'Create my establishment'})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('draft checklist follows effective food and pickup readiness',async({page})=>{
+  const state=await fixture(page);
+  await page.getByRole('textbox',{name:'Name *',exact:true}).fill('Pickup kitchen');
+  await page.getByRole('button',{name:/Continue/}).click();
+  await page.getByRole('combobox',{name:/Country/}).selectOption('CD');
+  await page.getByRole('textbox',{name:'City *'}).fill('Goma');
+  await page.getByRole('button',{name:/Continue/}).click();
+  state.setIntake({pickupEnabled:false,pickupPlanned:true,deliveryPlanned:false,menuReady:false,pickupAddressMissing:true});
+  await page.getByRole('button',{name:'Create my restaurant'}).click();
+  const list=page.locator('.rst-setup-checklist');
+  await expect(list).toContainText('To complete · Dishes and prices');
+  await expect(list).toContainText('To complete · Public address or landmark for pickup');
+  await expect(list).not.toContainText('Done · Hours');
+  await expect(list.getByRole('button',{name:'Open Public address or landmark for pickup'})).toBeVisible();
+  state.setIntake({pickupEnabled:false,pickupPlanned:false,deliveryPlanned:true,menuReady:false,pickupAddressMissing:false});
+  await page.reload();
+  await expect(list).toContainText('To complete · Dishes and prices');
+  await expect(list).not.toContainText('Public address or landmark for pickup');
+  state.setIntake({pickupEnabled:false,pickupPlanned:false,deliveryPlanned:true,menuReady:true,pickupAddressMissing:false});
+  await page.reload();
+  await expect(list).toContainText('Done · Dishes and prices');
 });
 test('whitespace name cannot advance',async({page})=>{
   const state=await fixture(page,'en','');
@@ -120,8 +163,7 @@ test('optional photo can be replaced, removed and attached after private creatio
   await page.getByRole('textbox',{name:'City *'}).fill('Goma');
   await expect(page.locator('.rc-zone')).toContainText('Africa/Lubumbashi');
   await page.getByRole('button',{name:/Continue/}).click();
-  await page.getByRole('checkbox',{name:/I confirm these details/}).check();
-  await page.getByRole('button',{name:/Create my private establishment/}).click();
+  await page.getByRole('button',{name:/Create my restaurant/}).click();
   await expect(page.getByRole('heading',{name:'Add your photo'})).toBeVisible();
   await expect(page.locator('.rst-photo-editor img')).toBeVisible();
   expect((await page.locator('.rc-photo-handoff .rc-content').boundingBox())!.width).toBeGreaterThan(600);
@@ -144,7 +186,7 @@ test('optional photo can be replaced, removed and attached after private creatio
   await page.getByRole('button',{name:photoText('en','confirm'),exact:true}).click();
   await expect(page.getByRole('alert').filter({hasText:/unavailable/i})).toBeVisible();
   await page.getByRole('button',{name:'Open management'}).click();
-  await expect(page.getByRole('heading',{name:'Prepare your establishment'})).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Prepare to publish'})).toBeVisible();
   expect(state.photoCounts()).toEqual({uploads:1,attachments:1});
   expect(state.photoRequests[1].binding).toBe('a'.repeat(64));
   expect(JSON.parse(state.photoRequests[1].body!.toString())).toMatchObject({target:'establishment',item_ref:null,confirm:true});
@@ -164,6 +206,16 @@ test('public address requires explicit disclosure and private operating fields s
   await page.getByRole('checkbox',{name:/I confirm this address/}).check();
   await page.getByRole('button',{name:/Continue/}).click();
   expect(state.draft.fields).toMatchObject({private_avenue:'Private Street 51',private_number:'Secret plot',public_address:'Market entrance',timezone_name:'Africa/Lubumbashi',confirm_location:true});
+  await expect(page.locator('.rc-review')).toContainText('Market entrance');
+  await expect(page.locator('.rc-review')).not.toContainText('Private Street 51');
+  await expect(page.locator('.rc-review')).not.toContainText('Secret plot');
+  await page.locator('.rc-review section').first().getByRole('button',{name:'Edit My establishment'}).click();
+  await expect(page.getByRole('textbox',{name:'Name *',exact:true})).toHaveValue('Public venue');
+  await page.getByRole('button',{name:/Continue/}).click();
+  await page.getByRole('button',{name:/Continue/}).click();
+  await page.locator('.rc-review section').nth(1).getByRole('button',{name:'Edit Location'}).click();
+  await expect(page.getByRole('textbox',{name:/Street or avenue/})).toHaveValue('Private Street 51');
+  await expect(page.getByRole('textbox',{name:/Address shown to customers/})).toHaveValue('Market entrance');
 });
 test('public landmark alone works and optional map needs an explicit link',async({page})=>{
   const state=await fixture(page);
