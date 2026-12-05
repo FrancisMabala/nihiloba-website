@@ -15,6 +15,8 @@ describe('exact owner daily contract',()=>{
   expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&currency=CDF&limit=5'))).toBe(true);
   expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&currency=CDF&before=&limit=50&scope=expenses&search=rice&kind=expense'))).toBe(true);
   expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=all&search=&kind='))).toBe(true);
+  expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&currency=CDF&scope=cash&limit=10'))).toBe(true);
+  expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=cash&kind=expense'))).toBe(false);
   expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=all&kind=expense'))).toBe(false);
   expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=expenses&kind=receipt'))).toBe(false);
   expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=expenses&search='+('x'.repeat(65))))).toBe(false);
