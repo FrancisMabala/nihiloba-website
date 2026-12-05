@@ -20,7 +20,7 @@ it('uses accurate discovery wording and keeps child categories inside the collap
  const html=renderToStaticMarkup(await WenzeCatalog({locale:'fr',raw:{},landing:true}));
  expect(html).toContain('Teka, somba, solola prix, nyonso na Wenze!');expect(html).toContain('Bienvenue sur Wenze !');expect(html).not.toContain('Produits populaires');expect(html).not.toContain('marketplace-breadcrumb');
  expect(html).toContain('Achetez, vendez et discutez des prix sur Wenze.');
- expect(html).toContain('id="saved-articles"');expect(html).toContain('Mes favoris');
+ expect(html).not.toContain('id="saved-articles"');
  expect(html.match(/Disponible à commander/g)).toHaveLength(1);
  const categorySection=html.slice(html.indexOf('class="wz-category-browser"'));
  const primary=categorySection.slice(0,categorySection.indexOf('<details>'));
@@ -44,18 +44,17 @@ const store:WenzeStoreSummary={
 };
 
 it.each([
- ['en','Products','My favourites'],
- ['fr','Produits','Mes favoris'],
- ['ln','Biloko','Biloko nalingaka'],
- ['sw','Bidhaa','Vipendwa vyangu'],
-] as const)('keeps filtered results and favourites clear in %s',async(locale,heading,favourites)=>{
+ ['en','Products'],
+ ['fr','Produits'],
+ ['ln','Biloko'],
+ ['sw','Bidhaa'],
+] as const)('keeps filtered results clear in %s',async(locale,heading)=>{
  const fetchProducts=vi.fn().mockResolvedValue(new Response(JSON.stringify({
    items:[product],count:1,has_more:false,next_cursor:null,
  })));
  vi.stubGlobal('fetch',fetchProducts);
  const html=renderToStaticMarkup(await WenzeCatalog({locale,raw:{query:'coat',availability:'sold_out'},landing:true}));
  expect(html).toContain(`class="wz-products-heading">${heading}</h2>`);
- expect(html).toContain(favourites);
  expect(html).toContain('Handmade coat');
  expect(html).not.toContain('class="wzp-selling"');
  expect(fetchProducts).toHaveBeenCalledTimes(1);
@@ -72,12 +71,23 @@ it('uses only the organic feed for new products and boutiques and links to the c
  vi.stubGlobal('fetch',fetchFeed);
  const html=renderToStaticMarkup(await WenzeCatalog({locale:'fr',raw:{},landing:true}));
  expect(html).toContain('Nouveautés');
- expect(html).toContain('Voir le produit');
+ expect(html).toContain('aria-label="Handmade coat"');
  expect(html).not.toContain('Ajouter au panier');
  expect(html).toContain('Boutiques à découvrir');
  expect(html).toContain('Atelier Fixture');
  expect(html).toContain('href="/fr/shida/wenze/catalog">Tous les produits</a>');
- expect(html.match(/<article class="marketplace-card wenze-product-card">/g)).toHaveLength(1);
+ expect(html.match(/<article class="marketplace-card wenze-product-card[^\"]*">/g)).toHaveLength(1);
+ expect(fetchFeed).toHaveBeenCalledTimes(1);
+});
+
+it('shows older-only discovery once without a duplicate fallback catalogue',async()=>{
+ const fetchFeed=vi.fn(async()=>new Response(JSON.stringify({new_products:[],discover_stores:[],
+   discover_products:[{...product,published_at:'2026-11-25T10:00:00Z'}]})));
+ vi.stubGlobal('fetch',fetchFeed);
+ const html=renderToStaticMarkup(await WenzeCatalog({locale:'fr',raw:{},landing:true}));
+ expect(html).toContain('Produits à découvrir');
+ expect(html.match(/<article class="marketplace-card wenze-product-card[^\"]*">/g)).toHaveLength(1);
+ expect(html).not.toContain('role="alert"');
  expect(fetchFeed).toHaveBeenCalledTimes(1);
 });
 
@@ -133,7 +143,7 @@ it.each([undefined,false] as const)('requires explicit individual checkout eligi
  const html=renderToStaticMarkup(<ProductCard p={{
    ...product,available_stock:2,store:{...store,selling_mode:'individual'},advertised_price_checkout_available:flag,
  }} l="en"/>);
- expect(html).toContain('View product');
+ expect(html).toContain('aria-label="Handmade coat"');
  expect(html).not.toContain('Add to cart');
 });
 

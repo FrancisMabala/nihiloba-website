@@ -12,3 +12,11 @@ it("preserves all catalog filters across continuation and removes only the curso
  const first=new URLSearchParams(wenzeDiscoveryQuery(search,null));
  expect(first.has("cursor")).toBe(false);expect(first.get("condition")).toBe("used");
 });
+it("keeps price sorting paired with a selected currency",()=>{
+ const cleared=parseWenzeDiscovery({sort:"price_asc",currency:"",min_price:"10",max_price:"20"});
+ expect(cleared.sort).toBeUndefined();
+ expect(cleared.min_price).toBeUndefined();expect(cleared.max_price).toBeUndefined();
+ const orphan=new URLSearchParams(wenzeDiscoveryQuery({sort:"price_desc",min_price:"10",max_price:"20"}));
+ expect(orphan.has("sort")).toBe(false);expect(orphan.has("min_price")).toBe(false);expect(orphan.has("max_price")).toBe(false);
+ expect(new URLSearchParams(wenzeDiscoveryQuery({sort:"price_desc",currency:"CDF"})).get("sort")).toBe("price_desc");
+});

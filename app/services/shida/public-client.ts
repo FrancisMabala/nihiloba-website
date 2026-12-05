@@ -377,20 +377,24 @@ export async function getWenzeProducts(search: WenzeDiscoverySearch, pageSize=20
   const base = collection(data,wenzeProduct);
   const next = text(data.next_cursor);
   if (flag(data.has_more) !== Boolean(next)) throw new ShidaApiError("malformed");
-  return {...base,next_cursor:next};
+  const rotation_window=number(data.rotation_window),rotation_ceiling=text(data.rotation_ceiling);
+  if(search.sort==="discover"&&(!Number.isInteger(rotation_window)||
+    !(rotation_ceiling==="empty"||rotation_ceiling?.startsWith("WNP_"))))throw new ShidaApiError("malformed");
+  return {...base,next_cursor:next,rotation_window,rotation_ceiling};
 }
 
-export async function getWenzeDiscovery(filters: Pick<WenzeDiscoverySearch,"city"|"category"> = {}): Promise<{new_products:WenzeProduct[];discover_stores:WenzeStore[]}> {
+export async function getWenzeDiscovery(filters: Pick<WenzeDiscoverySearch,"city"|"category"> = {}): Promise<{new_products:WenzeProduct[];discover_products:WenzeProduct[];discover_stores:WenzeStore[]}> {
   const params=new URLSearchParams();
   for(const key of ["city","category"] as const){const value=filters[key]?.trim();if(value)params.set(key,value.slice(0,120));}
   const data=record(await request(`/api/public/shida/wenze/discovery${params.size?`?${params}`:""}`,false,undefined,"public"));
-  if(!Array.isArray(data.new_products)||!Array.isArray(data.discover_stores)||data.new_products.length>8||data.discover_stores.length>8)throw new ShidaApiError("malformed");
-  const new_products=data.new_products.map(value=>{
+  if(!Array.isArray(data.new_products)||!Array.isArray(data.discover_stores)||data.new_products.length>8||data.discover_stores.length>8||
+    (data.discover_products!==undefined&&(!Array.isArray(data.discover_products)||data.discover_products.length>8)))throw new ShidaApiError("malformed");
+  const product=(value:unknown)=>{
     const item=record(value),timestamp=text(item.published_at,true)!;
     if(!/(?:Z|[+-]\d\d:\d\d)$/.test(timestamp)||!Number.isFinite(Date.parse(timestamp)))throw new ShidaApiError("malformed");
     return {...wenzeProduct(value),published_at:new Date(timestamp).toISOString()};
-  });
-  return {new_products,discover_stores:data.discover_stores.map(value=>wenzeStore(value))};
+  };
+  return {new_products:data.new_products.map(product),discover_products:(data.discover_products??[] as unknown[]).map(product),discover_stores:data.discover_stores.map(value=>wenzeStore(value))};
 }
 
 export const getWenzeSeller=cache(async (reference:string,cursor?:string) => {

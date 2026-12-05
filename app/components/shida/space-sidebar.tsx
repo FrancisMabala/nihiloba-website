@@ -26,7 +26,7 @@ export function SpaceSidebar({locale,view,onNavigate,binding}:{locale:Marketplac
  const entries:[string,string,SpaceIconName][]=[
   ['overview',universalSpaceCopy[locale].overview,'home'],['profiles',myProfilesCopy[locale].title,'people'],
   ['management',n.activities,'management'],['listings',listingCopy[locale].title,'orders'],
-  ['customer-activity',n.customerActivity,'requests'],['job-search',jobSearchCopy[locale].title,'people'],
+  ['customer-activity',n.customerActivity,'requests'],['favourites',n.favourites,'bookmark'],['job-search',jobSearchCopy[locale].title,'people'],
   ['transactions',n.transactions,'receipts'],['messages',t.messages,'bell'],
   ['settings',n.account,'settings'],['support',accountSupportCopy[locale].title,'messages']
  ];
