@@ -13,6 +13,11 @@ describe('exact owner daily contract',()=>{
   expect(validDailyQuery(root+'financial/invoices','GET',new URLSearchParams('limit=21'))).toBe(false);
   expect(validDailyQuery(root+'financial/invoices','GET',new URLSearchParams('status=paid&status=due'))).toBe(false);
   expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&currency=CDF&limit=5'))).toBe(true);
+  expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&currency=CDF&before=&limit=50&scope=expenses&search=rice&kind=expense'))).toBe(true);
+  expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=all&search=&kind='))).toBe(true);
+  expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=all&kind=expense'))).toBe(false);
+  expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=expenses&kind=receipt'))).toBe(false);
+  expect(validDailyQuery(root+'financial/activity','GET',new URLSearchParams('local_date=2026-11-14&scope=expenses&search='+('x'.repeat(65))))).toBe(false);
  });
  it('limits journal and closing to exact owner Service routes',()=>{
   expect(allowed(root+'financial/entries','POST')).toBe(true);

@@ -24,8 +24,8 @@ const text=(value:unknown,max:number)=>typeof value==='string'&&value.trim().len
 export function validDailyQuery(path:string,method:string,query:URLSearchParams):boolean{
  if(method!=='GET')return query.size===0;
  if(/financial\/(invoices|activity)$/.test(path)){
-  const invoice=path.endsWith('/invoices'),allowed=invoice?['status','currency','search','before','limit']:['local_date','currency','before','limit'];
-  for(const [name,value] of query){if(!allowed.includes(name)||query.getAll(name).length!==1)return false;if(name==='status'&&!['due','paid','refund','all'].includes(value))return false;if(name==='currency'&&!['CDF','USD'].includes(value))return false;if(name==='local_date'&&!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;if(['search','before'].includes(name)&&value.length>(invoice?64:110))return false;if(name==='limit'&&(!/^\d+$/.test(value)||Number(value)<1||Number(value)>(invoice?20:50)))return false;}return true;
+  const invoice=path.endsWith('/invoices'),allowed=invoice?['status','currency','search','before','limit']:['local_date','currency','before','limit','scope','search','kind'];
+  for(const [name,value] of query){if(!allowed.includes(name)||query.getAll(name).length!==1)return false;if(name==='status'&&!['due','paid','refund','all'].includes(value))return false;if(name==='scope'&&!['all','expenses'].includes(value))return false;if(name==='kind'&&value!==''&&(!['expense','replacement','reversal','recovery'].includes(value)||query.get('scope')!=='expenses'))return false;if(name==='currency'&&!['CDF','USD'].includes(value))return false;if(name==='local_date'&&!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;if(name==='search'&&value.length>64||name==='before'&&value.length>(invoice?64:110))return false;if(name==='limit'&&(!/^\d+$/.test(value)||Number(value)<1||Number(value)>(invoice?20:50)))return false;}return true;
  }
 
  const allowed=path.endsWith('/financial/entries')?['after_revision','limit']:path.endsWith('/daily/reports')?['before','limit']:path.endsWith('/adjustments')?['after','limit']:[];
