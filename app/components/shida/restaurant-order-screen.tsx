@@ -71,7 +71,7 @@ export function RestaurantOrderScreen({path,binding,locale,timezone,onFailure,on
     }
     errors=0;setStatus('');setChecked(feed.as_of);
    }catch(e){if(!alive)return;setDestination(null);if(e instanceof DashboardApiError && [401,403,404].includes(e.status)){setList(null);setDetail(null);failure.current(e);return;}if(e instanceof DashboardApiError && e.detail==='restaurant_feed_refresh_required')cursor='';setStatus(navigator.onLine?'unavailable':'offline');errors++;}
-   finally{inFlight=false;if(alive && !document.hidden && navigator.onLine)timer=setTimeout(()=>void tick(),Math.min(120000,15000*2**Math.min(errors,3)));}
+   finally{inFlight=false;if(alive && filters.tab==='active' && !document.hidden && navigator.onLine)timer=setTimeout(()=>void tick(),Math.min(120000,15000*2**Math.min(errors,3)));}
   }
   const resume=()=>{setDestination(null);setStatus(navigator.onLine?'stale':'offline');if(!document.hidden && navigator.onLine)void tick(true);else clearTimeout(timer);};
   refreshNow.current=()=>void tick(true);void tick(true);document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);window.addEventListener('offline',resume);
