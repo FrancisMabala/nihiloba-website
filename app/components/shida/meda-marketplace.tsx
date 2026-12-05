@@ -380,7 +380,7 @@ function MedaDetailGallery({photos,binding,locale}:{photos:string[];binding:stri
 }
 
 function medaDetailPrice(listing:Listing,locale:MedaLocale){
- if(listing.price_basis==='free'||listing.details?.pricing_mode==='free'||Number(listing.price)===0&&listing.price!==null)return medaIntentionCopy[locale].free;
+ if(listing.details?.pricing_mode==='free'||Number(listing.price)===0&&listing.price!==null)return medaIntentionCopy[locale].free;
  return listing.price===null?medaCopy[locale].negotiable:`${Number(listing.price).toLocaleString(locale)} ${listing.currency??''}`.trim();
 }
 
