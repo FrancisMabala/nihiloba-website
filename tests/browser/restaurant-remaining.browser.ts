@@ -6,7 +6,6 @@ import {sellerDesignCopy} from '../../app/lib/restaurant-seller-design-copy';
 import {restaurantReviewCopy} from '../../app/lib/restaurant-review-copy';
 import {restaurantText} from '../../app/lib/restaurant-seller-copy';
 import {managementCopy} from '../../app/lib/restaurant-management-copy';
-import {soloCopy} from '../../app/lib/restaurant-solo-copy';
 import {settingsCopy} from '../../app/lib/restaurant-settings-copy';
 import {restaurantProfileEditCopy} from '../../app/lib/restaurant-profile-edit-copy';
 import {restaurantSharingCopy} from '../../app/lib/restaurant-sharing-copy';
@@ -44,6 +43,7 @@ async function seed(page:Page){
  if(p.endsWith('/service/groups'))return send({},503);
  if(p.endsWith('/daily/summary'))return send({as_of:revision,time_zone:'Africa/Kinshasa',currencies:{CDF:{recorded_net:'185000.00',balance_due:'17000.00'},USD:{recorded_net:'25.00',balance_due:'0.00'}}});
  if(p.endsWith('/service/payment-methods'))return send({items:[]});
+ if(p.endsWith('/reservations/workspace'))return send({setting:{enabled:true,available:false,revision:1,can_configure:true,requirements:['hours']}});
  if(p.endsWith('/reservations/setting'))return send({enabled:true,available:false,revision:1});
  if(p.endsWith('/guest-auto-accept'))return send({enabled:false,revision:1});
  if(p.endsWith('/order-configuration'))return send({revision,intake_released:true,pickup:{enabled:state.qrEnabled,windows:[]},schedules:{pickup:{weekly_periods:windows,minimum_lead_minutes:0,cutoff_minutes:0,allow_tomorrow:false},delivery:null},delivery:{enabled:false,windows:[],areas:[],fee:{amount:'',currency:'CDF'}},guest_auto_accept:{enabled:false,revision:1}});
@@ -60,18 +60,23 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  if(locale==='fr')await page.screenshot({path:`${evidence}/profile-${width}.png`,fullPage:true});
  await managementNavigation(page,restaurantReviewCopy[locale].reviews);await expect(page.getByRole('heading',{name:c.emptyReviews,exact:true})).toBeVisible();await expect(page.getByText('0 / 5')).toHaveCount(0);
  if(locale==='fr')await page.screenshot({path:`${evidence}/reviews-${width}.png`,fullPage:true});
- await managementNavigation(page,managementCopy[locale].settings);await expect(page.getByRole('heading',{name:c.seated,exact:true})).toBeVisible();if(locale==='fr')await page.screenshot({path:`${evidence}/settings-${width}.png`,fullPage:true});
+ await managementNavigation(page,managementCopy[locale].settings);await expect(page.getByRole('heading',{name:refinementCopy[locale].seated,exact:true})).toBeVisible();if(locale==='fr')await page.screenshot({path:`${evidence}/settings-${width}.png`,fullPage:true});
  await managementNavigation(page,sellerDesignCopy[locale].sharing);await expect(page.locator('.rst-share-panel canvas')).toBeVisible();await expect(page.getByRole('button',{name:restaurantSharingCopy[locale].standalone,exact:true})).toBeEnabled();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(locale==='fr')await page.screenshot({path:`${evidence}/sharing-${width}.png`,fullPage:true});
  await managementNavigation(page,sellerDesignCopy[locale].hours);if(locale==='fr')await page.screenshot({path:`${evidence}/hours-overview-${width}.png`,fullPage:true});await page.locator('.rst-hours-flat').getByRole('button',{name:restaurantText(locale,'edit'),exact:true}).click();await expect(page.locator('.rst-week-day')).toHaveCount(7);await expect(page.getByText(c.nextDay,{exact:true})).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);if(locale==='fr')await page.screenshot({path:`${evidence}/hours-${width}.png`,fullPage:true});
 });
 
-test('settings distinguish saved availability and review QR consequences before any write',async({page})=>{
- const state=await seed(page);state.qrEnabled=false;await page.goto('/fr/shida/seller/restaurants/');await managementNavigation(page,managementCopy.fr.settings);
+test('settings distinguish saved reservation availability from QR acceptance',async({page})=>{
+ const state=await seed(page);state.qrEnabled=false;await page.goto('/fr/shida/seller/restaurants/?establishment=RST_refine&tab=settings');
+ const notice=page.locator('.website-statistics-notice .website-statistics-close');await notice.waitFor({state:'visible',timeout:5000}).catch(()=>{});if(await notice.isVisible())await notice.click();
  const reservation=page.locator('.rst-settings-reservation'),c=settingsCopy.fr;
- await expect(reservation).toContainText(`${c.saved}: ${c.on}`);await expect(reservation).toContainText(`${c.available}: ${c.off}`);
- const qr=page.locator('.rst-quick-qr');await qr.getByRole('button',{name:refinementCopy.fr.configure,exact:true}).click();await qr.getByRole('button',{name:soloCopy.fr.enableQr,exact:true}).click();await expect(qr.getByText(soloCopy.fr.qrEffect,{exact:true})).toBeVisible();expect(state.writes).toHaveLength(0);
- await page.evaluate(()=>window.dispatchEvent(new Event('offline')));await expect(reservation).toContainText(`${c.saved}: ${c.unknown}`);await expect(qr.getByRole('button',{name:'Confirmer',exact:true})).toBeDisabled();expect(state.writes).toHaveLength(0);
+ await expect(reservation).toContainText('Indisponible');
+ await reservation.getByRole('button',{name:refinementCopy.fr.configure,exact:true}).click();
+ await expect(reservation).toContainText(`${c.saved} · ${c.on}`);
+ await expect(page.locator('.rst-qr-choices').getByRole('radio').first()).toBeChecked();
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await expect(reservation).toContainText(`${c.saved} · ${c.on}`);
+ expect(state.writes).toHaveLength(0);
 });
 test('populated reviews show verified distribution and preserve owner response',async({page})=>{
  const state=await seed(page);state.reviews=24;await page.goto('/fr/shida/seller/restaurants/');const notice=page.locator('.website-statistics-notice .website-statistics-close');await notice.waitFor({state:'visible',timeout:5000}).catch(()=>{});if(await notice.isVisible())await notice.click();await managementNavigation(page,'Avis clients');

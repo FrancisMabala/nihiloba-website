@@ -17,7 +17,7 @@ import { emptySchedule, validSchedule, scheduleCopy, type WeeklySchedule } from 
 import { WeeklyEditor, WeeklySummary } from './restaurant-weekly-schedule';
 
 type Kind='pickup'|'delivery';
-export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,onSaved,focusService}:{path:string;binding:string;locale:RestaurantLocale;timezone:string|null;onFailure:(e:unknown)=>void;onOpen?:(tab:string)=>void;onSaved?:()=>void;focusService?:'pickup'|'delivery'|null}) {
+export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,onSaved,focusService,compact=false}:{path:string;binding:string;locale:RestaurantLocale;timezone:string|null;onFailure:(e:unknown)=>void;onOpen?:(tab:string)=>void;onSaved?:()=>void;focusService?:'pickup'|'delivery'|null;compact?:boolean}) {
  const r=receivingCopy[locale],t=(k:string)=>workText(locale,k),api=useWorkRequest(binding,onFailure);
  const d=(key:Parameters<typeof intakeDesignText>[1])=>intakeDesignText(locale,key);
  const toggleLock=useRef(false);
@@ -30,23 +30,34 @@ export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,
 
  const [weekly,setWeekly]=useState<WeeklySchedule>(emptySchedule);
  const [now,setNow]=useState(0);
- const [config,setConfig]=useState<Configuration|null>(null),[kind,setKind]=useState<Kind>('pickup'),[editing,setEditing]=useState(false),[enabled,setEnabled]=useState(false),[windows,setWindows]=useState<ServiceWindow[]>([]),[areas,setAreas]=useState<Area[]>([]),[fee,setFee]=useState({amount:'',currency:'CDF'}),[review,setReview]=useState(false),[fresh,setFresh]=useState(false),[dirty,setDirty]=useState(false);
+ const [revisionConflict,setRevisionConflict]=useState(false);
+ const [config,setConfig]=useState<Configuration|null>(null),[kind,setKind]=useState<Kind>('pickup'),[editing,setEditing]=useState(false),[enabled,setEnabled]=useState(false),[windows,setWindows]=useState<ServiceWindow[]>([]),[areas,setAreas]=useState<Area[]>([]),[fee,setFee]=useState({amount:'',currency:'CDF'}),[review,setReview]=useState(false),[fresh,setFresh]=useState(false),[checkedOnce,setCheckedOnce]=useState(false),[dirty,setDirty]=useState(false);
  useEffect(()=>{if(!focusService){focusedService.current=null;return;}if(config&&focusedService.current!==focusService){editButtons.current[focusService]?.focus();focusedService.current=focusService;}},[focusService,config]);
  useEffect(()=>{if(editing){editorHeading.current?.focus({preventScroll:true});editorHeading.current?.scrollIntoView({block:'start',behavior:'instant'});}},[editing,kind]);
  useWorkDraft(dirty || review || !!api.pending,t('discard'),locale);
- function fill(value:Configuration,k:Kind){setKind(k);setConfig(value);const saved=value.schedules?.[k];setWeekly(saved?{weekly_periods:saved.weekly_periods,minimum_lead_minutes:saved.minimum_lead_minutes,cutoff_minutes:saved.cutoff_minutes,allow_tomorrow:saved.allow_tomorrow}:emptySchedule());setEnabled(value[k]?.enabled ?? false);setWindows((value[k]?.windows ?? []).map(w=>({starts_at:localInstant(w.starts_at,timezone),ends_at:localInstant(w.ends_at,timezone)})));setAreas(value.delivery?.areas ?? []);setFee(value.delivery?.fee ?? {amount:'',currency:'CDF'});setFresh(true);setReview(false);setDirty(false);}
+ function fill(value:Configuration,k:Kind){setKind(k);setConfig(value);const saved=value.schedules?.[k];setWeekly(saved?{weekly_periods:saved.weekly_periods,minimum_lead_minutes:saved.minimum_lead_minutes,cutoff_minutes:saved.cutoff_minutes,allow_tomorrow:saved.allow_tomorrow}:emptySchedule());setEnabled(value[k]?.enabled ?? false);setWindows((value[k]?.windows ?? []).map(w=>({starts_at:localInstant(w.starts_at,timezone),ends_at:localInstant(w.ends_at,timezone)})));setAreas(value.delivery?.areas ?? []);setFee(value.delivery?.fee ?? {amount:'',currency:'CDF'});setFresh(true);setReview(false);setDirty(false);setRevisionConflict(false);}
  async function refresh(recover=true){
-  setFresh(false);
   const value=await api.run<Configuration>(`${path}/order-configuration`);
+  setCheckedOnce(true);
   if(value){
    if(!editing && !api.pending)fill(value,kind);else {
+    if(dirty && config?.revision!==value.revision && (!api.pending||api.conflict)){
+     setFresh(false);setReview(false);setRevisionConflict(true);return;
+    }
     setConfig(value);setFresh(true);
-    if(config?.revision!==value.revision&&!api.pending)setReview(false);
    }
    if(recover&&api.conflict){api.reset();setReview(false);}
-  }
+  }else setFresh(false);
  }
- useRestaurantReturn(`${binding}:${path}`,api.busy,()=>refresh(false),(at)=>{setNow(at);setFresh(false);},60000);
+ function reloadDraft(){
+  discard(()=>{
+   void api.run<Configuration>(`${path}/order-configuration`).then(value=>{
+    if(!value)return;
+    fill(value,kind);api.reset();
+   });
+  });
+ }
+ useRestaurantReturn(`${binding}:${path}`,api.busy,()=>refresh(false),(at)=>{setNow(at);if(!compact||!navigator.onLine)setFresh(false);},compact?0:60000);
  async function save(){
   if(!config)return;
   // Empty pickup windows invoke the Backend's existing pause-with-preservation path.
@@ -84,6 +95,7 @@ export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,
    {invalidDelivery&&<p>{u.deliveryIncomplete}</p>}
    {!modern&&(enabled||pickupWindowEdits&&!keepPickupPeriods)&&invalidWindows&&<p role="status">{r.windows}</p>}
    {modern&&!legacyPause&&!validSchedule(weekly)&&<p role="status">{c.invalid}</p>}
+   {(revisionConflict||api.conflict)&&<aside className="rst-intake-confirm" role="status"><p>{t('conflict')}</p><button type="button" disabled={api.busy||!api.online} onClick={reloadDraft}>{r.refresh}</button></aside>}
    {review&&<aside className="rst-intake-confirm"><h4>{kind==='pickup'?r.reviewPickup:r.reviewDelivery}</h4><p>{enabled?r.enableEffect:r.pauseEffect}</p><p>{r[kind]} · {enabled?t('enabled'):r.paused}</p>{scheduleWrite?<WeeklySummary value={weekly} locale={locale}/>:keepPickupPeriods?<p>{r.keepPeriods}</p>:<ul>{windows.map((w,i)=><li key={i}>{w.starts_at.replace('T',' ')} → {w.ends_at.replace('T',' ')} · {timezone}</li>)}</ul>}{kind==='delivery'&&<p>{fee.amount} {fee.currency} · {areas.length} {t('areas')}</p>}</aside>}
    <div className="rst-actions"><button type="button" disabled={api.busy||!!api.pending} onClick={()=>{const cancel=()=>{if(config)fill(config,kind);setEditing(false);requestAnimationFrame(()=>editButtons.current[kind]?.focus());};if(dirty)discard(cancel);else cancel();}}>{r.cancel}</button><button className="button button-primary" disabled={!fresh||!api.online||api.busy||api.conflict||!config||(!api.pending&&(invalid||!dirty))}>{api.pending?t('retry'):review?r.confirm:kind==='pickup'?r.reviewPickup:r.reviewDelivery}</button></div>
   </form>) : null;
@@ -93,9 +105,9 @@ export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,
  function todayHours(k:Kind){const local=localInstant(status?.evaluated_at,timezone);if(!local)return '';const weekday=(new Date(local.slice(0,10)+'T12:00:00Z').getUTCDay()+6)%7;return config?.schedules?.[k]?.weekly_periods.filter(p=>p.weekday===weekday).map(p=>p.start+'–'+p.end).join(' · ')??'';}
  const friendlyZone=(timezone??'').split('/').pop()?.replaceAll('_',' ')??'';
  const checked=status?new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{timeZone:timezone??'UTC',hour:'2-digit',minute:'2-digit'}).format(new Date(status.evaluated_at)):'';
- return <section className="rst-card rst-work rst-intake rst-intake-redesign" lang={locale}>{discardDialog}{replaceDialog}
-  <header><div><h2>{r.title}</h2><p>{d('intro')}</p></div><div className="rst-intake-refresh"><button type="button" disabled={api.busy||!api.online} onClick={()=>void refresh()}>{d('refresh')}</button>{status&&<small>{d('checked').replace('{time}',checked).replace('{zone}',friendlyZone)}</small>}</div></header>
-  {(!verified||!api.online)&&<p role="status">{d('error')}</p>}
+ return <section className={compact?"rst-work rst-intake rst-intake-redesign rst-intake-compact-settings":"rst-card rst-work rst-intake rst-intake-redesign"} lang={locale}>{discardDialog}{replaceDialog}
+  <header>{!compact&&<div><h2>{r.title}</h2><p>{d('intro')}</p></div>}<div className="rst-intake-refresh"><button type="button" disabled={api.busy||!api.online} onClick={()=>void refresh()}>{d('refresh')}</button>{status&&<small>{d('checked').replace('{time}',checked).replace('{zone}',friendlyZone)}</small>}</div></header>
+  {(checkedOnce&&!verified||!api.online)&&<p role="status">{d('error')}</p>}
   <div className="rst-intake-channels">
    {(['pickup','delivery'] as const).map(k=><section key={k} data-service={k}><div className="rst-intake-card-title"><span className="rst-intake-icon"><SpaceIcon name={k==='pickup'?'catalog':'work'}/></span><div><h3>{d(k)}</h3><p>{d(k==='pickup'?'pickupHelp':'deliveryHelp')}</p></div></div><p><strong className={`rst-intake-badge is-${state(k)}`}>{d(state(k))}</strong>{todayHours(k)&&<span className="rst-intake-hours-today">{todayHours(k)}</span>}</p>
    {state(k)==='setup'&&k==='delivery'&&<p>{d('deliveryMissing')}</p>}{verified&&status&&state(k)!=='ready'&&state(k)!=='paused'&&state(k)!=='setup'&&<ul>{reasons([...status[k].web.reasons,...status[k].whatsapp.reasons].filter(v=>v!=='paused'),modern)}</ul>}
@@ -104,8 +116,8 @@ export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,
    {config?.[k]?.enabled&&<small>{d('preserved')}</small>}
    <details><summary>{d('details')}</summary><dl><div><dt>{r.website}</dt><dd>{availability(status?.[k].web.available)}</dd></div><div><dt>WhatsApp</dt><dd>{availability(status?.[k].whatsapp.available)}</dd></div></dl>{config?.schedules?.[k]?<WeeklySummary value={config.schedules[k]!} locale={locale}/>:periods(config?.[k]?.windows??[])}</details></section>)}
   </div>{editing&&editor}
-  <div className="rst-intake-compact"><span className="rst-intake-icon"><SpaceIcon name="catalog"/></span><div><h3>{d('inPerson')}</h3><p>{d('inPersonHelp')}</p></div>{onOpen&&<button type="button" onClick={()=>onOpen('pos')}>{d('take')}</button>}</div>
-  {onOpen&&<button type="button" className="rst-intake-compact rst-intake-hours" onClick={()=>onOpen('hours')}><span className="rst-intake-icon"><SpaceIcon name="calendar"/></span><strong>{d('hours')}</strong><span aria-hidden="true">›</span></button>}
+  {!compact&&<div className="rst-intake-compact"><span className="rst-intake-icon"><SpaceIcon name="catalog"/></span><div><h3>{d('inPerson')}</h3><p>{d('inPersonHelp')}</p></div>{onOpen&&<button type="button" onClick={()=>onOpen('pos')}>{d('take')}</button>}</div>}
+  {!compact&&onOpen&&<button type="button" className="rst-intake-compact rst-intake-hours" onClick={()=>onOpen('hours')}><span className="rst-intake-icon"><SpaceIcon name="calendar"/></span><strong>{d('hours')}</strong><span aria-hidden="true">›</span></button>}
   {api.pending&&!editing&&<button type="button" disabled={api.busy||api.conflict} onClick={()=>void toggle(api.pending!.path.includes('/delivery-intake')?'delivery':'pickup')}>{t('retry')}</button>}
   {api.message&&<p role="status">{t(api.message)}</p>}
  </section>;
