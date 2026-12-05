@@ -4,6 +4,7 @@ import {MedaListingForm,type MedaListing} from '../app/components/shida/meda-lis
 import {MedaInvitation,MedaSearch,defaultMedaFilters} from '../app/components/shida/meda-discovery';
 import {medaCopy,medaHistoryCopy} from '../app/lib/meda-copy';
 import {medaSenderCopy} from '../app/lib/meda-sender-copy';
+import {medaPublicationCopy} from '../app/lib/meda-publication-copy';
 import {medaReviewCopy} from '../app/lib/meda-review-copy';
 import {medaParticipationCopy} from '../app/lib/meda-participation-copy';
 import {medaDestination} from '../app/lib/meda-navigation';
@@ -48,7 +49,7 @@ describe('Meda mobile form structure and preserved contracts',()=>{
    const html=renderToStaticMarkup(<MedaListingForm locale={locale} initial={draft} busy={false} onSave={vi.fn()} onCancel={vi.fn()} call={vi.fn()} binding="unit-only"/>);
    expect(html.match(/aria-current="step"/g)).toHaveLength(1);
    expect(html).toContain('tabindex="-1"');
-   for(const label of medaSenderCopy[locale].steps.split('|'))expect(html).toContain(escape(label));
+   for(const label of [medaPublicationCopy[locale].route,medaPublicationCopy[locale].parcel,medaPublicationCopy[locale].review])expect(html).toContain(escape(label));
    expect(html).toContain('data-step="0"');
    expect(html).toContain('data-step="1" hidden=""');
    expect(html).toContain('data-step="2" hidden=""');

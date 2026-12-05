@@ -13,6 +13,7 @@ import {medaContainerCopy} from '../app/lib/meda-container-copy';
 import {medaSenderCopy} from '../app/lib/meda-sender-copy';
 import {medaLuggageCopy} from '../app/lib/meda-luggage-copy';
 import {MedaPublication} from '../app/lib/meda-publication';
+import {medaPublicationCopy} from '../app/lib/meda-publication-copy';
 const listing:MedaListing={reference:'MED_synthetic',revision:1,status:'draft',title:'Books for Kinshasa',side:'request',category:'luggage',origin_country:'FR',origin_city:'Paris',destination_country:'CD',destination_city:'Kinshasa',departure_at:null,deadline_at:null,capacity:null,unit:'kg',description:'School books',price:null,currency:null,price_basis:'discuss',details:{objects:{photos:[],contents:'School books',weight_kg:null,packages:null,dimensions_cm:''}}};
 const props={busy:false,onSave:vi.fn(),onCancel:vi.fn(),call:vi.fn(),binding:'synthetic'};
 const escape=(s:string)=>s.replaceAll('&','&amp;').replaceAll('’','’').replaceAll("'",'&#x27;').replaceAll('"','&quot;');
@@ -75,7 +76,7 @@ describe('Meda conditional authoring',()=>{
    expect(html.includes('name="departure_certainty"')).toBe(false);
    expect(html).toMatch(/<button[^>]*value="publish"[^>]*disabled=""/);
    if(side==='offer'){
-    for(const label of medaOfferCopy[locale].steps.split('|'))expect(html).toContain(escape(label));
+    for(const label of [medaPublicationCopy[locale].route,medaPublicationCopy[locale].details,medaPublicationCopy[locale].review])expect(html).toContain(escape(label));
     expect(html.includes('name="airline"')).toBe(category!=='container');
     expect(html.includes('name="flight"')).toBe(category!=='container');
     expect(html.includes(escape(medaOfferCopy[locale].airWarning))).toBe(category!=='container');
@@ -168,7 +169,7 @@ describe('Meda conditional authoring',()=>{
     delivery_fee:{mode:'extra',amount:3.75,currency:'EUR'},payment_timing:'deposit_balance'},
   }};
   const html=renderToStaticMarkup(<MedaListingForm {...props} locale={locale} initial={offer}/>);
-  expect(html).toContain(`<legend>${escape(c.cartons)}</legend>`);
+  expect(html).toContain(`<legend>${escape(medaPublicationCopy[locale].cartonFormats)}</legend>`);
   expect(html).toContain(`<strong>${escape(c.carton)} 1</strong>`);
   expect(html).toContain('60 × 40 × 50 cm');
   expect(html).toContain('≤ 12.125 kg');
@@ -177,7 +178,7 @@ describe('Meda conditional authoring',()=>{
   expect(html).toMatch(/<input[^>]*name="container_pickup"[^>]*value="Paris centre"/);
   expect(html).toMatch(/<input[^>]*name="container_delivery_area"[^>]*value="Kinshasa centre"/);
   expect(html).toMatch(/<input[^>]*name="container_fee_amount"[^>]*value="3\.75"/);
-  for(const copy of [k.safety,k.editCarton,k.photoTitle,k.deposit,k.services])expect(html).toContain(escape(copy));
+  for(const copy of [k.safety,k.editCarton,k.photoTitle,k.deposit,medaPublicationCopy[locale].services])expect(html).toContain(escape(copy));
   expect(html).toContain('<dialog');
  });
  it('renders no starter carton and offers quotation-only pricing',()=>{

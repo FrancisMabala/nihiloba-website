@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 190" width="420" height="190" role="img"><defs>
+ <linearGradient id="cardboard" x2=".8" y2="1"><stop stop-color="#f3d09e"/><stop offset="1" stop-color="#ca9160"/></linearGradient>
+ <linearGradient id="side" x2="1" y2="1"><stop stop-color="#bd8050"/><stop offset="1" stop-color="#99663f"/></linearGradient>
+ <linearGradient id="green" x2="1" y2="1"><stop stop-color="#47745a"/><stop offset="1" stop-color="#183f36"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-50%" width="160%" height="220%"><feGaussianBlur stdDeviation="5"/></filter>
+</defs><ellipse cx="210" cy="169" rx="180" ry="13" fill="#d4c6a9" opacity=".35"/><path d="M44 46l54-20h270v119l-54 21H44Z" fill="url(#green)" stroke="#173d34" stroke-width="3"/><path d="M44 46h270v120H44Z" fill="#f6f3e8" stroke="#476055" stroke-width="4"/><path d="M314 46l54-20v119l-54 21Z" fill="#2a604b"/><path d="M324 43v118m11-122v118m11-123v118m11-123v118" stroke="#82a587" stroke-width="3"/><g stroke="#a8784c" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M89 100l22 -16h87l-22 16Z" fill="#f7dcad"/>
+      <path d="M176 100l22 -16v67l-22 16Z" fill="url(#side)"/>
+      <rect x="89" y="100" width="87" height="67" rx="2" fill="url(#cardboard)"/>
+      <path d="M126.4 100l22 -16m-22 16v67" fill="none" stroke="#f9e6c6" stroke-width="8.7"/>
+      <path d="M126.4 100v67" fill="none" stroke="#b68557" stroke-opacity=".35"/>
+      <path d="M97 142.9h17.4m-17.4 5h13.0" stroke="#9b704d" stroke-opacity=".6"/>
+    </g><g stroke="#a8784c" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M180 108l20 -13h78l-20 13Z" fill="#f7dcad"/>
+      <path d="M258 108l20 -13v56l-20 13Z" fill="url(#side)"/>
+      <rect x="180" y="108" width="78" height="56" rx="2" fill="url(#cardboard)"/>
+      <path d="M213.5 108l20 -13m-20 13v56" fill="none" stroke="#f9e6c6" stroke-width="7.8"/>
+      <path d="M213.5 108v56" fill="none" stroke="#b68557" stroke-opacity=".35"/>
+      <path d="M188 143.8h15.6m-15.6 5h11.7" stroke="#9b704d" stroke-opacity=".6"/>
+    </g><path d="M48 48v115m18-114v112" stroke="#7c9a83" stroke-width="4"/></svg>

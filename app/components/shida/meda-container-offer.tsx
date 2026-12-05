@@ -1,6 +1,7 @@
 'use client';
 
 import {useEffect,useId,useRef,useState} from 'react';
+import Image from 'next/image';
 import type {MedaLocale} from '../../lib/meda-copy';
 import {medaCopy} from '../../lib/meda-copy';
 import {medaIntentionCopy} from '../../lib/meda-intention-copy';
@@ -9,6 +10,8 @@ import {
  containerGoods,containerServices,containerPaymentTimes,deliveryFeeModes,packagingSuppliers,medaContainerCopy,
 } from '../../lib/meda-container-copy';
 import type {MedaCarton,MedaDetails,MedaListing} from './meda-listing-form';
+import {cartonPresets} from '../../lib/meda-publication-options';
+import {medaPublicationCopy} from '../../lib/meda-publication-copy';
 
 export type ContainerTerms = {
  dropoff_area?:string;
@@ -17,6 +20,7 @@ export type ContainerTerms = {
  destination_arrangements?:string;
  delivery_fee?:{mode:typeof deliveryFeeModes[number];amount?:string|number|null;currency?:string|null}|null;
  accepted_goods?:Array<typeof containerGoods[number]>;
+ other_goods?:string;
  included_services?:Array<typeof containerServices[number]>;
  excluded_services?:Array<typeof containerServices[number]>;
  payment_timing?:typeof containerPaymentTimes[number]|null;
@@ -51,6 +55,7 @@ export function ContainerCollection({locale,details}:{locale:MedaLocale;details:
 
 export function ContainerCartons({locale,cartons,onChange,currencies,legacy=false}:{locale:MedaLocale;cartons:MedaCarton[];onChange:(rows:MedaCarton[])=>void;currencies:string[];legacy?:boolean}){
  const c=medaIntentionCopy[locale],t=medaContainerCopy[locale],g=medaCopy[locale],x=medaParticipationCopy[locale];
+ const publication=medaPublicationCopy[locale];
  const dialog=useRef<HTMLDialogElement>(null),returnFocus=useRef<HTMLButtonElement|null>(null);
  const title=useId();
  const [editing,setEditing]=useState<{index:number;row:MedaCarton}|null>(null);
@@ -84,9 +89,35 @@ export function ContainerCartons({locale,cartons,onChange,currencies,legacy=fals
   dialog.current?.close();
  }
  const editingRow=editing?.row??blankCarton;
+ const presetIndex=(preset:typeof cartonPresets[number])=>cartons.findIndex(row=>
+  Number(row.length_cm)===preset.length_cm&&Number(row.width_cm)===preset.width_cm&&Number(row.height_cm)===preset.height_cm);
+ const presetCurrency=cartonPresets.map(preset=>cartons[presetIndex(preset)]?.currency).find(Boolean)??'USD';
  return <fieldset className="meda-container-section meda-cartons meda-form-wide">
-  <legend>{c.cartons}</legend>
-  {cartons.map((row,index)=><article className="meda-container-carton-card" key={index}>
+  <legend>{legacy?c.cartons:publication.cartonFormats}</legend>
+  {!legacy&&<>
+   <p className="meda-hint">{publication.cartonHelp} {publication.presetNotice}</p>
+   <label className="meda-preset-currency">{g.currency}<select value={presetCurrency} onChange={event=>{
+    const currency=event.currentTarget.value;
+    onChange(cartons.map(row=>cartonPresets.some(preset=>Number(row.length_cm)===preset.length_cm&&Number(row.width_cm)===preset.width_cm&&Number(row.height_cm)===preset.height_cm)?{...row,currency}:row));
+   }}>{currencies.map(currency=><option key={currency}>{currency}</option>)}</select></label>
+   <div className="meda-illustrated-grid meda-carton-presets">{cartonPresets.map(preset=>{
+    const index=presetIndex(preset),selected=index!==-1;
+    return <div key={preset.key} className="meda-illustrated-choice" data-selected={selected}>
+     <button type="button" className="meda-illustrated-select" aria-pressed={selected} onClick={()=>{
+      if(selected)onChange(cartons.filter((_,position)=>position!==index));
+      else onChange([...cartons,{...blankCarton,name:publication[preset.key],length_cm:preset.length_cm,width_cm:preset.width_cm,height_cm:preset.height_cm,currency:presetCurrency}]);
+     }}>
+      <span className="meda-choice-indicator" aria-hidden="true">{selected?'✓':''}</span>
+      <Image src={preset.image} alt="" width={200} height={160}/>
+      <strong>{publication[preset.key]}</strong>
+      <small>{preset.length_cm} × {preset.width_cm} × {preset.height_cm} cm</small>
+     </button>
+     {selected&&<><label>{c.cartonPrice} ({presetCurrency})<input type="number" min="0.01" max="1000000000" step="0.01" required value={cartons[index].price??''} onChange={event=>onChange(cartons.map((row,position)=>position===index?{...row,price:event.currentTarget.value||null}:row))}/></label>
+      <button type="button" className="meda-preset-edit" onClick={event=>show(index,event.currentTarget)}>{t.editCarton}</button></>}
+    </div>;
+   })}</div>
+  </>}
+  {cartons.map((row,index)=>!legacy&&cartonPresets.some(preset=>Number(row.length_cm)===preset.length_cm&&Number(row.width_cm)===preset.width_cm&&Number(row.height_cm)===preset.height_cm)?null:<article className="meda-container-carton-card" key={index}>
    <div><strong>{row.name||`${c.carton} ${index+1}`}</strong>
     <p>{row.length_cm} × {row.width_cm} × {row.height_cm} cm{row.max_weight_kg!=null&&` · ≤ ${row.max_weight_kg} kg`}</p>
     <small>{t[row.packaging_supplier??(row.supplied?'provider':'customer')]}</small>
@@ -149,7 +180,7 @@ export function ContainerTermsFacts({locale,details,owner=false,deliveryRoute}:{
    </dd>
   </div>)}
   {bulky&&<><dt>{c.bulky}</dt><dd>{bulky.basis==='quote'?c.quote:`${bulky.price} ${bulky.currency} / ${c[bulky.basis]}`}</dd></>}
-  {details.destination_mode&&<><dt>{c.destinationMode}</dt><dd>{c[details.destination_mode as keyof typeof c]}</dd></>}
+  {details.destination_mode&&<><dt>{medaPublicationCopy[locale].containerDestination}</dt><dd>{medaPublicationCopy[locale][details.destination_mode==='collection'?'pickup':details.destination_mode as 'delivery'|'both'|'agree']}</dd></>}
   {owner&&terms?.destination_delivery_area&&<><dt>{t.deliveryArea}</dt><dd>{terms.destination_delivery_area}</dd></>}
   {owner&&terms?.destination_arrangements&&<><dt>{t.arrangements}</dt><dd>{terms.destination_arrangements}</dd></>}
   {!owner&&deliveryRoute&&<>
@@ -158,7 +189,7 @@ export function ContainerTermsFacts({locale,details,owner=false,deliveryRoute}:{
   </>}
   {owner&&!fee&&details.destination_charges&&<><dt>{c.destinationCharges}</dt><dd>{details.destination_charges}</dd></>}
   {fee&&<><dt>{t.deliveryFee}</dt><dd>{t[fee.mode]}{fee.mode==='extra'&&` · ${fee.amount!=null?`${fee.amount} ${fee.currency}`:c.quote}`}</dd></>}
-  {terms?.accepted_goods?.length?<><dt>{c.accepted}</dt><dd>{terms.accepted_goods.map(key=>t[key]).join(' · ')}</dd></>:null}
+  {terms?.accepted_goods?.length?<><dt>{c.accepted}</dt><dd>{terms.accepted_goods.map(key=>key==='other'&&terms.other_goods?`${t[key]}: ${terms.other_goods}`:t[key]).join(' · ')}</dd></>:null}
   {terms?.included_services?.length?<><dt>{c.included}</dt><dd>{terms.included_services.map(key=>t[key]).join(' · ')}</dd></>:null}
   {terms?.excluded_services?.length?<><dt>{c.excluded}</dt><dd>{terms.excluded_services.map(key=>t[key]).join(' · ')}</dd></>:null}
   {terms?.payment_timing&&<><dt>{c.timing}</dt><dd>{t[`pay_${terms.payment_timing}`]}</dd></>}
@@ -167,7 +198,9 @@ export function ContainerTermsFacts({locale,details,owner=false,deliveryRoute}:{
 
 export function ContainerConditions({locale,details,currencies}:{locale:MedaLocale;details:MedaDetails;currencies:string[]}){
  const t=medaContainerCopy[locale],c=medaIntentionCopy[locale],g=medaCopy[locale],terms=details.container_terms;
- const [destination,setDestination]=useState(['collection','delivery','both'].includes(details.destination_mode??'')?details.destination_mode!:'');
+ const publication=medaPublicationCopy[locale];
+ const [destination,setDestination]=useState(['collection','delivery','both','agree'].includes(details.destination_mode??'')?details.destination_mode!:'');
+ const [otherGoods,setOtherGoods]=useState(terms?.accepted_goods?.includes('other')??false);
  const [fee,setFee]=useState(terms?.delivery_fee?.mode??'');
  const [amount,setAmount]=useState(String(terms?.delivery_fee?.amount??''));
  const [timing,setTiming]=useState(terms?.payment_timing??'');
@@ -177,11 +210,12 @@ export function ContainerConditions({locale,details,currencies}:{locale:MedaLoca
   <fieldset className="meda-container-section meda-choice-group">
    <legend>{c.accepted}</legend>
    {containerGoods.map(key=><label key={key} className="meda-choice"><input type="checkbox" name="container_goods"
-    value={key} defaultChecked={terms?.accepted_goods?.includes(key)}/>{t[key]}</label>)}
+    value={key} defaultChecked={terms?.accepted_goods?.includes(key)} onChange={key==='other'?event=>setOtherGoods(event.target.checked):undefined}/>{t[key]}</label>)}
+   {otherGoods&&<label className="meda-form-wide">{publication.goodsOther}<input name="container_other_goods" required maxLength={120} defaultValue={terms?.other_goods??''}/></label>}
   </fieldset>
-  <label>{c.destinationMode}<select required name="destination_mode" value={destination} onChange={e=>setDestination(e.target.value)}>
-   <option value="" disabled>{c.destinationMode}</option>
-   {(['collection','delivery','both'] as const).map(key=><option key={key} value={key}>{c[key]}</option>)}
+  <label>{publication.containerDestination}<select required name="destination_mode" value={destination} onChange={e=>setDestination(e.target.value)}>
+   <option value="" disabled>{publication.containerDestination}</option>
+   {(['collection','delivery','both','agree'] as const).map(key=><option key={key} value={key}>{publication[key==='collection'?'pickup':key]}</option>)}
   </select></label>
   <label hidden={!delivery}>{t.deliveryArea}<input name="container_delivery_area" required disabled={!delivery} minLength={3} maxLength={150}
    defaultValue={terms?.destination_delivery_area}/></label>
@@ -202,17 +236,16 @@ export function ContainerConditions({locale,details,currencies}:{locale:MedaLoca
   </select></label>
   {timing==='deposit_balance'&&<p className="meda-hint">{t.deposit}</p>}
   <details className="meda-form-wide meda-container-section">
-   <summary>{t.services}</summary>
-   {(['included','excluded'] as const).map(kind=><fieldset key={kind} className="meda-choice-group">
-    <legend>{c[kind]}</legend>
-    {containerServices.map(key=><label key={key} className="meda-choice"><input type="checkbox" name={`container_${kind}`}
-     value={key} checked={services[kind].includes(key)} onChange={event=>{
-      const checked=event.currentTarget.checked;
-      const other=kind==='included'?'excluded':'included';
-      setServices(current=>({...current,[other]:checked?current[other].filter(value=>value!==key):current[other],
-       [kind]:checked?[...current[kind],key]:current[kind].filter(value=>value!==key)}));
-     }}/>{t[key]}</label>)}
-   </fieldset>)}
+   <summary>{publication.services}</summary>
+   <div className="meda-fee-rows">{containerServices.map(key=>{
+    const state=services.included.includes(key)?'included':services.excluded.includes(key)?'excluded':'';
+    return <label key={key}>{t[key]}<select value={state} onChange={event=>{
+     const value=event.currentTarget.value;
+     setServices(current=>({included:current.included.filter(item=>item!==key).concat(value==='included'?[key]:[]),
+      excluded:current.excluded.filter(item=>item!==key).concat(value==='excluded'?[key]:[])}));
+    }}><option value="">{publication.unspecified}</option><option value="included">{publication.included}</option><option value="excluded">{publication.excluded}</option></select>
+    {state&&<input type="hidden" name={`container_${state}`} value={key}/>}</label>;
+   })}</div>
    <p className="meda-hint">{t.customs}</p>
   </details>
  </>;
