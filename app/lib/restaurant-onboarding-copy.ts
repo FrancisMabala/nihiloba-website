@@ -2,8 +2,8 @@ export const restaurantOnboardingCopy = {
   fr: {
     title:'Créer mon établissement', intro:'Quelques informations et votre établissement est prêt.',
     aside:'Créer mon restaurant ou malewa', pitch:'Présentez votre cuisine, vos plats et recevez des commandes sur SHIDA.',
-    steps:['Mon établissement','Localisation et fonctionnement','Vérifier et créer'],
-    headings:['Présentez votre établissement','Confirmez votre localisation','Vérifiez votre établissement'],
+    steps:['Mon établissement','Localisation','Vérifier et créer'],
+    headings:['Présentez votre établissement','Où se trouve votre établissement ?','Vérifiez votre établissement'],
     restaurant:'Service de repas avec menu et, souvent, un espace pour manger sur place.', malewa:'Préparation et vente de plats du jour, généralement à emporter.',
     photo:'Photo ou logo (facultatif)', photoRemove:'Retirer la photo', photoInvalid:'Choisissez une image JPEG, PNG ou WebP de 5 Mo maximum.', photoPrivacy:'Évitez les coordonnées privées et les adresses à cacher.', photoAfterCreate:'Ajouter votre photo', photoLater:'Votre brouillon privé est créé. Vérifiez la photo avant de l’ajouter à votre établissement, ou revenez à la gestion pour l’ajouter plus tard.', photoSkip:'Terminer sans photo', photoOpen:'Ouvrir la gestion', photoSelected:'La photo choisie sera vérifiée après la création du brouillon privé.', nameRequired:'Saisissez un nom pour votre établissement.', typeRequired:'Choisissez Restaurant ou Malewa pour continuer.', existingType:'Type conservé dans ce brouillon',
     optional:'facultatif', private:'Votre établissement sera créé en brouillon privé. Il ne sera pas publié automatiquement.',
@@ -21,8 +21,8 @@ export const restaurantOnboardingCopy = {
   en: {
     title:'Create my establishment', intro:'A few details to get your establishment ready.',
     aside:'Create my restaurant or malewa', pitch:'Present your food and dishes, and receive orders on SHIDA.',
-    steps:['My establishment','Location and operations','Review and create'],
-    headings:['Introduce your establishment','Confirm your location','Review your establishment'],
+    steps:['My establishment','Location','Review and create'],
+    headings:['Introduce your establishment','Where is your establishment?','Review your establishment'],
     restaurant:'Meals from a menu, often with space to eat on site.', malewa:'Daily prepared dishes, usually for takeaway.',
     photo:'Photo or logo (optional)', photoRemove:'Remove photo', photoInvalid:'Choose a JPEG, PNG or WebP image up to 5 MB.', photoPrivacy:'Avoid private contact details and hidden addresses.', photoAfterCreate:'Add your photo', photoLater:'Your private draft is created. Review and confirm the photo before adding it to your establishment, or return to management and add it later.', photoSkip:'Finish without photo', photoOpen:'Open management', photoSelected:'The selected photo will be reviewed after creating the private draft.', nameRequired:'Enter a name for your establishment.', typeRequired:'Choose Restaurant or Malewa to continue.', existingType:'Type retained from this draft',
     optional:'optional', private:'Your establishment will be a private draft. It will not be published automatically.',
@@ -40,8 +40,8 @@ export const restaurantOnboardingCopy = {
   ln: {
     title:'Kokela esika na ngai', intro:'Mwa makambo mpo na kobongisa esika na yo.',
     aside:'Kokela restaurant to malewa na ngai', pitch:'Lakisa bilei na yo mpe yamba ba commandes na SHIDA.',
-    steps:['Esika na ngai','Esika mpe ndenge ya kosala','Kotala mpe kokela'],
-    headings:['Lakisa esika na yo','Ndima esika na yo','Tala makambo ya esika na yo'],
+    steps:['Esika na ngai','Esika','Kotala mpe kokela'],
+    headings:['Lakisa esika na yo','Esika na yo ezali wapi?','Tala makambo ya esika na yo'],
     restaurant:'Bilei ya menu, mbala mingi na esika ya kolia.', malewa:'Bilei ya mokolo, mingimingi mpo na komema.',
     photo:'Foto to logo (esengeli te)', photoRemove:'Longola foto', photoInvalid:'Pona foto JPEG, PNG to WebP ya koleka 5 Mo te.', photoPrivacy:'Lakisá te nimero ya sekele to adresse oyo osengeli kobomba.', photoAfterCreate:'Bakisa foto na yo', photoLater:'Brouillon privé na yo esalemi. Tala mpe ndima foto liboso ya kobakisa yango, to zonga na boyangeli mpo na kobakisa yango na nsima.', photoSkip:'Silisa kozanga foto', photoOpen:'Fungola boyangeli', photoSelected:'Tokotala foto oyo oponi nsima ya kokela brouillon privé.', nameRequired:'Komá nkombo ya esika na yo.', typeRequired:'Pona Restaurant to Malewa mpo na kokoba.', existingType:'Lolenge oyo ezalaki na brouillon oyo',
     optional:'esengeli te', private:'Esika na yo ekozala brouillon privé. Ekobima na bato nyonso yango moko te.',
@@ -59,8 +59,8 @@ export const restaurantOnboardingCopy = {
   sw: {
     title:'Unda eneo langu', intro:'Maelezo machache kuandaa eneo lako.',
     aside:'Unda mgahawa au malewa yangu', pitch:'Onyesha vyakula vyako na upokee maagizo kwenye SHIDA.',
-    steps:['Eneo langu','Mahali na uendeshaji','Kagua na uunde'],
-    headings:['Tambulisha eneo lako','Thibitisha mahali pako','Kagua maelezo ya eneo lako'],
+    steps:['Eneo langu','Mahali','Kagua na uunde'],
+    headings:['Tambulisha eneo lako','Eneo lako liko wapi?','Kagua maelezo ya eneo lako'],
     restaurant:'Milo kutoka kwenye menyu, mara nyingi pamoja na sehemu ya kula.', malewa:'Vyakula vya siku vilivyoandaliwa, mara nyingi vya kubeba.',
     photo:'Picha au nembo (hiari)', photoRemove:'Ondoa picha', photoInvalid:'Chagua picha ya JPEG, PNG au WebP isiyozidi MB 5.', photoPrivacy:'Epuka mawasiliano binafsi na anwani zilizofichwa.', photoAfterCreate:'Ongeza picha yako', photoLater:'Rasimu yako binafsi imeundwa. Kagua na uthibitishe picha kabla ya kuiongeza, au rudi kwenye usimamizi na uiongeze baadaye.', photoSkip:'Maliza bila picha', photoOpen:'Fungua usimamizi', photoSelected:'Picha uliyochagua itakaguliwa baada ya kuunda rasimu binafsi.', nameRequired:'Weka jina la eneo lako.', typeRequired:'Chagua Mgahawa au Malewa ili kuendelea.', existingType:'Aina iliyohifadhiwa kwenye rasimu hii',
     optional:'hiari', private:'Eneo lako litakuwa rasimu binafsi. Halitachapishwa moja kwa moja.',
