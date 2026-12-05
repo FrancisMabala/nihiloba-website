@@ -41,3 +41,18 @@ for(const width of [390,1440])test(`Meda cards in My Listings at ${width}px`,asy
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:screenshot(`meda-listings-${width}.png`),fullPage:true});
 });
+
+test('container owner summary shows collection window and carton tariff',async({page,context})=>{
+ await context.addCookies([{name:'nihiloba_personal_session',value:'meda-management-batch03',domain:'127.0.0.1',path:'/'}]);
+ await page.setViewportSize({width:390,height:900});
+ await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Meda test'}}}));
+ await page.route('**/api/shida/personal/meda/listings/MED_test/**',route=>route.fulfill({json:{...listing,category:'container',title:'Anvers → Kinshasa',capacity:null,price:null,details:{objects:{photos:[]},collection_from:'2026-12-10',collection_to:'2026-12-25',journey_date:'2026-12-28',cartons:[{name:'Moyen',length_cm:60,width_cm:40,height_cm:40,price:'80',currency:'USD'}]}}}));
+ await page.route('**/api/shida/personal/meda/enquiries/**',route=>route.fulfill({json:{items:[],page:1,has_more:false}}));
+ await page.goto('/fr/shida/space/?view=listings&tab=meda&meda_view=review&ref=MED_test');
+ await page.getByRole('button',{name:'Tout refuser'}).click();
+ const facts=page.locator('.meda-owner-facts');
+ await expect(facts).toContainText('Collecte à partir du');
+ await expect(facts).toContainText('Moyen');
+ await expect(facts).toContainText('80 USD');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
