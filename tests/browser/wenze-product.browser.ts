@@ -41,3 +41,91 @@ test('sold-out and negotiable products keep their purchase restrictions',async({
   await expect(page.locator('.wzp-product-purchase')).toContainText('Negotiate');
   await expect(page.locator('.wzp-product-purchase a[href^="https://wa.me/"]')).toHaveCount(1);
 });
+
+test('Mon espace favourites filters and removes a hidden item without leaking details',async({page})=>{
+  let removed=false;const binding='a'.repeat(64),key='b'.repeat(64);
+  await page.route('**/api/**',route=>{
+    const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'');
+    if(path.endsWith('/employment/session'))return route.fulfill({json:{binding,user:{display_name:'Fixture buyer'}}});
+    if(path===`/api/shida/personal/saved-items/${key}`&&request.method()==='DELETE'){removed=true;return route.fulfill({json:{removed:true}});}
+    if(path==='/api/shida/personal/saved-items')return route.fulfill({json:{page:1,has_more:false,items:[
+      {kind:'wenze_product',reference:'WNP_SHIRT',name:'Cotton shirt',available:true,removal_key:'a'.repeat(64),price:'50000',currency:'CDF',seller:'Fixture shop',location:'Kinshasa'},
+      ...(!removed?[{kind:'wenze_product',reference:null,name:null,available:false,removal_key:key}]:[]),
+    ]}});
+    return route.fulfill({status:404,json:{}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/fr/shida/space/?view=favourites');
+  await expect(page.getByRole('heading',{name:'Mes favoris'})).toBeVisible();
+  await expect(page.locator('.saved-items-space').getByRole('link',{name:'Cotton shirt'})).toBeVisible();
+  await expect(page.locator('.saved-items-space')).toContainText('Indisponible');
+  await page.getByRole('button',{name:'Wenze',exact:true}).click();
+  await expect(page.getByRole('button',{name:'Wenze',exact:true})).toHaveAttribute('aria-pressed','true');
+  await page.getByRole('button',{name:'Retirer des favoris: Indisponible'}).click();
+  await expect(page.locator('.saved-items-grid .saved-item')).toHaveCount(1);
+  expect(removed).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('product heart rolls back a failed save and recovers on retry',async({page})=>{
+  let saved=false,fail=true;
+  await page.route('**/api/**',route=>{
+    const request=route.request(),path=new URL(request.url()).pathname.replace(/\/$/,'');
+    if(path.endsWith('/employment/session'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Fixture buyer'}}});
+    if(path.endsWith('/relations/products/states'))return route.fulfill({json:{saved:saved?['WNP_SHIRT']:[]}});
+    if(path.endsWith('/relations/wenze_product/WNP_SHIRT')){
+      if(request.method()==='PUT'){if(fail){fail=false;return route.fulfill({status:503,json:{}});}saved=request.postDataJSON().enabled;return route.fulfill({json:{enabled:saved}});}
+      return route.fulfill({json:{saved}});
+    }
+    return route.fulfill({status:404,json:{}});
+  });
+  await page.goto('/shida/wenze/products/WNP_SHIRT/');
+  const heart=page.locator('.wzp-gallery-actions .wzp-relation button');
+  await expect(heart).toHaveAttribute('aria-pressed','false');
+  await heart.click();await expect(heart).toHaveAttribute('aria-pressed','false');
+  await expect(page.locator('.wzp-gallery-actions [role=alert]')).toBeVisible();
+  await heart.click();await expect(heart).toHaveAttribute('aria-pressed','true');
+  expect(saved).toBe(true);
+});
+
+test('a guest heart completes its intended save after the existing sign-in event',async({page})=>{
+  let signedIn=false,saved=false;
+  await page.addInitScript(()=>{window.open=()=>null;});
+  await page.route('**/api/**',route=>{
+    const request=route.request(),path=new URL(request.url()).pathname.replace(/\/$/,'');
+    if(path.endsWith('/employment/session'))return route.fulfill(signedIn?{json:{binding:'a'.repeat(64),user:{display_name:'Fixture buyer'}}}:{status:401,json:{}});
+    if(path.endsWith('/personal/auth/whatsapp')&&request.method()==='POST')return route.fulfill({status:201,json:{challenge_ref:'DWC_fixture',expires_at:new Date(Date.now()+300000).toISOString(),whatsapp_url:'https://wa.me/243000000000?text=synthetic-not-sent'}});
+    if(path.endsWith('/personal/auth/whatsapp/DWC_fixture'))return route.fulfill({json:{status:'verified'}});
+    if(path.endsWith('/personal/auth/whatsapp/DWC_fixture/session')){signedIn=true;return route.fulfill({json:{authenticated:true}});}
+    if(path.endsWith('/relations/products/states'))return route.fulfill({json:{saved:[]}});
+    if(path.endsWith('/relations/wenze_product/WNP_SHIRT')&&request.method()==='PUT'){saved=request.postDataJSON().enabled;return route.fulfill({json:{enabled:saved}});}
+    return route.fulfill({status:404,json:{}});
+  });
+  await page.goto('/shida/wenze/products/WNP_SHIRT/');
+  await page.locator('.wzp-gallery-actions .wzp-relation button').click();
+  await expect(page.getByRole('region',{name:'Sign in'})).toBeVisible();
+  await page.getByRole('button',{name:'Continue with WhatsApp'}).click();
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  await page.locator('input[autocomplete="one-time-code"]').fill('610294');
+  await page.getByRole('button',{name:'Verify and sign in',exact:true}).click();
+  await expect(page.locator('.wzp-gallery-actions .wzp-relation button')).toHaveAttribute('aria-pressed','true');
+  expect(saved).toBe(true);
+});
+
+for(const [locale,title,empty] of [
+  ['en','My favourites','Find your favourites here'],
+  ['ln','Biloko nalingaka','Talá biloko obombi awa'],
+  ['sw','Vipendwa vyangu','Pata vipendwa vyako hapa'],
+] as const)test(`${locale} favourites navigation and empty state`,async({page})=>{
+  await page.route('**/api/**',route=>{
+    const path=new URL(route.request().url()).pathname.replace(/\/$/,'');
+    if(path.endsWith('/employment/session'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Fixture buyer'}}});
+    if(path==='/api/shida/personal/saved-items')return route.fulfill({json:{items:[],page:1,has_more:false}});
+    return route.fulfill({status:404,json:{}});
+  });
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/space/?view=favourites`);
+  await expect(page.getByRole('heading',{name:title})).toBeVisible();
+  await expect(page.getByRole('heading',{name:empty})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
