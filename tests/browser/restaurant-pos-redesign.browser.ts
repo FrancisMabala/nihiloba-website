@@ -14,8 +14,8 @@ async function setup(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr',extraItems=0){
  const base=await fixture(page);base.establishment.status='active';
  await page.addInitScript(()=>localStorage.setItem('shida:restaurant:start:personal/restaurants/RST_fixture','sell'));
  await page.addInitScript(()=>{window.print=()=>{document.documentElement.dataset.printed='yes';};});
- const state={inventory:true,failReceipt:false,partial:false,failPrepare:false,failPayment:false,changedPrice:false,markCatalogOnPrepare:false,markCatalogOnPayment:false,catalogReads:0,catalogGate:null as Promise<void>|null,orderState:'accepted',revision:1,held:false,paid:false,writes:[] as {path:string;body:Record<string,unknown>}[],basket:{basket_ref:'RBA_one',revision:1,quote:null as typeof terms|null,quote_ref:null as string|null,order_ref:null as string|null,selections:{standalone:[] as Record<string,unknown>[],plates:[]},fulfillment_method:'takeaway',expires_at:'2026-10-22T12:00:00Z'}};
- const order=()=>({order_ref:'ROD_one',revision:state.revision,state:state.orderState,entry_source:'counter',fulfillment_method:'takeaway',submitted_at:stamp,cancellation_pending:false,receipt_terms:terms,bill_group_ref:'RSG_one',payment_verified:false});
+ const state={inventory:true,failReceipt:false,failBillOnce:false,receiptReads:0,partial:false,failPrepare:false,failPayment:false,changedPrice:false,markCatalogOnPrepare:false,markCatalogOnPayment:false,catalogReads:0,catalogGate:null as Promise<void>|null,orderNumber:undefined as number|undefined,orderTimezone:undefined as string|undefined,orderState:'accepted',revision:1,held:false,paid:false,writes:[] as {path:string;body:Record<string,unknown>}[],basket:{basket_ref:'RBA_one',revision:1,quote:null as typeof terms|null,quote_ref:null as string|null,order_ref:null as string|null,selections:{standalone:[] as Record<string,unknown>[],plates:[]},fulfillment_method:'takeaway',expires_at:'2026-10-22T12:00:00Z'}};
+ const order=()=>({order_ref:'ROD_one',order_number:state.orderNumber,order_timezone:state.orderTimezone,revision:state.revision,state:state.orderState,entry_source:'counter',fulfillment_method:'takeaway',submitted_at:stamp,cancellation_pending:false,receipt_terms:terms,bill_group_ref:'RSG_one',payment_verified:false});
  const totals=(amount:string,paid:string)=>({chargeable:amount,net_allocated:paid,balance_due:String(Number(amount)-Number(paid)),refund_owed:'0.00'});
  const entry={entry_ref:'RME_one',kind:'receipt',target_ref:null,currency:'CDF',amount:'25000.00',change_returned:'5000.00',net_amount:'20000.00',method:{method_ref:'RPM_cash',label:'Espèces',kind:'cash',provider_verified:false},allocations:[{order_ref:'ROD_one',amount:'20000.00'}]};
  const bill=()=>({group_ref:'RSG_one',group_revision:3,payment_revision:state.paid?1:0,bill_revision:(state.paid?'b':'a').repeat(64),state:'checkout',chargeable_rounds:[{order_ref:'ROD_one',state:'accepted',currency:'CDF',amount:'20000.00'}],pending_rounds:[],excluded_rounds:[],currencies:{CDF:totals('20000.00',state.paid?(state.partial?'5000.00':'20000.00'):'0.00'),USD:totals('0.00','0.00')},entries:state.paid?[entry]:[]});
@@ -38,10 +38,11 @@ async function setup(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr',extraItems=0){
   if(p.includes('/actions/')){state.writes.push({path:p,body:route.request().postDataJSON()});state.orderState=p.endsWith('/solo_ready')?'ready':'completed';state.revision++;return json({current_order:order()});}
   if(p.endsWith('/payment-methods'))return json({items:[{method_ref:'RPM_cash',label:'Espèces',kind:'cash',currencies:['CDF'],enabled:true,revision:1},{method_ref:'RPM_mobile',label:'Mobile Money',kind:'external_mobile_money',currencies:['CDF'],enabled:true,revision:1},{method_ref:'RPM_card',label:'Carte',kind:'external_card',currencies:['CDF'],enabled:true,revision:1}]});
   if(p.endsWith('/money/recover'))return json({found:state.paid,bill:bill()});
-  if(p.endsWith('/bill'))return json(bill());
+  if(p.endsWith('/bill')){if(state.failBillOnce){state.failBillOnce=false;return route.fulfill({status:503,json:{detail:'unavailable'}});}return json(bill());}
   if(p.endsWith('/money/receipts')){state.writes.push({path:p,body:route.request().postDataJSON()});state.paid=true;const body=route.request().postDataJSON();entry.amount=body.amount;entry.change_returned=body.change_returned;entry.net_amount=String(Number(body.amount)-Number(body.change_returned));if(state.failPayment){state.failPayment=false;return route.abort();}return json({bill:bill(),operation_outcome:{entry_ref:'RME_one'}});}
+  if(p.endsWith('/receipt'))state.receiptReads++;
   if(p.endsWith('/receipt')&&state.failReceipt)return route.fulfill({status:503,json:{detail:'unavailable'}});
-  if(p.endsWith('/receipt'))return json({...bill(),original_rounds:[{...order(),customer_receipt:{number:'001248',restaurant:'Restaurant SHIDA',date:stamp,currency:'CDF',total:'20000.00',paid:state.paid,standalone:terms.standalone,plates:[],payments:[{method:'Espèces',amount:'20000.00',kind:'receipt'}],url:'https://api.example.test/api/restaurant-receipts/view#ROD_one.'+'a'.repeat(64),food_subtotal:'20000.00',delivery_fee:null},amount:'20000',currency:'CDF',immutable_terms:{...terms,food:{standalone:terms.standalone,plates:[]}}}],statement:'Paiement enregistré au restaurant.',settlement_statement:'Aucun solde restant.',settled_in_restaurant_records:state.paid});
+  if(p.endsWith('/receipt'))return json({...bill(),original_rounds:[{...order(),customer_receipt:{number:'001248',restaurant:'Restaurant SHIDA',date:stamp,order_timezone:state.orderTimezone,currency:'CDF',total:'20000.00',paid:state.paid,standalone:terms.standalone,plates:[],payments:[{method:'Espèces',amount:'20000.00',kind:'receipt'}],url:'https://api.example.test/api/restaurant-receipts/view#ROD_one.'+'a'.repeat(64),food_subtotal:'20000.00',delivery_fee:null},amount:'20000',currency:'CDF',immutable_terms:{...terms,food:{standalone:terms.standalone,plates:[]}}}],statement:'Paiement enregistré au restaurant.',settlement_statement:'Aucun solde restant.',settled_in_restaurant_records:state.paid});
   return route.fallback();
  });
  page.on('dialog',d=>d.accept());
@@ -97,6 +98,43 @@ test('POS queues payment stock refresh behind a slow prepare refresh',async({pag
  await expect.poll(()=>state.catalogReads).toBe(3);
  await expect(page.getByRole('button',{name:'Ajouter Poisson grillé',exact:true})).toBeDisabled();
  await expect(page.locator('.rst-payment-recorded')).toBeVisible();
+});
+test('compact cash payment keeps confirmation and receipt actions accessible',async({page})=>{
+ await page.setViewportSize({width:320,height:568});const state=await setup(page);state.orderNumber=42;state.orderTimezone='Africa/Kinshasa';
+ await customBasket(page,320);
+ await page.getByRole('button',{name:/^Encaisser ·/}).click();
+ await expect(page.getByRole('dialog')).toContainText('13:00');
+ await expect(page.getByRole('textbox',{name:'Montant reçu'})).toHaveValue(/^20000(?:\.00)?$/);
+ await expect(page.getByRole('dialog').locator('.rst-receipt')).toHaveCount(0);
+ await page.getByRole('button',{name:'50 000 CDF',exact:true}).click();
+ await expect(page.locator('.rst-payment-change')).toContainText('30 000');
+ await expect(page.getByRole('button',{name:'Confirmer le paiement reçu',exact:true})).toBeInViewport();
+ await page.getByRole('button',{name:'Confirmer le paiement reçu',exact:true}).click();
+ await expect(page.locator('.rst-payment-recorded')).toContainText('Commande n° 042');
+ await expect(page.getByRole('button',{name:'Imprimer le reçu',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Afficher le QR du reçu',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Voir le reçu',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Nouvelle vente',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Voir le reçu',exact:true}).click();
+ await expect(page.locator('.rst-thermal')).toContainText('13:00');
+});
+test('optional desktop keypad sits beside the cash form',async({page})=>{
+ await page.setViewportSize({width:820,height:768});await setup(page);
+ await customBasket(page);
+ await page.getByRole('button',{name:/^Encaisser ·/}).click();
+ await page.getByRole('button',{name:'Utiliser le pavé numérique',exact:true}).click();
+ const form=await page.locator('.rst-payment-cash-fields').boundingBox(),keypad=await page.locator('.rst-payment-keypad:visible').boundingBox();
+ expect(form).not.toBeNull();expect(keypad).not.toBeNull();expect(keypad!.x).toBeGreaterThan(form!.x+form!.width);
+ await expect(page.getByRole('button',{name:'Confirmer le paiement reçu',exact:true})).toBeInViewport();
+});
+test('compact payment offers a retry after a transient bill read failure',async({page})=>{
+ await page.setViewportSize({width:375,height:760});const state=await setup(page);
+ await customBasket(page,375);await page.getByRole('button',{name:/^Encaisser ·/}).click();
+ await expect(page.getByRole('textbox',{name:'Montant reçu'})).toBeVisible();
+ state.failBillOnce=true;await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  const refresh=page.getByRole('dialog').getByRole('button',{name:'Réessayer',exact:true});await expect(refresh).toBeVisible();
+ await refresh.click();await expect(page.getByRole('textbox',{name:'Montant reçu'})).toHaveValue(/^20000(?:\.00)?$/);
+ await expect(page.getByRole('button',{name:'Confirmer le paiement reçu',exact:true})).toBeEnabled();
 });
 for(const [width,height] of [[320,568],[375,667],[820,600],[1440,768]] as const)test(`long POS cart keeps checkout visible ${width}`,async({page})=>{
  await page.setViewportSize({width,height});await setup(page,'fr',12);
@@ -181,8 +219,8 @@ test('legacy deep links select their consolidated parent',async({page})=>{
  await setup(page);await page.goto('/fr/shida/seller/restaurants?establishment=RST_fixture&view=hours');await expect(page.locator('.rst-local-tabs button[aria-current=page]')).toHaveText('Horaires');await expect(page.locator('#restaurant-navigation button[aria-current=page]')).toHaveText('Mon établissement');await expect(page.locator('.rst-card').filter({has:page.getByRole('heading',{name:'Horaires d’ouverture'})})).toBeVisible();
 });
 test('receipt failure, polling, QR, fullscreen and new sale retain the confirmed payment',async({page})=>{
- await page.setViewportSize({width:1280,height:800});const state=await setup(page);await page.locator('.rst-focus-toolbar').getByRole('button',{name:'Plein écran',exact:true}).click();await customBasket(page);await page.getByRole('button',{name:/^Encaisser ·/}).click();await page.getByRole('button',{name:'Espèces',exact:true}).click();await page.getByRole('button',{name:'Montant exact',exact:true}).click();state.failReceipt=true;await page.getByRole('button',{name:'Confirmer le paiement reçu',exact:true}).click();await expect(page.locator('.rst-payment-recorded')).toContainText(workspaceCopy.fr.receiptError);state.failReceipt=false;await page.getByRole('button',{name:workspaceCopy.fr.retryReceipt,exact:true}).click();await expect(page.locator('.rst-payment-recorded')).not.toContainText(workspaceCopy.fr.receiptError);
- await page.getByRole('button',{name:'Afficher le QR du reçu',exact:true}).click();await expect(page.locator('.rst-thermal canvas,.rst-thermal img').first()).toBeVisible();await page.clock.install();await page.clock.fastForward(31000);await expect(page.locator('.rst-payment-recorded')).toBeVisible();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'Nouvelle vente',exact:true}).click();await expect(page.locator('.rst-pos-dialog[open]')).toHaveCount(0);expect(state.orderState).toBe('accepted');expect(state.writes.filter(w=>w.path.endsWith('/money/receipts'))).toHaveLength(1);
+ await page.setViewportSize({width:1280,height:800});const state=await setup(page);await page.locator('.rst-focus-toolbar').getByRole('button',{name:'Plein écran',exact:true}).click();await customBasket(page);await page.getByRole('button',{name:/^Encaisser ·/}).click();await page.getByRole('button',{name:'Espèces',exact:true}).click();await page.getByRole('button',{name:'Montant exact',exact:true}).click();state.failReceipt=true;await page.getByRole('button',{name:'Confirmer le paiement reçu',exact:true}).click();await expect(page.locator('.rst-payment-recorded')).toBeVisible();expect(state.receiptReads).toBe(0);await page.getByRole('button',{name:'Afficher le QR du reçu',exact:true}).click();await expect(page.locator('.rst-payment-recorded')).toContainText(workspaceCopy.fr.receiptError);state.failReceipt=false;await page.getByRole('button',{name:workspaceCopy.fr.retryReceipt,exact:true}).click();await expect(page.locator('.rst-payment-recorded')).not.toContainText(workspaceCopy.fr.receiptError);
+ await expect(page.locator('.rst-thermal canvas,.rst-thermal img').first()).toBeVisible();await page.clock.install();await page.clock.fastForward(31000);await expect(page.locator('.rst-payment-recorded')).toBeVisible();await expect(page.getByRole('dialog')).toBeVisible();await page.getByRole('dialog').getByRole('button',{name:'Nouvelle vente',exact:true}).click();await expect(page.locator('.rst-pos-dialog[open]')).toHaveCount(0);expect(state.orderState).toBe('accepted');expect(state.writes.filter(w=>w.path.endsWith('/money/receipts'))).toHaveLength(1);
 });
 test('partial receipt shows its actual remaining balance without Paid',async({page})=>{
  await page.setViewportSize({width:1440,height:950});const state=await setup(page,'en');state.partial=true;await page.getByRole('button',{name:'Add Poisson grillé',exact:true}).click();await page.getByRole('button',{name:/^Take payment ·/}).click();await page.getByRole('button',{name:'Accept total and continue',exact:true}).click();await page.locator('.rst-pos-payment details summary').click();await page.getByRole('button',{name:counterCopy('en').morePayment,exact:true}).click();const money=page.locator('.rst-money');await money.getByRole('combobox',{name:moneyText('en','method'),exact:true}).first().selectOption('RPM_cash');await money.getByRole('combobox',{name:moneyText('en','currency'),exact:true}).selectOption('CDF');await money.getByRole('textbox',{name:moneyText('en','amount'),exact:true}).fill('5000');await money.getByRole('button',{name:moneyText('en','record'),exact:true}).click();await expect(page.locator('.rst-payment-recorded')).toContainText('15,000');await expect(page.locator('.rst-payment-recorded').getByText('Paid',{exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:workspaceCopy.en.continuePayment,exact:true})).toBeVisible();

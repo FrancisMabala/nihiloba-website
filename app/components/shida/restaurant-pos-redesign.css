@@ -85,6 +85,25 @@
 
 .rst-pos-dialog .rst-selling-basket-head{display:none!important}
 
+/* Keep payment confirmation reachable while the optional keypad stays beside the form. */
+:is(.rst-management,.rst-business-management) .rst-pos-dialog:has(.rst-pos-payment) .rst-pos-payment{padding:0;margin:0;max-width:none}
+:is(.rst-management,.rst-business-management) .rst-pos-dialog .rst-pos-payment :is(.rst-payment-total,.rst-payment-change){margin:8px 0;padding:10px 12px}
+:is(.rst-management,.rst-business-management) .rst-pos-dialog .rst-pos-payment label{margin:8px 0}
+:is(.rst-management,.rst-business-management) .rst-pos-dialog .rst-pos-payment fieldset{margin:0}
+.rst-cash-shortcuts{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.rst-cash-shortcuts button{min-height:44px;margin:0!important}
+.rst-payment-cash{min-width:0}
+.rst-payment-confirmed{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0;color:#173e32}
+.rst-payment-confirmed>span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#e8f2e8;font-size:1.2rem}
+.rst-payment-confirmed small{margin:0!important;font-weight:600}
+.rst-payment-order-summary{margin:0 0 8px;color:#526459;font-size:.9rem}
+.rst-pos-dialog .rst-payment-recorded .rst-receipt-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rst-pos-dialog .rst-payment-recorded .rst-receipt-actions>button{margin:0;min-width:0}
+.rst-pos-dialog .rst-payment-recorded .rst-receipt-actions>.rst-pos-primary{grid-column:1/-1}
+.rst-pos-dialog .rst-payment-recorded .rst-receipt-actions details{grid-column:1/-1}
+@media(min-width:701px){.rst-pos-dialog .rst-payment-cash:has(.rst-payment-keypad:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) 190px;gap:12px}.rst-pos-dialog .rst-payment-cash .rst-payment-keypad{align-content:start;margin:0}}
+@media(max-width:700px){.rst-pos-dialog .rst-payment-recorded .rst-receipt-actions{grid-template-columns:1fr}}
+
 :is(.rst-management,.rst-business-management) .rst-selling-item-body{min-width:0;max-width:100%;word-break:normal}.rst-selling-item-body strong{overflow-wrap:anywhere}.rst-selling-line>strong{min-width:0;word-break:normal}.rst-selling-line>label{min-width:0}.rst-selling-line>label input{max-width:100%}
 @media(max-width:380px){:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line{grid-template-columns:minmax(0,1fr)}.rst-selling-line>label{grid-column:1}.rst-payment-recorded dl>div{flex-wrap:wrap}.rst-payment-recorded dd{text-align:start}}
 
