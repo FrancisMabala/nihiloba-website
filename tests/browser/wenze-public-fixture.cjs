@@ -11,6 +11,8 @@ global.fetch=async(input,init)=>{const url=new URL(typeof input==='string'?input
  let data;if(url.pathname==='/api/public/shida/wenze/products'){const items=url.searchParams.get('query')==='missing'?[]:products.filter(p=>!url.searchParams.get('category')||p.category===url.searchParams.get('category'));data={items,count:items.length,has_more:false,next_cursor:null};}
  else if(url.pathname==='/api/public/shida/wenze/stores')data={items:[shop],count:1,has_more:false,next_cursor:null};
  else if(url.pathname==='/api/public/shida/wenze/stores/WNZ_FIXTURE')data={...shop,products};
+ else if(url.pathname.endsWith('/WNP_OUT'))data={...products[0],public_ref:'WNP_OUT',name:'Unavailable shirt',available_stock:0};
+ else if(url.pathname.endsWith('/WNP_NEG'))data={...products[0],public_ref:'WNP_NEG',name:'Negotiable shirt',price_negotiable:true,buy_url:'https://wa.me/243812345678'};
  else if(url.pathname.startsWith('/api/public/shida/wenze/products/'))data=[...products,shared].find(p=>url.pathname.endsWith(p.public_ref));
  return new Response(JSON.stringify(data??{}),{status:data?200:404,headers:{'Content-Type':'application/json'}});
 }return original(input,init);};

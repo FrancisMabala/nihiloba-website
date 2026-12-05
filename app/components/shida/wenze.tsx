@@ -1,5 +1,4 @@
 import {ProfessionalShare} from "./professional-share";
-import {paymentText} from "../../lib/wenze-payment-copy";
 import {Suspense} from "react";
 import {wenzeDiscoveryQuery} from "../../lib/wenze-discovery";
 import {getWenzeProducts} from "../../services/shida/public-client";
@@ -33,6 +32,9 @@ import{WenzeDeliveryAreas,WenzeFulfillmentInfo}from"./wenze-fulfillment";
 import{WenzeCartActions}from"./wenze-cart-actions";
 import{MarketplaceBreadcrumb}from"./marketplace-primitives";
 import {WenzeBuyerProvider,WenzeRelation,WenzeFavourites,WenzeReviews} from "./wenze-buyer";
+import {WenzePublicProductShare} from "./wenze-public-product-share";
+import {WenzePaymentSummary} from "./wenze-public-payment-summary";
+import {WenzeStickyPurchase} from "./wenze-sticky-purchase";
 const categories={fashion_clothing:["Fashion & clothing","Mode & vêtements"],shoes_accessories:["Shoes & accessories","Chaussures & accessoires"],phones_electronics:["Phones & electronics","Téléphones & électronique"],beauty_cosmetics:["Beauty & cosmetics","Beauté & cosmétiques"],food_drinks:["Food & drinks","Alimentation & boissons"],home_equipment:["Home & equipment","Maison & équipement"],furniture_decor:["Furniture & decor","Meubles & décoration"],hardware_diy:["Hardware & DIY","Quincaillerie & bricolage"],auto_moto_parts:["Auto & motorbike parts","Pièces auto & moto"],baby_children:["Baby & children","Bébé & enfants"],books_school_office:["Books, school & office","Livres, école & bureau"],sports_leisure:["Sports & leisure","Sport & loisirs"],health_hygiene:["Health & hygiene","Santé & hygiène"],other:["Other","Autre"]}as const;
 const baseCopy={en:{intro:"Discover shops and products available through SHIDA.",search:"Search shops...",city:"City",area:"Area",category:"Category",all:"All categories",apply:"Search",empty:"No Wenze shops are available for this search.",products:"Products",noProducts:"This shop does not have any products available yet.",details:"View shop",viewProduct:"View product",buy:"Buy on SHIDA",open:"Open on SHIDA",neg:"Negotiable",fixed:"Fixed price",stockOne:"available",stockMany:"available",address:"Address",landmark:"Landmark",commune:"Commune",quartier:"Neighbourhood",location:"Store information",fulfillment:"Delivery and ordering",more:"Show more",less:"Show less",image:"Image unavailable"},fr:{intro:"Découvrez des boutiques et produits disponibles sur SHIDA.",search:"Rechercher une boutique...",city:"Ville",area:"Zone",category:"Catégorie",all:"Toutes les catégories",apply:"Rechercher",empty:"Aucune boutique Wenze n’est disponible pour cette recherche.",products:"Produits",noProducts:"Cette boutique n’a pas encore de produits disponibles.",details:"Voir la boutique",viewProduct:"Voir le produit",buy:"Acheter sur SHIDA",open:"Ouvrir sur SHIDA",neg:"Prix négociable",fixed:"Prix fixe",stockOne:"disponible",stockMany:"disponibles",address:"Adresse",landmark:"Repère",commune:"Commune",quartier:"Quartier",location:"Informations sur la boutique",fulfillment:"Livraison et commande",more:"Afficher plus",less:"Afficher moins",image:"Image indisponible"}}as const;
 const copy={...baseCopy,
@@ -63,7 +65,8 @@ function proposalTerms(p:WenzeProduct):ProposalEntryTerms|undefined{
 function WenzeProductSeller({p,l,expanded=false}:{p:WenzeProduct;l:Locale;expanded?:boolean}) {
   if(!p.store)return null;
   if(p.store.selling_mode!=="individual")return <Link className="wzp-product-seller" href={storePath(l,p.store)}>
-    {expanded&&(({fr:"Vendu par",en:"Sold by",ln:"Motɛki",sw:"Muuzaji"})[l]+" ")}{p.store.name}
+    {expanded&&<span className="wzp-product-seller-avatar">{safePublicImageUrl(p.store.profile_image?.url)?<Image src={safePublicImageUrl(p.store.profile_image?.url)!} alt="" width={34} height={34}/>:<span aria-hidden="true">{p.store.name.trim().charAt(0).toUpperCase()}</span>}</span>}
+    {expanded&&<span>{({fr:"Vendu par",en:"Sold by",ln:"Motɛki",sw:"Muuzaji"})[l]} </span>}{p.store.name}
   </Link>;
   const copy=sharedProfileCopy[l],profile=p.seller_profile;
   const identity=<SharedProfileIdentity value={profile} locale={l} fallback={copy.seller} expanded={expanded}/>;
@@ -90,7 +93,7 @@ function ProductCard({p,l,store,detailOnly=false}:{p:WenzeProduct;l:Locale;store
     :p.has_variants
       ?p.variants.some(variant=>variant.is_available)?discovery.available:null
       :stock!=null&&stock>0?`${stock} ${stock===1?t.stockOne:t.stockMany}`:null;
-  return <article className="marketplace-card wenze-product-card">
+  return <article className={`marketplace-card wenze-product-card${detailOnly?" wenze-product-card-related":""}`}>
     <Link className="marketplace-card-image" aria-label={p.name} href={path}>
       <MarketplaceImage key={image?.url} src={image?.url??null} alt={image?.alt||p.name} fallback={t.image}
         sizes="(max-width: 300px) calc(100vw - 32px), (max-width: 760px) calc(50vw - 21px), (max-width: 1100px) calc(33vw - 25px), 284px"/>
@@ -105,13 +108,13 @@ function ProductCard({p,l,store,detailOnly=false}:{p:WenzeProduct;l:Locale;store
       {(condition||priceType||availability)&&<p className="wenze-card-meta">
         {[condition,priceType,availability].filter(Boolean).join(" · ")}
       </p>}
-      <div className="wzp-product-card-actions">
+      {!detailOnly&&<div className="wzp-product-card-actions">
         {p.price_negotiable&&action&&!proposal
           ?<WenzeCartActions locale={l} productReference={p.public_ref} negotiationUrl={action} allowAdvertisedPrice={directEligible} compact/>
           :directEligible
             ?<WenzeCartActions locale={l} productReference={p.public_ref} allowAdvertisedPrice={!!proposal} compact/>
             :<Link className="wzp-card-detail-link" href={path}>{t.viewProduct}</Link>}
-      </div>
+      </div>}
     </div>
   </article>;
 }
@@ -245,7 +248,7 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
         <h2>{t.fulfillment}</h2>
         <WenzeFulfillmentInfo fulfillment={s.fulfillment} locale={l} city={s.city} compact/>
         <WenzeDeliveryAreas fulfillment={s.fulfillment} locale={l} city={s.city}/>
-        {paymentMethods.length>0&&<p><strong>{detail.payment}</strong><br/>{paymentMethods.map(method=>paymentText(l,method)).join(" · ")}</p>}
+        {paymentMethods.length>0&&<WenzePaymentSummary locale={l} fulfillment={s.fulfillment} cashFlow={false}/>}
         {action&&<ButtonLink href={action} external>{t.open}</ButtonLink>}
       </aside>}
     </section>}
@@ -270,6 +273,7 @@ export async function WenzeProductPage({l,id}:{l:Locale;id:string}){
   const action=safePublicActionUrl(p.buy_url),price=wenzePrice(p.price,p.currency,l);
   const capability=advertisedPriceCapability(p),directEligible=capability.canBuy&&p.available_stock!==0;
   const proposal=proposalTerms(p),stock=p.available_stock;
+  const purchasableVariant=p.has_variants&&stock!==0&&p.variants.some(variant=>variant.is_available&&variant.available_stock!==0);
   const availability=stock===0?discovery.sold_out
     :!p.has_variants&&stock!=null&&stock>0?`${stock} ${stock===1?t.stockOne:t.stockMany}`:null;
   const priceType=p.price_negotiable?t.neg:price?t.fixed:null;
@@ -277,20 +281,21 @@ export async function WenzeProductPage({l,id}:{l:Locale;id:string}){
   return <WenzeBuyerProvider locale={l}><div className="wzp-product wzp-product-detail container">
     <MarketplaceBreadcrumb label={detail.bread} items={[{label:"Wenze",href:marketplacePath(l,"/shida/wenze")},...(sellerCrumb?[sellerCrumb]:[]),{label:p.name}]}/>
     <div className="wzp-product-layout">
-      <header className="wzp-product-intro">
-        <div className="wzp-product-title">
-          <h1>{p.name}</h1><WenzeRelation locale={l} kind="wenze_product" reference={p.public_ref} iconOnly/>
-        </div>
-        {price&&<p className="wzp-product-price">{price}</p>}
-        {(priceType||availability)&&<p className="wzp-product-meta">{[priceType,availability].filter(Boolean).join(" · ")}</p>}
-      </header>
       <div className="wzp-product-gallery" data-image-count={images.length}>
         <ImageGallery key={p.public_ref} images={images} title={p.name} fallback={t.image} photosLabel={detail.photos}
           variant="portfolio" locale={l} sizes="(max-width: 760px) calc(100vw - 32px), (max-width: 1200px) 55vw, 650px" preload/>
+        <div className="wzp-gallery-actions"><WenzeRelation locale={l} kind="wenze_product" reference={p.public_ref} iconOnly/><WenzePublicProductShare locale={l} title={p.name}/></div>
       </div>
+      <header className="wzp-product-intro">
+        <div className="wzp-product-title">
+          <h1>{p.name}</h1>
+        </div>
+        {store&&<div className="wzp-detail-seller"><WenzeProductSeller p={p} l={l} expanded/>{!individual&&(cardLocation(store)||store.city)&&<p>{cardLocation(store)||store.city}</p>}</div>}
+        {price&&<p className="wzp-product-price">{price}</p>}
+        {(priceType||availability)&&<p className="wzp-product-meta">{[priceType,availability].filter(Boolean).join(" · ")}</p>}
+      </header>
       <div className="wzp-product-info">
-        <WenzeProductFacts product={p} locale={l}/>
-        <div className="wzp-product-purchase">
+        <div className="wzp-product-purchase" id="wenze-product-purchase">
           {p.has_variants?<WenzeVariantSelector key={p.public_ref} variants={p.variants} type={p.variant_type} l={l}
             productReference={capability.variantCanBuy?p.public_ref:undefined} priceNegotiable={p.price_negotiable}
             allowAdvertisedPrice={p.price_negotiable&&capability.canBuy} directUnavailable={capability.explicitlyUnavailable}
@@ -302,23 +307,17 @@ export async function WenzeProductPage({l,id}:{l:Locale;id:string}){
             :action&&!capability.explicitlyUnavailable?<ButtonLink href={action} external>{t.open}</ButtonLink>:null}
           {individual&&p.individual_inquiry_available===true&&<WenzeInquiryEntry key={p.public_ref} locale={l} product={p.public_ref}/>}
         </div>
-        {store&&<div className="wzp-detail-seller">
-          <WenzeProductSeller p={p} l={l} expanded/>
-          {!individual&&(cardLocation(store)||store.city)&&<p>{cardLocation(store)||store.city}</p>}
-        </div>}
+        <WenzePaymentSummary locale={l} fulfillment={p.fulfillment} cashFlow={directEligible}/>
+        {p.fulfillment.methods.length>0&&<div className="wzp-product-delivery"><strong>{t.fulfillment}</strong><WenzeFulfillmentInfo fulfillment={p.fulfillment} locale={l} city={store?.city??null} compact/><WenzeDeliveryAreas fulfillment={p.fulfillment} locale={l} city={store?.city??null}/></div>}
+        <WenzeProductFacts product={p} locale={l}/>
+        <div className="wzp-product-details">{p.description&&<details open><summary>{detail.description}</summary><p>{p.description}</p></details>}</div>
         {!individual&&<BusinessContact url={p.business_contact_url} l={l}/>}
-        {store&&<WenzeBuyerSafety locale={l} shops={[{reference:store.public_ref,name:individual?sharedProfileCopy[l].seller:store.name}]}/>}
+        {store&&<WenzeBuyerSafety locale={l} shops={[{reference:store.public_ref,name:individual?sharedProfileCopy[l].seller:store.name}]} compact/>}
         {individual&&profile&&<PublicWenzeProfileReport locale={l} value={profile} source={{kind:"wenze_product",reference:p.public_ref}}/>}
-        <div className="wzp-product-details">
-          {p.fulfillment.methods.length>0&&<details><summary>{t.fulfillment}</summary>
-            <WenzeFulfillmentInfo fulfillment={p.fulfillment} locale={l} city={store?.city??null} compact/>
-            <WenzeDeliveryAreas fulfillment={p.fulfillment} locale={l} city={store?.city??null}/>
-          </details>}
-          {p.description&&<details open><summary>{detail.description}</summary><p>{p.description}</p></details>}
-        </div>
         <WenzeFavourites locale={l}/>
       </div>
     </div>
+    {(purchasableVariant||!p.has_variants&&(directEligible||p.price_negotiable&&action))&&<WenzeStickyPurchase locale={l} productReference={p.public_ref} storeReference={store?.public_ref} negotiationUrl={p.price_negotiable? action:null} allowAdvertisedPrice={p.price_negotiable&&directEligible} variant={p.has_variants||!!proposal}/>}
     {(p.category||store)&&<Suspense fallback={null}>
       <RelatedWenzeProducts l={l} product={p}/>
     </Suspense>}
@@ -328,7 +327,7 @@ export async function WenzeProductPage({l,id}:{l:Locale;id:string}){
 async function RelatedWenzeProducts({l,product}:{l:Locale;product:WenzeProduct}) {
   const words={
     en:{related:"Related products",browse:"Browse this category",shop:"More from this shop",seller:"More from this seller",view:"View all products"},
-    fr:{related:"Produits similaires",browse:"Voir cette catégorie",shop:"Plus de produits de cette boutique",seller:"Autres articles de ce vendeur",view:"Voir tous les produits"},
+    fr:{related:"Produits similaires",browse:"Voir cette catégorie",shop:"Autres produits de cette boutique",seller:"Autres articles de ce vendeur",view:"Voir tous les produits"},
     ln:{related:"Biloko ya ndenge moko",browse:"Tala lolenge oyo",shop:"Biloko mosusu ya butiki oyo",seller:"Biloko mosusu ya motɛki oyo",view:"Tala biloko nyonso"},
     sw:{related:"Bidhaa zinazofanana",browse:"Tazama aina hii",shop:"Bidhaa zaidi kutoka duka hili",seller:"Bidhaa zaidi kutoka kwa muuzaji huyu",view:"Tazama bidhaa zote"},
   } as const;
