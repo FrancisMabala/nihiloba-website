@@ -2,7 +2,7 @@
 @media(max-width:760px){
  .rst-management-content[data-restaurant-tab] :is(.rst-stock,.rst-res-redesign,.rst-finance-redesign,.rst-statistics-design,.rst-settings,.rst-reviews,.rst-share-panel){min-width:0;max-width:100%}
  .rst-management-content[data-restaurant-tab] :is(.rst-stock-head,.rst-res-header,.rst-daily-head,.rst-statistics-design>header,.rst-reviews>header){gap:8px;margin:0 0 12px;min-height:0}
- .rst-management-content[data-restaurant-tab] :is(.rst-stock-head>div:first-child,.rst-res-header>div,.rst-daily-head>div,.rst-statistics-design>header>div,.rst-reviews>header>div,.rst-settings>header>h2,.rst-settings>header>p:first-of-type,.rst-share-panel>h2,.rst-share-panel>p:first-of-type,.rst-profile-overview>h2,.rst-section-heading){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+ .rst-management-content[data-restaurant-tab] :is(.rst-stock-head>div:first-child,.rst-res-header>div,.rst-daily-head>div,.rst-statistics-design>header>div,.rst-settings>header>h2,.rst-settings>header>p:first-of-type,.rst-share-panel>h2,.rst-share-panel>p:first-of-type,.rst-profile-overview>h2,.rst-section-heading){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  .rst-management-content[data-restaurant-tab]>.rst-local-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:8px 0 12px;scroll-padding-inline:8px}
  .rst-management-content[data-restaurant-tab]>.rst-local-tabs>button{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:8px 12px}
  .rst-management-content[data-restaurant-tab=daily]>.rst-local-tabs{display:none}
