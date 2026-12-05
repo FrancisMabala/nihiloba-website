@@ -10,11 +10,11 @@ import {fixture} from './restaurant-c1e-fixture';
 const stamp='2026-10-21T12:00:00Z';
 const dish={public_ref:'RMI_one',name:'Poulet braisé',presentation:'fixed_dish',pricing_model:'UNIT_PRICED',unit_price:'12000.00',currency:'CDF',sale_unit_label:'assiette',availability:'available',category:{public_ref:'RMC_food',name:'Plats'},counter_options:{portions:[{key:'large',label:'Grande',amount:'17000.00'}],extras:[{key:'rice',label:'Riz blanc',amount:'3000.00'}]}};
 const terms={currency:'CDF',food_subtotal:'20000.00',order_total:'20000.00',delivery_fee:null,standalone:[{key:'food',item_ref:'RMI_one',name:dish.name,quantity:1,sale_unit_label:'assiette',portion_label:'Grande',extras:dish.counter_options.extras,note:'Sans piment',subtotal:'20000.00'}],plates:[]};
-async function setup(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr'){
+async function setup(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr',extraItems=0){
  const base=await fixture(page);base.establishment.status='active';
  await page.addInitScript(()=>localStorage.setItem('shida:restaurant:start:personal/restaurants/RST_fixture','sell'));
  await page.addInitScript(()=>{window.print=()=>{document.documentElement.dataset.printed='yes';};});
- const state={inventory:true,failReceipt:false,partial:false,failPrepare:false,failPayment:false,changedPrice:false,orderState:'accepted',revision:1,held:false,paid:false,writes:[] as {path:string;body:Record<string,unknown>}[],basket:{basket_ref:'RBA_one',revision:1,quote:null as typeof terms|null,quote_ref:null as string|null,order_ref:null as string|null,selections:{standalone:[] as Record<string,unknown>[],plates:[]},fulfillment_method:'takeaway',expires_at:'2026-10-22T12:00:00Z'}};
+ const state={inventory:true,failReceipt:false,partial:false,failPrepare:false,failPayment:false,changedPrice:false,markCatalogOnPrepare:false,markCatalogOnPayment:false,catalogReads:0,catalogGate:null as Promise<void>|null,orderState:'accepted',revision:1,held:false,paid:false,writes:[] as {path:string;body:Record<string,unknown>}[],basket:{basket_ref:'RBA_one',revision:1,quote:null as typeof terms|null,quote_ref:null as string|null,order_ref:null as string|null,selections:{standalone:[] as Record<string,unknown>[],plates:[]},fulfillment_method:'takeaway',expires_at:'2026-10-22T12:00:00Z'}};
  const order=()=>({order_ref:'ROD_one',revision:state.revision,state:state.orderState,entry_source:'counter',fulfillment_method:'takeaway',submitted_at:stamp,cancellation_pending:false,receipt_terms:terms,bill_group_ref:'RSG_one',payment_verified:false});
  const totals=(amount:string,paid:string)=>({chargeable:amount,net_allocated:paid,balance_due:String(Number(amount)-Number(paid)),refund_owed:'0.00'});
  const entry={entry_ref:'RME_one',kind:'receipt',target_ref:null,currency:'CDF',amount:'25000.00',change_returned:'5000.00',net_amount:'20000.00',method:{method_ref:'RPM_cash',label:'Espèces',kind:'cash',provider_verified:false},allocations:[{order_ref:'ROD_one',amount:'20000.00'}]};
@@ -25,7 +25,7 @@ async function setup(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr'){
   if(p.endsWith('/menu/offerings'))return json({revision:stamp,currency:'CDF',result:{items:[],total:0,page:1,page_size:20},evaluated_at:stamp,day_plan:{day:'2026-11-15',today:'2026-11-15',timezone_name:'Africa/Kinshasa',opening_known:true,opening_error:null,opening_periods:[]}});
   if(p.endsWith('/capabilities'))return json({capabilities:[{capability:'restaurant.pos',available:true},{capability:'restaurant.inventory',available:state.inventory}]});
   if(p.endsWith('/counter-unpaid'))return json({items:state.basket.order_ref&&!state.paid?[{...order(),balance_due:'20000.00'}]:[],has_more:false,total:state.basket.order_ref&&!state.paid?1:0});
-  if(p.endsWith('/pos'))return json({intake_released:true,items:[dish,{...dish,public_ref:'RMI_two',name:'Poisson grillé',counter_options:{portions:[],extras:[]}},{...dish,public_ref:'RMI_three',name:'Pondu et fufu'},{...dish,public_ref:'RMI_rice',name:'Riz',presentation:'component',unit_price:'2000.00',counter_options:{portions:[],extras:[]}}],recent:state.basket.order_ref?[order()]:[]});
+  if(p.endsWith('/pos')){state.catalogReads++;const unavailable=state.markCatalogOnPrepare&&!!state.basket.order_ref||state.markCatalogOnPayment&&state.paid;if(state.catalogReads===2&&state.catalogGate)await state.catalogGate;return json({intake_released:true,items:[dish,{...dish,public_ref:'RMI_two',name:'Poisson grillé',availability:unavailable?'unavailable':'available',counter_options:{portions:[],extras:[]}},{...dish,public_ref:'RMI_three',name:'Pondu et fufu'},{...dish,public_ref:'RMI_rice',name:'Riz',presentation:'component',unit_price:'2000.00',counter_options:{portions:[],extras:[]}},...Array.from({length:extraItems},(_,index)=>({...dish,public_ref:`RMI_extra_${index}`,name:`Plat ${index+1}`,counter_options:{portions:[],extras:[]}}))],recent:state.basket.order_ref?[order()]:[]});}
   if(p.includes('/counter-baskets')){
    if(method==='GET')return json(p.endsWith('/counter-baskets')?{items:state.held?[state.basket]:[],has_more:false,total:state.held?1:0}:state.basket);
    const body=route.request().postDataJSON();state.writes.push({path:p,body});
@@ -49,7 +49,7 @@ async function setup(page:Page,locale:'fr'|'en'|'ln'|'sw'='fr'){
  await page.locator('.rst-grid .rst-card button').first().click();
  await expect(page.getByRole('heading',{name:counterCopy(locale).title})).toBeVisible();
  await expect(page.getByRole('button',{name:workText(locale,'add')+' Poulet braisé',exact:true})).toBeEnabled();
- await page.addStyleTag({content:'nextjs-portal{display:none!important}'});
+ await page.addStyleTag({content:'nextjs-portal,.website-statistics{display:none!important}'});
  return state;
 }
 async function customBasket(page:Page,width=1440){
@@ -58,6 +58,65 @@ async function customBasket(page:Page,width=1440){
  await page.locator('.rst-choice[open] textarea').fill('Sans piment');await page.locator('.rst-choice[open]').getByRole('button',{name:/Ajouter ·/}).click();
  if(width<=700)await page.locator('.rst-selling-mobile-summary').click();
 }
+test('POS catalog request frequency across idle and focus',async({page})=>{
+ const reads:{url:string;at:number}[]=[];
+ page.on('request',request=>{if(request.method()==='GET'&&new URL(request.url()).pathname.replace(/\/$/,'').endsWith('/pos'))reads.push({url:request.url(),at:Date.now()});});
+ await setup(page);
+ await expect.poll(()=>reads.length).toBe(1);
+ await page.waitForTimeout(6100);
+ const idle=reads.length;
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await page.waitForTimeout(400);
+ expect(idle).toBe(1);
+ expect(reads.length).toBe(1);
+});
+test('POS refreshes stock after prepare without clearing the search',async({page})=>{
+ const reads:string[]=[];page.on('request',request=>{if(request.method()==='GET'&&new URL(request.url()).pathname.replace(/\/$/,'').endsWith('/pos'))reads.push(request.url());});
+ const state=await setup(page);state.markCatalogOnPrepare=true;await page.addStyleTag({content:'.website-statistics{display:none!important}'});
+ await page.getByRole('searchbox').fill('Poisson');
+ await page.getByRole('button',{name:'Ajouter Poisson grillé',exact:true}).click();
+ await page.getByRole('button',{name:'Enregistrer sans paiement',exact:true}).click();
+ await page.getByRole('button',{name:'Accepter le total et continuer',exact:true}).click();
+ await expect.poll(()=>reads.length).toBe(2);
+ await expect(page.getByRole('searchbox')).toHaveValue('Poisson');
+ await expect(page.getByRole('button',{name:'Ajouter Poisson grillé',exact:true})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Nouvelle vente',exact:true})).toBeVisible();
+});
+test('POS queues payment stock refresh behind a slow prepare refresh',async({page})=>{
+ const state=await setup(page);state.markCatalogOnPayment=true;
+ await page.addStyleTag({content:'.website-statistics{display:none!important}'});
+ let release!:()=>void;state.catalogGate=new Promise<void>(resolve=>{release=resolve;});
+ await customBasket(page);
+ await page.getByRole('button',{name:/^Encaisser ·/}).click();
+ await expect.poll(()=>state.catalogReads).toBe(2);
+ await page.getByRole('button',{name:'Espèces',exact:true}).click();
+ await page.getByRole('textbox',{name:'Montant reçu'}).fill('25000');
+ await page.getByRole('button',{name:'Confirmer le paiement reçu',exact:true}).click();
+ await expect(page.locator('.rst-pos-success')).toBeVisible();
+ release();
+ await expect.poll(()=>state.catalogReads).toBe(3);
+ await expect(page.getByRole('button',{name:'Ajouter Poisson grillé',exact:true})).toBeDisabled();
+ await expect(page.locator('.rst-payment-recorded')).toBeVisible();
+});
+for(const [width,height] of [[320,568],[375,667],[820,600],[1440,768]] as const)test(`long POS cart keeps checkout visible ${width}`,async({page})=>{
+ await page.setViewportSize({width,height});await setup(page,'fr',12);
+ await page.addStyleTag({content:'.website-statistics{display:none!important}'});
+ for(let index=1;index<=12;index++){
+  await page.getByRole('button',{name:`Ajouter Plat ${index}`,exact:true}).evaluate(button=>(button as HTMLButtonElement).click());
+  await expect(page.locator('.rst-selling-line')).toHaveCount(index);
+ }
+ if(width<=700)await page.locator('.rst-selling-mobile-summary').click();
+ const list=page.locator('.rst-selling-lines:visible'),basket=page.locator('.rst-selling-basket:visible'),dialog=page.locator('.rst-pos-dialog[open]');
+ await basket.evaluate(node=>node.scrollIntoView({block:'start'}));
+ const total=page.locator('.rst-selling-totals:visible'),actions=basket.locator('.rst-selling-actions button');
+ await expect(list).toHaveCount(1);await expect(actions).toHaveCount(3);
+ const before=await list.evaluate(node=>({height:node.clientHeight,scrollHeight:node.scrollHeight}));expect(before.scrollHeight).toBeGreaterThan(before.height);
+ await list.evaluate(node=>{node.scrollTop=node.scrollHeight;});
+ await expect.poll(()=>list.evaluate(node=>node.scrollTop)).toBeGreaterThan(0);
+ if(width<=700){const beforeDialog=await dialog.evaluate(node=>node.scrollTop);await total.hover();await page.mouse.wheel(0,600);expect(await dialog.evaluate(node=>node.scrollTop)).toBe(beforeDialog);}
+ const positions=await Promise.all([total,...await actions.all()].map(locator=>locator.boundingBox()));
+ for(const rect of positions){expect(rect).not.toBeNull();expect(rect!.y).toBeGreaterThanOrEqual(0);expect(rect!.y+rect!.height).toBeLessThanOrEqual(height+1);}
+});
 for(const width of [320,375,390,820,1440])test(`redesigned POS ${width}`,async({page})=>{
  await page.setViewportSize({width,height:950});const state=await setup(page);
  await page.getByRole('button',{name:'Ajouter Poisson grillé',exact:true}).click();await page.getByRole('button',{name:'Ajouter Poisson grillé',exact:true}).click();

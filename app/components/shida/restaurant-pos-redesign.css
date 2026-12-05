@@ -89,6 +89,30 @@
 @media(max-width:380px){:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line{grid-template-columns:minmax(0,1fr)}.rst-selling-line>label{grid-column:1}.rst-payment-recorded dl>div{flex-wrap:wrap}.rst-payment-recorded dd{text-align:start}}
 
 .rst-tile-controls{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:2px;width:100%;margin-top:auto}.rst-selling .rst-tile-controls button{min-width:44px;min-height:44px;margin:0;padding:6px}.rst-tile-controls>span{min-width:16px;text-align:center;font-variant-numeric:tabular-nums}.rst-pos-search-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}.rst-pos-empty{display:none}
+/* Keep the cart total and checkout controls in view while only the item list scrolls. */
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-basket{overflow:hidden}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-basket-fields{display:flex;flex-direction:column;min-height:0;max-height:none;overflow:hidden}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-lines{min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:4px}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;padding:10px 0}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line-price{font-weight:600;white-space:nowrap}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line-details{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 10px;overflow-wrap:anywhere}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line>label.rst-selling-line-quantity{grid-column:1;min-width:0;margin:0}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line-actions{grid-column:2;display:flex;justify-content:flex-end;align-items:center;gap:6px}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line-actions button{min-height:44px;margin:0;padding:6px 10px}
+:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line-actions button:last-child{min-width:44px;font-size:1.35rem;line-height:1}
+@media(min-width:701px){:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-basket{display:flex;flex-direction:column;max-height:calc(100dvh - 200px)}:is(.rst-management,.rst-business-management) .rst-selling .rst-selling-lines{max-height:clamp(120px,34dvh,380px)}}
+@media(max-width:700px){
+ :is(.rst-management,.rst-business-management) .rst-selling dialog.rst-pos-dialog[open]:has(> .rst-selling-basket){display:flex;flex-direction:column;overflow:hidden}
+ :is(.rst-management,.rst-business-management) .rst-selling .rst-pos-dialog .rst-selling-basket{display:flex;flex:1;flex-direction:column;height:auto;min-height:0;max-height:none;overflow:hidden}
+ :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-basket-fields{flex:1}
+ :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-lines{flex:1}
+ :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line{grid-template-columns:minmax(0,1fr) auto}
+}
+@media(max-width:380px){
+ :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line{grid-template-columns:minmax(0,1fr) auto}
+ :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line>label.rst-selling-line-quantity{grid-column:1/-1}
+ :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-line-actions{grid-column:1/-1;justify-content:flex-start}
+}
 @media(max-width:700px){
  :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-header h2{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
  :is(.rst-management,.rst-business-management) .rst-selling .rst-selling-header{margin:0 0 10px}.rst-selling-header .rst-pos-queues{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0!important;gap:8px}.rst-pos-queues button{padding:8px!important;min-height:44px;min-width:0}
