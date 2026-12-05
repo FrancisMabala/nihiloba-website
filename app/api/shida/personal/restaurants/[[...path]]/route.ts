@@ -2,6 +2,7 @@ import { isPhotoPath, isPhotoUpload, PHOTO_MAX_BYTES, PHOTO_TYPES, validPhotoEnv
 import {isPreparationPath,validPreparationResponse} from '../../../../../lib/restaurant-preparation-contract';
 import { validMenuPreview, validOrderProjections } from "../../../../../lib/restaurant-projections";
 import {validTodayOrders} from '../../../../../lib/restaurant-today-contract';
+import {projectLocation} from '../../../../../lib/restaurant-location-contract';
 import {retryAfterMilliseconds} from '../../../../../lib/restaurant-retry-after';
 import { cookies } from "next/headers";
 import { personalRequestOrigin } from "../../../../../lib/personal-request-origin";
@@ -75,6 +76,7 @@ async function handle(request: Request, context: Context) {
       return fail(response.status >= 400 && response.status < 600 ? response.status : 502, detail, today?response.headers.get('retry-after'):undefined);
     }
     if (!value || typeof value !== "object" || Array.isArray(value)) return fail(502);
+    if(path.endsWith('/location')){const location=projectLocation(value);return location?Response.json(location,{headers:PRIVATE_HEADERS}):fail(502);}
     if (path.endsWith('/today-orders') && !validTodayOrders(value)) return fail(502);
     if (photo && !validPhotoEnvelope(value)) return fail(502);
     if (photo) return Response.json({ upload_ref: value.upload_ref, target: value.target, item_ref: value.item_ref, status: value.status, expires_at: value.expires_at, revision: value.revision }, { headers: PRIVATE_HEADERS });

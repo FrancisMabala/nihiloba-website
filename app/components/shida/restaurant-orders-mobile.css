@@ -53,3 +53,24 @@
  .rst-management:has(.rst-orders-screen) .management-restaurant-identity .rst-identity-photo{width:32px;height:32px;flex:none}
 }
 @media(max-width:1100px){.rst-orders-redesign.has-detail .rst-orders-top,.rst-orders-redesign.has-detail .rst-orders-heading,.rst-orders-redesign.has-detail .rst-orders-tools{display:none}}
+/* Search and filters keep their own height when history dates add a second row. */
+.rst-orders-redesign .rst-orders-filterbar{align-items:flex-start}
+.rst-orders-redesign .rst-orders-filterbar form{flex:0 1 320px;align-self:flex-start;align-items:stretch;min-height:44px}
+.rst-orders-redesign .rst-orders-filterbar form input{flex:1 1 0;min-width:0}
+.rst-orders-redesign .rst-orders-filterbar form button{flex:none;min-height:44px;white-space:nowrap}
+.rst-orders-redesign .rst-orders-filters{flex:1 1 550px;align-items:flex-start}
+.rst-orders-redesign .rst-orders-filters>label{flex:1 1 155px}
+.rst-orders-redesign .rst-orders-date-range{display:flex;flex:1 1 320px;gap:8px;min-width:0;align-items:flex-end}
+.rst-orders-redesign .rst-orders-date-range label{display:grid;gap:4px;flex:1 1 0;min-width:0}
+.rst-orders-redesign .rst-orders-date-range input{width:100%;min-width:0}
+.rst-orders-redesign .rst-orders-filters>button{align-self:flex-end}
+@media(max-width:700px){
+ .rst-orders-redesign .rst-orders-filterbar form{flex:1 1 100%;width:100%;position:static}
+ .rst-orders-redesign .rst-orders-filterbar form button,.rst-orders-redesign .rst-orders-filterbar form:focus-within button{position:static;width:auto!important;height:auto!important;min-height:44px!important;clip-path:none;overflow:visible;padding:.6rem .8rem!important}
+ .rst-orders-redesign .rst-orders-filter-toggle{flex:0 0 auto}
+ .rst-orders-redesign .rst-orders-filters{flex:1 1 100%;width:100%}
+ .rst-orders-redesign .rst-orders-date-range{flex-wrap:wrap;flex-basis:100%}
+ .rst-orders-redesign .rst-orders-date-range label{flex-basis:130px}
+ .rst-management:has(.rst-orders-screen) .rst-focus-toolbar .rst-orders-fullscreen{display:grid;place-items:center;width:44px;min-width:44px;height:44px;font-size:0!important;padding:0}
+ .rst-management:has(.rst-orders-screen) .rst-focus-toolbar .rst-orders-fullscreen::before{content:'⛶';font-size:22px;line-height:1}
+}

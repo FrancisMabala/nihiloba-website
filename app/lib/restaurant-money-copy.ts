@@ -7,7 +7,7 @@ const rows:Record<string,[string,string,string,string]>={
  title:['Facture et paiements','Bill and payments','Facture mpe bafutami','Bili na malipo'],
  freeze:['Ouvrir la caisse et bloquer de nouvelles commandes','Open checkout and freeze new rounds','Fungola kofuta mpe kangisa ba komande ya sika','Fungua malipo na simamisha oda mpya'],
  reopen:['Rouvrir la caisse impayée','Reopen unpaid checkout','Fungola lisusu caisse oyo efutami te','Fungua tena malipo ambayo hayajalipwa'],
- frozen:['Caisse ouverte : nouvelles commandes bloquées','Checkout open: new rounds are frozen','Caisse efungwami: ba komande ya sika ekangami','Malipo yamefunguliwa: oda mpya zimesimamishwa'],
+ frozen:['Note en cours de règlement : aucun ajout à cette note.','Checkout in progress: no new orders can be added to this bill.','Kofuta likomi ebandi: bakoki kobakisa commande te na likomi oyo.','Malipo ya bili hii yanaendelea: oda mpya haziwezi kuongezwa kwenye bili hii.'],
  pending:['Commandes en attente (non facturées)','Pending rounds (not chargeable)','Ba komande ezali kozela (ekoki kofutama te)','Oda zinazosubiri (hazitozwi malipo)'],
  chargeable:['Commandes facturables','Chargeable rounds','Ba komande ya kofuta','Oda zinazolipiwa'],
  excluded:['Commandes exclues','Excluded rounds','Ba komande elongolami','Oda zilizoondolewa'],

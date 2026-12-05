@@ -1,0 +1,15 @@
+.rst-management-content .rst-sharing-flat{min-width:0;margin:0 0 96px;color:#183d32}
+.rst-management-content .rst-sharing-destinations{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-bottom:18px;border-bottom:1px solid #dedad0}
+.rst-management-content .rst-sharing-destinations button{min-height:48px;padding:8px 12px;border:1px solid #ccd6cb;border-radius:7px;background:#fff;color:#183d32;font-weight:600}
+.rst-management-content .rst-sharing-destinations button[aria-pressed=true]{background:#21483b;color:#fff}
+.rst-management-content .rst-sharing-content{display:grid;grid-template-columns:minmax(230px,340px) minmax(0,1fr);align-items:center;gap:clamp(20px,4vw,48px);padding:24px 0}
+.rst-management-content .rst-sharing-qr{display:grid;place-items:center;min-width:0;padding:16px;background:#fff;border:1px solid #dedad0;border-radius:8px}
+.rst-management-content .rst-sharing-qr canvas{display:block;width:min(256px,100%);height:auto;margin:0}
+.rst-management-content .rst-sharing-description h2{margin:0 0 10px;font:500 clamp(1.35rem,2.2vw,1.8rem)/1.2 Georgia,serif}
+.rst-management-content .rst-sharing-description p{margin:8px 0;color:#465c50}
+.rst-management-content .rst-sharing-actions{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0}
+.rst-management-content .rst-sharing-actions button,.rst-management-content .rst-sharing-unavailable button{min-height:44px;padding:8px 12px;border:1px solid #ccd6cb;border-radius:7px;background:#fff;color:#183d32}
+.rst-management-content .rst-sharing-description>a{display:inline-flex;align-items:center;min-height:44px;color:#183d32;text-decoration:underline}
+.rst-management-content .rst-sharing-note{margin:0;padding-top:16px;border-top:1px solid #dedad0;color:#52655b}
+.rst-management-content .rst-sharing-unavailable{padding:24px 0}
+@media(max-width:820px){.rst-management-content .rst-sharing-destinations{grid-template-columns:repeat(2,minmax(0,1fr))}.rst-management-content .rst-sharing-content{grid-template-columns:minmax(0,1fr)}.rst-management-content .rst-sharing-qr{justify-self:center;width:min(100%,320px)}.rst-management-content .rst-sharing-actions button{flex:1 1 125px}}
