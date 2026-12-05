@@ -463,7 +463,10 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
  .meda-detail-open #meda-detail-actions{scroll-margin-top:90px}
 }
 .meda-detail-mobile-summary,.meda-detail-mobile-publisher{display:none}
+.meda-detail-mobile-title{display:none}
 @media(max-width:600px){
+ .meda-detail-open .meda-panel>h2:first-of-type{display:none}
+ .meda-detail-mobile-title{display:block}
  .meda-detail-mobile-summary{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 0;border-bottom:1px solid var(--line);font-size:.875rem}
  .meda-detail-mobile-publisher{display:block;margin:14px 0}
  #meda-detail-actions>.shared-profile-identity{display:none}
