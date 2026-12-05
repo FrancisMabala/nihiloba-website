@@ -7,6 +7,7 @@ import {useLinkStatus} from 'next/link';
 import {useEffect,useId,useRef,useState} from 'react';
 import {IllustratedMarketplaceHero} from './illustrated-marketplace-hero';
 import {SpaceIcon,type SpaceIconName} from './account-space-icon';
+import {ListingArtwork} from './listing-artwork';
 import {medaCopy,type MedaLocale} from '../../lib/meda-copy';
 import {medaDiscoveryCopy,medaEntryCopy} from '../../lib/meda-discovery-copy';
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
@@ -17,7 +18,7 @@ import type {MedaListing} from './meda-listing-form';
 import './stay-travel-discovery.css';
 
 export const medaCategoryIcon:Record<MedaListing['category'],SpaceIconName>={luggage:'luggage',airport:'plane',container:'container'};
-function MedaManagePending(){const {pending}=useLinkStatus();return <span className="meda-manage-pending" aria-hidden="true">{pending?'…':'→'}</span>}
+function MedaManagePending(){const {pending}=useLinkStatus();return pending?<span className="meda-manage-pending" aria-hidden="true">…</span>:null}
 export type MedaPublicPreview=Pick<MedaListing,'reference'|'title'|'category'|'side'|'origin_city'|'origin_country'|'destination_city'|'destination_country'|'departure_at'|'capacity'|'unit'|'price'|'currency'> & {
  price_basis:MedaListing['price_basis']|'free';
  desired_date?:string|null;weight_kg?:string|number|null;
@@ -87,5 +88,5 @@ export function MedaListingRow({row,locale,returnFilters,sourceTab='all'}:{row:M
  const t=medaCopy[locale],v=medaDiscoveryCopy[locale],c=medaIntentionCopy[locale];
  const back=new URLSearchParams();if(returnFilters?.status)back.set('meda_status',returnFilters.status);if(returnFilters?.side)back.set('meda_side',returnFilters.side);if(returnFilters&&returnFilters.page>1)back.set('meda_page',String(returnFilters.page));
  const manage=`${medaDestination(locale,'review',row.reference)}&meda_back=1&meda_source=${sourceTab}${back.size?`&${back}`:''}`;
- return <article className="personal-listing meda-listing-row"><div className="listing-thumbnail"><SpaceIcon name="meda"/></div><div className="listing-identity"><small>{row.side==='request'?t.request:t.offer} · {t[row.category]}</small><h2>{row.title||`${row.origin_city} → ${row.destination_city}`}</h2><small>{row.origin_city} → {row.destination_city} · {v.departure}: {medaDate(row.details?.journey_date??row.departure_at,locale)}</small></div><div className="listing-meta">{typeof row.enquiry_count==='number'&&<a href={medaDestination(locale,'enquiries',undefined,row.reference)}>{v.received.replace('{n}',String(row.enquiry_count))}</a>}</div><div className="listing-controls"><span className="listing-status">{row.status==='paused'||row.status==='withdrawn'?c[row.status]:t[row.status]}</span><Link className="button" href={manage} scroll={false}>{row.status==='draft'?v.draft:v.manage}<MedaManagePending/></Link></div></article>;
+ return <article className="personal-listing meda-listing-row"><ListingArtwork marketplace="meda" category={row.category}/><div className="listing-identity"><small>{row.side==='request'?t.request:t.offer} · {t[row.category]}</small><h2>{row.title||`${row.origin_city} → ${row.destination_city}`}</h2></div><div className="listing-meta"><span>{row.origin_city} → {row.destination_city}</span>{(row.details?.journey_date||row.departure_at)&&<span>{v.departure}: {medaDate(row.details?.journey_date??row.departure_at,locale)}</span>}{row.status!=='draft'&&typeof row.enquiry_count==='number'&&row.enquiry_count>0&&<a href={medaDestination(locale,'enquiries',undefined,row.reference)}>{v.received.replace('{n}',String(row.enquiry_count))}</a>}</div><div className="listing-controls"><span className="listing-status" data-status={row.status}>{row.status==='paused'||row.status==='withdrawn'?c[row.status]:t[row.status]}</span><Link className="button" href={manage} scroll={false}>{row.status==='draft'?v.draft:v.manage}<MedaManagePending/></Link></div></article>;
 }

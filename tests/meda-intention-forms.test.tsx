@@ -150,6 +150,11 @@ describe('Meda conditional authoring',()=>{
   const cards=[renderToStaticMarkup(<MedaListingRow row={row} locale="en"/>),renderToStaticMarkup(<MedaResultCard row={row} locale="en" onOpen={vi.fn()} busy={false}/> )];
   for(const card of cards){expect(card).toContain('Mar 3, 2027');expect(card).not.toContain('Mar 4, 2027');}
  });
+ it('shows a category illustration and no demand count for an unpublished Meda draft',()=>{
+  const card=renderToStaticMarkup(<MedaListingRow row={{...listing,status:'draft',category:'container',enquiry_count:0}} locale="fr"/>);
+  expect(card).toContain('/images/meda/categories/container.svg');
+  expect(card).not.toContain('0 demandes');
+ });
  it('accepts short object names such as TV while preserving offer and city limits',()=>{
   const sender=renderToStaticMarkup(<MedaListingForm {...props} locale="fr" initial={{...listing,title:'TV'}}/>);
   const title=sender.match(/<input[^>]*name="title"[^>]*>/)?.[0];expect(title).toContain('minLength="1"');expect(title).toContain('required=""');expect(title).toContain('value="TV"');
