@@ -22,6 +22,7 @@ describe('Meda listing detail facts',()=>{
  it('distinguishes flexible parcel dates and airport departure dates from missing dates',()=>{
   expect(medaDetailDate({...draft,category:'luggage',departure_at:null,details:{flexible:true}},'fr')).toBe('Je suis flexible');
   expect(medaDetailDate({...draft,category:'airport',details:{},departure_at:'2027-02-20T14:00:00Z'},'en')).not.toBe('Date not provided');
+  expect(medaDetailDate({...draft,category:'airport',details:{timezone:'Africa/Kinshasa'},departure_at:'2027-02-20T23:30:00Z'},'fr')).toBe('21 févr. 2027');
   expect(medaDetailDate({...draft,category:'luggage',departure_at:null,details:{}},'en')).toBe('Date not provided');
  });
 });

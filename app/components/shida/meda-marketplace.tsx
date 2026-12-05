@@ -390,6 +390,7 @@ export function medaDetailPrice(listing:Listing,locale:MedaLocale){
 
 export function medaDetailDate(listing:Listing,locale:MedaLocale){
  if(listing.side==='request'&&listing.category!=='airport')return listing.details?.desired_date??(listing.details?.flexible?medaIntentionCopy[locale].flexible:medaDiscoveryCopy[locale].unknownDate);
+ if(listing.category==='airport'&&listing.departure_at&&Number.isFinite(Date.parse(listing.departure_at)))return new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{day:'numeric',month:'short',year:'numeric',timeZone:listing.details?.timezone??'UTC'}).format(new Date(listing.departure_at));
  return medaDate(listing.details?.journey_date??listing.departure_at??null,locale);
 }
 
