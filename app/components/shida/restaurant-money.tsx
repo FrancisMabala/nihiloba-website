@@ -79,7 +79,7 @@ export function RestaurantMoney({path,groupRef,groupRevision,binding,locale,assi
  const refreshPayment=async()=>{if(lock.current)return;lock.current=true;setBusy(true);try{if(await read())setMessage('');}finally{lock.current=false;if(live.current)setBusy(false);}};
  useEffect(()=>{if(groupRevision===undefined)return;const timer=setTimeout(()=>void read(),0);return()=>clearTimeout(timer);},[groupRevision,read]);
  const execute=async(pathToCall:string,body:object,onSuccess:(value:unknown)=>void)=>{if(lock.current||!fresh||pending||!navigator.onLine)throw new Error('blocked');lock.current=true;setBusy(true);setMessage('');const generation=epoch.current;
-  try{const value=await request(pathToCall,{method:'POST',body:JSON.stringify(body)},binding);if(!live.current||generation!==epoch.current)return;onSuccess(value);await read();onChanged?.();}
+  try{const value=await request(pathToCall,{method:'POST',body:JSON.stringify(body)},binding);if(!live.current||generation!==epoch.current)return;onSuccess(value);onChanged?.();await read();}
   catch(e){if(!live.current||generation!==epoch.current)return;if(!lost(e)){setFresh(false);setMessage(e instanceof DashboardApiError&&e.status===409?t('stale'):t('uncertain'));await read();}throw e;}
   finally{lock.current=false;if(live.current)setBusy(false);}
  };
@@ -96,7 +96,7 @@ export function RestaurantMoney({path,groupRef,groupRevision,binding,locale,assi
   const summary=`${t(kind==='receipt'?'record':kind==='reconciliation'?'excess':kind)}\n${selected?.label} · ${currency} · ${amount}${change&&Number(change)>0?` · ${t('change')}: ${change}`:''}`;
   const perform=async()=>{
   const envelope:Pending=Object.freeze({path:payment(root+'/money/'+endpoint[kind]),body:JSON.stringify(body),kind,binding,billPath:service(root+'/bill'),recoverPath:payment(root+'/money/recover'),scope:`${path}:${groupRef}:${assignment?.assignment_ref??'owner'}:${assignment?.assignment_revision??0}:${paymentAssignment?.assignment_ref??'owner'}:${paymentAssignment?.assignment_revision??0}`,absence:false});lock.current=true;setBusy(true);setMessage('');setPending(envelope);const generation=epoch.current;
-  try{const value=await request(envelope.path,{method:'POST',body:envelope.body},binding) as {bill:Bill;operation_outcome?:{entry_ref:string}};if(!live.current||generation!==epoch.current)return;if(counter&&kind==='receipt')remember(value.bill,value.operation_outcome?.entry_ref);setPending(null);setBill(value.bill);setReceipt(null);setAmount('');setChange('');setTarget('');setReason('');await read();}
+  try{const value=await request(envelope.path,{method:'POST',body:envelope.body},binding) as {bill:Bill;operation_outcome?:{entry_ref:string}};if(!live.current||generation!==epoch.current)return;if(counter&&kind==='receipt')remember(value.bill,value.operation_outcome?.entry_ref);setPending(null);setBill(value.bill);setReceipt(null);setAmount('');setChange('');setTarget('');setReason('');onChanged?.();await read();}
   catch(e){if(!live.current||generation!==epoch.current)return;if(e instanceof DashboardApiError&&e.status<500&&e.status!==429){setPending(null);if(!lost(e)){setMessage(t('stale'));await read();}}else setMessage(t('uncertain'));throw e;}
   finally{lock.current=false;if(live.current)setBusy(false);}
   };
@@ -104,12 +104,12 @@ export function RestaurantMoney({path,groupRef,groupRevision,binding,locale,assi
  };
  const recover=async()=>{if(!pending||lock.current||!navigator.onLine)return;lock.current=true;setBusy(true);const generation=epoch.current;
   try{const latest=await request(pending.billPath,{},pending.binding) as Bill;const outcome=await request(pending.recoverPath,{method:'POST',body:JSON.stringify({...JSON.parse(pending.body),kind:pending.kind})},pending.binding) as {found:boolean;bill:Bill;operation_outcome?:{entry_ref:string}};
-   if(!live.current||generation!==epoch.current)return;setBill(outcome.bill??latest);setReceipt(null);setFresh(true);if(outcome.found){if(counter&&pending.kind==='receipt')remember(outcome.bill,outcome.operation_outcome?.entry_ref);setPending(null);setAmount('');setChange('');setMethodRef('');setCurrency('');setMessage(t('found'));}else{setPending({...pending,absence:true});setMessage(t('absent'));}}
+   if(!live.current||generation!==epoch.current)return;setBill(outcome.bill??latest);setReceipt(null);setFresh(true);if(outcome.found){if(counter&&pending.kind==='receipt')remember(outcome.bill,outcome.operation_outcome?.entry_ref);setPending(null);setAmount('');setChange('');setMethodRef('');setCurrency('');setMessage(t('found'));onChanged?.();}else{setPending({...pending,absence:true});setMessage(t('absent'));}}
   catch(e){if(!live.current||generation!==epoch.current)return;if(!lost(e)){setPending({...pending,absence:false});setMessage(t('uncertain'));}}
   finally{lock.current=false;if(live.current)setBusy(false);}
  };
  const retry=async()=>{if(!pending?.absence||lock.current||!navigator.onLine)return;lock.current=true;setBusy(true);const generation=epoch.current;
-  try{const value=await request(pending.path,{method:'POST',body:pending.body},pending.binding) as {bill:Bill;operation_outcome?:{entry_ref:string}};if(!live.current||generation!==epoch.current)return;if(counter&&pending.kind==='receipt')remember(value.bill,value.operation_outcome?.entry_ref);setBill(value.bill);setReceipt(null);setPending(null);setAmount('');setChange('');setMethodRef('');setCurrency('');setMessage(t('found'));await read();}
+  try{const value=await request(pending.path,{method:'POST',body:pending.body},pending.binding) as {bill:Bill;operation_outcome?:{entry_ref:string}};if(!live.current||generation!==epoch.current)return;if(counter&&pending.kind==='receipt')remember(value.bill,value.operation_outcome?.entry_ref);setBill(value.bill);setReceipt(null);setPending(null);setAmount('');setChange('');setMethodRef('');setCurrency('');setMessage(t('found'));onChanged?.();await read();}
   catch(e){if(!live.current||generation!==epoch.current)return;if(!lost(e)){setPending({...pending,absence:false});setMessage(t('uncertain'));}}
   finally{lock.current=false;if(live.current)setBusy(false);}
  };
@@ -163,9 +163,9 @@ export function RestaurantMoney({path,groupRef,groupRevision,binding,locale,assi
  </>}</section>;
 }
 
-export function RestaurantMoneyRecovery({path,binding,locale}:{path:string;binding:string;locale:MoneyLocale}){
+export function RestaurantMoneyRecovery({path,binding,locale,onChanged}:{path:string;binding:string;locale:MoneyLocale;onChanged?:()=>void}){
  const [input,setInput]=useState(''),[groupRef,setGroupRef]=useState('');const t=(key:string)=>moneyText(locale,key);
- return <section className="rst-money" lang={locale}><h2>{t('recoveryTitle')}</h2><p>{t('recoveryHelp')}</p><label>{t('groupRef')}<input value={input} maxLength={64} onChange={e=>setInput(e.target.value)}/></label><button disabled={!/^[A-Za-z0-9_-]{1,64}$/.test(input)} onClick={()=>setGroupRef(input)}>{t('refresh')}</button>{groupRef&&<RestaurantMoney key={`${binding}:${path}:${groupRef}`} path={path} groupRef={groupRef} binding={binding} locale={locale} recoveryOnly/>}</section>;
+ return <section className="rst-money" lang={locale}><h2>{t('recoveryTitle')}</h2><p>{t('recoveryHelp')}</p><label>{t('groupRef')}<input value={input} maxLength={64} onChange={e=>setInput(e.target.value)}/></label><button disabled={!/^[A-Za-z0-9_-]{1,64}$/.test(input)} onClick={()=>setGroupRef(input)}>{t('refresh')}</button>{groupRef&&<RestaurantMoney key={`${binding}:${path}:${groupRef}`} path={path} groupRef={groupRef} binding={binding} locale={locale} onChanged={onChanged} recoveryOnly/>}</section>;
 }
 
 export function RestaurantPaymentMethods({path,binding,locale}:{path:string;binding:string;locale:MoneyLocale}){
