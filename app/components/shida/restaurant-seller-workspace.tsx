@@ -15,6 +15,8 @@ import { settingsCopy } from '../../lib/restaurant-settings-copy';
 import { managementCopy } from "../../lib/restaurant-management-copy";
 import { RestaurantPhoto } from "./restaurant-photo";
 import { photoText } from "../../lib/restaurant-photo-copy";
+import {restaurantLocationCopy,restaurantZone} from '../../lib/restaurant-location-copy';
+import {restaurantProfileEditCopy} from '../../lib/restaurant-profile-edit-copy';
 
 import Link from "next/link";
 import {marketplaceEntryCopy} from "@/app/lib/marketplace-entry-copy";
@@ -69,9 +71,11 @@ const RestaurantItemRouting = deferredRestaurantPanel(() => import('./restaurant
 const RestaurantMenuWorkspace = deferredRestaurantPanel(() => import('./restaurant-menu-workspace').then(module => ({default: module.RestaurantMenuWorkspace})));
 
 const profileKeys = ["name", "description", "food_business_type", "city", "commune", "quartier", "public_address", "landmark", "address_visibility", "timezone_name", "opening_information", "service_modes", "logo_url", "logo_secure_url"];
+type ProfileSection = 'identity'|'address'|'services';
+const profileSectionKeys:Record<ProfileSection,string[]>={identity:['name','food_business_type','description'],address:['country_code','city','commune','quartier','private_avenue','private_number','private_latitude','private_longitude','public_address','landmark','address_visibility'],services:['service_modes']};
 const itemKeys = ["name", "description", "image_url", "category_ref", "presentation", "pricing_model", "currency", "sale_unit_label", "unit_price", "allowed_amounts", "minimum_amount", "amount_mode", "amount_step", "visible", "availability", "permanent"];
 const weekdays = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
-type Editor = { kind: Kind; path: string; method: string; readPath: string; revision: string; operationKey: string; fields: Record<string, string>; changed: string[]; windows: Window[]; closures: Closure[]; target?: string; focusKey?: string; operation?: Operation; blocked?: boolean; latest?: { revision: string; value: Fields }; };
+type Editor = { kind: Kind; path: string; method: string; readPath: string; revision: string; operationKey: string; fields: Record<string, string>; initialFields?: Record<string,string>; section?: ProfileSection; changed: string[]; windows: Window[]; closures: Closure[]; target?: string; operation?: Operation; blocked?: boolean; latest?: { revision: string; value: Fields }; };
 function strings(value: Fields, keys: string[]) { return Object.fromEntries(keys.map(key => [key, Array.isArray(value[key]) ? (value[key] as string[]).join("; ") : String(value[key] ?? "")])); }
 const options: Record<string, string[]> = { amount_mode: ["configured", "flexible"], food_business_type: ["restaurant", "malewa", "cafe", "fast_food", "catering"], address_visibility: ["broad", "public"], presentation: ["fixed_dish", "component"], pricing_model: ["UNKNOWN", "UNIT_PRICED", "AMOUNT_PRICED"], currency: ["CDF", "USD"], availability: ["available", "sold_out", "temporarily_unavailable"] };
 const boolKeys = ["visible", "permanent", "confirm", "confirm_location", "known"];
@@ -81,7 +85,9 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
   const t = (key: string) => ["amount_mode","amount_step","configured","flexible"].includes(key) ? basicText(locale,key) : restaurantText(locale, key);
   const design = sellerDesignCopy[locale], refinement=refinementCopy[locale];
   const management = managementCopy[locale],wc=workspaceCopy[locale];
+  const profileEdit=restaurantProfileEditCopy[locale],locationCopy=restaurantLocationCopy[locale];
   const [counterScope,setCounterScope]=useState<string|null>(null);
+  const [intakeFocus,setIntakeFocus]=useState<'pickup'|'delivery'|null>(null);
   const entry = marketplaceEntryCopy[locale], setup = entry.restaurants;
   const menuCopy = personalMenuCopy[locale];
   const [settingsGeneration, setSettingsGeneration] = useState(0);
@@ -100,8 +106,9 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
   const [setupState,setSetupState] = useState<{ref:string;menuReady:boolean|null;hoursConfirmed:boolean|null;pickupAddressMissing:boolean|null;pickupPlanned:boolean|null;deliveryPlanned:boolean|null}|null>(null);
   const [setupRefresh,setSetupRefresh] = useState(0);
   const [choices, setChoices] = useState<Row[]>([]), [editor, setEditor] = useState<Editor | null>(null);
-  useWorkDraft(Boolean(editor && editor.kind !== 'create'), wt('discard'),locale);
+  useWorkDraft(Boolean(editor && editor.kind !== 'create' && (editor.kind !== 'profile' || editor.changed.length>0 || editor.operation)), wt('discard'),locale);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [denied, setDenied] = useState(false);
+  const [profileRefreshPending,setProfileRefreshPending]=useState(false);
   const alive = useRef(true), gate = useRef(false);
   const submitLatest = useRef<() => Promise<boolean | undefined>>(async()=>false);
   useEffect(()=>{submitLatest.current=()=>submit(undefined,true);});
@@ -124,7 +131,7 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
   },[selected?.public_ref,selected?.revision,selected?.status,tab,locale,setupRefresh,hours?.confirmed_at]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(()=>{if(selected&&['pos','counter'].includes(tab))setCounterScope(path);},[selected,tab,path]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
-  useEffect(() => { if (!editor || editor.kind === 'create') return; const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); }; window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, [editor]);
+  useEffect(() => { if (!editor || editor.kind === 'create' || editor.kind==='profile'&&editor.changed.length===0&&!editor.operation) return; const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); }; window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, [editor]);
 
   function error(caught: unknown, mutation = false) {
     if (!alive.current) return;
@@ -139,10 +146,10 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
     setMessage(mutation ? "uncertain" : "unavailable");
   }
   const workFailure = useCallback((caught:unknown) => error(caught), []);
-  async function run(work: () => Promise<void>, mutation = false) {
+  async function run(work: () => Promise<void|boolean>, mutation = false) {
     if (gate.current) return false;
     gate.current = true; setBusy(true); setMessage("");
-    try { await work(); return true; } catch (caught) { error(caught, mutation); return false; }
+    try { return await work() !== false; } catch (caught) { error(caught, mutation); return false; }
     finally { gate.current = false; if (alive.current) setBusy(false); }
   }
   async function loadList(nextPage = page, status = filter, enter = false) {
@@ -169,23 +176,31 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
     const kitchen = availability?.capabilities.some(entry=>entry.capability==='restaurant.kitchen'&&entry.available) ?? false;
     const menu = ["items","categories"].includes(initialTab) ? await readRestaurant<Envelope<Page<Row>>>(`${root}/${encodeURIComponent(ref)}/menu/${initialTab}?page=1&page_size=20`, locale) : null;
     const routes = initialTab === "items" ? await request(`${root}/${encodeURIComponent(ref)}/preparation-routing?page=1`, {}, binding).then(value => value as RoutingPage).catch(() => null) : null;
-    if (alive.current) { setSelected(value); setCapabilities(availability?.capabilities.filter(entry=>entry.available).map(entry=>entry.capability) ?? []); setKitchenAvailable(kitchen);setPosAvailable(availability?.capabilities.some(entry=>entry.capability==='restaurant.pos'&&entry.available)??false); setTab(initialTab); setRows(menu?.result.items ?? []); setRoutingPage(routes); setRowPage(1); setRowTotal(menu?.result.total ?? 0); setHours(linkedHours?.result??null); setPreview(linkedPreview?.preview??null); }
+    if (alive.current) { setSelected(value); setProfileRefreshPending(false); setCapabilities(availability?.capabilities.filter(entry=>entry.available).map(entry=>entry.capability) ?? []); setKitchenAvailable(kitchen);setPosAvailable(availability?.capabilities.some(entry=>entry.capability==='restaurant.pos'&&entry.available)??false); setTab(initialTab); setRows(menu?.result.items ?? []); setRoutingPage(routes); setRowTotal(menu?.result.total ?? 0); setHours(linkedHours?.result??null); setPreview(linkedPreview?.preview??null); }
   }
   async function loadTab(next: string, nextPage = 1, leavingEditor = false) {
+    // A confirmed location save may have changed the time zone. Do not mount
+    // schedule-dependent panels against the previous profile until it reloads.
+    if(profileRefreshPending)return false;
     next=restaurantDestination(next);
-    if((next!==tab || next==='settings') && !leavingEditor && !(await leaveWork(path)))return;
+    if((next!==tab || next==='settings' || editor?.kind==='profile') && !leavingEditor && !(await leaveWork(path)))return false;
+    if(next!=='intake')setIntakeFocus(null);
     if(editor&&!leavingEditor)setEditor(null);
-    if(next==='pos'||next==='service'||next==='paymentMethods'||next==='daily'){const value=await readRestaurant<{capabilities:{capability:string;available:boolean}[]}>(`${path}/capabilities`,locale);const allowed=value.capabilities.some(entry=>entry.capability==='restaurant.pos'&&entry.available);setPosAvailable(allowed);setTab(next==='service'?next:allowed?next:'counter');return;}
-    if (next === "settings") { await select(selected!.public_ref, "settings"); setSettingsGeneration(value=>value+1); return; }
-    if (next === "profile") { await select(selected!.public_ref, "profile"); return; }
-    if (["offerings","today","orders","reservations","counter","inventory","intake","activity","batch","reviews","photos","recovery"].includes(next)) { setTab(next); return; }
-    if (next === 'kitchen' || next === 'routing') {setTab('orders');return;}
-    if (next === "sharing") { setTab(next); return; }
-    if (next === "preview") { const value = await readRestaurant<Establishment>(`${path}/preview`, locale); if (alive.current) { setPreview(value.preview ?? {}); setTab(next); } return; }
-    if (next === "hours") { const value = await readRestaurant<Envelope<Hours>>(`${path}/hours`, locale); if (alive.current) { setHours(value.result); setTab(next); } return; }
-    if (next === 'items') { setTab(next); return; }
+    if(next==='pos'||next==='service'||next==='paymentMethods'||next==='daily'){const value=await readRestaurant<{capabilities:{capability:string;available:boolean}[]}>(`${path}/capabilities`,locale);const allowed=value.capabilities.some(entry=>entry.capability==='restaurant.pos'&&entry.available);setPosAvailable(allowed);setTab(next==='service'?next:allowed?next:'counter');return true;}
+    if (next === "settings") { await select(selected!.public_ref, "settings"); setSettingsGeneration(value=>value+1); return true; }
+    if (next === "profile") { await select(selected!.public_ref, "profile"); return true; }
+    if (["offerings","today","orders","reservations","counter","inventory","intake","activity","batch","reviews","photos","recovery"].includes(next)) { setTab(next); return true; }
+    if (next === 'kitchen' || next === 'routing') {setTab('orders');return true;}
+    if (next === "sharing") { setTab(next); return true; }
+    if (next === "preview") { const value = await readRestaurant<Establishment>(`${path}/preview`, locale); if (alive.current) { setPreview(value.preview ?? {}); setTab(next); } return true; }
+    if (next === "hours") { const value = await readRestaurant<Envelope<Hours>>(`${path}/hours`, locale); if (alive.current) { setHours(value.result); setTab(next); } return true; }
+    if (next === 'items') { setTab(next); return true; }
     const value = await readRestaurant<Envelope<Page<Row>>>(`${path}/menu/${next}?page=${nextPage}&page_size=20`, locale);
     if (alive.current) { setRows(value.result.items); setRoutingPage(null); setRowTotal(value.result.total); setRowPage(nextPage); setTab(next); }
+    return true;
+  }
+  async function openIntakeSection(kind:'pickup'|'delivery') {
+    if(await run(()=>loadTab('intake')))setIntakeFocus(kind);
   }
   useEffect(()=>{if(!selected||busy)return;const url=new URL(window.location.href);url.searchParams.set('establishment',selected.public_ref);url.searchParams.set('tab',tab);window.history.replaceState(null,'',url);},[selected,tab,busy]);
   async function allChoices(kind: string) {
@@ -195,15 +210,20 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
       result.push(...data.result.items); if (result.length >= data.result.total || !data.result.items.length) return result; next++;
     }
   }
-  async function open(kind: Kind, row?: Row, focusKey?: string) {
+  async function open(kind: Kind, row?: Row, section:ProfileSection='identity') {
     let values: Fields = {}, revision = "", readPath = path, editPath = path, method = "PATCH";
     let currentCurrency = selected?.menu_currency;
     let windows: Window[] = [], closures: Closure[] = [];
     if (kind === "create") { editPath = root; readPath = root; method = "POST"; values = { name: "", food_business_type: new URLSearchParams(window.location.search).get("create")==="malewa"?"malewa":"restaurant" }; }
     else if (kind === "profile" || kind === "publish" || kind === "unpublish") {
-      const current = await readRestaurant<Establishment>(path, locale); revision = current.revision; values = current.profile;
-      if (kind !== "profile") { editPath = `${path}/lifecycle/${kind}`; method = "POST"; }
-      if (alive.current) setSelected(current);
+      if(kind==='profile'&&section==='address'){
+        readPath=`${path}/location`;editPath=readPath;
+        const current=await readRestaurant<Fields&{revision:string}>(readPath,locale);revision=current.revision;values=current;
+      }else{
+        const current = await readRestaurant<Establishment>(path, locale); revision = current.revision; values = current.profile;
+        if (kind !== "profile") { editPath = `${path}/lifecycle/${kind}`; method = "POST"; }
+        if (alive.current) setSelected(current);
+      }
     } else {
       if (kind === "items" || kind === "offerings") { const data = await allChoices(kind === "items" ? "categories" : "items"); if (alive.current) setChoices(data); }
       const base = kind === "hours" ? `${path}/hours` : `${path}/menu/${kind === "copy" ? "offerings" : kind}`;
@@ -215,13 +235,26 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
       method = kind === "hours" ? "PUT" : row && kind !== "copy" ? "PATCH" : "POST";
       if (kind === "hours") { const current = values as Hours; windows = current.schedule?.windows ?? []; closures = current.exceptional_closures ?? []; values = { known: current.schedule !== null }; }
     }
-    let f = strings(values, kind === "profile" ? profileKeys : kind === "items" ? itemKeys : ["name", "visible", "availability", "starts_at", "ends_at", "item_ref", "food_business_type", "known"]);
+    let f = strings(values, kind === "profile" ? section==='address'?[...profileSectionKeys.address,'timezone_name']:profileSectionKeys[section] : kind === "items" ? itemKeys : ["name", "visible", "availability", "starts_at", "ends_at", "item_ref", "food_business_type", "known"]);
     if (kind === "items") f = { ...f, category_ref: (values.category as Row | undefined)?.public_ref ?? "", presentation: String(values.presentation ?? "fixed_dish"), pricing_model: String(values.pricing_model ?? "UNKNOWN"), amount_mode: String(values.amount_mode ?? "configured"), currency: String(values.currency ?? currentCurrency ?? "CDF"), visible: String(values.visible ?? true), permanent: String(values.permanent ?? true), availability: String(values.availability ?? (row ? "available" : "temporarily_unavailable")) };
     if (kind === "categories") f.visible = String(values.visible ?? true);
     if (kind === "offerings" || kind === "copy") f = { ...f, item_ref: (values.item as Row | undefined)?.public_ref ?? "", starts_at: kind === "copy" ? "" : localInstant(values.starts_at, selected?.profile.timezone_name ?? null), ends_at: kind === "copy" ? "" : localInstant(values.ends_at, selected?.profile.timezone_name ?? null), visible: String(values.visible ?? true), availability: String(values.availability ?? "available") };
-    if (alive.current) setEditor({ kind, path: editPath, method, readPath, revision, operationKey: crypto.randomUUID(), fields: f, changed: [], windows: structuredClone(windows), closures: structuredClone(closures), target: row?.public_ref, focusKey });
+    if (alive.current) setEditor({ kind, path: editPath, method, readPath, revision, operationKey: crypto.randomUUID(), fields: f, initialFields:kind==='profile'?{...f}:undefined, section:kind==='profile'?section:undefined, changed: [], windows: structuredClone(windows), closures: structuredClone(closures), target: row?.public_ref });
   }
-  function change(key: string, value: string) { setEditor(old => old ? { ...old, fields: { ...old.fields, [key]: value }, changed: [...new Set([...old.changed, key])], operation: undefined } : null); }
+  function change(key: string, value: string) { setEditor(old => {
+    if(!old)return null;
+    const fields={...old.fields,[key]:value};
+    if(old.kind==='profile'&&old.section==='address'&&['country_code','city','commune','quartier','public_address','landmark','address_visibility'].includes(key)){
+      fields.confirm_location='false';
+      // An address retained behind broad visibility must never be published by
+      // merely switching the visibility radio. Require a deliberate new entry.
+      if(key==='address_visibility'&&value==='public'&&old.fields.address_visibility!=='public'){
+        fields.public_address='';fields.landmark='';
+      }
+    }
+    const changed=old.kind==='profile'&&old.initialFields?Object.keys(fields).filter(field=>field==='confirm_location'?fields[field]==='true':fields[field]!==old.initialFields?.[field]):[...new Set([...old.changed,key])];
+    return {...old,fields,changed,operation:undefined};
+  }); }
   async function itemDestination(next: 'inventory'|'offerings'|'photos') {
     if (!editor?.target || !(await leaveWork())) return;
     if (next === 'photos') setPhotoTarget({target:'item',itemRef:editor.target});
@@ -237,10 +270,21 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
     if (e.kind === "publish" || e.kind === "unpublish") return {};
     if (e.kind === "hours") return { confirm: true, ...(e.changed.some(key => ["known", "windows"].includes(key)) ? { windows: f.known === "true" ? e.windows : null } : {}), ...(e.changed.includes("closures") ? { closures: e.closures } : {}) };
     if (e.kind === "copy") return { copy_from: e.target, starts_at: f.starts_at, ends_at: f.ends_at };
-    const keys = e.kind === "profile" ? e.changed : e.method === "POST" ? e.kind === "categories" ? ["name", "visible"] : e.kind === "items" ? itemKeys : ["item_ref", "starts_at", "ends_at", "visible", "availability", "confirm"] : e.changed;
+    const keys = e.kind === "profile" ? e.changed.filter(key=>key!=='confirm_location') : e.method === "POST" ? e.kind === "categories" ? ["name", "visible"] : e.kind === "items" ? itemKeys : ["item_ref", "starts_at", "ends_at", "visible", "availability", "confirm"] : e.changed;
     for (const key of keys) {
       if (boolKeys.includes(key)) fields[key] = f[key] === "true";
+      else if(key==='private_latitude'||key==='private_longitude')fields[key]=f[key]===''?null:Number(f[key]);
       else if (key !== "known") fields[key] = f[key] === "" ? null : f[key];
+    }
+    if(e.kind==='profile'&&e.section==='address'){
+      const locationChanged=e.changed.some(key=>['country_code','city','commune','quartier','public_address','landmark','address_visibility'].includes(key));
+      const disclosureChanged=e.changed.some(key=>['public_address','landmark','address_visibility'].includes(key))||locationChanged&&f.address_visibility==='public';
+      if(disclosureChanged){if(f.confirm_location!=='true')throw new Error('location_confirmation');fields.confirm_location=true;}
+      if(e.changed.some(key=>['private_latitude','private_longitude'].includes(key))){
+        if((f.private_latitude==='')!==(f.private_longitude==='')||[f.private_latitude,f.private_longitude].some(value=>value!==''&&!Number.isFinite(Number(value))))throw new Error('invalid_coordinates');
+        fields.private_latitude=f.private_latitude===''?null:Number(f.private_latitude);
+        fields.private_longitude=f.private_longitude===''?null:Number(f.private_longitude);
+      }
     }
     // The domain requires both local boundaries whenever either is changed.
     if (e.kind === "offerings" && e.changed.some(key => ["starts_at", "ends_at"].includes(key))) {
@@ -270,7 +314,7 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
         if (!Object.keys(fields).length && !["publish", "unpublish"].includes(editor.kind)) { setMessage("validation"); return; }
         const body = editor.kind === "create" ? { ...fields, operation_key: editor.operationKey } : ["publish", "unpublish"].includes(editor.kind) ? { expected_updated_at: editor.revision } : { expected_updated_at: editor.revision, fields, ...(editor.kind === "profile" ? {} : { operation_key: editor.operationKey }) };
         operation = Object.freeze({ path: `${editor.path}?language=${locale}`, method: editor.method, body: JSON.stringify(body) });
-      } catch { setMessage("restaurant_menu_invalid"); return; }
+      } catch(caught) { setMessage(caught instanceof Error&&caught.message==='invalid_coordinates'?'invalid_coordinates':caught instanceof Error&&caught.message==='location_confirmation'?'restaurant_location_confirmation_required':"restaurant_menu_invalid"); return; }
       setEditor(old => old ? { ...old, operation } : null);
     }
     const pending = operation;
@@ -281,11 +325,21 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
       // A committed write remains saved even if a subsequent refresh fails.
       try {
         if (original.kind === "create") { await select((result as Establishment).public_ref); await loadList(); }
+        else if(original.kind==='profile'&&original.section==='address'){setSelected(await readRestaurant<Establishment>(path,locale));setProfileRefreshPending(false);}
         else if (["profile", "publish", "unpublish"].includes(original.kind)) setSelected(result as Establishment);
         else if (original.kind === 'items' && !original.target) { await loadTab('items'); await open('items', (result as Envelope<Row>).result); }
         else { await loadTab(original.kind === "copy" ? "offerings" : original.kind); }
-      } catch (caught) { error(caught); }
+      } catch (caught) {
+        if(original.kind==='profile'&&original.section==='address'&&!(caught instanceof DashboardApiError&&[401,403,404].includes(caught.status))){setProfileRefreshPending(true);setMessage('saved');}
+        else error(caught);
+      }
     }, true);
+  }
+  async function refreshSavedProfile() {
+    await run(async()=>{
+      try {setSelected(await readRestaurant<Establishment>(path,locale));setProfileRefreshPending(false);setMessage('saved');}
+      catch(caught){if(caught instanceof DashboardApiError&&[401,403,404].includes(caught.status)){setProfileRefreshPending(false);error(caught);}else setMessage('saved');}
+    });
   }
   async function reloadCurrent() {
     if (!editor) return;
@@ -293,7 +347,7 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
     if (e.kind === "create") { await loadList(); if (alive.current) setEditor(old => old ? { ...old, blocked: true, latest: undefined } : null); return; }
     const current = await readRestaurant<Establishment | Envelope<Fields>>(e.readPath, locale);
     if (!alive.current) return;
-    const value = "result" in current ? current.result : current.profile;
+    const value = "result" in current ? current.result : 'profile' in current ? current.profile : current;
     setEditor(old => old ? { ...old, blocked: true, latest: { revision: current.revision, value } } : null);
     setMessage("conflict");
   }
@@ -310,6 +364,12 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
       const tuple = (old.changed.includes("pricing_model") || old.changed.includes("amount_mode")) ? ["currency", "unit_price", "sale_unit_label", "allowed_amounts", "minimum_amount", "amount_mode", "amount_step"] : [];
       const unchanged = Object.keys(old.fields).filter(key => key in fresh && !old.changed.includes(key) && !tuple.includes(key));
       const fields = { ...old.fields, ...strings(fresh, unchanged) };
+      if (old.kind === 'profile' && old.section === 'address' && old.changed.some(key => ['private_latitude','private_longitude'].includes(key))) {
+        // A map point is one value: never combine the seller's latitude with
+        // a concurrently changed longitude (or the reverse).
+        fields.private_latitude = old.fields.private_latitude;
+        fields.private_longitude = old.fields.private_longitude;
+      }
       let windows = old.windows, closures = old.closures;
       if (old.kind === "hours") {
         const current = value as Hours;
@@ -317,6 +377,15 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
         if (!old.changed.includes("windows")) windows = current.schedule?.windows ?? [];
         if (!old.changed.includes("closures")) closures = current.exceptional_closures;
         fields.confirm = "false";
+      }
+      if (old.kind === 'profile' && old.initialFields) {
+        // A conflict invalidates the consent given for the earlier public
+        // address. Keep the entered values, but compare them with the new
+        // revision and require the seller to confirm disclosure again.
+        const initialFields = strings(fresh, Object.keys(old.initialFields));
+        fields.confirm_location = 'false';
+        const changed = Object.keys(fields).filter(key => key !== 'confirm_location' && fields[key] !== initialFields[key]);
+        return { ...old, fields, initialFields, changed, windows, closures, revision: old.latest.revision, operationKey: crypto.randomUUID(), operation: undefined, blocked: false, latest: undefined };
       }
       return { ...old, fields, windows, closures, revision: old.latest.revision, operationKey: crypto.randomUUID(), operation: undefined, blocked: false, latest: undefined };
     });
@@ -336,7 +405,7 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
     const value = editor.fields[key] ?? "";
     if (key === 'service_modes') {
       const modes=value.split(',').map(mode=>mode.trim()).filter(Boolean);
-      return <fieldset key={key}><legend>{t(key)}</legend><p>{settingsCopy[locale].profileHelp}</p><label><input type="checkbox" autoFocus={editor.focusKey===key} checked={modes.some(mode=>mode.toLowerCase()==='eat_there')} onChange={event=>change(key,[...modes.filter(mode=>mode.toLowerCase()!=='eat_there'),...(event.target.checked?['eat_there']:[])].join(','))}/>{settingsCopy[locale].seated}</label><p>{settingsCopy[locale].intakeHelp}</p></fieldset>;
+      return <fieldset key={key}><legend>{t(key)}</legend><p>{settingsCopy[locale].profileHelp}</p><label><input type="checkbox" autoFocus={editor.section==='services'} checked={modes.some(mode=>mode.toLowerCase()==='eat_there')} onChange={event=>change(key,[...modes.filter(mode=>mode.toLowerCase()!=='eat_there'),...(event.target.checked?['eat_there']:[])].join(','))}/>{settingsCopy[locale].seated}</label><p>{settingsCopy[locale].intakeHelp}</p></fieldset>;
     }
     const choicesForKey = key === "category_ref" || key === "item_ref" ? choices : undefined;
     return <label key={key}>{(key === "minimum_amount" && editor.fields.amount_mode === "flexible" ? basicText(locale,"minimumRequired") : ["amount_mode","amount_step"].includes(key)?basicText(locale,key):t(key))}{boolKeys.includes(key) ? <input type="checkbox" checked={value === "true"} required={required} onChange={event => change(key, String(event.target.checked))} /> : choicesForKey ? <select required={required} value={value} onChange={event => change(key, event.target.value)}><option value="">—</option>{choicesForKey.map(row => <option key={row.public_ref} value={row.public_ref}>{row.name}</option>)}</select> : key === 'timezone_name' ? <select required={required} value={value} onChange={event=>change(key,event.target.value)}><option value="">&mdash;</option>{[...new Set([value,...Intl.supportedValuesOf('timeZone')])].filter(Boolean).map(zone=><option key={zone} value={zone}>{zone.split('/').slice(1).join(' / ').replaceAll('_',' ')} ({zone.split('/')[0]})</option>)}</select> : options[key] ? <select required={required} value={value} onChange={event => change(key, event.target.value)}><option value="">—</option>{options[key].map(option => <option key={option} value={option}>{(["configured","flexible"].includes(option)?basicText(locale,option):t(option))}</option>)}</select> : ["description", "opening_information", "service_modes"].includes(key) ? <textarea required={required} maxLength={4000} value={value} onChange={event => change(key, event.target.value)} /> : ["starts_at", "ends_at"].includes(key) ? <LocalTime value={value} timezone={selected?.profile.timezone_name ?? null} locale={locale} required={required} onChange={v=>change(key,v)}/> : <input required={required} name={key} type={key.includes("url") ? "url" : "text"} inputMode={["unit_price", "minimum_amount"].includes(key) ? "decimal" : "text"} maxLength={key === "name" ? 200 : 2000} value={value} onChange={event => change(key, event.target.value)} />}</label>;
@@ -373,7 +442,7 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
   const identity=selected&&<div className="rst-restaurant-identity"><div className="rst-identity-photo"><span aria-hidden="true">{(selected.profile.name||'R').slice(0,1)}</span><RestaurantPhoto src={selected.profile.establishment_photo_url} alt="" sizes="40px"/></div><strong>{selected.profile.name||t('restaurants')}</strong>{list&&list.total>1&&<button type="button" aria-label={wc.choose} title={wc.choose} disabled={busy} onClick={async()=>{if(!await leaveWork())return;setCounterScope(null);setSelected(null);setPreview(null);void run(()=>loadList(1,''));}}>⌄</button>}</div>;
   return <RestaurantPanelRecoveryContext.Provider value={{locale,scope:`${binding}:${path}`,backLabel:management.work,onBack:()=>void run(()=>loadTab('today'))}}><section className="rst container rst-management seller-workspace shida-responsive" aria-label={t("restaurants")}>{confirmation}
     <div className={selected ? 'rst-management-layout seller-layout' : ''}>
-    {selected&&<aside className="rst-management-sidebar seller-sidebar">{identity}<SellerWorkspaceNavigation id="restaurant-navigation" className="rst-management-nav" label={t('restaurants')} items={navigation} current={tab} disabled={busy} onNavigate={key=>void run(()=>loadTab(key))}/></aside>}
+    {selected&&<aside className="rst-management-sidebar seller-sidebar">{identity}<SellerWorkspaceNavigation id="restaurant-navigation" className="rst-management-nav" label={t('restaurants')} items={navigation} current={tab} disabled={busy||profileRefreshPending} onNavigate={key=>void run(()=>loadTab(key))}/></aside>}
     <div className="rst-management-content seller-content" data-restaurant-tab={tab}>
     {selected&&<div className="management-restaurant-context"><div className="management-restaurant-identity">{identity}</div><RestaurantFocus key={path} path={path} tab={tab} locale={locale} name={selected.profile.name??t("restaurants")}/></div>}
     {selected?.status==='draft'&&!editor&&(()=>{const copy=restaurantSetupCopy[locale];const missing=selected.missing_publication_fields;const profileReady=missing.length===0;const modes=selected.profile.service_modes?.split(',').map(mode=>mode.trim())??[];const snapshot=setupState?.ref===selected.public_ref?setupState:null;const orderingPlanned=Boolean(snapshot?.pickupPlanned||snapshot?.deliveryPlanned);const steps=[
@@ -387,34 +456,36 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
       {label:copy.publish,status:profileReady?copy.unknown:copy.todo,tab:'profile'},
     ];const next=steps.find(item=>item.status===copy.todo)??steps.find(item=>item.status===copy.unknown)??steps[steps.length-1];const summary=`${steps.filter(item=>item.status===copy.done).length}/${steps.length} ${copy.progress}`;
       return tab==='today'?<section className="rst-card rst-setup-checklist"><div className="rst-setup-heading"><h2>{copy.title}</h2><span>{summary}</span></div><p>{copy.draft}</p>{missing.length>0?<p>{copy.missing} {missing.map(t).join(', ')}</p>:<p>{copy.ready}</p>}<ol>{steps.map(item=><li key={item.label}><span>{item.status} · {item.label}</span></li>)}</ol><button type="button" className="button button-primary" disabled={busy} onClick={()=>void run(()=>loadTab(next.tab))}>{copy.continue} · {next.label}</button></section>:<div className="rst-setup-compact"><span>{copy.title} · {summary}</span><button type="button" disabled={busy} onClick={()=>void run(()=>loadTab('today'))}>{copy.open}</button></div>;})()}
-    {selected&&!editor&&<RestaurantBottomNavigation locale={locale} tab={tab} sell={posAvailable?"pos":"counter"} disabled={busy} identity={identity} items={navigation} onOpen={async key=>{if(!await leaveWork(path))return false;return run(()=>loadTab(key,1,true));}}/>}
+    {selected&&(!editor||editor.kind==='profile')&&<RestaurantBottomNavigation locale={locale} tab={tab} sell={posAvailable?"pos":"counter"} disabled={busy||profileRefreshPending} identity={identity} items={navigation} onOpen={async key=>{if(editor?.kind==='profile')return run(()=>loadTab(key));if(!await leaveWork(path))return false;return run(()=>loadTab(key,1,true));}}/>}
     {!selected && <SellerWorkspaceHeading eyebrow={management.workspace} title={management.choose}/>}
     {selected&&!editor&&localItems.length>0&&<h1 data-heading-visibility={section==="items"?"accessible":"visible"} tabIndex={-1} className={`rst-section-heading${section==='items'?' rst-menu-page-heading':''}`}>{section==='items'?wc.menu:section==='profile'?wc.establishment:workflowText(locale,'finances')}</h1>}
     {selected&&!editor&&localItems.length>0&&<nav className="rst-local-tabs" aria-label={section==='items'?wc.menu:section==='profile'?wc.establishment:workflowText(locale,'finances')}>{localItems.map(([key,label])=><button type="button" key={key} disabled={busy} aria-current={localCurrent===key?'page':undefined} onClick={()=>void run(()=>loadTab(key))}>{label}</button>)}</nav>}
-    <p role={message && message !== "saved" && message !== "unsaved" ? "alert" : "status"} aria-live="polite">{busy ? t(editor?.operation ? "saving" : "loading") : message ? t(message) === "—" ? t("validation") : t(message) : editor ? t("unsaved") : ""}</p>
+    <p role={message && message !== "saved" && message !== "unsaved" ? "alert" : "status"} aria-live="polite">{busy ? t(editor?.operation ? "saving" : "loading") : profileRefreshPending ? t("saved") : message ? editor?.section==='address'&&message==='restaurant_hours_timezone_conflict'?profileEdit.zoneConflict:editor?.section==='address'&&['restaurant_invalid_location','invalid_coordinates'].includes(message)?profileEdit.invalidLocation:t(message) === "—" ? t("validation") : t(message) : editor && (editor.kind!=='profile'||editor.changed.length>0) ? t("unsaved") : ""}</p>
     <Suspense fallback={<p className="rst-panel-loading" role="status">{t('loading')}</p>}>
-    {editor ? <form onSubmit={submit} className={`rst-card rst-editor${editor.kind === "items" ? " rst-portion-editor" : ""}`} aria-label={t(editor.kind)}>
-      <div className="rst-editor-main"><h2>{editor.kind === "items" ? editor.fields.name || t(editor.kind) : editor.kind==="hours"?refinement.hours:t(editor.kind)}</h2>
+    {editor ? <form onSubmit={submit} className={`${editor.kind==='profile'?'rst-profile-editor':'rst-card'} rst-editor${editor.kind === "items" ? " rst-portion-editor" : ""}`} aria-label={editor.kind==='profile'?profileEdit[editor.section??'identity']:t(editor.kind)}>
+      <div className="rst-editor-main"><h2>{editor.kind==='profile'?profileEdit[editor.section??'identity']:editor.kind === "items" ? editor.fields.name || t(editor.kind) : editor.kind==="hours"?refinement.hours:t(editor.kind)}</h2>
       <p>{t("editingScope")}</p>
-      {editor.kind === "profile" && <><p>{t("locationHelp")}</p><p>{t("timezoneHelp")}</p></>}
+      {editor.kind === "profile"&&editor.section==='address'&&<p>{profileEdit.private}</p>}
       {editor.kind === "items" && <p>{editor.target ? menuCopy.editHelp : menuCopy.createHelp}</p>}
       {["offerings", "copy"].includes(editor.kind) && <><p>{t("timezone_name")}: {selected?.profile.timezone_name ?? t("unknown")}</p><p>{t("timeHelp")}</p></>}
       {editor.kind === "copy" && <p>{t("copyHelp")}</p>}
       {editor.kind === "offerings" && editor.target && <p>{t("dateConfirmation")}</p>}
       <fieldset disabled={busy || Boolean(editor.operation) || editor.blocked} className="rst-fields">
-        {editor.kind === "profile" && <>{profileKeys.filter(key=>!key.startsWith("logo_")).map(key => input(key, ["name", "description", "city", "commune", "quartier"].includes(key) && editor.changed.includes(key)))}{input("confirm_location", editor.changed.some(key => ["public_address", "landmark", "address_visibility"].includes(key)))}</>}
+        {editor.kind === "profile"&&editor.section==='identity'&&<>{profileSectionKeys.identity.map(key=>input(key,key==='name'))}<button type="button" className="rst-profile-photo-change" onClick={async()=>{if(!await leaveWork())return;setEditor(null);setPhotoTarget({target:'establishment'});setTab('photos');}}>{profileEdit.photo}</button></>}
+        {editor.kind === "profile"&&editor.section==='address'&&<><label>{locationCopy.country}<select value={editor.fields.country_code} onChange={event=>change('country_code',event.target.value)}><option value="">—</option><option value="CD" title={locationCopy.countryChoice}>CD · {locale==="fr"||locale==="ln"?"RDC":"DRC"}</option></select></label>{input('city',true)}{input('commune',editor.fields.city?.trim().toLowerCase()==='kinshasa')}{input('quartier',editor.fields.city?.trim().toLowerCase()==='kinshasa')}<p className="rst-wide" role="status">{locationCopy.zone}: {restaurantZone(editor.fields.country_code,editor.fields.city)??locationCopy.unresolved}</p><div className="rst-wide"><h3>{locationCopy.operational}</h3><p>{locationCopy.operationalHint}</p></div>{(['private_avenue','private_number'] as const).map(key=><label key={key}>{key==='private_avenue'?locationCopy.avenue:locationCopy.number}<input name={key} value={editor.fields[key]??''} onChange={event=>change(key,event.target.value)}/></label>)}<details className="rst-wide"><summary>{locationCopy.map}</summary><p>{locationCopy.mapHint}</p><div className="rst-fields">{(['private_latitude','private_longitude'] as const).map(key=><label key={key}>{key==='private_latitude'?locationCopy.latitude:locationCopy.longitude}<input type="number" step="any" min={key==='private_latitude'?-90:-180} max={key==='private_latitude'?90:180} value={editor.fields[key]??''} onChange={event=>change(key,event.target.value)}/></label>)}</div>{editor.kind==='profile'&&editor.section==='address'&&editor.fields.private_latitude!==''&&editor.fields.private_longitude!==''&&Number.isFinite(Number(editor.fields.private_latitude))&&Number.isFinite(Number(editor.fields.private_longitude))&&Math.abs(Number(editor.fields.private_latitude))<=90&&Math.abs(Number(editor.fields.private_longitude))<=180&&<a className="rst-profile-map-link" href={`https://www.openstreetmap.org/?mlat=${encodeURIComponent(editor.fields.private_latitude)}&mlon=${encodeURIComponent(editor.fields.private_longitude)}#map=16/${encodeURIComponent(editor.fields.private_latitude)}/${encodeURIComponent(editor.fields.private_longitude)}`} target="_blank" rel="noopener noreferrer">{locationCopy.preview}</a>}</details><div className="rst-wide"><h3>{locationCopy.visibility}</h3><label><input type="radio" name="address_visibility" checked={editor.fields.address_visibility!=='public'} onChange={()=>change('address_visibility','broad')}/>{locationCopy.broad}</label><label><input type="radio" name="address_visibility" checked={editor.fields.address_visibility==='public'} onChange={()=>change('address_visibility','public')}/>{locationCopy.show}</label><p>{editor.fields.address_visibility==='public'?locationCopy.publicHint:locationCopy.broadHint}</p></div>{editor.fields.address_visibility==='public'&&<>{input('public_address')}{input('landmark')}</>}{(editor.changed.some(key=>['public_address','landmark','address_visibility'].includes(key))||editor.fields.address_visibility==='public'&&editor.changed.some(key=>['country_code','city','commune','quartier'].includes(key)))&&<label className="rst-wide"><input type="checkbox" required checked={editor.fields.confirm_location==='true'} onChange={event=>change('confirm_location',String(event.target.checked))}/>{editor.fields.address_visibility==='public'?locationCopy.consent:profileEdit.disclosureConsent}</label>}</>}
+        {editor.kind === "profile"&&editor.section==='services'&&<div className="rst-wide">{input('service_modes')}<div className="rst-actions"><button type="button" onClick={()=>void openIntakeSection('pickup')}>{profileEdit.pickup}</button><button type="button" onClick={()=>void openIntakeSection('delivery')}>{profileEdit.delivery}</button></div></div>}
         {editor.kind === "categories" && <>{input("name", true)}{input("visible")}</>}
         {editor.kind === "items" && <><div className="rst-wide">{input("name", true)}</div><fieldset className="rst-pricing-model rst-wide"><legend>{design.sell}</legend>{[["UNIT_PRICED", design.unit], ["AMOUNT_PRICED", design.amount], ["UNKNOWN", design.unknown]].map(([value, label]) => <label key={value}><input type="radio" name="pricing_model" checked={editor.fields.pricing_model === value} onChange={() => change("pricing_model", value)}/>{label}</label>)}</fieldset>{editor.fields.pricing_model !== "UNKNOWN" && input("currency", true)}{editor.fields.pricing_model === "UNIT_PRICED" && <>{input("sale_unit_label", true)}{input("unit_price", true)}</>}{editor.fields.pricing_model === "AMOUNT_PRICED" && <>{input("amount_mode",true)}{editor.fields.amount_mode === "flexible" ? <>{input("minimum_amount",true)}{input("amount_step")}</> : <div className="rst-amounts"><p>{t("allowed_amounts")}</p>{(editor.fields.allowed_amounts || "").split(/;\s*/).map((amount, index, amounts) => <div className="rst-amount-row" key={index}><label><span className="sr-only">{t("allowed_amounts")} {index + 1}</span><input required inputMode="decimal" value={amount} onChange={event => change("allowed_amounts", amounts.map((item, i) => i === index ? event.target.value : item).join(";"))}/></label><span>{editor.fields.currency}</span><button type="button" aria-label={`${t("remove")} ${index + 1}`} disabled={amounts.length === 1} onClick={() => change("allowed_amounts", amounts.filter((_, i) => i !== index).join(";"))}>×</button></div>)}<button type="button" className="rst-text-button" onClick={() => change("allowed_amounts", `${editor.fields.allowed_amounts || ""};`)}>+ {design.amounts}</button><p className="rst-field-help">{design.portionHelp}</p>{input("minimum_amount")}</div>}</>}{editor.target ? input("availability", true) : <p className="rst-wide">{menuCopy.unavailable}: {t("temporarily_unavailable")}</p>}{input("visible")}<details className="rst-wide rst-extra-fields" open={editor.method === "POST" || !editor.fields.category_ref}><summary>{design.extras}</summary><div className="rst-fields">{input("category_ref", true)}{input("presentation", true)}{input("description")}{input("permanent")}<p className="rst-wide">{menuCopy.photoHelp}</p></div></details></>}
         {(editor.kind === "offerings" || editor.kind === "copy") && <>{editor.kind === "offerings" && !editor.target && input("item_ref", true)}{input("starts_at", true)}{input("ends_at", true)}{editor.kind === "offerings" && <>{input("visible")}{input("availability", true)}{input("confirm", !editor.target)}</>}</>}
         {editor.kind === "hours" && <div className="rst-wide"><p>{refinement.zone}: {selected?.profile.timezone_name?.split("/").at(-1)?.replaceAll("_"," ")}</p>{input("known")}{editor.fields.known === "true" ? <RestaurantWeekHours windows={editor.windows} locale={locale} onChange={windows=>changeHours({windows})}/> : <p>{refinement.unknown}</p>}<h3>{t("closures")}</h3>{editor.closures.map((closure, index) => <div className="rst-row" key={index}>{closure.confirmed_at ? <p>{new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:closure.timezone_name??selected?.profile.timezone_name??"UTC"}).format(new Date(closure.starts_at))} — {new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:closure.timezone_name??selected?.profile.timezone_name??"UTC"}).format(new Date(closure.ends_at))}</p> : (["starts_at", "ends_at"] as const).map(key => <label key={key}>{t(key)}<LocalTime value={closure[key]} timezone={selected?.profile.timezone_name ?? null} locale={locale} onChange={value => changeHours({ closures: editor.closures.map((c, i) => i === index ? { ...c, [key]: value } : c) })} /></label>)}{button("remove", () => changeHours({ closures: editor.closures.filter((_, i) => i !== index) }))}</div>)}{button("addClosure", () => changeHours({ closures: [...editor.closures, { starts_at: "", ends_at: "" }] }))}</div>}
         {["publish", "unpublish"].includes(editor.kind) && <div><p>{t("publication")}: {t(editor.kind)} · {selected?.profile.name}</p>{input("confirm", true)}</div>}
       </fieldset>
-      {editor.latest && <aside className="rst-current"><h3>{t("latest")}</h3>{details(editor.latest.value, [...profileKeys, ...itemKeys.filter(k => !profileKeys.includes(k)), "starts_at", "ends_at", "state", "schedule", "exceptional_closures"])}</aside>}
+      {editor.latest && <aside className="rst-current"><h3>{t("latest")}</h3>{editor.kind==='profile'&&editor.section==='address'&&editor.changed.some(key=>['private_latitude','private_longitude'].includes(key))&&<><p>{profileEdit.pointConflict}</p><p>{locationCopy.latitude}: {display(editor.latest.value.private_latitude)} · {locationCopy.longitude}: {display(editor.latest.value.private_longitude)}</p></>}{details(editor.latest.value, [...profileKeys, 'country_code','private_avenue','private_number', ...itemKeys.filter(k => !profileKeys.includes(k)), "starts_at", "ends_at", "state", "schedule", "exceptional_closures"])}</aside>}
       <div className="rst-actions">
-        <button className="button button-primary" disabled={busy || editor.blocked}>{t(editor.operation ? "retry" : "save")}</button>
+        <button className="button button-primary" disabled={busy || editor.blocked || editor.kind==='profile'&&!editor.changed.some(key=>key!=='confirm_location')}>{t(editor.operation ? "retry" : "save")}</button>
         {(editor.blocked || editor.operation) && button("reload", () => void run(reloadCurrent))}
         {editor.latest && button("reconcile", reconcile)}
-        {button(editor.operation || editor.blocked ? "discard" : "cancel", () => { setEditor(null); setMessage(""); })}
+        {button(editor.operation || editor.blocked ? "discard" : "cancel", () => {void leaveWork().then(ok=>{if(ok){setEditor(null);setMessage("");}});})}
       </div>
       </div>{editor.kind === "items" && <aside className="rst-portion-help">{editor.target&&editor.fields.pricing_model==="UNIT_PRICED"&&<fieldset disabled={editor.changed.length>0||Boolean(editor.operation)}><RestaurantCounterOptions key={editor.target} path={path} itemRef={editor.target} binding={binding} locale={locale} onSaved={()=>{setEditor(null);void run(()=>loadTab("items"));}}/></fieldset>}<h3>{menuCopy.preparation}</h3>{editor.target ? <><fieldset className="rst-routing-fieldset" disabled={editor.changed.length>0 || Boolean(editor.operation)}><RestaurantItemRouting key={editor.target} path={path} binding={binding} locale={locale} itemRef={editor.target} page={Math.floor(Math.max(0,routingPage?.items.findIndex(item=>item.item_ref===editor.target)??0)/20)+1} route={routingPage?.items.find(item=>item.item_ref===editor.target)?.station} revision={routingPage?.revision??null} onSaved={async()=>{await loadTab('items');await open('items',{public_ref:editor.target!});}}/></fieldset>{editor.changed.length>0&&<p>{menuCopy.saveDetailsFirst}</p>}<p>{menuCopy.stockHelp}</p><p>{menuCopy.stock}: {stockBindings?.find(value=>value.menu_item_ref===editor.target)?.item_ref??menuCopy.noStock}</p><p>{menuCopy.datedHelp}</p><p>{menuCopy.dated}: {datedOfferings ? datedOfferings.filter(value=>value.item?.public_ref===editor.target&&value.state!=='expired').length||menuCopy.noDated : menuCopy.datedUnknown}</p><div className="rst-menu-editor-links"><button type="button" onClick={()=>itemDestination('offerings')}>{menuCopy.dated}</button>{capabilities.includes('restaurant.inventory')&&<button type="button" onClick={()=>itemDestination('inventory')}>{menuCopy.stock}</button>}<button type="button" onClick={()=>itemDestination('photos')}>{management.photo}</button></div></> : <p>{menuCopy.createHelp}</p>}</aside>}
     </form> : <>
@@ -432,17 +503,17 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
         {tab === 'paymentMethods' && <RestaurantPaymentMethods key={path+binding} path={path} binding={binding} locale={locale}/>}
         {tab === 'daily' && posAvailable && <RestaurantDaily key={path+binding} path={path} binding={binding} locale={locale} profileZone={selected.profile.timezone_name} onOpenBill={()=>void run(()=>loadTab('recovery'))} onOpenMethods={()=>void run(()=>loadTab('paymentMethods'))} onOpenOrders={()=>void run(()=>loadTab('orders'))} onOpenStock={capabilities.includes('restaurant.inventory')?()=>{const url=new URL(location.href);url.searchParams.set('stockFilter','low');history.replaceState(history.state,'',url);void run(()=>loadTab('inventory'));}:undefined}/>}
         {tab === 'inventory' && <RestaurantInventory key={path} path={path} locale={locale} read={readRestaurant} perform={performRestaurant}/>}
-        {tab === 'intake' && <><RestaurantIntake key={path} path={path} binding={binding} locale={locale} timezone={selected.profile.timezone_name} onOpen={next=>void run(()=>loadTab(next))} onFailure={workFailure} onSaved={()=>setSetupRefresh(value=>value+1)}/><RestaurantGuestAutoAccept path={path} binding={binding} locale={locale} onFailure={workFailure}/></>}
+        {tab === 'intake' && <><RestaurantIntake key={path} path={path} binding={binding} locale={locale} timezone={selected.profile.timezone_name} focusService={intakeFocus} onOpen={next=>void run(()=>loadTab(next))} onFailure={workFailure} onSaved={()=>setSetupRefresh(value=>value+1)}/><RestaurantGuestAutoAccept path={path} binding={binding} locale={locale} onFailure={workFailure}/></>}
         {tab === 'activity' && <RestaurantInsights key={`${path}:${binding}`} path={path} binding={binding} locale={locale} timezone={selected.profile.timezone_name} onFailure={workFailure} onFinance={()=>void run(()=>loadTab(posAvailable?'daily':'recovery'))}/>}
         {tab === 'batch' && <RestaurantMenuBatch key={path} path={path} binding={binding} locale={locale} onFailure={workFailure}/>}
-        {tab === "profile" && <RestaurantProfileOverview selected={selected} locale={locale} onEdit={selected.actions.includes('edit')?()=>void run(()=>open('profile')):undefined} onPreview={selected.actions.includes('preview')?()=>void run(()=>loadTab('preview')):undefined} onSettings={selected.actions.includes('edit')?()=>void run(()=>open('profile',undefined,'service_modes')):undefined} onShare={selected.actions.includes('links')?()=>void run(()=>loadTab('sharing')):undefined} onPhoto={selected.actions.includes('edit')?()=>void leaveWork().then(ok=>{if(ok){setPhotoTarget({target:'establishment'});setTab('photos');}}):undefined} photo={<div className="rst-photo-thumb"><span aria-hidden="true">{selected.profile.name?.trim().charAt(0).toUpperCase()||'R'}</span><RestaurantPhoto src={selected.profile.establishment_photo_url} alt={selected.profile.name||''} sizes="76px"/></div>} publication={<div className="rst-actions">{(['publish','unpublish'] as const).filter(action=>selected.actions.includes(action)).map(action=><span key={action}>{button(action,()=>void run(()=>open(action)))}</span>)}</div>}/> }
+        {tab === "profile" && profileRefreshPending && <section className="rst-profile-refresh" role="status"><p>{profileEdit.refreshPending}</p><button type="button" disabled={busy} onClick={()=>void refreshSavedProfile()}>{profileEdit.refresh}</button></section>}{tab === "profile" && !profileRefreshPending && <RestaurantProfileOverview selected={selected} locale={locale} onEdit={selected.actions.includes('edit')?()=>void run(()=>open('profile',undefined,'identity')):undefined} onAddressEdit={selected.actions.includes('edit')?()=>void run(()=>open('profile',undefined,'address')):undefined} onPreview={selected.actions.includes('preview')?()=>void run(()=>loadTab('preview')):undefined} onSettings={selected.actions.includes('edit')?()=>void run(()=>open('profile',undefined,'services')):undefined} onShare={selected.actions.includes('links')?()=>void run(()=>loadTab('sharing')):undefined} onPhoto={selected.actions.includes('edit')?()=>void leaveWork().then(ok=>{if(ok){setPhotoTarget({target:'establishment'});setTab('photos');}}):undefined} photo={<div className="rst-photo-thumb"><span aria-hidden="true">{selected.profile.name?.trim().charAt(0).toUpperCase()||'R'}</span><RestaurantPhoto src={selected.profile.establishment_photo_url} alt={selected.profile.name||''} sizes="76px"/></div>} publication={<div className="rst-actions">{(['publish','unpublish'] as const).filter(action=>selected.actions.includes(action)).map(action=><span key={action}>{button(action,()=>void run(()=>open(action)))}</span>)}</div>}/> }
         {tab === "sharing" && (selected.actions.includes("links") ? <RestaurantSharing key={selected.public_ref} establishment={selected.public_ref} name={selected.profile.name||t("restaurants")} binding={binding} locale={locale} onFailure={error}/> : <p>{t("missing")}: {selected.missing_publication_fields.map(t).join(", ") || t(selected.status)}</p>)}
         {tab === "preview" && <article className="rst-card"><h2>{t("preview")}</h2><p>{t("previewNote")}</p>{preview && details(preview, ["name", "type_label", "description", "location", "opening_status", "opening_information", "service_modes"])}<PrivateMenuPreview key={`${path}:${binding}:${locale}`} path={path} binding={binding} locale={locale} onFailure={workFailure}/></article>}
         {['hours'].includes(tab) && <p>{t("refreshed")}</p>}
         {tab === "hours" && hours && <article className="rst-card rst-hours-overview"><h2>{refinement.hours}</h2><p>{t(hours.status)} · {hoursZone}</p><dl className="rst-hours-week">{weekdays.map((day,index)=>{const windows=hours.schedule?.windows.filter(w=>w.weekday===index);return <div key={day} aria-current={day===hoursToday?"date":undefined}><dt>{t(day)}</dt><dd>{!hours.schedule?t("unknown"):!windows?.length?t("closed"):windows.map((w,i)=><span key={i}>{w.start}–{w.end}{w.end<=w.start&&<small>{refinement.nextDay}</small>}</span>)}</dd></div>;})}</dl>{hours.exceptional_closures.map((c, i) => <p key={i}>{t("closures")}: {new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:c.timezone_name??selected?.profile.timezone_name??"UTC"}).format(new Date(c.starts_at))} — {new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"short",timeZone:c.timezone_name??selected?.profile.timezone_name??"UTC"}).format(new Date(c.ends_at))}</p>)}{button("edit", () => void run(() => open("hours")))}</article>}
 {tab === 'items' && <RestaurantMenuWorkspace key={path} path={path} binding={binding} locale={locale} establishmentName={selected.profile.name || t('restaurants')} onOpen={next=>void run(()=>loadTab(next))} onFailure={workFailure} onSaved={()=>setSetupRefresh(value=>value+1)}/>}
 {tab === 'offerings' && <RestaurantSpecialsWorkspace key={path} path={path} binding={binding} locale={locale} establishmentName={selected.profile.name || t('restaurants')} onOpen={next=>void run(()=>loadTab(next))} onFailure={workFailure}/>}
-{['categories'].includes(tab) && <>{tab === "offerings" && <div className="rst-menu-heading"><h2>{design.daily}</h2><button type="button" className="rst-text-button" disabled={busy} onClick={() => void run(() => open("offerings"))}>+ {design.add}</button></div>}<div className="rst-menu-rows">{rows.map(row => <article className="rst-menu-row" key={row.public_ref}><div className="rst-item-identity">{tab === 'items' && <div className="rst-photo-thumb"><span>{management.noPhoto}</span><RestaurantPhoto src={typeof row.image_url === 'string' ? row.image_url : null} alt={row.name || ''} sizes="64px"/></div>}<div><h2>{row.name ?? row.item?.name}</h2>{tab === "items" && <p>{row.pricing_model === "UNIT_PRICED" ? `${design.unit} · ${display(row.sale_unit_label)}` : row.pricing_model === "AMOUNT_PRICED" ? design.amount : design.unknown}</p>}</div></div>{tab === "items" ? <><p className="rst-price">{row.pricing_model === "UNIT_PRICED" ? `${display(row.unit_price)} ${display(row.currency)} / ${display(row.sale_unit_label)}` : row.pricing_model === "AMOUNT_PRICED" ? row.amount_mode === "flexible" ? `${basicText(locale,"flexibleFrom")} ${display(row.minimum_amount)} ${display(row.currency)}` : `${display(row.allowed_amounts)} ${display(row.currency)}` : design.unknown}</p><div><p className={`rst-availability rst-state-${row.availability}`}>{t(String(row.availability ?? "unknown"))}</p>{row.visible === false && <p>{t("hidden")}</p>}</div></> : details(row, tab === "categories" ? ["visible"] : ["state", "visible", "availability"])}{tab === "offerings" && <p>{localInstant(row.starts_at, String(row.timezone_name))} — {localInstant(row.ends_at, String(row.timezone_name))}</p>}{tab === 'items' && <RestaurantItemRouting key={row.public_ref} path={path} binding={binding} locale={locale} itemRef={row.public_ref} page={rowPage} route={routingPage?.items?.find(item=>item.item_ref===row.public_ref)?.station} revision={routingPage?.revision ?? null} onSaved={()=>loadTab('items',rowPage)}/>}<div className="rst-actions">{button("edit", () => void run(() => open(tab as Kind, row)))}{tab === 'items' && <button type="button" disabled={busy} onClick={async () => { if(!(await leaveWork()))return; setPhotoTarget({target:'item',itemRef:row.public_ref}); setTab('photos'); }}>{management.photo}</button>}{tab === "offerings" && button("copy", () => void run(() => open("copy", row)))}</div></article>)}</div>{!rows.length && <p className="rst-empty">{t("empty")}</p>}<div className="rst-actions rst-pagination">{button("previous", () => void run(() => loadTab(tab, rowPage - 1)), rowPage <= 1)}<span>{design.page} {rowPage}</span>{button("next", () => void run(() => loadTab(tab, rowPage + 1)), rowPage * 20 >= rowTotal)}</div></>}
+{['categories'].includes(tab) && <>{tab === "offerings" && <div className="rst-menu-heading"><h2>{design.daily}</h2><button type="button" className="rst-text-button" disabled={busy} onClick={() => void run(() => open("offerings"))}>+ {design.add}</button></div>}<div className="rst-menu-rows">{rows.map(row => <article className="rst-menu-row" key={row.public_ref}><div className="rst-item-identity">{tab === 'items' && <div className="rst-photo-thumb"><span>{management.noPhoto}</span><RestaurantPhoto src={typeof row.image_url === 'string' ? row.image_url : null} alt={row.name || ''} sizes="64px"/></div>}<div><h2>{row.name ?? row.item?.name}</h2>{tab === "items" && <p>{row.pricing_model === "UNIT_PRICED" ? `${design.unit} · ${display(row.sale_unit_label)}` : row.pricing_model === "AMOUNT_PRICED" ? design.amount : design.unknown}</p>}</div></div>{tab === "items" ? <><p className="rst-price">{row.pricing_model === "UNIT_PRICED" ? `${display(row.unit_price)} ${display(row.currency)} / ${display(row.sale_unit_label)}` : row.pricing_model === "AMOUNT_PRICED" ? row.amount_mode === "flexible" ? `${basicText(locale,"flexibleFrom")} ${display(row.minimum_amount)} ${display(row.currency)}` : `${display(row.allowed_amounts)} ${display(row.currency)}` : design.unknown}</p><div><p className={`rst-availability rst-state-${row.availability}`}>{t(String(row.availability ?? "unknown"))}</p>{row.visible === false && <p>{t("hidden")}</p>}</div></> : details(row, tab === "categories" ? ["visible"] : ["state", "visible", "availability"])}{tab === "offerings" && <p>{localInstant(row.starts_at, String(row.timezone_name))} — {localInstant(row.ends_at, String(row.timezone_name))}</p>}{tab === 'items' && <RestaurantItemRouting key={row.public_ref} path={path} binding={binding} locale={locale} itemRef={row.public_ref} page={rowPage} route={routingPage?.items?.find(item=>item.item_ref===row.public_ref)?.station} revision={routingPage?.revision ?? null} onSaved={async()=>{await loadTab('items',rowPage);}}/>}<div className="rst-actions">{button("edit", () => void run(() => open(tab as Kind, row)))}{tab === 'items' && <button type="button" disabled={busy} onClick={async () => { if(!(await leaveWork()))return; setPhotoTarget({target:'item',itemRef:row.public_ref}); setTab('photos'); }}>{management.photo}</button>}{tab === "offerings" && button("copy", () => void run(() => open("copy", row)))}</div></article>)}</div>{!rows.length && <p className="rst-empty">{t("empty")}</p>}<div className="rst-actions rst-pagination">{button("previous", () => void run(() => loadTab(tab, rowPage - 1)), rowPage <= 1)}<span>{design.page} {rowPage}</span>{button("next", () => void run(() => loadTab(tab, rowPage + 1)), rowPage * 20 >= rowTotal)}</div></>}
       </>}
     </>}
     {selected&&counterScope===path&&<div hidden={!!editor||!['pos','counter'].includes(tab)}><RestaurantCounter key={`${path}:${binding}:${posAvailable}`} path={path} binding={binding} locale={locale} active={!editor&&['pos','counter'].includes(tab)} onFailure={workFailure} pos={posAvailable} onFreeCounter={()=>{setPosAvailable(false);setTab('counter');}}/></div>}

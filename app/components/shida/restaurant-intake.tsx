@@ -17,7 +17,7 @@ import { emptySchedule, validSchedule, scheduleCopy, type WeeklySchedule } from 
 import { WeeklyEditor, WeeklySummary } from './restaurant-weekly-schedule';
 
 type Kind='pickup'|'delivery';
-export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,onSaved}:{path:string;binding:string;locale:RestaurantLocale;timezone:string|null;onFailure:(e:unknown)=>void;onOpen?:(tab:string)=>void;onSaved?:()=>void}) {
+export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,onSaved,focusService}:{path:string;binding:string;locale:RestaurantLocale;timezone:string|null;onFailure:(e:unknown)=>void;onOpen?:(tab:string)=>void;onSaved?:()=>void;focusService?:'pickup'|'delivery'|null}) {
  const r=receivingCopy[locale],t=(k:string)=>workText(locale,k),api=useWorkRequest(binding,onFailure);
  const d=(key:Parameters<typeof intakeDesignText>[1])=>intakeDesignText(locale,key);
  const toggleLock=useRef(false);
@@ -26,10 +26,12 @@ export function RestaurantIntake({path,binding,locale,timezone,onFailure,onOpen,
  const {request:confirm,confirmation:replaceDialog}=useConfirmation(locale);
  const editorHeading=useRef<HTMLHeadingElement>(null);
  const editButtons=useRef<Partial<Record<Kind,HTMLButtonElement|null>>>({});
+ const focusedService=useRef<Kind|null>(null);
 
  const [weekly,setWeekly]=useState<WeeklySchedule>(emptySchedule);
  const [now,setNow]=useState(0);
  const [config,setConfig]=useState<Configuration|null>(null),[kind,setKind]=useState<Kind>('pickup'),[editing,setEditing]=useState(false),[enabled,setEnabled]=useState(false),[windows,setWindows]=useState<ServiceWindow[]>([]),[areas,setAreas]=useState<Area[]>([]),[fee,setFee]=useState({amount:'',currency:'CDF'}),[review,setReview]=useState(false),[fresh,setFresh]=useState(false),[dirty,setDirty]=useState(false);
+ useEffect(()=>{if(!focusService){focusedService.current=null;return;}if(config&&focusedService.current!==focusService){editButtons.current[focusService]?.focus();focusedService.current=focusService;}},[focusService,config]);
  useEffect(()=>{if(editing){editorHeading.current?.focus({preventScroll:true});editorHeading.current?.scrollIntoView({block:'start',behavior:'instant'});}},[editing,kind]);
  useWorkDraft(dirty || review || !!api.pending,t('discard'),locale);
  function fill(value:Configuration,k:Kind){setKind(k);setConfig(value);const saved=value.schedules?.[k];setWeekly(saved?{weekly_periods:saved.weekly_periods,minimum_lead_minutes:saved.minimum_lead_minutes,cutoff_minutes:saved.cutoff_minutes,allow_tomorrow:saved.allow_tomorrow}:emptySchedule());setEnabled(value[k]?.enabled ?? false);setWindows((value[k]?.windows ?? []).map(w=>({starts_at:localInstant(w.starts_at,timezone),ends_at:localInstant(w.ends_at,timezone)})));setAreas(value.delivery?.areas ?? []);setFee(value.delivery?.fee ?? {amount:'',currency:'CDF'});setFresh(true);setReview(false);setDirty(false);}

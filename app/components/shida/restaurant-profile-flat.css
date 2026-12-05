@@ -26,4 +26,17 @@
 .rst-management-content .rst-profile-publication{padding:18px 0;border-top:1px solid #dedad0}
 .rst-management-content .rst-profile-publication h3{margin:0 0 8px;font:500 1.3rem Georgia,serif}
 .rst-management-content .rst-profile-publication p{margin:6px 0}
+.rst-management-content .rst-profile-editor{background:transparent;border:0;border-radius:0;box-shadow:none;padding:0;max-width:760px;margin:0 0 96px}
+.rst-management-content .rst-profile-editor .rst-editor-main{display:block}
+.rst-management-content .rst-profile-editor .rst-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;border:0;padding:0;margin:20px 0}
+.rst-management-content .rst-profile-editor .rst-fields>label:has(textarea),.rst-management-content .rst-profile-editor .rst-fields>fieldset,.rst-management-content .rst-profile-editor .rst-fields>.rst-wide{grid-column:1/-1}
+.rst-management-content .rst-profile-editor .rst-fields h3{margin:10px 0 4px;font:500 1.25rem Georgia,serif}
+.rst-management-content .rst-profile-editor .rst-fields p{margin:6px 0}
+.rst-management-content .rst-profile-editor .rst-fields details{padding:10px 0;border-top:1px solid #dedad0;border-bottom:1px solid #dedad0}
+.rst-management-content .rst-profile-editor .rst-fields input[type=radio],.rst-management-content .rst-profile-editor .rst-fields input[type=checkbox]{width:auto;margin:0 8px 0 0}
+.rst-management-content .rst-profile-editor .rst-fields label:has(>input[type=radio]),.rst-management-content .rst-profile-editor .rst-fields label:has(>input[type=checkbox]){display:flex;flex-direction:row;align-items:center;gap:8px;min-height:44px}
+.rst-management-content .rst-profile-editor .rst-fields input[type=radio],.rst-management-content .rst-profile-editor .rst-fields input[type=checkbox]{width:20px;height:20px;min-height:20px;flex:0 0 20px;margin:0;accent-color:#173e32}
+.rst-management-content .rst-profile-editor .rst-profile-map-link{display:inline-block;margin:0 0 18px}
+.rst-management-content .rst-profile-editor .rst-profile-photo-change{grid-column:1/-1;justify-self:start}
 @media(max-width:760px){.rst-management-content .rst-profile-overview{padding:0!important}.rst-management-content .rst-profile-identity{gap:12px}.rst-management-content .rst-profile-actions>*{flex:1 1 135px}.rst-management-content .rst-profile-section{margin:12px 0 0;padding:14px 0}}
+@media(max-width:760px){.rst-management-content .rst-profile-editor .rst-fields{grid-template-columns:minmax(0,1fr)}.rst-management-content .rst-profile-editor .rst-fields>*{grid-column:1/-1}}
