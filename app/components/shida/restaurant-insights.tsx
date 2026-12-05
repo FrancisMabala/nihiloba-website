@@ -17,7 +17,7 @@ export function RestaurantInsights(props:{path:string;binding:string;locale:Rest
  async function read(){setFresh(false);const value=await api.run<Insights>(`${path}/insights?language=${locale}`);if(value?.metrics&&value?.by_channel&&value?.period&&Array.isArray(value?.popular_items)){setReport(value);setFresh(true);}}
  useEffect(()=>{queueMicrotask(()=>void read());},[path,locale]); // eslint-disable-line react-hooks/exhaustive-deps
  const value=(cell?:Cell)=>fresh&&api.online&&cell?.state==='available'&&cell.value!==null?String(cell.value):c.unavailable;
- const visibility=<section className="rst-stats-panel rst-stats-visibility"><header><h3>{statsText(locale,'visibility')}</h3><button type="button" disabled={api.busy||!api.online} onClick={()=>void read()}>{c.refresh}</button></header>
+ const visibility=<section className="rst-stats-panel rst-stats-visibility"><header><h3>{statsText(locale,'visibility')}</h3></header>
  <section className="rst-followers"><h4>{statsText(locale,'followers')}</h4><strong className="rst-insights-total">{value(report?.current_followers)}</strong><small>{statsText(locale,'current')}</small></section>
  <h4>{statsText(locale,'visits')}</h4><p>{fresh&&report?.metrics.profile_opens?.state==='available'?value(report.metrics.profile_opens):api.message?statsText(locale,'error'):statsText(locale,'unavailable')}</p>{fresh&&report?.metrics.profile_opens?.state==='available'&&<small>{c.period}: {dateText(report.period.from,locale,props.timezone)} – {dateText(report.period.to,locale,props.timezone)}</small>}<details><summary>{c.interest}</summary><section>{!metrics.some(key=>fresh&&api.online&&report?.metrics[key]?.state==='available'&&report.metrics[key].value!==null)&&<p role="status">{fresh&&api.online&&report?restaurantClarityCopy[locale].noTrends:c.unavailable}</p>}
  <dl className="rst-stat-cards">{metrics.filter(key=>fresh&&api.online&&report?.metrics[key]?.state==='available'&&report.metrics[key].value!==null).map(key=><div key={key}><dt>{c[key]}</dt><dd>{value(report?.metrics[key])}</dd></div>)}</dl>
@@ -25,5 +25,5 @@ export function RestaurantInsights(props:{path:string;binding:string;locale:Rest
  {fresh&&api.online&&!!report?.popular_items.length&&<><h3>{c.popular}</h3><ol>{report.popular_items.map(item=><li key={item.item_ref}>{item.name??c.unknownItem}: {value(item.interest)}</li>)}</ol></>}
 <details><summary>{restaurantClarityCopy[locale].understand}</summary><p>{c.followersHelp}</p>{report&&<p>{c.updated}: {dateText(report.as_of,locale,props.timezone)}</p>}{report&&<><p>{c.period}: {dateText(report.period.from,locale,'UTC')} – {dateText(report.period.to,locale,'UTC')}</p><p>{c.started}: {dateText(report.measurement_started_at,locale,'UTC')}</p>{report.state!=='available'&&<p>{c.release}: {dateText(report.release_at,locale,'UTC')}</p>}</>}
  <p>{report?.coverage==='not_measured'?c.notMeasured:c.coverage}</p><p>{c.privacy}</p><p>{c.low}</p></details>
- </section></details></section>;return <RestaurantActivity {...props} visibility={visibility}/>;
+ </section></details></section>;return <RestaurantActivity {...props} visibility={visibility} onRefreshVisibility={()=>void read()}/>;
 }

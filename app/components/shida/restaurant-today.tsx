@@ -140,7 +140,7 @@ export function RestaurantToday({path,binding,locale,zone,canSell,canStock,canEd
    </section>
    {canSell&&canEditIntake&&<section className="rst-ops-panel rst-ops-money"><header><h3>{c.collections}</h3></header>{problem('money')}
     {data.money?<><dl>{Object.entries(data.money.currencies).map(([currency,value])=><div key={currency}><dt>{currency}</dt><dd>{money(value.recorded_net)}</dd></div>)}</dl><details className="rst-money-explanation"><summary>{c.due}</summary><dl>{Object.entries(data.money.currencies).map(([currency,value])=><div key={currency}><dt>{currency}</dt><dd>{money(value.balance_due)}</dd></div>)}</dl></details></>:!errors.money&&<p>{busy.includes('money')?c.loading:c.unavailable}</p>}
-    <details className="rst-money-explanation"><summary>{c.about}</summary><small>{c.recorded}</small><p>{c.coverage}</p></details><button className="text-link" onClick={()=>open('daily')}>{c.moneyLink} →</button>
+    <details className="rst-money-explanation"><summary>{c.about}</summary><small>{c.recorded}</small><p>{c.coverage}</p></details><button type="button" onClick={()=>open('daily')}>{c.moneyLink}</button>
    </section>}
   </div>
   {canStock&&!!data.stock?.items.length&&<aside className="rst-ops-stock"><div><strong>{data.stock.total===1?c.checkOne:c.checkMany.replace('{count}',number('stock'))}</strong><p>{data.stock.items.map(item=>item.name).join(' · ')}</p></div><button onClick={()=>open('inventory',{stockFilter:'low'})}>{c.stockLink}</button></aside>}

@@ -6,7 +6,7 @@ import './wenze-safety.css';
 type Locale=keyof typeof wenzeSafetyCopy;
 type Shop={reference:string;name:string};
 function Flag(){return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M5 21V3m0 1c5-4 9 4 14 0v10c-5 4-9-4-14 0"/></svg>}
-export function WenzeBuyerSafety({locale,shops}:{locale:Locale;shops:Shop[]}){const t=wenzeSafetyCopy[locale];return <aside className="wzp-safety"><strong>{t.title}</strong><p>{t.notice}</p><p>{t.help}</p>{shops.map(shop=><WenzeShopReport key={shop.reference} locale={locale} shop={shop} label={shops.length>1?`${t.problem} · ${shop.name}`:t.problem}/>)}</aside>}
+export function WenzeBuyerSafety({locale,shops,compact=false}:{locale:Locale;shops:Shop[];compact?:boolean}){const t=wenzeSafetyCopy[locale];return <aside className={`wzp-safety${compact?' wzp-safety-compact':''}`}>{compact?<><p>{t.notice}</p><details><summary>{t.title}</summary><p>{t.help}</p></details></>:<><strong>{t.title}</strong><p>{t.notice}</p><p>{t.help}</p></>}{shops.map(shop=><WenzeShopReport key={shop.reference} locale={locale} shop={shop} label={shops.length>1?`${t.problem} · ${shop.name}`:t.problem}/>)}</aside>}
 export function WenzeShopReport(props:{locale:Locale;shop:Shop;label?:string}){const buyer=useWenzeBuyer();return <Report key={`${buyer.binding}:${props.shop.reference}`} {...props} buyer={buyer}/>}
 function Report({locale,shop,label,buyer}:{locale:Locale;shop:Shop;label?:string;buyer:ReturnType<typeof useWenzeBuyer>}){
  const t=wenzeSafetyCopy[locale],dialog=useRef<HTMLDialogElement>(null),lock=useRef(false),alive=useRef(true);

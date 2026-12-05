@@ -245,6 +245,8 @@
 .rst-today-currencies small { color:#d7e7dd; }
 .rst-today-money>button { color:#fff!important; }
 .rst-today-setup { margin-top:16px; padding:14px 18px; background:#f1f5ee; border-radius:9px; }
+.rst-setup-checklist ol{list-style:none;padding:0;margin:16px 0 0}.rst-setup-checklist li{display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #e5ece5;padding:9px 0}.rst-setup-checklist li span{overflow-wrap:anywhere}.rst-setup-checklist li button{flex:none}
+.rst-setup-heading,.rst-setup-compact{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.rst-setup-heading h2{margin:0}.rst-setup-heading span,.rst-setup-compact span{font-size:13px;color:#52685e}.rst-setup-checklist>button{margin-top:16px}.rst-setup-compact{padding:10px 0;border-bottom:1px solid #dce3df}.rst-setup-compact button{min-height:44px}
 .rst-item-routing { grid-column:1/-1; display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; padding:10px 0; border-top:1px solid #e5ece5; }
 .rst-item-routing>span { color:#52685e; font-size:.8rem; font-weight:650; }
 .rst-item-routing>div { display:inline-flex; border:1px solid #cad6cc; border-radius:9px; overflow:hidden; }

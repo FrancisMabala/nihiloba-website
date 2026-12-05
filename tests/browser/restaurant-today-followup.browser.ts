@@ -21,6 +21,11 @@ for(const width of [390,1440])test(`paired Today screenshot ${width}`,async({pag
  await expect(page.locator('.rst-ops-work')).toHaveCount(1);
  const output=process.env.PERF_OUTPUT!;mkdirSync(output,{recursive:true});
  await page.screenshot({path:`${output}/restaurant-${width}.png`,fullPage:true});
+ const payments=page.locator('.rst-ops-money').getByRole('button',{name:operationsCopy.fr.moneyLink,exact:true});
+ await expect(payments).toBeVisible();
+ await expect(payments).not.toHaveClass(/text-link/);
+ await payments.click();
+ await expect(page.locator('.rst-daily')).toBeVisible();
 });
 for(const locale of ['fr','en','ln','sw'] as const)for(const width of [390,1440])test(`summary partial errors and retries ${locale} ${width}`,async({page})=>{
  const state=await fixture(page);state.moneyError=true;
