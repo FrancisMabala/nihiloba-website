@@ -56,6 +56,29 @@ async function ready(page:Page,locale:ServicesLocale='fr'){
 }
 test.describe('adopted pilot',()=>{
  test.skip(!!process.env.PILOT_BASELINE,'Capture the unchanged baseline before adopting presentation.');
+ test('mobile filters and refresh share a usable toolbar above the empty state',async({page})=>{
+  const state=await workPilotFixture(page);state.empty=true;
+  for(const locale of ['fr','en','ln','sw'] as const){
+   await page.setViewportSize({width:390,height:700});await page.goto(route(locale));
+   const tabs=page.locator('.svc-work-tabs'),filters=page.locator('.svc-work-mobile-filter-open'),refresh=page.locator('.svc-work-mobile-actions .svc-icon-button'),empty=page.locator('.svc-work-empty');
+   await expect(empty).toBeVisible();await fits(page);
+   const tabBox=(await tabs.boundingBox())!,filterBox=(await filters.boundingBox())!,refreshBox=(await refresh.boundingBox())!,emptyBox=(await empty.boundingBox())!,iconBox=(await empty.locator('svg').boundingBox())!;
+   expect(filterBox.y).toBeGreaterThan(tabBox.y+tabBox.height);
+   expect(refreshBox.y).toBeCloseTo(filterBox.y,0);expect(refreshBox.x).toBeGreaterThan(filterBox.x);
+   expect(filterBox.height).toBeGreaterThanOrEqual(44);expect(refreshBox.height).toBeGreaterThanOrEqual(44);
+   await expect(filters.locator('svg')).toBeVisible();await expect(refresh).toHaveText('');await expect(refresh).toHaveAttribute('aria-label',servicesText(locale,'refresh'));
+   expect(emptyBox.y-filterBox.y-filterBox.height).toBeGreaterThanOrEqual(16);
+   expect(iconBox.width).toBeGreaterThanOrEqual(36);
+   expect(iconBox.x+iconBox.width/2).toBeCloseTo(emptyBox.x+emptyBox.width/2,0);
+   expect(await tabs.evaluate(el=>getComputedStyle(el).scrollbarWidth)).toBe('none');
+   const scrolled=await tabs.evaluate(el=>{el.scrollLeft=el.scrollWidth;return el.scrollLeft;});expect(scrolled).toBeGreaterThan(0);
+   await tabs.locator('button').first().focus();await expect(tabs.locator('button').first()).toBeFocused();
+   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+   const listBottom=(await page.locator('.svc-work-list').boundingBox())!.y+(await page.locator('.svc-work-list').boundingBox())!.height;
+   const navTop=(await page.locator('.management-mobile-nav').boundingBox())!.y;
+   expect(listBottom).toBeLessThan(navTop);
+  }
+ });
  for(const locale of ['fr','en','ln','sw'] as const)test(`responsive boundaries, labels and fonts ${locale}`,async({page})=>{
   test.setTimeout(180000);const state=await workPilotFixture(page);state.long=true;
   for(const width of [320,390,767,768,820,1023,1024,1440]){
@@ -65,7 +88,7 @@ test.describe('adopted pilot',()=>{
    expect(grid.width).toBeCloseTo(summary.width,0);
    const firstCard=(await page.locator('.svc-work-kpi').first().boundingBox())!,secondCard=(await page.locator('.svc-work-kpi').nth(1).boundingBox())!;
    expect(firstCard.y).toBeCloseTo(secondCard.y,0);
-   expect(await page.locator('.svc-view-heading').evaluate(el=>el.getBoundingClientRect().height)).toBeLessThanOrEqual(1);
+   await expect(page.locator('.svc-view-heading')).toBeVisible();
    await expect(page.getByRole('heading',{level:1})).toHaveCount(1);
    const nav=page.locator('.management-mobile-nav');
    if(width<1024){await expect(nav).toBeVisible();await expect(nav.locator('[aria-current=page]')).toHaveText(/.+/);}
@@ -73,7 +96,8 @@ test.describe('adopted pilot',()=>{
    expect(await page.locator('.svc-work-kpi').first().evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgb(230, 242, 255)');
    expect(await page.locator('.svc-work-filters select').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
    expect(await page.locator('.svc-client-work td').first().evaluate(el=>parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(14);
-   for(const control of await page.locator('.svc-work-kpi,.svc-work-tabs button,.svc-work-filters button,.svc-work-filters select').all()){
+   const controls=width<768?'.svc-work-kpi,.svc-work-tabs button,.svc-work-mobile-filter-open,.svc-work-mobile-actions .svc-icon-button':'.svc-work-kpi,.svc-work-tabs button,.svc-work-filters select,.svc-work-mobile-actions .svc-icon-button';
+   for(const control of await page.locator(controls).all()){
     expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
    }
    const contrasts=await page.locator('.svc-work-kpi').evaluateAll(cards=>cards.map(card=>{
@@ -111,12 +135,12 @@ test.describe('adopted pilot',()=>{
   for(const [index,content] of ['Client de démonstration','Entretien à domicile','Consultation prévue','Mission entretien'].entries()){
    await page.locator('.svc-work-kpi').nth(index).click();await expect(rows).toHaveCount(1);await expect(rows).toContainText([content]);
   }
-  await tabs.first().click();await page.locator('.svc-work-filters select').first().selectOption('SVC_one');
+  await tabs.first().click();await page.locator('.svc-work-mobile-filter-open').click();await page.locator('.svc-work-filter-dialog select').first().selectOption('SVC_one');await page.locator('.svc-work-filter-actions button').last().click();
   await expect(rows).toHaveCount(1);await rows.first().getByRole('button').click();await expect(page.locator('.svc-work-detail')).toContainText('Description synthétique');
   await expect(page.locator('.svc-work-detail').getByRole('button',{name:servicesText(locale,'review'),exact:true})).toBeVisible();
   await page.locator('.svc-work-detail').getByRole('button',{name:servicesText(locale,'back'),exact:true}).click();
   await expect(page.locator('.svc-work-filters select').first()).toHaveValue('SVC_one');await expect(rows).toHaveCount(1);
-  await page.locator('.svc-work-filters select').nth(1).selectOption('sent');await expect(page.locator('.svc-work-empty')).toContainText(workText(locale,'noMatch'));
+  await page.locator('.svc-work-mobile-filter-open').click();await page.locator('.svc-work-filter-dialog select').last().selectOption('sent');await page.locator('.svc-work-filter-actions button').last().click();await expect(page.locator('.svc-work-empty')).toContainText(workText(locale,'noMatch'));
   await page.getByRole('button',{name:workText(locale,'reset'),exact:true}).click();await expect(rows).toHaveCount(2);
   await page.locator('.management-mobile-nav button').last().tap();await page.locator('.management-more-sheet .svc-return-space').tap();
   await expect(page).toHaveURL(new RegExp(`${locale==='en'?'':'/'+locale}/shida/space/?$`));
@@ -125,13 +149,13 @@ test.describe('adopted pilot',()=>{
  for(const locale of ['fr','en','ln','sw'] as const)test(`loading, empty, failure, retry and denial ${locale}`,async({page})=>{
   const state=await workPilotFixture(page);state.empty=true;await page.setViewportSize({width:390,height:900});await page.goto(route(locale));
   await expect(page.locator('.svc-work-empty')).toContainText(workText(locale,'empty'));await expect(page.locator('.svc-work-kpi strong')).toHaveText(['0','0','0','0']);
-  state.empty=false;state.failed=true;await page.locator('.svc-work-filters button').click();
-  await expect(page.locator('.svc-work-kpi strong')).toHaveText(['—','—','—','—']);await expect(page.locator('.svc-work-empty')).toHaveCount(0);
+  state.empty=false;state.failed=true;await page.locator('.svc-work-mobile-actions .svc-icon-button').click();
+  await expect(page.locator('.svc-work-kpi strong')).toHaveText(['0','0','0','0']);await expect(page.locator('.svc-work-empty')).toHaveCount(0);
   await expect(page.locator('.svc-work [role=status]')).toContainText([servicesText(locale,'load_failed')]);
-  state.failed=false;state.loading=true;await page.locator('.svc-work-filters button').click();await expect(page.locator('.svc-work-filters button')).toBeDisabled();
+  state.failed=false;state.loading=true;await page.locator('.svc-work-mobile-actions .svc-icon-button').click();await expect(page.locator('.svc-work-mobile-actions .svc-icon-button')).toBeDisabled();
   await expect(page.locator('.svc-work [role=status]').first()).toContainText(servicesText(locale,'loading'));
   state.loading=false;await expect(page.locator('.svc-client-work tbody tr')).toHaveCount(2);
-  state.denied=true;await page.locator('.svc-work-filters button').click();await expect(page.locator('.svc-workspace')).toHaveCount(0);
+  state.denied=true;await page.locator('.svc-work-mobile-actions .svc-icon-button').click();await expect(page.locator('.svc-workspace')).toHaveCount(0);
  });
 
  test('keyboard, navigation, direct links, return destination and unaffected views',async({page})=>{

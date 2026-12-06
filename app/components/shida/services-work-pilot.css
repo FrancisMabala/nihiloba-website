@@ -112,8 +112,9 @@
 .seller-design .svc-workspace.shida-responsive .svc-client-work th { color: var(--shida-forest); background: var(--shida-canvas); }
 .seller-design .svc-workspace.shida-responsive .svc-client-work small { font-size: .875rem; color: var(--shida-text-muted); overflow-wrap: anywhere; }
 .seller-design .svc-workspace.shida-responsive .svc-work-status { font: 400 .875rem/1.45 var(--shida-font-sans); }
-.seller-design .svc-workspace.shida-responsive .svc-work-empty { padding: var(--shida-space-6) var(--shida-space-3); }
-.seller-design .svc-workspace.shida-responsive .svc-work-empty > svg { width: 32px; height: 32px; padding: var(--shida-space-3); }
+.seller-design .svc-workspace.shida-responsive .svc-work-empty { padding: var(--shida-space-4) var(--shida-space-3); }
+.seller-design .svc-workspace.shida-responsive .svc-work-empty > svg { display: block; width: 36px; height: 36px; padding: var(--shida-space-3); margin-inline: auto; background: var(--shida-selected-bg); }
+.seller-design .svc-workspace.shida-responsive .svc-work-empty h3 { margin: var(--shida-space-3) 0 var(--shida-space-2); }
 .seller-design .svc-workspace.shida-responsive .svc-work :is(h3,h4) { font: 600 1.125rem/1.35 var(--shida-font-sans); }
 .seller-design .svc-workspace.shida-responsive .svc-work-empty p { margin: var(--shida-space-2) 0 var(--shida-space-4); font-size: 1rem; }
 .seller-design .svc-workspace.shida-responsive .svc-work [role=status] { font-size: 1rem; }
@@ -124,7 +125,7 @@
 /* Existing shell CSS/JS already switches navigation at 1024px. */
 @media (max-width:1023px) {
   .seller-design .svc-workspace.shida-responsive > .svc-content {
-    padding: var(--shida-space-3) var(--shida-space-6) calc(var(--management-nav-space,84px) + var(--shida-space-4));
+    padding: var(--shida-space-3) var(--shida-space-6) calc(var(--management-nav-space,84px) + var(--shida-space-4) + env(safe-area-inset-bottom));
   }
   .seller-design .svc-workspace.shida-responsive .svc-work-kpis { grid-template-columns: repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); }
   .seller-design .svc-workspace.shida-responsive .management-mobile-nav {
@@ -158,8 +159,14 @@
 @media (max-width:767px) {
   .seller-design .svc-workspace.shida-responsive > .svc-content { padding-inline: var(--shida-space-4); }
   .seller-design .svc-workspace.shida-responsive .svc-work-kpis { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .seller-design .svc-workspace.shida-responsive .svc-work-filters { display: grid; grid-template-columns: minmax(0,1fr) var(--shida-target); }
-  .seller-design .svc-workspace.shida-responsive .svc-work-filters:has(>label:nth-of-type(2)) > label:first-child { grid-column: 1/-1; }
+  .seller-design .svc-workspace.shida-responsive .svc-work-toolbar { display: grid; gap: var(--shida-space-2); margin-bottom: var(--shida-space-4); }
+  .seller-design .svc-workspace.shida-responsive .svc-work-tabs { width: 100%; scrollbar-width: none; }
+  .seller-design .svc-workspace.shida-responsive .svc-work-tabs::-webkit-scrollbar { display: none; }
+  .seller-design .svc-workspace.shida-responsive .svc-work-mobile-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--shida-space-2); width: 100%; }
+  .seller-design .svc-workspace.shida-responsive .svc-work-mobile-filter-open { display: inline-flex; align-items: center; justify-content: center; gap: var(--shida-space-2); min-height: var(--shida-target); margin: 0; }
+  .seller-design .svc-workspace.shida-responsive .svc-work-mobile-filter-open svg { width: 20px; height: 20px; flex: none; }
+  .seller-design .svc-workspace.shida-responsive .svc-work-mobile-actions .svc-icon-button { min-width: var(--shida-target); min-height: var(--shida-target); }
+  .seller-design .svc-workspace.shida-responsive .svc-work-filters { display: none !important; }
 }
 /* The rem threshold lets enlarged text use a single column at narrow widths. */
 .seller-design .svc-workspace.shida-responsive .svc-work-summary { container-type: inline-size; }
