@@ -1,5 +1,19 @@
 import {test,expect} from "@playwright/test";
 import {progressText} from "../../app/components/shida/wenze-order-timeline";
+test('exact buyer link accepts the private Individual shop projection',async({page})=>{
+ const reference='SH-SO-ABCDEF1234';
+ await page.route('**/api/**',route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path.includes('/employment/session'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Buyer'}}});
+  if(path.includes(`/wenze-buyer/orders/${reference}`))return route.fulfill({json:{reference,source:'fixed',store_reference:'WNZ_fixture',store_name:null,counterparty_profile:{profile_ref:'PPR_'+'b'.repeat(32),display_name:'Consented seller',introduction:null,public_city:'Kinshasa',avatar:null,member_since:null,verification:{}},items:[{name:'Bicycle',quantity:1,variant:null}],total:'50',currency:'USD',fulfillment_method:'delivery',delivery_fee:'0',delivery_fee_status:'known',delivery_details:null,timeline:{current:'processing',steps:['processing','ready']},estimates:null}});
+  return route.fulfill({json:{updates:[]}});
+ });
+ await page.goto(`/shida/wenze/orders/${reference}/`);
+ await expect(page.getByRole('heading',{name:'Bicycle'})).toBeVisible();
+ await expect(page.getByText('Consented seller').first()).toBeVisible();
+ await expect(page.getByText('Delivery fee: 0 USD')).toBeVisible();
+ await expect(page.getByText('We couldn’t load your orders. Please try again.')).toHaveCount(0);
+});
 for(const locale of ["en","fr","ln","sw"] as const)test(`buyer tracking mobile ${locale}`,async({page})=>{
  let detailLoads=0;
  await page.route("**/api/**",route=>{

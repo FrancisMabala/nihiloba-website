@@ -70,7 +70,7 @@ export function WenzeOrderDetail({binding,order,locale,detailLoaded=false}:{bind
  </section>
  <section><h2>{deliveryLabels[locale].open}</h2><p>{order.fulfillment_method==='delivery'?deliveryLabels[locale].delivery:deliveryLabels[locale].pickup}</p>
   {detailLoaded&&order.fulfillment_method==='delivery'&&order.delivery_details&&Object.values(order.delivery_details).some(Boolean)&&<DeliveryDetails locale={locale} fields={order.delivery_details}/>}
-  {order.fulfillment_method==='delivery'&&order.delivery_fee_status==='pending'&&<p>{deliveryLabels[locale].fee}: {deliveryLabels[locale].pending}</p>}
+  {order.fulfillment_method==='delivery'&&(order.delivery_fee_status==='pending'||order.delivery_fee!=null)&&<p>{deliveryLabels[locale].fee}: {order.delivery_fee_status==='pending'?deliveryLabels[locale].pending:`${new Intl.NumberFormat(locale==='ln'?'fr':locale).format(Number(order.delivery_fee))} ${order.currency}`}</p>}
   {order.estimates?.preparation&&<p>{t.prepare}: {order.estimates.preparation}</p>}{order.estimates?.delivery&&<p>{t.delivery}: {order.estimates.delivery}</p>}
  </section>
  {individual&&profile&&<section>

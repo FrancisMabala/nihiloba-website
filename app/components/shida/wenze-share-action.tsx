@@ -18,13 +18,11 @@ export function WenzeShareAction({locale,title,url,iconOnly=false}:{locale:Local
   const targetUrl=()=>typeof url==='string'?new URL(url,location.origin).href:url();
   async function nativeShare(){
     setStatus("");
-    if(menu.current)menu.current.open=false;
     try {await navigator.share({title,url:targetUrl()});}
     catch(error){if(!(error instanceof Error&&error.name==="AbortError"))setStatus(t.failed);}
   }
   async function copy(){
     setStatus("");
-    if(menu.current)menu.current.open=false;
     try {await navigator.clipboard.writeText(targetUrl());setStatus(t.copied);}
     catch {setStatus(t.failed);}
   }

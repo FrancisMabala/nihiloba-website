@@ -16,7 +16,7 @@ function common(value:Record<string,unknown>){
 }
 
 export function hasProtectedBuyerOrderPayload(value:unknown,reference:string){
- return record(value)&&value.reference===reference&&text(value.store_name)&&timeline(value.timeline)
+ return record(value)&&value.reference===reference&&(value.store_name===null||text(value.store_name))&&timeline(value.timeline)
   &&Array.isArray(value.items)&&value.items.every(item)
   &&(value.total===null||text(value.total))&&optionalText(value.currency)&&optionalText(value.created_at)&&common(value);
 }

@@ -20,6 +20,10 @@ test('individual seller identity, actions, and private-data boundary fit phone a
   await page.locator('.wzp-share-action summary').click();
   await page.getByRole('button',{name:'Partager avec une application'}).click();
   expect(JSON.parse(await page.evaluate(()=>sessionStorage.getItem('test-shared-profile')||'{}')).url).toBe(`http://127.0.0.1:3027/fr/shida/wenze/sellers/${ref}/`);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied');}}}));
+  await page.locator('.wzp-share-action').getByRole('button',{name:'Copier le lien'}).click();
+  await expect(page.locator('.wzp-share-action [role="status"]')).toHaveText('Impossible de partager ce lien');
+  await page.locator('.wzp-share-action summary').click();
   await page.evaluate(()=>history.replaceState(history.state,'',location.pathname));
   await page.locator('.wzp-seller-more summary').click();
   await expect(page.getByRole('button',{name:'Signaler le profil'})).toBeVisible();
