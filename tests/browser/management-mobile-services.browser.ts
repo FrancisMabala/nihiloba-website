@@ -37,5 +37,6 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
   await expect(page.locator('.svc-daily-date .management-date-location')).toBeVisible();
   await expect(page.locator('.svc-daily-kpis .management-summary-card').first()).toBeVisible();
   await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-services-today-${width}.png`,fullPage:true});
+  if(width===1440){await page.goto('/fr/shida/seller/services?offering=SVC_personal&view=available');await expect(page.locator('.svc-heading-actions .business-fullscreen')).toBeVisible();}
  }
 });

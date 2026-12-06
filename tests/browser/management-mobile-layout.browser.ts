@@ -50,6 +50,6 @@ test('compact identity without fullscreen menu and mobile photo panel',async({pa
  await expect(page.locator('.business-secondary-actions')).toHaveCount(0);
  await page.screenshot({path:`${evidence}/shop-390-normal.png`,fullPage:true});
  await page.locator('.ws-upload summary').click();await fits(page);await expect(page.locator('.ws-upload').getByRole('button').first()).toBeVisible();
- await page.setViewportSize({width:1440,height:1000});await fits(page);await page.locator('.ws-upload summary').click();await page.screenshot({path:`${evidence}/shop-desktop-normal.png`,fullPage:true});
+ await page.setViewportSize({width:1440,height:1000});await fits(page);await expect(page.locator('.seller-heading-actions .business-fullscreen')).toBeVisible();await page.locator('.ws-upload summary').click();await page.screenshot({path:`${evidence}/shop-desktop-normal.png`,fullPage:true});
  expect(f.writes).toHaveLength(0);expect(f.errors).toEqual([]);
 });
