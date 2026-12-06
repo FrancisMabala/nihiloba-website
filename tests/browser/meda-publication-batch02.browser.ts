@@ -17,6 +17,37 @@ async function fixture(page:Page){
  await page.route('**/api/shida/registration-reference/**',route=>{const q=new URL(route.request().url()).searchParams.get('q')??'';const code=q.toLowerCase().startsWith('f')?'FR':'CD';return route.fulfill({json:{matched_code:code,items:code==='FR'?[{code:'FR',name:'France'}]:[{code:'CD',name:'Congo (RDC)'}]}});});
 }
 
+for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,360,375,390,430])test(`transport choices keep readable text ${locale} ${width}px`,async({page,context},info)=>{
+ await context.addCookies([{name:'nihiloba_personal_session',value:'meda-transport-layout',domain:'127.0.0.1',path:'/'}]);
+ await page.setViewportSize({width,height:844});await fixture(page);
+ await page.goto(`${locale==='en'?'':'/'+locale}/shida/space/?view=listings&tab=meda&meda_view=create&intent=request`);
+ const form=page.locator('.meda-publication-form');await expect(form).toBeVisible();
+ expect(await form.evaluate(element=>getComputedStyle(element).borderTopWidth)).toBe('0px');
+ for(const side of ['request','offer'] as const){
+  await form.locator('[name=intention]').nth(side==='request'?0:1).check();
+  const choices=form.locator('.meda-sender-categories .meda-choice:visible, .meda-offer-categories .meda-choice:visible');
+  await expect(choices).toHaveCount(3);
+  for(const choice of await choices.all()){
+   const geometry=await choice.evaluate(element=>{
+    const radio=element.querySelector('input')!.getBoundingClientRect();
+    const copy=element.querySelector('.meda-transport-copy')!.getBoundingClientRect();
+    const title=element.querySelector('strong')!.getBoundingClientRect();
+    const description=element.querySelector('small')!.getBoundingClientRect();
+    const image=element.querySelector('img')!.getBoundingClientRect();
+    return {radio:radio.right,copyLeft:copy.left,copyRight:copy.right,copyWidth:copy.width,titleLeft:title.left,descriptionLeft:description.left,imageLeft:image.left,imageRight:image.right};
+   });
+   expect(geometry.copyWidth).toBeGreaterThan(100);
+   expect(geometry.radio).toBeLessThan(geometry.copyLeft);
+   expect(geometry.copyRight).toBeLessThan(geometry.imageLeft);
+   expect(geometry.titleLeft).toBe(geometry.descriptionLeft);
+   expect(geometry.imageRight).toBeLessThanOrEqual(width);
+   await choice.click();await expect(choice.locator('input')).toBeChecked();
+  }
+  if((locale==='fr'&&width===320)||(locale==='sw'&&width===430))await page.screenshot({path:info.outputPath(`transport-${side}.png`),fullPage:true});
+ }
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
 for(const width of [390,1440])test(`illustrated container publication at ${width}px`,async({page,context},info)=>{
  await context.addCookies([{name:'nihiloba_personal_session',value:'meda-publication-batch02',domain:'127.0.0.1',path:'/'}]);
  await page.setViewportSize({width,height:900});await fixture(page);
