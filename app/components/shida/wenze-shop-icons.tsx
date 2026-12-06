@@ -17,6 +17,7 @@ const paths={
  plus:'M12 5v14 M5 12h14',
  history:'M3 12a9 9 0 1 0 2.6-6.4 M3 4v4h4 M12 7v5l3 2',
  chevronRight:'m9 5 7 7-7 7',
+ chevronDown:'m5 9 7 7 7-7',
  clock:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l4 2',
  shield:'M12 2l9 4v6c0 5-9 10-9 10S3 17 3 12V6z M8 12l3 3 5-6',
  eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12 M9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',

@@ -15,7 +15,7 @@
 .svc-service-hours,.svc-package-form,.svc-preview-action{background:#eef2e7;padding:1rem;border-radius:.55rem}
 .svc-service-hours button{border:0;background:transparent;text-decoration:underline;color:#164a39}.svc-price-fields{display:grid;grid-template-columns:2fr 1fr;gap:1rem}
 .svc-catalog-preview{display:grid;grid-template-columns:1fr 1.1fr;gap:1rem;align-items:start}.svc-catalog-preview article,.svc-catalog-preview>div>section{padding:1.1rem;border:1px solid #d9d6ca;border-radius:.6rem;background:#fffdfa;margin:0 0 .7rem}
-.svc-catalog-preview>div>section>button:first-child{float:right}.svc-customer-preview>header{padding:.75rem;background:#ecf2e4}.svc-customer-preview h3{font-size:1.8rem}.svc-preview-action{display:block;text-align:center;color:#123f30;font-weight:600}
+.svc-catalog-preview>div>section>button:first-child{float:right}.svc-customer-preview>header{display:flex;align-items:center;gap:.45rem;font-weight:650;color:#153f31}.svc-customer-preview>h3{font-size:1.8rem;margin:.75rem 0 .25rem}.svc-preview-provider{margin:0;color:#526158}.svc-preview-action{display:block;text-align:center;color:#123f30;font-weight:600}
 .svc-field-error{color:#a12816}.svc-catalog .svc-service-editor:has(.svc-catalog-base:not([hidden])){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}.svc-service-editor:has(.svc-catalog-base:not([hidden]))>:not(.svc-catalog-base):not(.svc-packages){grid-column:1/-1}.svc-catalog-base fieldset label{border:1px solid #d3d2c8;padding:.65rem;border-radius:.4rem}.svc-catalog-base fieldset label:has(:checked){background:#e7efdf}
 @media(min-width:850px){.svc-catalog-fields>label{grid-template-columns:minmax(9rem,1fr) 3fr;align-items:baseline}.svc-catalog-fields .svc-primary{justify-self:end}}
 @media(max-width:850px){.svc-catalog .svc-professional-service{grid-template-columns:2.7rem minmax(0,1fr)}.svc-row-actions,.svc-service-pricing{grid-column:2}.svc-catalog-preview,.svc-catalog .svc-service-editor:has(.svc-catalog-base:not([hidden])){grid-template-columns:minmax(0,1fr)}.svc-editor-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.svc-editor-steps button{white-space:normal}.svc-catalog .svc-provider-identity{flex-wrap:wrap}.svc-price-fields{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}}
@@ -43,7 +43,7 @@
 .svc-preview-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
 .svc-catalog-preview .svc-preview-controls>section{margin:0;background:#edf3e6}.svc-catalog-preview .svc-preview-controls>section+section{background:#eaf2f9}
 .svc-catalog-preview .svc-customer-preview{width:100%;box-sizing:border-box;min-width:0}
-.svc-preview-hours{border-block:1px solid #dedbd2;padding:.8rem 0;margin:1rem 0}.svc-preview-hours summary{cursor:pointer;font-weight:600;min-height:32px}
+.svc-preview-hours{border-block:1px solid #dedbd2;padding:.8rem 0;margin:1rem 0}.svc-preview-hours summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}.svc-preview-hours summary::-webkit-details-marker{display:none}.svc-preview-hours[open] summary svg{transform:rotate(180deg)}
 .svc-workspace .svc-catalog-fields>label{display:grid;grid-template-columns:minmax(0,1fr);gap:.4rem}
 .svc-workspace .svc-catalog-fields{gap:1rem}.svc-workspace .svc-catalog-fields textarea{min-height:7rem}
 .svc-workspace .svc-catalog .svc-editor-steps button>span{display:none}

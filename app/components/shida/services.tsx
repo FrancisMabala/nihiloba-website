@@ -30,6 +30,7 @@ import { MarketplaceImage } from "./marketplace-image";
 import { MarketplaceBreadcrumb } from "./marketplace-primitives";
 import { ServiceAvailabilityPanel } from "./service-availability";
 import { ServiceOptionSelector } from "./service-options";
+import {ServiceDescription,ServiceLocations,ServicePriceDuration} from "./service-customer-presentation";
 import { ServicesAdSlot } from "./services-ad-slot";
 
 const categoryLabels:Record<string,{en:string;fr:string}>={beauty_wellness:{en:"Beauty & wellness",fr:"Beauté & bien-être"},home_housing:{en:"Home & housing",fr:"Maison & habitat"},repair_maintenance:{en:"Repair & maintenance",fr:"Réparation & entretien"},education_training:{en:"Private tutoring",fr:"Cours particuliers"},photo_video:{en:"Photo & video",fr:"Photo & vidéo"},professional_services:{en:"Professional services",fr:"Services professionnels"},cleaning:{en:"Cleaning",fr:"Nettoyage"}};
@@ -69,10 +70,6 @@ function servicePublicPath(item:PublicServiceSummary,locale:Locale){
 function broadLocation(location:ServiceLocation){return publicLocation(location.quartier,location.commune,location.area,location.city);}
 function serviceMode(item:PublicServiceSummary,locale:Locale){const t=copy[locale];if(item.location_type==="public_place"&&item.external_intervention_available)return t.both;if(item.location_type==="public_place")return t.atProvider;if(item.external_intervention_available)return t.atCustomer;return null;}
 function ratingText(item:PublicServiceSummary["rating"],locale:Locale){return item.average_rating!=null&&item.rating_count>0?`${item.average_rating.toLocaleString(locale,{maximumFractionDigits:1})}/5 (${item.rating_count})`:null;}
-function catalogLocation(item:PublicServiceSummary,locale:Locale){
- const d=item.offer_terms?.delivery,t=catalogCopy(locale);
- return d?[...d.modes.map(mode=>t[mode as "customer"|"workplace"|"agreed"|"remote"]),d.workplace,...d.communes].filter(Boolean).join(" · "):"";
-}
 function offeringPrice(option:ServiceOffering){if(!option.price)return null;return /[A-Za-z]{3}|[$€£]|CDF/i.test(option.price)?option.price:`${option.price}${option.currency?` ${option.currency}`:""}`;}
 export function serviceDuration(minutes:number):string { if(minutes<60)return `${minutes} min`;const hours=Math.floor(minutes/60),rest=minutes%60;return `${hours} h${rest?` ${rest}`:""}`; }
 
@@ -197,8 +194,8 @@ export async function ServiceDetailPage({locale,slug,from,option}:{locale:Locale
 
     <section className="section service-detail-section"><div className="container">
       <div className="marketplace-detail service-detail-layout"><div className="marketplace-property-content service-detail-content">{detailImages.length>1&&<section className="marketplace-gallery-section service-gallery-section"><div><ImageGallery images={detailImages} title={item.service_name} fallback={t.image} photosLabel={t.services} sizes="(max-width: 720px) calc(100vw - 32px), 640px" variant="portfolio" locale={locale} thumbnailLimit={4}/></div></section>}
-        <h2>{t.description}</h2><dl className="marketplace-property-details">{(item.offer_terms?.pricing||item.starting_price)&&<div><dt>{t.price}</dt><dd>{offerPrice(item.offer_terms,locale)||(item.starting_price&&offeringPrice(item.starting_price))}</dd></div>}{item.duration_minutes!=null&&<div><dt>{item.availability_mode==="flexible"?catalogCopy(locale).estimated:t.duration}</dt><dd>{serviceDuration(item.duration_minutes)}</dd></div>}{catalogLocation(item,locale)&&<div><dt>{t.locationType}</dt><dd>{catalogLocation(item,locale)}</dd></div>}{location&&<div><dt>{directoryCopy[locale].area}</dt><dd>{location}</dd></div>}{mode&&<div><dt>{t.locationType}</dt><dd>{mode}</dd></div>}{rating&&<div><dt>{t.ratingLabel}</dt><dd><a href="#reviews">★ {rating}</a></dd></div>}</dl>
-        {item.description&&<section>{item.description.split(/\r?\n/).filter(Boolean).map((paragraph,index)=><p key={index}>{paragraph}</p>)}</section>}
+        <ServicePriceDuration locale={locale} price={offerPrice(item.offer_terms,locale)||(item.starting_price&&offeringPrice(item.starting_price))} duration={item.duration_minutes!=null?serviceDuration(item.duration_minutes):null} estimated={item.availability_mode==="flexible"}/><ServiceLocations locale={locale} delivery={item.offer_terms?.delivery} city={item.location.city} legacyMode={!item.offer_terms?.delivery?mode:null} legacyCommune={!item.offer_terms?.delivery?location:null}/>{rating&&<p><a href="#reviews" aria-label={t.ratingLabel}>★ {rating}</a></p>}
+        <ServiceDescription locale={locale} description={item.description} headingLevel={2}/>
         {item.location.address_visibility==="public"&&(item.location.address||item.location.landmark)&&<section><h2>{t.address}</h2>{item.location.address&&<p>{item.location.address}</p>}{item.location.landmark&&<p><strong>{t.landmark}:</strong> {item.location.landmark}</p>}</section>}
         {social&&<p><a href={social} target="_blank" rel="noopener noreferrer">{t.external}</a></p>}
         <section className="service-professional-card"><h2>{t.providerProfile}</h2><div className="service-detail-provider"><span className="service-detail-provider-avatar"><MarketplaceImage src={providerImage} alt={item.provider.name} fallback={item.provider.name.slice(0,1)} sizes="52px"/></span><div><strong>{item.provider.name}</strong><p><Link href={providerHref}>{directoryCopy[locale].profile} →</Link></p></div></div></section>
