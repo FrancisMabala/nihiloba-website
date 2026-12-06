@@ -55,6 +55,16 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  }else {await expect(nav).toBeHidden();await expect(page.locator('.wz-desktop-navigation')).toBeVisible();}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);expect(writes).toBe(0);
  if(locale==='fr')await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-wenze-${width}.png`,fullPage:true});
+ if(locale==='fr'&&[390,1440].includes(width)){
+  await page.goto(`/fr/shida/seller/wenze/?store=WNZ_fixture&view=today`);
+  await expect(page.locator('.management-kpi-grid .management-summary-card')).toHaveCount(3);
+  await expect(page.locator('.management-date-location')).toContainText('Kinshasa');
+  await expect(page.locator('.business-secondary-actions')).toHaveCount(0);
+  if(width===390){await expect(page.locator('.business-fullscreen')).toBeHidden();await expect(page.locator('.management-refresh .svc-refresh-label')).toBeHidden();}
+  else await expect(page.locator('.management-refresh .svc-refresh-label')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-wenze-today-${width}.png`,fullPage:true});
+ }
  if(locale==='fr'&&width===390){
   await nav.locator('button').nth(2).click();await page.getByRole('button',{name:wenzeCopy.fr.manage,exact:true}).click();await page.getByRole('button',{name:'Modifier le produit',exact:true}).click();
   const name=page.getByLabel(wenzeCopy.fr.name,{exact:true});await name.fill('Unsaved mobile name');await nav.locator('button').nth(1).click();const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();await page.keyboard.press('Escape');await expect(name).toHaveValue('Unsaved mobile name');expect(writes).toBe(0);

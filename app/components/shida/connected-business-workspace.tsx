@@ -5,8 +5,8 @@ import type {MarketplaceLocale} from './marketplace-account-copy';
 import './connected-business-workspace.css';
 const labels={fr:{menu:'Autres actions',full:'Plein écran',exit:'Quitter le plein écran'},en:{menu:'More actions',full:'Fullscreen',exit:'Exit fullscreen'},ln:{menu:'Misala mosusu',full:'Écran mobimba',exit:'Bima na écran mobimba'},sw:{menu:'Vitendo vingine',full:'Skrini nzima',exit:'Toka skrini nzima'}};
 export function BusinessIdentity({name,photo,children}:{name:string;photo?:string|null;children?:ReactNode}){return <div className="business-identity"><span className="business-avatar" aria-hidden="true"><MarketplaceImage src={photo??null} alt="" sizes="40px" fallback={name.split(/\s+/).slice(0,2).map(n=>n[0]).join('').toLocaleUpperCase()}/></span><div><strong>{name}</strong>{children}</div></div>;}
-export function BusinessSidebar({identity,children,locale}:{locale:MarketplaceLocale;identity:ReactNode;children:ReactNode;current:string}){
- return <><aside className="connected-sidebar seller-sidebar">{identity}{children}</aside><div className="connected-mobile-bar">{identity}<BusinessFullscreen locale={locale} menu/></div></>;
+export function BusinessSidebar({identity,children}:{locale:MarketplaceLocale;identity:ReactNode;children:ReactNode;current:string}){
+ return <><aside className="connected-sidebar seller-sidebar">{identity}{children}</aside><div className="connected-mobile-bar">{identity}</div></>;
 }
 const subscribeFullscreen=(notify:()=>void)=>{document.addEventListener('fullscreenchange',notify);return()=>document.removeEventListener('fullscreenchange',notify);};
 export function BusinessFullscreen({locale,menu=false}:{locale:MarketplaceLocale;menu?:boolean}){
