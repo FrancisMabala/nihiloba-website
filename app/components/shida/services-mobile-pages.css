@@ -4,6 +4,9 @@
 .svc-workspace[data-services-view] :is(.svc-icon-button,.svc-refresh)[aria-busy=true] svg{animation:svc-refresh-spin .8s linear infinite}
 @keyframes svc-refresh-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.svc-workspace[data-services-view] :is(.svc-icon-button,.svc-refresh)[aria-busy=true] svg{animation:none}}
+.svc-workspace[data-services-view] .svc-refresh{display:inline-flex;align-items:center;justify-content:center;gap:var(--shida-space-2);white-space:nowrap;min-height:44px}
+.svc-workspace[data-services-view] .svc-refresh-label{white-space:nowrap}
+@media(max-width:760px){.svc-workspace[data-services-view] .svc-refresh{min-width:44px;width:44px;height:44px;padding:0}.svc-workspace[data-services-view] .svc-refresh-label{display:none}}
 .svc-workspace[data-services-view] .svc-profile-share{display:flex;align-items:center;justify-content:center;gap:10px;background:transparent;color:var(--color-forest,#163f32);margin-top:16px;min-height:44px}
 .svc-workspace[data-services-view] .svc-discovery-controls{display:flex;align-items:end;gap:10px}
 .svc-workspace[data-services-view] .svc-discovery-controls label{flex:1;min-width:0;margin:0}
