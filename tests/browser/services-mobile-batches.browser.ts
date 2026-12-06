@@ -175,6 +175,14 @@ test('catalog statuses, entitlement, contextual actions and responsive layout',a
   await expect(published.getByRole('link',{name:'Voir la page publique'})).toHaveAttribute('href',/SVC_one/);
   await expect(published.getByRole('button',{name:'Partager le service'})).toBeVisible();
   await expect(published.getByRole('button',{name:'Gérer la publication'})).toBeVisible();
+  if(width===390){
+   const edit=await published.getByRole('button',{name:'Modifier'}).boundingBox(),menu=await published.locator('.svc-service-actions summary').boundingBox();
+   expect(edit!.height).toBeGreaterThanOrEqual(44);expect(menu!.height).toBeGreaterThanOrEqual(44);
+   expect(menu!.x-edit!.x-edit!.width).toBeCloseTo(8,0);
+   await published.getByRole('button',{name:'Fermer'}).click();
+   await expect(published.locator('.svc-service-actions summary')).toBeFocused();
+   await published.locator('.svc-service-actions summary').click();
+  }
   if(width===390||width===1440)await page.screenshot({path:`${evidence}/catalog-menu-${width}.png`,fullPage:true});
   expect(state.reads.filter(path=>path==='/api/shida/personal/services').length).toBe(reads);
   if(width<=390){const panel=await published.locator('.svc-service-menu').boundingBox();expect(panel!.y+panel!.height).toBeGreaterThan(800);}
@@ -190,7 +198,7 @@ test('catalog statuses, entitlement, contextual actions and responsive layout',a
  await page.getByRole('button',{name:/Fermer/}).last().click();
  await page.getByRole('button',{name:/Brouillons/}).click();await expect(page.locator('.svc-professional-service')).toHaveCount(1);
  await page.locator('.svc-service-actions summary').click();await expect(page.getByRole('link',{name:'Voir la page publique'})).toHaveCount(0);await expect(page.getByRole('button',{name:'Partager le service'})).toHaveCount(0);
- await page.keyboard.press('Escape');await page.getByRole('button',{name:/Services archivés/}).click();await expect(page.locator('.svc-professional-service')).toHaveCount(1);
+ await page.keyboard.press('Escape');await page.getByRole('button',{name:/Archivés/}).click();await expect(page.locator('.svc-professional-service')).toHaveCount(1);
  await page.locator('.svc-service-actions summary').click();await expect(page.getByRole('button',{name:'Gérer la publication'})).toBeVisible();
  for(const [locale,options] of [['en','Service options'],['ln','Makambo ya mosala'],['sw','Chaguo za huduma']] as const){
   await page.goto(`${locale==='en'?'':'/'+locale}/shida/seller/services?view=services`);

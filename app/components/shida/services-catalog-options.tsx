@@ -20,7 +20,7 @@ export function ServicesCatalogOptions({locale,name,publicHref,onShare,onPublica
  return <details ref={details} className="svc-service-actions" onToggle={event=>setOpen(event.currentTarget.open)} onClick={event=>{if(event.target===event.currentTarget)close();}}>
   <summary ref={summary} aria-label={`${copy.options} · ${name}`}><span aria-hidden="true">•••</span></summary>
   <div className="svc-service-menu" role="group" aria-label={`${copy.options} · ${name}`} onClick={event=>{if(event.target===event.currentTarget)close();}}>
-   <header><strong>{copy.options}</strong><p>{name}</p><button type="button" onClick={()=>{close();summary.current?.focus();}}>{copy.close}</button></header>
+   <header><strong>{copy.options}</strong><p>{name}</p><button type="button" aria-label={copy.close} onClick={()=>{close();summary.current?.focus();}}><ShopIcon name="close"/></button></header>
    {publicHref&&<a href={publicHref} onClick={close}><ShopIcon name="eye"/>{copy.publicPage}</a>}
    {onShare&&<button type="button" onClick={()=>{close();onShare();}}><ShopIcon name="share"/>{copy.share}</button>}
    <button type="button" onClick={()=>{close();onPublication();}}><ShopIcon name="settings"/>{copy.publication}</button>
