@@ -2,6 +2,12 @@
 
 Approved reference: Services public/provider design and the 21 October 2026 public/workspace mockups.
 
+## Management design foundation — 6 December 2026
+
+The current Services management interface is the visual reference for Website and Business management, including Wenze, Restaurant and future marketplace workspaces. Website `app/components/shida/shida-presentation.css` and `shida-responsive.css` are mirrored by Business `components/shida-presentation.css` and `shida-responsive.css`. They define the warm management canvas, forest text and actions, Georgia heading and Inter/system body roles, spacing and radius tokens, 44px targets, pastel summary cards and responsive navigation. Public marketplace branding and each module's permissions, data, metrics and workflows remain independent. Meda's owner listing view uses the same scoped management typography and surface tokens while retaining its existing lifecycle; its public browse surface stays separate.
+
+Reuse the existing management header, compact identity, mobile navigation and Plus sheet, refresh/filter controls, summary card tones, forms, status and empty states before adding a marketplace-specific equivalent. Navigation rows are flat; active state and icon remain visible. At 320px and above, check label wrapping, fixed-nav clearance, safe areas and keyboard focus in FR, EN, LN and SW. Validate representative desktop and mobile layouts with local fixtures before release. Admin may adopt compatible tokens without changing its privileged operational hierarchy.
+
 ## UX-SHARED-01 — shared chrome
 
 - Compact language dropdown, forest initials avatar and a persistent localized “Mon espace” entry.

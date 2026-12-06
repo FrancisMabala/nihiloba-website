@@ -66,3 +66,16 @@ test('creation entry and messages navigation preserve their account destinations
  await page.locator('.messages-tabs button').nth(1).click();await expect(page.locator('.messages-preferences')).toBeVisible();await expect(page.locator('.meda')).toHaveCount(0);
  await page.locator('.messages-tabs button').first().click();await expect(page.locator('.notification-card')).toBeVisible();
 });
+for(const width of [320,390,1440])test(`owner management design ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});await fixture(page);await page.goto('/fr/shida/space/?view=listings&tab=meda');
+ const cookieNotice=page.locator('.website-statistics-notice');await expect(cookieNotice).toBeVisible();await cookieNotice.locator('.website-statistics-actions button').nth(1).click();await expect(cookieNotice).toBeHidden();
+ const row=page.locator('.meda-listing-row');await expect(row).toContainText('Paris → Kinshasa');
+ await row.getByRole('link',{name:medaDiscoveryCopy.fr.manage,exact:true}).click();
+ const owner=page.locator('.meda-owner-manage.shida-responsive');await expect(owner).toBeVisible();
+ await expect(owner).toHaveCSS('font-family',/Inter|sans-serif/);
+ await expect(owner.locator('.meda-panel').first()).toHaveCSS('border-radius','12px');
+ await expect(owner.locator('.meda-owner-tabs button')).toHaveCount(3);
+ await fits(page);await page.evaluate(()=>{(document.activeElement as HTMLElement)?.blur();window.scrollTo(0,0);});
+ const target=process.env.MEDA_VISUAL_EVIDENCE_DIR||evidence;mkdirSync(target,{recursive:true});
+ await page.screenshot({path:`${target}/web-meda-owner-${width}.png`,fullPage:true});
+});

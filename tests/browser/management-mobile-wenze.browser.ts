@@ -36,6 +36,7 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  });
 
  await page.setViewportSize({width,height:900});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/wenze/?store=WNZ_fixture&view=shop`);
+ const cookieNotice=page.locator('.website-statistics-notice');await expect(cookieNotice).toBeVisible();await cookieNotice.locator('.website-statistics-actions button').nth(1).click();await expect(cookieNotice).toBeHidden();
  const mobileIdentity=page.locator('.connected-mobile-bar .business-identity');
  if(width<1024){
   await expect(mobileIdentity).toBeVisible();
