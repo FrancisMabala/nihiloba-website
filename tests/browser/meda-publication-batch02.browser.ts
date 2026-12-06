@@ -28,6 +28,8 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,360,3
   const choices=form.locator('.meda-sender-categories .meda-choice:visible, .meda-offer-categories .meda-choice:visible');
   await expect(choices).toHaveCount(3);
   for(const choice of await choices.all()){
+   await expect(choice.locator('img')).toHaveAttribute('src',/(luggage|airport|container)\.webp/);
+   await expect.poll(()=>choice.locator('img').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
    const geometry=await choice.evaluate(element=>{
     const radio=element.querySelector('input')!.getBoundingClientRect();
     const copy=element.querySelector('.meda-transport-copy')!.getBoundingClientRect();
@@ -56,7 +58,8 @@ for(const width of [390,1440])test(`illustrated container publication at ${width
  await page.getByRole('button',{name:'Tout refuser'}).click();
  const form=page.locator('.meda-form');await expect(form).toBeVisible();
  await form.locator('[name=transport][value=container]').check();
- await expect(form.locator('.meda-publication-header img')).toHaveAttribute('src','/images/meda/categories/container.svg');
+ await expect(form.locator('.meda-publication-header img')).toHaveAttribute('src',/container\.webp/);
+ await expect.poll(()=>form.locator('.meda-publication-header img').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
  await form.locator('[name=collection_mode]').selectOption('pickup');
  await page.getByLabel('Pays de départ',{exact:true}).fill('FR');
  await expect(page.getByLabel('Pays de départ',{exact:true})).toHaveValue('France');
@@ -99,7 +102,8 @@ for(const category of ['luggage','airport'] as const)for(const width of [390,144
  await page.getByRole('button',{name:'Tout refuser'}).click();
  const form=page.locator('.meda-form');await expect(form).toBeVisible();
  await form.locator(`[name=transport][value=${category}]`).check();
- await expect(form.locator('.meda-publication-header img')).toHaveAttribute('src',`/images/meda/categories/${category}.svg`);
+ await expect(form.locator('.meda-publication-header img')).toHaveAttribute('src',new RegExp(`${category}\\.webp`));
+ await expect.poll(()=>form.locator('.meda-publication-header img').evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
  if(category==='luggage'){
   await page.getByLabel('Pays de départ',{exact:true}).fill('FR');
   await expect(page.getByLabel('Pays de départ',{exact:true})).toHaveValue('France');
