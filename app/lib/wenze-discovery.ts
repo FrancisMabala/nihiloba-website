@@ -11,6 +11,7 @@ export function parseWenzeDiscovery(raw: Record<string, string | string[] | unde
     delete result.min_price;
     delete result.max_price;
   }
+  if(result.rotation_window&&result.rotation_ceiling&&!result.sort)result.sort='discover';
   return result;
 }
 export function wenzeDiscoveryQuery(search: WenzeDiscoverySearch, cursor?: string | null) {

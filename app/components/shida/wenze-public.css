@@ -246,9 +246,6 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 .wzp-discovery h1{font-family:Georgia,serif;font-weight:500}.wzp-discovery .wenze-product-grid{margin-top:10px}
 
 /* Wenze discovery keeps the same shared cards, filters and search controls. */
-.wzp-discovery .wzp-sort{display:flex;align-items:center;gap:8px;max-width:540px;margin-top:12px;font-size:.875rem}
-.wzp-discovery .wzp-sort select{width:auto;min-width:190px;min-height:44px;background:#fffdf9}
-.wzp-discovery .wzp-sort small{color:var(--muted);font-size:.75rem}
 .wzp-discovery .wz-category-browser{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:start;min-width:0}
 .wzp-discovery .wz-category-browser>.mp-chips{min-width:0;overflow-x:auto;scrollbar-width:none;overscroll-behavior-inline:contain}
 .wzp-discovery .wz-category-browser>.mp-chips::-webkit-scrollbar{display:none}
@@ -264,11 +261,19 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 .wenze-public .wenze-store-card .wzp-shop-mark{padding-right:58px}
 .wenze-public .wenze-store-card .marketplace-card-body{padding-top:6px}
 .wenze-public .wenze-store-card:focus-within{outline:2px solid var(--forest);outline-offset:2px}
-.market-surface .wzp-selling{margin-top:18px;padding-top:16px}
-.market-surface .wzp-selling-grid{gap:12px}
-.market-surface .wzp-selling article{background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:14px 0;gap:7px}
-.market-surface .wzp-selling p{font-size:.82rem;line-height:1.45}
-@media(max-width:650px){.wzp-discovery .wzp-sort{display:grid;grid-template-columns:auto minmax(0,1fr);max-width:none}.wzp-discovery .wzp-sort select{width:100%;min-width:0}.wzp-discovery .wzp-sort small{grid-column:1/-1}.wzp-discovery .wz-category-browser{grid-template-columns:minmax(0,1fr) auto}}
+.market-surface .wzp-selling{margin-top:32px;padding-top:22px;border-top:1px solid var(--line)}
+.market-surface .wzp-selling-grid{gap:18px}
+.market-surface .wzp-selling article{display:grid;grid-template-columns:50px minmax(0,1fr);align-content:start;column-gap:18px;row-gap:12px;min-height:210px;padding:26px;border:1px solid #d5dacd;border-radius:16px;background:#f8f2e7;box-shadow:0 12px 30px #173e320a}
+.market-surface .wzp-selling article[data-selling="shop"]{background:#e8f1e6;border-color:#c8ddc8}
+.market-surface .wzp-selling .compact-invitation-icon{grid-row:1/4;display:grid;place-items:center;width:50px;height:50px;padding:10px;border-radius:12px;background:#e2ebd9;color:#173f34}
+.market-surface .wzp-selling article[data-selling="shop"] .compact-invitation-icon{background:#d2e6d3}
+.market-surface .wzp-selling article :is(h3,p,.button){grid-column:2;margin:0}
+.market-surface .wzp-selling article h3{grid-row:1;font:500 clamp(1.3rem,2vw,1.65rem)/1.22 Georgia,serif}
+.market-surface .wzp-selling p{font-size:.94rem;line-height:1.55}
+.market-surface .wzp-selling article .button{justify-self:start;align-self:end;min-height:44px;padding:10px 18px;background:#173f34;border-color:#173f34;color:white;font-size:.92rem}
+.market-surface .wzp-selling article .button:hover{background:#0b3027;color:white}
+@media(max-width:650px){.market-surface .wzp-selling article{padding:18px;grid-template-columns:42px minmax(0,1fr);column-gap:12px;min-height:0}.market-surface .wzp-selling .compact-invitation-icon{width:42px;height:42px;padding:8px}.market-surface .wzp-selling article .button{grid-column:1/-1;width:100%;justify-content:center}}
+@media(max-width:650px){.wzp-discovery .wz-category-browser{grid-template-columns:minmax(0,1fr) auto}}
 
 /* Public boutique identity and actions sit immediately above the catalogue. */
 .wzp-boutique.wenze-public .wzp-store-heading.wzp-compact-store {

@@ -13,9 +13,9 @@ const copy={
   sw:{more:"Tazama bidhaa zaidi",loading:"Inapakia bidhaa…",error:"Bidhaa zaidi hazikupakiwa. Jaribu tena."},
 } as const;
 
-export function WenzeProductsLoadMore({initialItems,initialCursor,search,locale,rotationWindow,rotationCeiling}:{
+export function WenzeProductsLoadMore({initialItems,initialCursor,search,locale,rotationWindow,rotationCeiling,excludeRefs=[]}:{
   initialItems:WenzeProduct[];initialCursor:string|null;search:WenzeDiscoverySearch;locale:Locale;
-  rotationWindow:number|null;rotationCeiling:string|null;
+  rotationWindow:number|null;rotationCeiling:string|null;excludeRefs?:string[];
 }){
   const [items,setItems]=useState(initialItems),[cursor,setCursor]=useState(initialCursor);
   const [busy,setBusy]=useState(false),[error,setError]=useState(false);
@@ -37,7 +37,7 @@ export function WenzeProductsLoadMore({initialItems,initialCursor,search,locale,
     return page as {items:WenzeProduct[];next_cursor:string|null};
   }
   function append(previous:WenzeProduct[],next:WenzeProduct[]){
-    const seen=new Set(previous.map(item=>item.public_ref));
+    const seen=new Set([...excludeRefs,...previous.map(item=>item.public_ref)]);
     return [...previous,...next.filter(item=>{
       if(!item||typeof item.public_ref!=="string"||seen.has(item.public_ref))return false;
       seen.add(item.public_ref);return true;

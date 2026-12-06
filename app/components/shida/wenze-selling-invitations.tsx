@@ -22,5 +22,5 @@ export function WenzeSellingInvitations({locale,compact=false}:{locale:Registrat
  return <section className="wzp-selling" aria-labelledby="wzp-selling-title" aria-busy={busy}><h2 id="wzp-selling-title">{r.sellTitle}</h2><div className="wzp-selling-grid">{[
   {title:r.itemTitle,help:r.itemHelp,action:r.itemAction,path:itemPath,kind:"item" as const},
   {title:r.shopTitle,help:r.shopHelp,action:r.shopAction,path:`${base}/seller/wenze/`,kind:"shop" as const},
- ].map(card=><article key={card.path} data-selling={card.kind}><span className="compact-invitation-icon" aria-hidden="true"><SpaceIcon name={card.kind==="shop"?"shop":"orders"}/></span><h3>{card.title}</h3><p>{card.help}</p><a className="button button-secondary" href={card.path} onClick={event=>void enter(event,card.path)}>{card.action}</a></article>)}</div>{failed&&<p role="alert">{errorText}</p>}</section>;
+ ].map(card=><article key={card.path} data-selling={card.kind}><span className="compact-invitation-icon" aria-hidden="true"><SpaceIcon name={card.kind==="shop"?"shop":"orders"}/></span><h3>{card.title}</h3><p>{card.help}</p><a className="button button-primary" href={card.path} onClick={event=>void enter(event,card.path)}>{card.action}</a></article>)}</div>{failed&&<p role="alert">{errorText}</p>}</section>;
 }
