@@ -95,6 +95,42 @@
   font: 700 1.75rem/1.15 var(--shida-font-sans);
   font-variant-numeric: tabular-nums;
 }
+
+/* Services management controls shared by every marketplace dashboard. */
+.shida-ui .shida-responsive .management-refresh{display:inline-flex;align-items:center;justify-content:center;gap:var(--shida-space-2);min-width:var(--shida-target);min-height:var(--shida-target);white-space:nowrap;background:var(--shida-surface);border:1px solid var(--shida-border);border-radius:var(--shida-radius-control);padding:var(--shida-space-2) var(--shida-space-3);color:var(--shida-forest)}
+.shida-ui .shida-responsive .management-refresh svg{flex:none}
+.shida-ui .shida-responsive .management-refresh[aria-busy=true] svg{animation:svc-refresh-spin .8s linear infinite}
+.shida-ui .shida-responsive .management-refresh .svc-refresh-label{white-space:nowrap}
+.shida-ui .shida-responsive .management-dashboard-actions>.business-fullscreen{display:inline-flex;align-items:center;justify-content:center;gap:var(--shida-space-2);min-height:44px;white-space:nowrap}
+.shida-ui .shida-responsive .management-date-location{display:flex;flex-wrap:wrap;align-items:center;gap:var(--shida-space-1);color:var(--shida-text-muted);font:400 1rem/1.45 var(--shida-font-sans)}
+.shida-ui .shida-responsive .management-date-location span:first-child:first-letter{text-transform:uppercase}
+.shida-ui .shida-responsive .management-summary-card{display:flex;flex-direction:column;align-items:flex-start;gap:var(--shida-space-3)}
+.shida-ui .shida-responsive .management-summary-card .management-summary-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px}
+.shida-ui .shida-responsive .management-summary-card .management-summary-icon svg{width:26px;height:26px}
+.shida-ui .shida-responsive .management-summary-card .management-summary-content{display:grid;gap:var(--shida-space-2);font-weight:600}
+.shida-ui .shida-responsive .management-summary-card .management-summary-content strong{margin:0}
+@media(max-width:767px){.shida-ui .shida-responsive .management-summary-card[data-value-long=true] .management-summary-content strong{font-size:1.125rem;overflow-wrap:normal}}
+.shida-ui .shida-responsive .management-clear{display:flex;align-items:flex-start;gap:var(--shida-space-3);background:#eef5e9;padding:var(--shida-space-4);border-radius:var(--shida-radius-control)}
+.shida-ui .shida-responsive .management-clear>span{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:50%;background:#428b59;color:white}
+.shida-ui .shida-responsive .management-clear p{margin:var(--shida-space-1) 0 0}
+.shida-ui .shida-responsive .management-dashboard-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--shida-space-3);margin-bottom:var(--shida-space-4)}
+.shida-ui .shida-responsive .management-dashboard-date,.shida-ui .shida-responsive .management-dashboard-actions{display:flex;align-items:center;gap:var(--shida-space-2)}
+.shida-ui .shida-responsive .management-dashboard-actions{flex-wrap:wrap}
+.shida-ui .shida-responsive .management-location-choice{position:relative;margin:0}
+.shida-ui .shida-responsive .management-location-choice summary{list-style:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--shida-space-1);min-height:44px;cursor:pointer;border:0;border-radius:var(--shida-radius-control);padding:0 var(--shida-space-1);color:var(--shida-forest);font:inherit}
+.shida-ui .shida-responsive .management-location-choice summary::-webkit-details-marker{display:none}
+.shida-ui .shida-responsive .management-location-choice>div{position:absolute;z-index:20;right:0;top:100%;display:grid;gap:var(--shida-space-1);min-width:150px;padding:var(--shida-space-2);background:var(--shida-surface);border:1px solid var(--shida-border);border-radius:var(--shida-radius-control);box-shadow:var(--shida-shadow-overlay)}
+.shida-ui .shida-responsive .management-location-choice button{min-height:44px;text-align:left;background:transparent;border:0;border-radius:var(--shida-radius-control);padding:var(--shida-space-2)}
+.shida-ui .shida-responsive .management-location-choice button[aria-pressed=true]{background:var(--shida-selected-bg);font-weight:700}
+.shida-ui .shida-responsive .management-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--shida-space-3);margin-bottom:var(--shida-space-4)}
+@media(max-width:767px){.shida-ui .shida-responsive .management-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.shida-ui .shida-responsive .management-kpi-grid>:first-child{grid-column:1/-1}.shida-ui .shida-responsive .management-dashboard-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto}.shida-ui .shida-responsive .management-dashboard-date{grid-column:1;min-width:0}.shida-ui .shida-responsive .management-dashboard-date .management-date-location{font-size:.875rem}.shida-ui .shida-responsive .management-dashboard-actions{display:contents}.shida-ui .shida-responsive .management-dashboard-actions>.management-refresh{grid-column:2;grid-row:1}.shida-ui .shida-responsive .management-dashboard-actions>.seller-primary{grid-column:1/-1;justify-self:start}}
+.shida-ui .shida-responsive .management-attention-panel{padding:var(--shida-space-4);border:1px solid var(--shida-border);border-radius:var(--shida-radius-card);background:var(--shida-surface);margin:var(--shida-space-4) 0}
+.shida-ui .shida-responsive .management-attention-panel>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--shida-space-2)}
+.shida-ui .shida-responsive .management-attention-panel h3{margin:0;font:600 1.35rem/1.3 var(--shida-font-serif)}
+.shida-ui .shida-responsive .wt-panel header h3{font:600 1.35rem/1.3 var(--shida-font-serif)}
+@media(prefers-reduced-motion:reduce){.shida-ui .shida-responsive .management-refresh[aria-busy=true] svg{animation:none}}
+@media(max-width:1023px){.shida-ui .shida-responsive .management-dashboard-actions>.business-fullscreen{display:none}}
+@media(max-width:767px){.shida-ui .shida-responsive .management-refresh{width:var(--shida-target);height:var(--shida-target);padding:0}.shida-ui .shida-responsive .management-refresh .svc-refresh-label{display:none}}
 .shida-ui .shida-responsive [data-heading-visibility=accessible] {
   position: absolute !important;
   width: 1px !important;

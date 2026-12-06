@@ -34,7 +34,7 @@
 .shida-ui .shida-responsive .svc-daily-landscape { display: none; }
 .shida-ui .shida-responsive .svc-daily-banner > div { max-width: 100%; }
 .shida-ui .shida-responsive .svc-daily-banner h2 { font-size: 1.25rem; }
-.shida-ui .shida-responsive .seller-heading:has(>[data-heading-visibility=accessible]):not(:has(.seller-heading-actions)) { margin: 0; padding: 0; }
+.shida-ui .shida-responsive .seller-heading:has(>[data-heading-visibility=accessible]):not(:has(.seller-heading-actions)) { position:absolute; width:1px; height:1px; margin:0; padding:0; overflow:hidden; clip-path:inset(50%); border:0; }
 .shida-ui .shida-responsive :is(.svc-daily-kpis,.wt-metrics,.wz-today-metrics,.rst-ops-metrics,.svc-work-kpis) {
   display: grid;
   grid-template-columns: repeat(auto-fit,minmax(min(100%,13.75rem),1fr));
@@ -128,6 +128,7 @@
 @media(max-width:767px) {
   .shida-ui .shida-responsive.seller-workspace :is(.seller-content,.svc-content) { padding-inline: 16px; }
   .shida-ui .shida-responsive :is(.svc-daily-kpis,.wt-metrics,.wz-today-metrics,.rst-ops-metrics,.svc-work-kpis) { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .shida-ui .shida-responsive .wt-metrics > .management-summary-card:first-child { grid-column:1/-1; }
   .shida-ui :is(.management-more-sheet,.selection-sheet,.finance-sheet) { width: 100%; inset: auto 0 0; margin: auto auto 0; border-radius: 16px 16px 0 0; }
   .shida-ui :is(.management-sheet-content,.selection-sheet-content) { padding: 16px 16px max(16px,env(safe-area-inset-bottom)); }
 }

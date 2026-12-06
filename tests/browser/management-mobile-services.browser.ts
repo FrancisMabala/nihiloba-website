@@ -11,6 +11,8 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
    return route.fulfill({status:403,json:{detail:'service_profile_access_denied'}});
   }
   if(path.endsWith('/onboarding'))return route.fulfill({json:{progress:[],remaining_capacity:4,professional_profile:{public_ref:row.provider_ref,revision:1,name:row.name,primary_category:null}}});
+  if(path.endsWith('/today'))return route.fulfill({json:{date:'2026-12-06',timezone:'Africa/Kinshasa',requests:{items:[],has_more:false},pending:{items:[],has_more:false},upcoming:{items:[],has_more:false},messages:{items:[],has_more:false}}});
+  if(path.endsWith('/calendar'))return route.fulfill({json:{items:[],more:false}});
   if(path.includes('/transactions/finance'))return route.fulfill({status:503,json:{detail:'test_unavailable'}});
   if(path.includes('/transactions/'))return route.fulfill({json:{requests:[],reservations:[],threads:[],has_more:false}});
   if(path.endsWith('/reviews'))return route.fulfill({json:{reviews:[]}});
@@ -30,4 +32,10 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  } else await expect(nav).toBeHidden();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(writes).toEqual([]);
  if(locale==='fr')await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-services-${width}.png`,fullPage:true});
+ if(locale==='fr'&&[390,1440].includes(width)){
+  await page.goto(`/fr/shida/seller/services?offering=SVC_personal&view=overview`);
+  await expect(page.locator('.svc-daily-date .management-date-location')).toBeVisible();
+  await expect(page.locator('.svc-daily-kpis .management-summary-card').first()).toBeVisible();
+  await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-services-today-${width}.png`,fullPage:true});
+ }
 });
