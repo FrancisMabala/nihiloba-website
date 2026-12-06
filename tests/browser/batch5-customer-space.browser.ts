@@ -18,7 +18,7 @@ async function fixture(page:Page,context:BrowserContext){
   if(path.endsWith('/api/shida/cart'))return reply({items:[],count:0});
   if(path.endsWith('/employment/session'))return reply({binding,user:{display_name:'Customer Test'}});
   if(path.endsWith('/transactions/activity')){
-   const rows=activity.filter(row=>(!url.searchParams.has('module')||url.searchParams.get('module')==='all'||row.module===url.searchParams.get('module'))&&(!url.searchParams.has('type')||url.searchParams.get('type')==='all'||row.category===url.searchParams.get('type')));
+   const rows=activity.filter(row=>(!url.searchParams.has('module')||url.searchParams.get('module')==='all'||row.module===url.searchParams.get('module'))&&(!url.searchParams.has('type')||url.searchParams.get('type')==='all'||row.category===url.searchParams.get('type'))&&(!url.searchParams.has('status')||url.searchParams.get('status')==='all'||url.searchParams.get('status')==='ongoing'));
    return reply({items:rows,page:1,page_size:10,total:rows.length,has_more:false,statuses:['processing','proposed']});
   }
   if(path.endsWith('/transactions/financial-history'))return reply({items:finance,page:1,page_size:10,total:finance.length,has_more:false});
@@ -57,6 +57,27 @@ test('legacy transaction bookmarks still open their operational history',async({
   await page.goto(`/shida/space?view=transactions&role=${role}`);
   await expect(page.locator('.tx-overview')).toBeVisible();
   await expect(page.locator('.customer-activity-space')).toHaveCount(0);
+ }
+});
+test('unified filters compose and survive return navigation from 320 to 1440 pixels',async({page,context})=>{
+ await fixture(page,context);
+ for(const width of [320,375,390,430,768,1024,1280,1440]){
+  await page.setViewportSize({width,height:900});
+  await page.goto('/fr/shida/space?view=customer-activity');
+  const reject=page.getByRole('button',{name:'Tout refuser'});
+  if(await reject.isVisible().catch(()=>false))await reject.click();
+  await page.getByRole('button',{name:'Demandes',exact:true}).click();
+  await page.locator('.customer-activity-controls select').nth(1).selectOption('meda');
+  await expect(page.locator('.customer-activity-card')).toHaveCount(1);
+  await expect(page.getByLabel('Statut')).toHaveValue('all');
+  const filtered=page.url();
+  expect(filtered).toContain('module=meda');
+  expect(filtered).toContain('type=requests');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow at ${width}`).toBe(true);
+  await page.goto('/fr/shida');
+  await page.goto(filtered);
+  await expect(page.locator('.customer-activity-controls select').nth(1)).toHaveValue('meda');
+  await expect(page.locator('.customer-activity-card')).toHaveCount(1);
  }
 });
 test('customer-only overview uses bounded activity reads',async({page,context})=>{

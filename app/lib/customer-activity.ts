@@ -7,7 +7,7 @@ import {conversationHref} from './wenze-conversation';
 export const activityModules=['all','wenze','restaurants','services','meda','accommodation','transport'] as const;
 export type ActivityModule=typeof activityModules[number];
 export type ActivitySection='all'|'payments'|'income'|'documents';
-export type ActivityRow=Omit<Transaction,'kind'>&{kind:Transaction['kind']|'inquiry'|'meda_enquiry'|'meda_proposal';module:Exclude<ActivityModule,'all'>;destination_kind:string;section?:Exclude<ActivitySection,'all'>;payment_method?:'cash'|'external_mobile_money'|'external_card'|null;document_kind?:string|null;document_url?:string|null};
+export type ActivityRow=Omit<Transaction,'kind'>&{kind:Transaction['kind']|'inquiry'|'meda_enquiry'|'meda_proposal';module:Exclude<ActivityModule,'all'>;destination_kind:string;thumbnail_url?:string|null;item_count?:number|null;section?:Exclude<ActivitySection,'all'>;payment_method?:'cash'|'external_mobile_money'|'external_card'|null;document_kind?:string|null;document_url?:string|null};
 export type ActivityEnvelope={items:ActivityRow[];page:number;page_size:number;total:number;has_more:boolean;statuses?:string[]};
 const kinds=new Set(['wenze','negotiated','inquiry','food','food_receipt','reservation','posted','service','booking','bill','hotel','transport','housing','visit','meda_enquiry','meda_proposal']);
 const moduleForKind:Record<string,Exclude<ActivityModule,'all'>>={wenze:'wenze',negotiated:'wenze',inquiry:'wenze',food:'restaurants',food_receipt:'restaurants',reservation:'restaurants',posted:'services',service:'services',booking:'services',bill:'services',hotel:'accommodation',housing:'accommodation',visit:'accommodation',transport:'transport',meda_enquiry:'meda',meda_proposal:'meda'};
@@ -25,6 +25,8 @@ export function isActivityEnvelope(value:unknown,mode:'activity'|'financial-hist
   &&(item.date===null||typeof item.date==='string'&&Number.isFinite(Date.parse(item.date)))
   &&(item.amount===null||typeof item.amount==='string'&&/^\d+(?:\.\d+)?$/.test(item.amount))
   &&(item.currency===null||typeof item.currency==='string'&&/^[A-Z]{3}$/.test(item.currency))
+  &&(item.thumbnail_url==null||typeof item.thumbnail_url==='string'&&/^https:\/\/[^\s?#]+$/.test(item.thumbnail_url))
+  &&(item.item_count==null||Number.isSafeInteger(item.item_count)&&item.item_count>0)
   &&(item.role==='customer'||mode==='financial-history'&&item.role==='seller')
   &&(item.details===undefined||!!item.details&&typeof item.details==='object'&&!Array.isArray(item.details)&&Object.entries(item.details).every(([name,detail])=>['check_in','check_out','guests','rooms','visit_date','visit_time'].includes(name)&&(typeof detail==='string'||typeof detail==='number'&&Number.isFinite(detail))))
   &&(mode==='activity'||(item.section==='payments'||item.section==='income'||item.section==='documents')

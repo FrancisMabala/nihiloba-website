@@ -27,6 +27,9 @@ describe('customer activity contract',()=>{
  });
  it('rejects private detail fields and mismatched marketplace identities',()=>{
   expect(isActivityEnvelope(envelope([row]),'activity')).toBe(true);
+  expect(isActivityEnvelope(envelope([{...row,thumbnail_url:'https://images.example.test/order.jpg',item_count:2}]),'activity')).toBe(true);
+  expect(isActivityEnvelope(envelope([{...row,thumbnail_url:'https://images.example.test/order.jpg?token=private'}]),'activity')).toBe(false);
+  expect(isActivityEnvelope(envelope([{...row,item_count:0}]),'activity')).toBe(false);
   expect(isActivityEnvelope(envelope([{...row,details:{private_address:'hidden'}}]),'activity')).toBe(false);
   expect(isActivityEnvelope(envelope([{...row,module:'restaurants'}]),'activity')).toBe(false);
   expect(isActivityEnvelope(envelope([{...row,role:'seller'}]),'activity')).toBe(false);
