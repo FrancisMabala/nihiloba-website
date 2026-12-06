@@ -13,7 +13,7 @@ export const baggageTypes=[
 ] as const;
 
 export const categoryArt={
- luggage:'/images/meda/categories/luggage.svg',
- airport:'/images/meda/categories/airport.svg',
- container:'/images/meda/categories/container.svg',
+ luggage:'/images/meda/categories/luggage.webp',
+ airport:'/images/meda/categories/airport.webp',
+ container:'/images/meda/categories/container.webp',
 } as const;
