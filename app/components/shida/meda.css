@@ -167,9 +167,10 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
 .meda-intentions{display:grid;gap:10px;margin:0;padding:16px;border:1px solid var(--line);border-radius:8px}
 .meda-intentions legend,.meda-cartons legend{font-weight:650;padding:0 6px}
 .meda-form .meda-offer-categories{grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch}
-.meda-form .meda-offer-categories .meda-choice{display:grid;grid-template-columns:24px minmax(0,1fr);align-content:start;align-items:start;gap:4px 10px;padding:14px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.meda-form .meda-offer-categories .meda-choice{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-content:center;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:10px;cursor:pointer}
 .meda-form .meda-offer-categories .meda-choice:has(:checked){border-color:var(--forest);background:#edf5e6}
-.meda-form .meda-offer-categories small{grid-column:2;line-height:1.4;color:var(--muted)}
+.meda-form .meda-transport-copy{display:grid;gap:4px;min-width:0;overflow-wrap:normal;word-break:normal}
+.meda-form .meda-transport-copy small{line-height:1.4;color:var(--muted);overflow-wrap:normal;word-break:normal}
 .meda-airport-picker{display:grid;gap:8px;min-width:0}
 .meda-airport-picker label,.meda-offer-title{min-width:0}
 .meda-airport-picker :is(input,select){min-width:0;width:100%}
@@ -186,13 +187,13 @@ body .meda.market-surface .meda-hero.illustrated-meda .marketplace-hero-descript
 .meda-container-dialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(580px,calc(100% - 32px)); max-height:calc(100dvh - 32px); overflow:auto; overscroll-behavior:contain; border:1px solid var(--line); border-radius:14px; padding:clamp(12px,4vw,24px); background:#fffefa; color:var(--forest); }
 .meda-container-dialog::backdrop { background:#15392f77; }
 html:has(.meda-container-dialog[open]) { overflow:hidden; }
-.meda .meda-publication-form { max-width:1200px; background:transparent; padding:clamp(16px,2.4vw,32px); }
+.meda .meda-publication-form { max-width:1200px; border:0; border-radius:0; background:transparent; padding:0; }
 .meda-publication-header { display:flex; align-items:center; justify-content:space-between; gap:20px; min-width:0; margin-bottom:18px; }
 .meda-publication-header h2 { margin:0; font-size:clamp(1.7rem,2.4vw,2.5rem); }
 .meda-publication-header p { margin:6px 0 0; overflow-wrap:anywhere; }
 .meda-publication-header img { display:block; width:min(32%,300px); height:auto; object-fit:contain; flex:none; }
 .meda-publication-form :is(.meda-offer-categories,.meda-sender-categories) img { width:52px; height:42px; object-fit:contain; flex:none; }
-.meda-publication-form .meda-form-steps { padding:8px 18px; background:#fffefa; border:1px solid var(--line); border-radius:12px; }
+.meda-publication-form .meda-form-steps { padding:0; background:transparent; border:0; }
 .meda-publication-form .meda-form-grid[data-step="1"] { grid-template-columns:minmax(0,1.35fr) minmax(0,.9fr); }
 .meda-publication-form .meda-form-grid[data-step="1"] > :is(.meda-sender-route-summary,.meda-warning) { grid-column:1/-1; }
 .meda-publication-form .meda-form-grid[data-step="1"] > .meda-container-section { grid-column:auto; }
@@ -297,17 +298,25 @@ html:has(.meda-container-dialog[open]) { overflow:hidden; }
 }
 .meda-form-grid > .meda-sender-route { grid-column: auto; }
 .meda-sender-route legend, .meda-sender-dimensions legend { font-weight: 650; }
-.meda-sender-categories .meda-choice {
+.meda-form .meda-sender-categories .meda-choice {
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;
+  gap:10px;
+  min-width:0;
+  min-height:64px;
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 8px 12px;
-  overflow-wrap: anywhere;
+  padding: 12px;
+  cursor:pointer;
 }
 .meda-sender-categories .meda-choice:has(:checked) {
   border-color: var(--forest);
   background: #f1f4ed;
 }
 .meda-sender-categories input[type=radio] { flex: 0 0 20px; accent-color: var(--forest); }
+.meda-publication-form :is(.meda-offer-categories,.meda-sender-categories) .meda-choice{min-height:64px}
+@media(max-width:360px){.meda-publication-form :is(.meda-offer-categories,.meda-sender-categories) img{width:44px;height:38px}.meda-publication-form :is(.meda-offer-categories,.meda-sender-categories) .meda-choice{gap:8px;padding:10px}}
 .meda-sender-route-summary {
   display: flex;
   flex-wrap: wrap;
