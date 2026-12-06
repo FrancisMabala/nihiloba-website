@@ -1,0 +1,13 @@
+.commune-multi-select{min-width:0}
+.commune-multi-menu{display:grid;gap:.5rem;min-width:0}
+.commune-multi-search{display:grid;gap:.4rem;font-weight:600;min-width:0}
+.commune-multi-search input{box-sizing:border-box;width:100%;min-height:44px;padding:.6rem;border:1px solid #bebdb3;border-radius:.4rem}
+.commune-multi-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.commune-multi-actions button{min-height:44px;padding:.4rem .65rem;border:1px solid #cdd5ca;border-radius:.4rem;background:#fffefa;color:#153d30;cursor:pointer}
+.commune-multi-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.35rem;max-height:14rem;overflow:auto;min-width:0;padding:.3rem;border:1px solid #cdd5ca;border-radius:.4rem;background:#fffefa}
+.commune-multi-list label,.svc-provider .svc-content .commune-multi-list label{box-sizing:border-box;display:flex;flex-direction:row;align-items:center;gap:.65rem;min-width:0;min-height:44px;margin:0;padding:.5rem .65rem;border-radius:.35rem;color:#153d30;background:#fffefa;cursor:pointer;line-height:1.35}
+.commune-multi-list label:has(:checked){background:#eaf1e5}
+.commune-multi-list label:focus-within{outline:2px solid #164d39;outline-offset:-2px}
+.commune-multi-list input[type=checkbox],.svc-provider .svc-content .commune-multi-list input[type=checkbox]{flex:0 0 1.1rem;width:1.1rem;height:1.1rem;min-height:0;margin:0;padding:0;accent-color:#184633}
+.commune-multi-list label span{min-width:0;overflow-wrap:anywhere}
+@media(max-width:650px){.commune-multi-list{grid-template-columns:minmax(0,1fr)}}

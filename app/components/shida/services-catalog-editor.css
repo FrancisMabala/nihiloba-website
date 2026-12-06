@@ -95,9 +95,7 @@
 .svc-coverage{border:1px solid #d7d2c8;border-radius:.55rem;padding:.7rem;background:#fffdfa}
 .svc-coverage summary{display:flex;justify-content:space-between;align-items:center;gap:.6rem;min-height:44px;list-style:none;font-weight:600}
 .svc-coverage summary::-webkit-details-marker{display:none}.svc-coverage summary>span:last-child{text-decoration:underline;color:#164d39;white-space:nowrap}
-.svc-coverage-content>label{display:grid;gap:.4rem;font-weight:600}.svc-coverage-content input[type=search]{width:100%;box-sizing:border-box;min-height:44px;padding:.6rem;border:1px solid #bebdb3;border-radius:.4rem}
-.svc-catalog-fields .svc-coverage fieldset{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem .7rem;max-height:14rem;overflow:auto;padding:.35rem 0}
-.svc-coverage fieldset label{min-height:44px}
+.svc-coverage .commune-multi-inline{margin-top:.65rem}
 .svc-catalog-fields .svc-duration-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.svc-duration-fields legend{grid-column:1/-1}
 .svc-duration-fields label{display:grid;gap:.35rem;font-weight:600}.svc-duration-fields input{width:100%;box-sizing:border-box}
 .svc-catalog-preview>.svc-section-title{grid-column:1/-1;margin:.3rem 0;font:500 1.25rem Georgia,serif;color:#153f31}
@@ -105,7 +103,7 @@
 .svc-catalog-base .svc-field-hint,.svc-packages .svc-field-hint,.svc-packages .svc-package-empty{font-size:.85rem;line-height:1.45;color:#526459;margin:0}
 .svc-catalog-base>h3,.svc-archive-card h3{margin:0 0 .45rem;font:500 1.2rem Georgia,serif;color:#153f31}
 .svc-catalog .svc-archive-card>div{min-width:0}
-@media(max-width:650px){.svc-catalog-fields .svc-location-options,.svc-catalog-fields .svc-coverage fieldset{grid-template-columns:minmax(0,1fr)}.svc-coverage summary{flex-wrap:wrap}.svc-catalog .svc-archive-card button{align-self:stretch;min-height:44px}}
+@media(max-width:650px){.svc-catalog-fields .svc-location-options{grid-template-columns:minmax(0,1fr)}.svc-coverage summary{flex-wrap:wrap}.svc-catalog .svc-archive-card button{align-self:stretch;min-height:44px}}
 
 /* Keep the mobile catalogue compact while leaving the desktop card layout intact. */
 .svc-catalog .svc-row-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;white-space:nowrap}

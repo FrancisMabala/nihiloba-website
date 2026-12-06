@@ -259,6 +259,30 @@ test('compact service editing shell keeps fields, actions and drafts across widt
  await expect(page.locator('.svc-editor-top .svc-public-link')).toHaveCount(0);
 });
 
+for(const width of [390,1440])test(`shared commune rows retain Services selections at ${width}px`,async({page})=>{
+ const state=await fixture(page);state.catalogCase=true;
+ await page.setViewportSize({width,height:844});await ready(page,'services');
+ await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
+ const editor=page.locator('.svc-service-editor');await editor.locator('.svc-editor-steps button').nth(1).click();
+ const coverage=editor.locator('.svc-coverage');await expect(coverage.locator('summary')).toContainText('3 communes sélectionnées');
+ await coverage.locator('summary').click();
+ const row=coverage.locator('.commune-multi-list label').filter({hasText:'Kisenso'});
+ await row.click();await expect(row.locator('input')).toBeChecked();await expect(coverage.locator('summary')).toContainText('4 communes sélectionnées');
+ const dimensions=await row.evaluate(element=>{const row=element.getBoundingClientRect(),box=element.querySelector('input')!.getBoundingClientRect(),name=element.querySelector('span')!.getBoundingClientRect();return {height:row.height,aligned:box.right<=name.left,inside:box.left>=row.left&&name.right<=row.right,display:getComputedStyle(element).display,boxRight:box.right,nameLeft:name.left,nameDisplay:getComputedStyle(element.querySelector('span')!).display};});
+ expect(dimensions.height).toBeGreaterThanOrEqual(44);expect(dimensions.aligned&&dimensions.inside,JSON.stringify(dimensions)).toBe(true);
+ await coverage.getByLabel('Rechercher une commune').fill('Lime');
+ await expect(coverage.locator('.commune-multi-list label')).toHaveCount(1);
+ await coverage.getByRole('button',{name:'Tout désélectionner'}).click();
+ await expect(coverage.locator('summary')).toContainText('3 communes sélectionnées');
+ await coverage.getByRole('button',{name:'Tout sélectionner'}).click();
+ await expect(coverage.locator('summary')).toContainText('4 communes sélectionnées');
+ await expect(coverage.locator('.commune-multi-list label').first().locator('input')).toBeChecked();
+ await fits(page);
+ expect(state.writes).toHaveLength(0);
+ await editor.locator('#svc-details-save').click();await expect.poll(()=>state.writes.length).toBe(1);
+ expect((state.writes[0].body.delivery as {communes:string[]}).communes.sort()).toEqual(['Limete','Lemba','Matete','Kisenso'].sort());
+});
+
 test('service editing sections expose location, pricing and publication clearly',async({page})=>{
  test.setTimeout(120000);const state=await fixture(page);state.catalogCase=true;
  for(const width of [320,390,768,1024,1440]){
@@ -269,7 +293,7 @@ test('service editing sections expose location, pricing and publication clearly'
   await expect(editor.locator('.svc-location-options label')).toHaveCount(4);
   await expect(editor.locator('.svc-coverage summary')).toContainText('3 communes sélectionnées');
   await editor.locator('.svc-coverage summary').click();await editor.getByLabel('Rechercher une commune').fill('Lime');
-  await expect(editor.locator('.svc-coverage fieldset label')).toHaveCount(1);
+  await expect(editor.locator('.svc-coverage .commune-multi-list label')).toHaveCount(1);
   await expect(editor.locator('.svc-duration-fields input').first()).toHaveValue('1');
   await expect(editor.locator('.svc-duration-fields input').last()).toHaveValue('30');
   await editor.locator('.svc-location-options label').filter({hasText:'Chez le client'}).click();
@@ -296,6 +320,9 @@ test('service editing sections expose location, pricing and publication clearly'
   await page.locator('.svc-professional-service').first().getByRole('button').first().click();
   await page.locator('.svc-editor-steps button').nth(1).click();await fits(page);
   await expect(page.locator('.svc-location-options label')).toHaveCount(4);
+  const coverage=page.locator('.svc-coverage');await coverage.locator('summary').click();
+  await expect(coverage.locator('.commune-multi-list label')).toHaveCount(24);
+  await expect(coverage.getByLabel(({en:'Search a commune',ln:'Luka komine',sw:'Tafuta eneo'} as Record<string,string>)[locale])).toBeVisible();await fits(page);
   await page.locator('.svc-editor-steps button').nth(2).click();await fits(page);
   await page.locator('.svc-editor-steps button').nth(3).click();await fits(page);
  }
