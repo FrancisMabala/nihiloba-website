@@ -1,5 +1,6 @@
 'use client';
 import {MedaIdentityLabel} from "./meda-identity-label";
+import {gallerySwipeIndex} from './image-gallery';
 import {MedaRelayPreference} from './meda-relay-preference';
 
 import {PublicTrustReputation} from './public-trust-reputation';
@@ -23,9 +24,10 @@ import {medaInitiationCopy} from '../../lib/meda-initiation-copy';
 import {medaParticipationCopy} from '../../lib/meda-participation-copy';
 import {medaCopy,medaHistoryCopy,type MedaLocale} from '../../lib/meda-copy';
 import {medaDeliveryCopy} from '../../lib/meda-delivery-copy';
-import {MedaHero,MedaEntryActions,MedaInvitation,MedaSearch,MedaResultCard,MedaPublicCard,medaDate,defaultMedaFilters,readMedaFilters,type MedaFilters,type MedaPublicPreview} from './meda-discovery';
+import {MedaHero,MedaEntryActions,MedaInvitation,MedaSearch,MedaResultCard,MedaPublicCard,medaDate,routeLabel,defaultMedaFilters,readMedaFilters,type MedaFilters,type MedaPublicPreview} from './meda-discovery';
 import {SpaceIcon} from './account-space-icon';
 import {medaDiscoveryCopy,medaPublicAccessCopy} from '../../lib/meda-discovery-copy';
+import {medaDetailCopy} from '../../lib/meda-detail-copy';
 import {medaManagementCopy} from '../../lib/meda-management-copy';
 import {MedaPublication} from '../../lib/meda-publication';
 import {medaOfferCopy} from '../../lib/meda-offer-copy';
@@ -241,6 +243,16 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
  // The actor binding remounts the workspace and invalidates all private requests.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[view,conversation?.reference,actor.binding]);
+ let publicDetailAction:ReactNode=null;
+ if(view==='detail'&&selected){
+  // The identity gate callback reads work refs only after the visitor selects an action.
+  // eslint-disable-next-line react-hooks/refs
+  const gate=identityPanel(()=>void load('browse'));
+  publicDetailAction=selected.can_manage?<a className="button button-primary" href={medaReturnHref(medaDestination(locale,'review',selected.reference))}>{medaInitiationCopy[locale].manage}</a>:actor.binding&&selected.status==='published'&&!selected.suspended&&selected.revision?
+   <MedaDetailActions key={selected.reference} listing={selected} locale={locale} binding={actor.binding} call={initiationCall} onSaved={enterConversation} onRefresh={refreshListing}
+    eligible={identityState==='ready'&&Boolean(identity?.eligible)} gate={gate}/>:
+   actor.binding?<p>{medaInitiationCopy[locale].unavailable}</p>:<button disabled={actor.checking} onClick={actor.login}>{t.signIn}</button>;
+ }
  return <section className={`meda market-surface${embedded?' meda-embedded':''}`} lang={locale}><div className="container">
   {view==='browse'&&!embedded&&<><MedaHero locale={locale}/><MedaEntryActions locale={locale}/></>}
   {embedded&&['mine','enquiries'].includes(view)&&<div className="meda-private-heading"><a href={activity?medaDestination(locale,'enquiries'):medaDestination(locale,'mine')}>← {activity?v.backMessages:v.backListings}</a><a href={`${prefix}/shida/meda/`}>{t.browse} →</a>{view==='mine'&&<a className="button button-primary" href={medaDestination(locale,'create')}>{t.create}</a>}</div>}
@@ -259,18 +271,15 @@ function Workspace({locale,actor,embedded,activity}:{locale:MedaLocale;activity:
    {/* eslint-disable-next-line react-hooks/refs */}
    {view==='create'&&(identityState==='ready'&&identity?.eligible?<MedaListingForm call={call} binding={actor.binding??''} locale={locale} identity={identity} initial={editing} initialSide={new URLSearchParams(typeof window==='undefined'?'':location.search).get('intent')==='offer'?'offer':'request'} busy={busy} onCancel={()=>void load('mine')} onSave={(...args)=>saveListing(...args)} onSaveDraftStay={saveDraftAndStay} onNavigate={navigateEditorExit}/>:identityPanel(()=>void load('mine')))}
    {view==='review'&&selected&&<MedaOwnerManagement key={selected.reference} listing={selected} locale={locale} binding={actor.binding??''} busy={busy} onBack={()=>router.push(ownerListDestination())} onOpenEnquiry={openEnquiry} onEdit={editListing} onAction={listingAction}/>}
-  {view==='detail'&&selected&&<div className="meda-detail" role="region" aria-label={t.details} tabIndex={-1}><div className="meda-panel"><button type="button" onClick={()=>void load(selected.can_manage?'mine':'browse')}>{t.back}</button><p className="meda-eyebrow">{t[selected.category]} · {t[selected.side]}</p><h2>{selected.title}</h2><p>{selected.suspended?medaReviewCopy[locale].suspended:selected.status==='paused'||selected.status==='withdrawn'?c[selected.status]:t[selected.status]}</p>{actor.binding&&<MedaDetailGallery key={selected.reference} photos={selected.details?.objects?.photos??[]} binding={actor.binding} locale={locale}/>}<h2 className="meda-detail-mobile-title">{selected.title}</h2><p className="meda-route">{selected.origin_city}, {selected.origin_country} → {selected.destination_city}, {selected.destination_country}</p><div className="meda-detail-mobile-summary"><span>{medaDetailDate(selected,locale)}</span>{selected.side==="request"&&selected.details?.objects?.weight_kg!==null&&selected.details?.objects?.weight_kg!==undefined&&<span>{selected.details.objects.weight_kg} kg</span>}{selected.side==="offer"&&selected.capacity!==null&&<span>{selected.capacity} {selected.unit==="m3"?"m³":"kg"}</span>}</div><div className="meda-detail-mobile-publisher"><MedaIdentityLabel value={selected.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={actor.binding??undefined} reference={selected.reference}/></div>{selected.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}{selected.description&&<p className="meda-description">{selected.description}</p>}{actor.binding&&selected.side==='offer'&&selected.sender_message&&<p className="meda-carrier-message"><strong>{medaProviderReviewCopy[locale].messageTitle}</strong><br/>{selected.sender_message}</p>}{actor.binding&&selected.carrier_message&&<p className="meda-carrier-message"><strong>{medaReviewCopy[locale].message}</strong><br/>{selected.carrier_message}</p>}{!selected.details?.pricing_mode&&selected.details?.conditions&&<p>{selected.details.conditions}</p>}<ListingFacts listing={selected} locale={locale}/>{view==='detail'&&selected.side==='offer'&&actor.binding&&<PublicTrustReputation locale={locale} marketplace="meda" subject={selected.reference} binding={actor.binding}/>}{view==='detail'&&selected.side==='offer'&&selected.can_manage&&actor.binding&&<TrustProviderResponse locale={locale} binding={actor.binding}/>}
-{!selected.can_manage&&<MedaReport locale={locale} reference={selected.reference} call={call} binding={actor.binding} kind="publication"/>}</div><aside className="meda-panel" id="meda-detail-actions">
-   <MedaIdentityLabel value={selected.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={actor.binding??undefined} reference={selected.reference}/>
-   <span>{selected.side==='request'?v.listedBudget:v.listedPrice}</span><strong className="meda-detail-price">{medaDetailPrice(selected,locale)}</strong>
-   <p className="meda-route">{selected.origin_city}, {selected.origin_country} → {selected.destination_city}, {selected.destination_country}</p>
-   {selected.can_manage?<a className="button button-primary" href={medaReturnHref(medaDestination(locale,"review",selected.reference))}>{medaInitiationCopy[locale].manage}</a>:actor.binding&&selected.status==='published'&&!selected.suspended&&selected.revision?
-    <MedaDetailActions key={selected.reference} listing={selected} locale={locale} binding={actor.binding} call={initiationCall} onSaved={enterConversation} onRefresh={refreshListing}
-     // eslint-disable-next-line react-hooks/refs -- the callback reads refs only on user actions
-     eligible={identityState==='ready'&&Boolean(identity?.eligible)} gate={identityPanel(()=>void load('browse'))}/>:
-    actor.binding?<p>{medaInitiationCopy[locale].unavailable}</p>:<button disabled={actor.checking} onClick={actor.login}>{t.signIn}</button>}
-   {closing&&<div role="alert"><p>{c.withdrawHelp}</p><button disabled={busy} onClick={()=>void listingAction('withdraw')}>{c.withdraw}</button><button disabled={busy} onClick={()=>setClosing(false)}>{t.cancel}</button></div>}
-  </aside>{!selected.can_manage&&actor.binding&&selected.status==='published'&&!selected.suspended&&selected.revision&&<div className="meda-detail-mobile-action"><span>{medaDetailPrice(selected,locale)}</span><button type="button" className="button button-primary" onClick={()=>{const target=document.getElementById('meda-detail-actions');target?.querySelector<HTMLButtonElement>('.meda-actions>.button-primary')?.click();requestAnimationFrame(()=>target?.scrollIntoView({block:'start',behavior:'smooth'}));}}>{selected.side==='offer'?medaInitiationCopy[locale].request:medaIntentionCopy[locale].propose}</button></div>}</div>}
+  {view==='detail'&&selected&&<MedaPublicDetail
+   listing={selected} locale={locale} binding={actor.binding??undefined}
+   onBack={()=>void load(selected.can_manage?'mine':'browse')}
+   action={publicDetailAction}
+   trust={selected.side==='offer'&&actor.binding?<><PublicTrustReputation locale={locale} marketplace="meda" subject={selected.reference} binding={actor.binding}/>{selected.can_manage&&<TrustProviderResponse locale={locale} binding={actor.binding}/>}</>:null}
+   report={!selected.can_manage?<MedaReport locale={locale} reference={selected.reference} call={call} binding={actor.binding} kind="publication"/>:null}
+   mobileAction={!selected.can_manage&&actor.binding&&selected.status==='published'&&!selected.suspended&&selected.revision?<div className="meda-detail-mobile-action"><span>{medaPublicPrice(selected,locale).amount}</span><button type="button" className="button button-primary" onClick={()=>{const target=document.getElementById('meda-detail-actions');target?.querySelector<HTMLButtonElement>('.meda-actions>.button-primary')?.click();requestAnimationFrame(()=>target?.scrollIntoView({block:'start',behavior:'smooth'}));}}>{selected.side==='offer'?medaInitiationCopy[locale].request:medaIntentionCopy[locale].propose}</button></div>:null}
+  />}
+
   </div>
   {view==='enquiries'&&<><div className="meda-grid">{enquiries?.items.map(item=><article className="meda-card" key={item.reference}><h2>{item.listing.title}</h2><p>{item.listing.origin_city} → {item.listing.destination_city}</p><p>{item.unread} {t.unread}</p><p>{item.can_reply?t.published:t.closed}</p><button disabled={busy} onClick={()=>void openEnquiry(item.reference)}>{t.details}</button><MedaIdentityLabel value={item.counterparty_profile} fallback={t.other} binding={actor.binding??undefined}/></article>)}</div>{enquiries?.items.length===0&&<p className="meda-empty">{t.emptyEnquiries}</p>}<Pagination data={enquiries} t={t} busy={busy} load={page=>void load('enquiries',page,enquiryListing)}/></>}
   {/* Identity recovery callbacks access refs only after user events. */}
@@ -373,9 +382,64 @@ function MedaDetailGallery({photos,binding,locale}:{photos:string[];binding:stri
  if(!photos.length)return null;
  const index=Math.min(active,photos.length-1),words=medaParticipationCopy[locale],t=medaCopy[locale];
  return <div className="meda-detail-gallery" aria-label={words.photos}>
-  <button type="button" className="meda-gallery-main" onClick={()=>{if(swiped.current){swiped.current=false;return;}dialog.current?.showModal();}} onTouchStart={event=>{swiped.current=false;touchStart.current=event.touches[0]?.clientX??null;}} onTouchEnd={event=>{const end=event.changedTouches[0]?.clientX;if(touchStart.current===null||end===undefined)return;const distance=end-touchStart.current;touchStart.current=null;if(Math.abs(distance)>45&&photos.length>1){swiped.current=true;setActive((index+(distance<0?1:photos.length-1))%photos.length);}}} aria-label={words.photos}><MedaPhoto key={photos[index]} reference={photos[index]} binding={binding} locale={locale} shared={cache}/></button>
+  <button type="button" className="meda-gallery-main" onClick={()=>{if(swiped.current){swiped.current=false;return;}dialog.current?.showModal();}} onTouchStart={event=>{swiped.current=false;touchStart.current=event.touches[0]?.clientX??null;}} onTouchEnd={event=>{const end=event.changedTouches[0]?.clientX;if(touchStart.current===null||end===undefined)return;const next=gallerySwipeIndex(touchStart.current,end,index,photos.length);touchStart.current=null;if(next!==index){swiped.current=true;setActive(next);}}} aria-label={words.photos}><MedaPhoto key={photos[index]} reference={photos[index]} binding={binding} locale={locale} shared={cache}/></button>
   {photos.length>1&&<div className="meda-gallery-thumbnails">{photos.map((ref,i)=><button type="button" key={ref} aria-label={`${words.photos} ${i+1}`} aria-pressed={i===index} onClick={()=>setActive(i)}><MedaPhoto reference={ref} binding={binding} locale={locale} shared={cache}/></button>)}</div>}
   <dialog ref={dialog} className="meda-gallery-dialog" aria-label={words.photos}><button type="button" onClick={()=>dialog.current?.close()}>{t.cancel}</button><MedaPhoto key={photos[index]} reference={photos[index]} binding={binding} locale={locale} shared={cache}/>{photos.length>1&&<div><button type="button" onClick={()=>setActive((index+photos.length-1)%photos.length)}>{t.previous}</button><button type="button" onClick={()=>setActive((index+1)%photos.length)}>{t.next}</button></div>}</dialog>
+ </div>;
+}
+
+function medaPublicPrice(listing:Listing,locale:MedaLocale){
+ const words=medaDetailCopy[locale];
+ const carton=listing.category==='container'&&listing.side==='offer'?listing.details?.cartons?.[0]:null;
+ const value=carton?.price??listing.price,currency=carton?.currency??listing.currency;
+ if(listing.details?.pricing_mode==='free'||value!==null&&Number(value)===0)return {amount:medaIntentionCopy[locale].free,unit:''};
+ if(value===null)return {amount:listing.details?.pricing_mode==='negotiable'||listing.price_basis==='discuss'?words.negotiable:'—',unit:''};
+ const basis=carton?'package':listing.price_basis;
+ const unit=basis==='kg'?words.perKg:basis==='m3'?words.perM3:basis==='package'?words.perPackage:words.total;
+ return {amount:`${Number(value).toLocaleString(locale==='ln'?'fr':locale)} ${currency??''}`.trim(),unit};
+}
+
+function MedaPublicDetail({listing,locale,binding,onBack,action,trust,report,mobileAction}:{
+ listing:Listing;locale:MedaLocale;binding?:string;onBack:()=>void;action:ReactNode;trust:ReactNode;report:ReactNode;mobileAction:ReactNode;
+}){
+ const t=medaCopy[locale],words=medaDetailCopy[locale],v=medaDiscoveryCopy[locale],c=medaIntentionCopy[locale],price=medaPublicPrice(listing,locale);
+ const place=(city:string,country:string)=>`${city}, ${routeLabel(country,locale)}`;
+ return <div className="meda-detail meda-public-detail" role="region" aria-label={t.details} tabIndex={-1}>
+  <header className="meda-public-heading">
+   <button type="button" className="meda-detail-back" onClick={onBack}><span aria-hidden="true">←</span> {words.back}</button>
+   <p className="meda-eyebrow">{t[listing.category]} · {t[listing.side]}</p>
+   <h1>{listing.title}</h1>
+   <span className="meda-public-status">{listing.suspended?medaReviewCopy[locale].suspended:listing.status==='paused'||listing.status==='withdrawn'?c[listing.status]:t[listing.status]}</span>
+  </header>
+  {binding&&<MedaDetailGallery key={listing.reference} photos={listing.details?.objects?.photos??[]} binding={binding} locale={locale}/>}
+  <section className="meda-public-price" id="meda-detail-actions" aria-label={listing.side==='request'?words.budget:words.asking}>
+   <span className="meda-public-price-kind">{listing.side==='request'?words.budget:words.asking}</span>
+   <strong className="meda-detail-price">{price.amount}</strong>
+   {price.unit&&<small>{price.unit}</small>}
+   {action}
+  </section>
+  <section className="meda-public-route" aria-label={words.route}>
+   <div><SpaceIcon name="pin"/><span><small>{v.origin}</small><strong>{place(listing.origin_city,listing.origin_country)}</strong></span></div>
+   <div><SpaceIcon name="pin"/><span><small>{v.destination}</small><strong>{place(listing.destination_city,listing.destination_country)}</strong></span></div>
+  </section>
+  <section className="meda-public-facts" aria-label={words.details}>
+   <h2><SpaceIcon name={listing.category==='container'?'container':'luggage'}/>{words.details}</h2>
+   <ListingFacts listing={listing} locale={locale}/>
+   {listing.details?.already_at_airport&&<strong className="meda-urgent">{c.urgent}</strong>}
+  </section>
+  <section className="meda-public-advertiser" aria-label={words.advertiser}>
+   <h2>{words.advertiser}</h2>
+   <MedaIdentityLabel value={listing.publisher_profile} fallback={sharedProfileCopy[locale].publisher} binding={binding} reference={listing.reference}/>
+   {trust}
+  </section>
+  <section className="meda-public-description">
+   {listing.description&&<><h2>{words.about}</h2><p className="meda-description">{listing.description}</p></>}
+   {binding&&listing.side==='offer'&&listing.sender_message&&<p className="meda-carrier-message"><strong>{medaProviderReviewCopy[locale].messageTitle}</strong><br/>{listing.sender_message}</p>}
+   {binding&&listing.carrier_message&&<p className="meda-carrier-message"><strong>{words.messageToCarriers}</strong><br/>{listing.carrier_message}</p>}
+   {!listing.details?.pricing_mode&&listing.details?.conditions&&<p>{listing.details.conditions}</p>}
+   {report}
+  </section>
+  {mobileAction}
  </div>;
 }
 
@@ -389,7 +453,10 @@ export function medaDetailPrice(listing:Listing,locale:MedaLocale){
 }
 
 export function medaDetailDate(listing:Listing,locale:MedaLocale){
- if(listing.side==='request'&&listing.category!=='airport')return listing.details?.desired_date??(listing.details?.flexible?medaIntentionCopy[locale].flexible:medaDiscoveryCopy[locale].unknownDate);
+ if(listing.side==='request'&&listing.category!=='airport'){
+  const desired=listing.details?.desired_date;
+  return desired?/^\d{4}-\d{2}-\d{2}$/.test(desired)?medaCivilDate(desired,locale):desired:listing.details?.flexible?medaIntentionCopy[locale].flexible:medaDiscoveryCopy[locale].unknownDate;
+ }
  if(listing.category==='airport'&&listing.departure_at&&Number.isFinite(Date.parse(listing.departure_at)))return new Intl.DateTimeFormat(locale==='ln'?'fr':locale,{day:'numeric',month:'short',year:'numeric',timeZone:listing.details?.timezone??'UTC'}).format(new Date(listing.departure_at));
  return medaDate(listing.details?.journey_date??listing.departure_at??null,locale);
 }
@@ -402,11 +469,11 @@ function ListingFacts({listing,locale,owner=false}:{listing:Listing;locale:MedaL
  const dateOnly=!airport&&!d.journey_time?d.journey_date:null;
  return <dl>{sender&&!airport?<><dt>{owner?c.desired:medaDiscoveryCopy[locale].desiredDate}</dt><dd>{medaDetailDate(listing,locale)}</dd></>:dateOnly?<><dt>{t.departure}</dt><dd>{medaCivilDate(dateOnly,locale)}</dd></>:<>{listing.departure_at&&<><dt>{airport?c.flightDate:t.departure}</dt><dd>{date(listing.departure_at)} · {d.timezone??'UTC'}</dd></>}{listing.deadline_at&&(airport||!d.pricing_mode)&&<><dt>{airport?c.handoverDeadline:t.deadline}</dt><dd>{date(listing.deadline_at)} · {d.timezone??'UTC'}{airport&&!sender&&listing.revision&&['draft','published','paused'].includes(listing.status)?<MedaAirportUrgency deadline={Date.parse(listing.deadline_at)} locale={locale}/>:null}</dd></>}</>}
  {d.neighbourhood&&<><dt>{c.neighbourhood}</dt><dd>{d.neighbourhood}</dd></>}
- {!sender&&listing.capacity!==null&&<><dt>{t.capacity}</dt><dd>{listing.capacity} {listing.unit==='m3'?'m³':'kg'}</dd></>}
+ {!sender&&listing.capacity!==null&&<><dt>{owner?t.capacity:medaDetailCopy[locale].capacity}</dt><dd>{listing.capacity} {listing.unit==='m3'?'m³':'kg'}</dd></>}
  {owner&&listing.price!==null&&<><dt>{sender?c.budget:t.price}</dt><dd>{Number(listing.price)===0?c.free:`${listing.price} ${listing.currency} / ${listing.price_basis==='kg'?'kg':listing.price_basis==='m3'?'m³':listing.price_basis==='package'?x.package:t.total}`}</dd></>}
- {airport&&<><dt>{x.departureAirport}</dt><dd>{d.departure_airport_code} · {d.departure_airport}</dd>{d.arrival_airport&&<><dt>{x.arrivalAirport}</dt><dd>{d.arrival_airport}</dd></>}</>}{(d.airline||d.flight)&&<><dt>{x.flight}</dt><dd>{d.airline} {d.flight}</dd></>}
- {airport&&!sender&&d.final_destination_city&&d.final_destination_country&&<><dt>{medaOfferCopy[locale].finalDestinationFact}</dt><dd>{d.final_destination_city}, {d.final_destination_country}</dd></>}
- {sender&&d.objects&&<>{d.objects.weight_kg!==null&&<><dt>{x.weight}</dt><dd>{d.objects.weight_kg} kg</dd></>}{d.objects.packages!==null&&<><dt>{x.packages}</dt><dd>{d.objects.packages}</dd></>}{d.objects.dimensions_cm&&<><dt>{x.dimensions}</dt><dd>{d.objects.dimensions_cm}</dd></>}</>}
+ {airport&&<><dt>{x.departureAirport}</dt><dd>{d.departure_airport_code} · {d.departure_airport}</dd>{d.arrival_airport&&<><dt>{x.arrivalAirport}</dt><dd>{d.arrival_airport}</dd></>}</>}{(d.airline||d.flight)&&<><dt>{owner?x.flight:medaDetailCopy[locale].flight}</dt><dd>{d.airline} {d.flight}</dd></>}
+ {airport&&!sender&&d.final_destination_city&&d.final_destination_country&&<><dt>{medaOfferCopy[locale].finalDestinationFact}</dt><dd>{d.final_destination_city}, {routeLabel(d.final_destination_country,locale)}</dd></>}
+ {sender&&d.objects&&<>{d.objects.weight_kg!==null&&<><dt>{owner?x.weight:medaDetailCopy[locale].weight}</dt><dd>{d.objects.weight_kg} kg</dd></>}{d.objects.packages!==null&&<><dt>{x.packages}</dt><dd>{d.objects.packages}</dd></>}{d.objects.dimensions_cm&&<><dt>{owner?x.dimensions:medaDetailCopy[locale].dimensions}</dt><dd>{d.objects.dimensions_cm} cm</dd></>}</>}
  {container&&!sender&&<>{owner&&d.collection_area&&<><dt>{x.collectionArea}</dt><dd>{d.collection_area}</dd></>}{d.collection_from&&<><dt>{c.collectionFrom} / {c.collectionTo}</dt><dd>{d.collection_from} – {d.collection_to}</dd></>}{d.collection_mode&&<><dt>{c.collectionMode}</dt><dd>{c[d.collection_mode as keyof typeof c]}</dd></>}{(d.arrival_from||d.arrival_to)&&<><dt>{c.arrival}</dt><dd>{[d.arrival_from,d.arrival_to].filter((value):value is string=>Boolean(value)).map(civil).join(' – ')}</dd></>}<ContainerTermsFacts locale={locale} details={d} owner={owner} deliveryRoute={listing.delivery_route}/></>}
  {d.pricing_mode&&<MedaLuggageFacts details={d} locale={locale}/>}
  {!sender&&!d.pricing_mode&&<>{d.restrictions&&<><dt>{c.restrictions}</dt><dd>{d.restrictions}</dd></>}{d.size_limits&&<><dt>{c.sizeLimits}</dt><dd>{d.size_limits}</dd></>}{d.payment_methods?.length?<><dt>{c.payments}</dt><dd>{d.payment_methods.map(k=>c[k as keyof typeof c]).join(' · ')}</dd></>:null}{d.payment_timing&&<><dt>{c.timing}</dt><dd>{d.payment_timing}</dd></>}{(!container||owner)&&d.included_costs&&<><dt>{c.included}</dt><dd>{d.included_costs}</dd></>}{(!container||owner)&&d.excluded_costs&&<><dt>{c.excluded}</dt><dd>{d.excluded_costs}</dd></>}</>}
