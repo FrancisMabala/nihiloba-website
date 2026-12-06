@@ -103,11 +103,14 @@ test('calendar changes return to the same service with unfinished edits intact',
  await expect(page.locator('#svc-field-service_name')).toHaveValue('Business advice');
  await page.locator('#svc-field-service_name').fill('Unfinished service name');
  await page.locator('.svc-editor-steps button').nth(1).click();
+ await page.getByRole('button',{name:'Tout refuser'}).click();
  await page.locator('.svc-service-hours button').click();
  await expect(page.locator('.svc-cal-panel').filter({hasText:'Business advice'}).first()).toBeVisible();
  await page.locator('.svc-cal-panel').filter({hasText:'Business advice'}).first().getByRole('button').first().click();
  const dialog=page.getByRole('dialog');
+ await dialog.getByRole('button',{name:'Modifier les horaires'}).first().click();
  await dialog.locator('input[type=time]').last().fill('17:00');
+ await dialog.getByRole('button',{name:'Terminé'}).click();
  await dialog.locator('footer .svc-primary').click();
  await expect(dialog).toHaveCount(0);
  await page.locator('.svc-catalog-back').click();

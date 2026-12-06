@@ -4,22 +4,19 @@ import {localDate} from '../../lib/shida-calendar';
 import {personalCalendarCopy} from '../../lib/services-personal-calendar-copy';
 import {scheduleCopy} from '../../lib/services-calendar-copy';
 import {plannerCopy} from '../../lib/services-planner-copy';
-import {validWorkingHours,workingDays,type WorkingInterval} from '../../lib/services-hours-model';
+import {validWorkingHours,type WorkingInterval} from '../../lib/services-hours-model';
 import type {ProviderLocale} from '../../lib/services-provider-copy';
 import type {AgendaOffering,CalendarRequest} from './services-personal-agenda';
 import {ServicesBookingPreview} from './services-booking-preview';
 import {servicesMobileCopy} from '../../lib/services-mobile-copy';
 import {ServicesHoursEditor} from './services-hours-editor';
+import {ServiceWeeklyHours} from './service-customer-presentation';
 import {useWorkDraft,leaveWork} from '../../lib/restaurant-work';
 export type PersonalPolicy={shared_revision:number;week:WorkingInterval[];absences:{start:string;end:string}[];inherit_week:boolean;travel_minutes:number};
 export type CalendarSchedule={offering_ref:string;revision:number;mode:'appointments'|'flexible';confirmation:'provider_approval'|'automatic';hours:WorkingInterval[];duration_minutes:number|null;timezone:string;personal_calendar?:PersonalPolicy};
 type PersonalSchedule=CalendarSchedule & {personal_calendar:PersonalPolicy};
 function WeekSummary({hours,locale}:{hours:WorkingInterval[];locale:ProviderLocale}){
- const t=scheduleCopy[locale],groups=new Map<string,string[]>();
- workingDays.forEach((day,i)=>{const label=hours.filter(x=>x.day===day).sort((a,b)=>a.start.localeCompare(b.start)).map(x=>x.start+'–'+x.end).join(' · ')||t.closed;groups.set(label,[...(groups.get(label)??[]),t.days[i]]);});
- const short=workingDays.map((_,i)=>new Intl.DateTimeFormat(locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2026,10,16+i))).replace(/\.$/,''));
- const groupLabel=(days:string[])=>{const indexes=days.map(day=>(t.days as readonly string[]).indexOf(day)),ranges:number[][]=[];indexes.forEach(i=>{const last=ranges.at(-1);if(last&&last.at(-1)===i-1)last.push(i);else ranges.push([i]);});return ranges.map(range=>range.length>1?short[range[0]]+'–'+short[range.at(-1)!]:short[range[0]]).join(', ');};
- return <dl className="svc-cal-week">{Array.from(groups,([label,days])=><div key={label}><dt aria-label={days.join(', ')}>{groupLabel(days)}</dt><dd>{label}</dd></div>)}</dl>;
+ return <ServiceWeeklyHours locale={locale} hours={hours} className="svc-cal-week"/>;
 }
 function DraftSlots({draft,request,locale}:{draft:PersonalSchedule;request:CalendarRequest;locale:ProviderLocale}){
  const p=plannerCopy[locale],c=personalCalendarCopy(locale),s=scheduleCopy[locale];

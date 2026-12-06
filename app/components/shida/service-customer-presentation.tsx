@@ -25,10 +25,23 @@ export function ServiceLocations({locale,delivery,city,legacyMode,legacyCommune}
  </div>;
 }
 
-export function ServiceWeeklyHours({locale,hours,timezone}:{locale:Locale;hours:WorkingInterval[];timezone?:string|null}){
- const copy=scheduleCopy[locale],groups:{start:number;end:number;intervals:WorkingInterval[]}[]=[];
- workingDays.forEach((day,index)=>{const intervals=hours.filter(h=>h.day===day).sort((a,b)=>a.start.localeCompare(b.start));const previous=groups.at(-1);if(previous&&JSON.stringify(previous.intervals.map(h=>[h.start,h.end]))===JSON.stringify(intervals.map(h=>[h.start,h.end])))previous.end=index;else groups.push({start:index,end:index,intervals});});
- return <div className="svc-presentation-week"><dl>{groups.map(group=><div key={group.start}><dt>{copy.days[group.start]}{group.end>group.start?`–${copy.days[group.end]}`:""}</dt><dd>{group.intervals.length?group.intervals.map((h,index)=><span key={index}>{h.start}–{h.end}</span>):<span>{copy.closed}</span>}</dd></div>)}</dl>{timezone&&<small>{timezone==="Africa/Kinshasa"?copy.zone:timezone}</small>}</div>;
+export function ServiceWeeklyHours({locale,hours,timezone,className}:{locale:Locale;hours:WorkingInterval[];timezone?:string|null;className?:string}){
+ return <WeeklyHoursPresentation locale={locale} intervals={hours.map(h=>({weekday:workingDays.indexOf(h.day),start:h.start,end:h.end}))} timezone={timezone} className={className}/>;
+}
+
+export type WeeklyDisplayInterval={weekday:number;start:string;end:string};
+export function WeeklyHoursPresentation({locale,intervals,timezone,nextDay,className}:{locale:Locale;intervals:WeeklyDisplayInterval[];timezone?:string|null;nextDay?:string;className?:string}){
+ const copy=scheduleCopy[locale],groups:{start:number;end:number;intervals:WeeklyDisplayInterval[]}[]=[];
+ for(let day=0;day<7;day++){
+  const rows=intervals.filter(h=>h.weekday===day).sort((a,b)=>a.start.localeCompare(b.start)||a.end.localeCompare(b.end));
+  const previous=groups.at(-1);
+  if(previous&&JSON.stringify(previous.intervals.map(h=>[h.start,h.end]))===JSON.stringify(rows.map(h=>[h.start,h.end])))previous.end=day;
+  else groups.push({start:day,end:day,intervals:rows});
+ }
+ let zone=timezone;
+ if(timezone==="Africa/Kinshasa")zone=copy.zone;
+ else if(timezone){try{zone=new Intl.DateTimeFormat(locale,{timeZone:timezone,timeZoneName:"longGeneric"}).formatToParts(new Date("2026-01-15T12:00:00Z")).find(part=>part.type==="timeZoneName")?.value??timezone;}catch{zone=timezone.split("/").at(-1)?.replaceAll("_"," ")??timezone;}}
+ return <div className="svc-presentation-week"><dl className={className}>{groups.map(group=><div key={group.start}><dt>{copy.days[group.start]}{group.end>group.start?`–${copy.days[group.end]}`:""}</dt><dd>{group.intervals.length?group.intervals.map((h,index)=><span key={index}>{h.start}–{h.end}{h.end<h.start&&nextDay?` (${nextDay})`:""}</span>):<span>{copy.closed}</span>}</dd></div>)}</dl>{zone&&<small>{zone}</small>}</div>;
 }
 
 export function ServiceDescription({locale,description,headingLevel=3}:{locale:Locale;description:string|null|undefined;headingLevel?:2|3}){

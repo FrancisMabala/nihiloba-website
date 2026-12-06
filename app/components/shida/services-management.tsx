@@ -14,6 +14,7 @@ import "./services-professional.css";
 import {workText} from '../../lib/services-work-copy';
 import {serviceAmount} from "../../lib/service-time";
 import {personalCalendarCopy} from "../../lib/services-personal-calendar-copy";
+import {scheduleCopy} from "../../lib/services-calendar-copy";
 import {visibilityCopy} from "../../lib/services-visibility-copy";
 import {ServicesOpportunities} from "./services-opportunities";
 import {ServicesTodayOpportunities} from "./services-today-opportunities";
@@ -22,7 +23,6 @@ import {serviceCategoryExperience} from "../../lib/services-category-experience"
 import Link from "next/link";
 import {catalogCopy,offerPrice,communes,type OfferTerms} from "../../lib/service-catalog";
 import type {CalendarSchedule} from "./services-personal-availability";
-import {workingDays} from "../../lib/services-hours-model";
 import "./services-catalog-editor.css";
 const ServicesCounter = lazy(() => import("./services-counter").then(module => ({default: module.ServicesCounter})));
 import {ServicesCalendar} from "./services-calendar";
@@ -193,10 +193,6 @@ export function ServicesManagement({binding,locale,accountName="",offeringRef=nu
   return()=>{active=false;};
  },[base,binding,current?.public_ref,current?.revision,current?.is_active,editorOpen,capabilities]);
  const hours=schedule?.personal_calendar?.inherit_week?schedule.personal_calendar.week:schedule?.hours;
- const hoursText=workingDays.flatMap((day,i)=>{
-  const name=new Intl.DateTimeFormat(lang,{weekday:"short",timeZone:"UTC"}).format(new Date(Date.UTC(2026,0,5+i)));
-  return (hours??[]).filter(h=>h.day===day).map(h=>name+" · "+h.start+"–"+h.end);
- }).join(" / ");
  const profileAnchor=rows.find(row=>row.is_active==="yes")??rows[0];
  const serviceLimit=profileAnchor?.active_service_limit??null;
  const atLimit=serviceLimit!==null&&rows.filter(row=>row.is_active==="yes").length>=serviceLimit;
@@ -387,7 +383,7 @@ export function ServicesManagement({binding,locale,accountName="",offeringRef=nu
      <small>{cat.publicNote}</small>
       <label>{sectionText.bookingQuestion}<select required id="svc-field-booking_mode" value={draft.booking_mode??""} onChange={e=>set("booking_mode",e.target.value)}><option value="" disabled>—</option><option value="time_slots">{cat.slots}</option><option value="flexible">{cat.request}</option></select></label>
       <fieldset className="svc-duration-fields" id="svc-field-service_duration_minutes" tabIndex={-1}><legend>{draft.booking_mode==="flexible"?cat.estimated:cat.duration}</legend><ServiceDurationFields key={`${current.public_ref}:${current.revision}`} initialMinutes={draft.service_duration_minutes??""} locale={sectionText} onChange={value=>set("service_duration_minutes",value)}/></fieldset>{fieldMessage("service_duration_minutes")}
-     {can("structured_availability")&&<aside className="svc-service-hours"><h3>{cat.hours}</h3>{scheduleError?<p>{t.failed}</p>:hoursText&&<p>{hoursText} · {schedule?.timezone}</p>}{schedule?.personal_calendar&&(draft.deliveryModes||"").split(",").includes("customer")&&<p>{personalCalendarCopy(lang).travel} · {schedule.personal_calendar.travel_minutes} min</p>}{schedule?.mode==="appointments"&&<p>{schedule.confirmation==="automatic"?cat.auto:cat.manual}</p>}<button type="button" onClick={()=>void openHours()}>{hoursText?cat.editHours:cat.setHours}</button></aside>}
+     {can("structured_availability")&&<aside className="svc-service-hours"><h3>{cat.hours}</h3>{scheduleError?<p role="alert">{t.failed}</p>:hours&&<ServiceWeeklyHours locale={lang} hours={hours} timezone={schedule?.timezone}/>}<div className="svc-service-hours-settings">{schedule?.personal_calendar&&(draft.deliveryModes||"").split(",").includes("customer")&&<p>{personalCalendarCopy(lang).travel}: {schedule.personal_calendar.travel_minutes} min</p>}{schedule?.mode==="appointments"&&<p><strong>{scheduleCopy[lang].confirmation}:</strong> {schedule.confirmation==="automatic"?cat.auto:cat.manual}</p>}</div><button type="button" onClick={()=>void openHours()}><ShopIcon name="pen"/>{hours?.length?cat.editHours:cat.setHours}</button></aside>}
      <button className="svc-primary" id="svc-details-save">{busy?ui.loading:cat.save}</button></form>
      <section hidden={editorStep!==3} className="svc-editor-card svc-catalog-base"><h3>{sectionText.priceHeading}</h3><fieldset id="svc-field-priceMode" tabIndex={-1}><legend>{cat.priceQuestion}</legend>{(["fixed","from","quote"] as const).map(mode=><label key={mode}><input type="radio" name="base-price-mode" checked={draft.priceMode===mode} onChange={()=>set("priceMode",mode)}/>{cat[mode]}</label>)}</fieldset><p className="svc-field-hint">{draft.priceMode==="fixed"?sectionText.fixedHelp:draft.priceMode==="from"?sectionText.fromHelp:draft.priceMode==="quote"?sectionText.quoteHelp:""}</p>{fieldMessage("priceMode")}
     {draft.priceMode&&draft.priceMode!=="quote"&&<div className="svc-price-fields"><label>{t.price}<input id="svc-field-baseAmount" inputMode="decimal" value={draft.baseAmount??""} onChange={e=>set("baseAmount",e.target.value)}/></label><label>{t.currency}<select value={draft.baseCurrency||"CDF"} onChange={e=>set("baseCurrency",e.target.value)}><option>CDF</option><option>USD</option></select></label></div>}{fieldMessage("baseAmount")}

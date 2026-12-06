@@ -133,8 +133,8 @@ describe("Restaurant released public contract", () => {
   it("groups consecutive days that share the same opening windows", () => {
     const data = parseRestaurant({ ...restaurant, hours: { ...hours, schedule: { windows: [0, 1, 2, 3, 4].map(weekday => ({ weekday, start: "09:00", end: "18:00" })) }, exceptional_closures: [] } });
     const html = renderToStaticMarkup(<RestaurantHours locale="en" hours={data.hours}/>);
-    expect(html).toContain("Monday – Friday: 09:00 – 18:00");
-    expect(html).toContain("Saturday – Sunday: Closed");
+    expect(html).toContain("<dt>Monday–Friday</dt><dd><span>09:00–18:00</span></dd>");
+    expect(html).toContain("<dt>Saturday–Sunday</dt><dd><span>Closed</span></dd>");
   });
   it("preserves filtered result position and renders only supported actions", async () => {
     mockApi(); const html = renderToStaticMarkup(await RestaurantDetailPage({ locale: "en", id: "RST-TEST1", search: { back: "city=Kinshasa&page=2" } }));
