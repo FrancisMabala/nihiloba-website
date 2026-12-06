@@ -447,8 +447,6 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
 .meda-airport-route-facts dd { margin: 0 0 8px; }
 .meda-airport-route-facts dd:last-child { margin-bottom: 0; }
 .meda-airport-deadline { font-weight: 700; }
-.meda-owner-manage{max-width:980px;margin:0 auto;display:grid;gap:16px}.meda-owner-header{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.meda-owner-header h1{flex:1;margin:0;color:var(--forest)}.meda-owner-back{background:transparent;color:var(--forest);text-decoration:underline;min-height:44px}.meda-owner-menu{position:relative}.meda-owner-menu>button{min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;font-size:1.5rem}.meda-owner-menu>div{position:absolute;z-index:5;right:0;top:100%;display:grid;min-width:220px;padding:8px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px #152b1d22}.meda-owner-menu>div button{text-align:left;min-height:44px;padding:8px 12px;background:transparent;color:var(--forest)}.meda-owner-summary h2{margin:8px 0}.meda-owner-summary .listing-status{margin-left:8px}.meda-owner-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}.meda-owner-actions .button{min-height:44px;display:inline-flex;align-items:center}.meda-owner-tabs{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--line)}.meda-owner-tabs button{min-height:44px;white-space:nowrap;padding:9px 16px;background:transparent;color:var(--forest)}.meda-owner-tabs button[aria-current=page]{border-bottom:3px solid var(--forest);font-weight:700}.meda-owner-request{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}.meda-owner-request strong{flex:1}.meda-owner-request button,.meda-owner-pagination button{min-height:44px;padding:8px 14px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--forest)}.meda-owner-pagination{display:flex;gap:10px;margin-top:12px}@media(max-width:600px){.meda-owner-header h1{order:2;flex-basis:100%}.meda-owner-menu{margin-left:auto}.meda-owner-actions>*{flex:1;justify-content:center}.meda-owner-tabs button{padding:9px 10px}}
-@media(max-width:600px){.meda-owner-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}.meda-owner-tabs button{white-space:normal;padding:8px 4px;font-size:.78rem;line-height:1.25}}
 .meda-execution{min-width:0;margin-block:16px;padding:clamp(14px,3vw,24px);border:1px solid var(--line);border-radius:14px;background:#fffdfa;overflow-wrap:anywhere}
 .meda-execution h3,.meda-execution h4{font-family:Georgia,serif;color:var(--forest);margin:0 0 12px}
 .meda-execution>div{margin-block:14px}.meda-execution-status,.meda-execution-next{padding:10px 12px;border-radius:9px;background:#e8f0df}
@@ -517,3 +515,30 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
  .meda-detail-mobile-publisher{display:block;margin:14px 0}
  #meda-detail-actions>.shared-profile-identity{display:none}
 }
+
+/* Meda owner overview follows the compact Services management rhythm. */
+.shida-ui .meda-owner-manage.shida-responsive{display:grid;gap:var(--shida-space-4);max-width:980px;margin:0 auto}
+.shida-ui .meda-owner-manage .meda-owner-header{display:flex;align-items:center;justify-content:space-between;gap:var(--shida-space-2);margin:0;padding:0;border:0}
+.shida-ui .meda-owner-manage .meda-owner-back{min-height:var(--shida-target);padding:0;border:0;background:transparent;color:var(--shida-forest);font:600 .9rem var(--shida-font-sans);text-decoration:none}
+.shida-ui .meda-owner-manage .meda-owner-back:is(:hover,:focus-visible){text-decoration:underline}
+.shida-ui .meda-owner-manage .meda-owner-summary{display:grid;gap:var(--shida-space-2);padding:0;border:0;background:transparent}
+.shida-ui .meda-owner-manage .meda-owner-meta{display:flex;align-items:center;flex-wrap:wrap;gap:var(--shida-space-2);font-size:.875rem}
+.shida-ui .meda-owner-manage .meda-owner-summary h1{margin:0;color:var(--shida-forest);font:600 clamp(1.45rem,2.4vw,2rem)/1.2 var(--shida-font-serif);overflow-wrap:anywhere}
+.shida-ui .meda-owner-manage .meda-owner-route{margin:0;color:var(--shida-text)}
+.shida-ui .meda-owner-manage .meda-owner-facts{display:flex;flex-wrap:wrap;gap:var(--shida-space-2) var(--shida-space-4);color:var(--shida-text-muted);font-size:.875rem}
+.shida-ui .meda-owner-manage .meda-owner-facts strong{color:var(--shida-forest)}
+.shida-ui .meda-owner-manage .meda-owner-actions{display:flex;flex-wrap:wrap;gap:var(--shida-space-2);margin:var(--shida-space-2) 0 0}
+.shida-ui .meda-owner-manage .meda-owner-actions .button{display:inline-flex;align-items:center;justify-content:center;gap:var(--shida-space-2);min-height:var(--shida-target);margin:0}
+.shida-ui .meda-owner-manage .meda-owner-actions a.button{padding:var(--shida-space-2) var(--shida-space-4);border:1px solid var(--shida-border);border-radius:var(--shida-radius-control);background:var(--shida-surface);color:var(--shida-forest);text-decoration:none}
+.shida-ui .meda-owner-manage .meda-owner-actions svg{width:18px;height:18px}
+.shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs{display:flex;gap:var(--shida-space-2);overflow-x:auto;border:0;scrollbar-width:none}
+.shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs::-webkit-scrollbar{display:none}
+.shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs button{flex:0 0 auto;min-height:var(--shida-target);padding:var(--shida-space-2) var(--shida-space-3);border:1px solid var(--shida-border);border-radius:var(--shida-radius-control);background:var(--shida-surface);color:var(--shida-text);font:500 .875rem/1.35 var(--shida-font-sans);white-space:nowrap}
+.shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs button[aria-current=page]{background:var(--shida-selected-bg);border-color:var(--shida-green);color:var(--shida-forest);font-weight:700}
+.shida-ui .meda-owner-manage .meda-owner-content{min-height:5rem;border:1px solid var(--shida-border);border-radius:var(--shida-radius-card);background:var(--shida-surface)}
+.shida-ui .meda-owner-manage .meda-owner-content .meda-owner-request{margin:0 var(--shida-space-4)}
+.shida-ui .meda-owner-manage .meda-owner-request{display:flex;align-items:center;gap:var(--shida-space-3);flex-wrap:wrap;padding:var(--shida-space-3) 0;border-bottom:1px solid var(--shida-border)}
+.shida-ui .meda-owner-manage .meda-owner-request strong{flex:1}
+.shida-ui .meda-owner-manage .meda-owner-request button,.shida-ui .meda-owner-manage .meda-owner-pagination button{min-height:var(--shida-target);padding:var(--shida-space-2) var(--shida-space-3);border:1px solid var(--shida-border);border-radius:var(--shida-radius-control);background:var(--shida-surface);color:var(--shida-forest)}
+.shida-ui .meda-owner-manage .meda-owner-pagination{display:flex;gap:var(--shida-space-2);margin:var(--shida-space-3)}
+@media(max-width:600px){.shida-ui .meda-owner-manage .meda-owner-actions .button{flex:1 1 100%}.shida-ui .meda-owner-manage .meda-owner-facts{display:grid;gap:var(--shida-space-1)}}
