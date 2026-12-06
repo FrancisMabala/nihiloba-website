@@ -33,5 +33,5 @@ it.each(terms)('renders the %s receipt event, destination and order update', (lo
  rendered.initial={unread_count:1,updates:[{event:'fixed_order_payment_receipt',created_at:at}]};
  rendered.state=0;
  const updates=renderToStaticMarkup(<WenzeOrderUpdates locale={locale} identity={orderRef} load={vi.fn()} read={vi.fn()}/>);
- expect(updates).toContain('<li>'+label+' <small>');
+ expect(updates).toContain('<li><span>'+label+'</span><time dateTime="'+at+'">');
 });

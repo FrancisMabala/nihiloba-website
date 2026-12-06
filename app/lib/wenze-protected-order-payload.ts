@@ -11,7 +11,8 @@ function common(value:Record<string,unknown>){
  return (delivery==null||record(delivery)&&Object.values(delivery).every(optionalText))
   &&(estimates==null||record(estimates)&&optionalText(estimates.preparation)&&optionalText(estimates.delivery))
   &&optionalText(value.delivery_fee)&&optionalText(value.delivery_fee_status)
-  &&optionalText(value.fulfillment_method)&&optionalText(value.payment_method);
+  &&optionalText(value.fulfillment_method)&&optionalText(value.payment_method)
+  &&(value.payment_status==null||['pending','confirmed','cancelled','unrecorded'].includes(String(value.payment_status)));
 }
 
 export function hasProtectedBuyerOrderPayload(value:unknown,reference:string){

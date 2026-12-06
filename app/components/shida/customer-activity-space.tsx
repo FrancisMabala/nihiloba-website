@@ -75,12 +75,15 @@ export function CustomerActivitySpace({binding,locale,mode,onUnauthorized}:Props
  const changeModule=(value:ActivityModule)=>{setModule(value);setPage(1);};
  function card(item:ActivityRow){
   const href=activityHref(item,locale),document=financial?financialDocumentHref(item,locale):null;
+  const back=new URLSearchParams({view:'customer-activity',module,type,status,sort,page:String(page)});
+  const destination=!financial&&href?.includes('/shida/wenze/orders/')?`${href}?back=${encodeURIComponent(back.toString())}`:href;
   const date=dateText(item.date,locale);
   const amount=item.amount!=null&&item.currency?transactionAmount(item as Parameters<typeof transactionAmount>[0],locale):null;
   return <article key={item.id} className="customer-activity-card">
    <span className="customer-activity-icon">{item.thumbnail_url?<img src={item.thumbnail_url} alt="" loading="lazy"/>:<SpaceIcon name={icons[item.module]}/>}</span>
    <div className="customer-activity-main"><span className="customer-activity-market">{t[item.module]}</span>
     <h2>{item.title||(item.kind==='inquiry'?t.inquiry:t[item.module])}</h2>
+    {item.kind==='wenze'&&item.item_count!=null&&item.item_count>1&&<p>{new Intl.NumberFormat(locale==='ln'?'fr':locale).format(item.item_count)} {t.items}</p>}
     {item.merchant_name&&item.merchant_name!==item.title&&<p>{item.merchant_name}</p>}
     <p className="customer-activity-meta">{item.reference&&<span>{item.reference}</span>}{date&&<time dateTime={item.date??undefined}>{date}</time>}</p>
     {financial&&documentText(item,locale)&&<small>{documentText(item,locale)}</small>}
@@ -88,7 +91,7 @@ export function CustomerActivitySpace({binding,locale,mode,onUnauthorized}:Props
    </div>
    <div className="customer-activity-side"><span className="customer-activity-status">{financial?activityStatus(locale,item.status):statusText(item,locale)}</span>
     {amount&&<strong className="customer-activity-amount">{amount}</strong>}
-    <div className="customer-activity-actions">{href&&<a className="customer-activity-primary" href={href}>{financial?t.view:item.kind==='reservation'||item.kind==='booking'||item.kind==='hotel'?t.viewReservation:item.category==='requests'?t.viewRequest:t.viewOrder}</a>}
+    <div className="customer-activity-actions">{destination&&<a className="customer-activity-primary" href={destination}>{financial?t.view:item.kind==='reservation'||item.kind==='booking'||item.kind==='hotel'?t.viewReservation:item.category==='requests'?t.viewRequest:t.viewOrder}</a>}
      {document&&document!==href&&<a href={document}>{t.document}</a>}
      {!financial&&item.conversation_available&&item.reference&&<a href={orderConversationHref(locale,'buyer',item.reference)}>{t.conversation}</a>}
      {!href&&Object.keys(item.details??{}).length>0&&<details><summary>{t.details}</summary>{Object.entries(item.details??{}).filter(([name])=>['check_in','check_out','guests','rooms','visit_date','visit_time'].includes(name)).map(([name,value])=><p key={name}>{transactionText(locale,name as 'check_in'|'check_out'|'guests'|'rooms'|'visit_date'|'visit_time')}: {transactionDetail(name,value,locale)}</p>)}</details>}

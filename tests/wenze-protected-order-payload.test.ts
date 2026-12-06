@@ -9,6 +9,8 @@ const seller={reference,shop_reference:'WNZ_synthetic',status_label:'Confirmed',
 it('keeps historical optional data compatible in both protected payloads',()=>{
  expect(hasProtectedBuyerOrderPayload(buyer,reference)).toBe(true);
  expect(hasProtectedBuyerOrderPayload({...buyer,estimates:{preparation:null},delivery_details:null},reference)).toBe(true);
+ expect(hasProtectedBuyerOrderPayload({...buyer,payment_status:'pending'},reference)).toBe(true);
+ expect(hasProtectedBuyerOrderPayload({...buyer,payment_status:'unknown'},reference)).toBe(false);
  expect(hasScopedSellerOrderPayload(seller)).toBe(true);
  expect(hasScopedSellerOrderPayload({...seller,timeline:null,delivery_details:null,total:null})).toBe(true);
 });
