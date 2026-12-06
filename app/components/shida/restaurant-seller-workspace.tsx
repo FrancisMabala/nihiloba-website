@@ -10,6 +10,7 @@ import './restaurant-connected-workspace.css';
 import {RestaurantFocus,restaurantStart} from "./restaurant-focus";
 import {RestaurantBottomNavigation} from "./restaurant-bottom-navigation";
 import {SellerWorkspaceNavigation, SellerWorkspaceHeading, type SellerNavigationItem} from "./seller-workspace";
+import {BusinessIdentity} from "./connected-business-workspace";
 import { insightsCopy } from '../../lib/restaurant-insights-copy';
 import { settingsCopy } from '../../lib/restaurant-settings-copy';
 import { managementCopy } from "../../lib/restaurant-management-copy";
@@ -484,7 +485,7 @@ export function RestaurantWorkspace({ binding, locale }: { binding: string; loca
   const localItems=section==='items'?[['items',wc.allDishes],['offerings',design.daily]]:section==='profile'?[
     ['profile',wc.profile],...(selected?.actions.includes('hours')?[['hours',wc.hours]]:[]),['settings',wc.configuration],...(posAvailable?[['paymentMethods',settingsCopy[locale].payments]]:[]),['sharing',wc.sharing]]:section==='daily'&&posAvailable&&tab==='recovery'?[['daily',workflowText(locale,'finances')],['recovery',financeText(locale,'invoices')]]:[];
   const localCurrent=tab==='intake'?'settings':tab==='photos'||tab==='preview'?'profile':tab;
-  const identity=selected&&<div className="rst-restaurant-identity"><div className="rst-identity-photo"><span aria-hidden="true">{(selected.profile.name||'R').slice(0,1)}</span><RestaurantPhoto src={selected.profile.establishment_photo_url} alt="" sizes="40px"/></div><strong>{selected.profile.name||t('restaurants')}</strong>{list&&list.total>1&&<button type="button" aria-label={wc.choose} title={wc.choose} disabled={busy} onClick={async()=>{if(!await leaveWork())return;setCounterScope(null);setSelected(null);setPreview(null);void run(()=>loadList(1,''));}}>⌄</button>}</div>;
+  const identity=selected&&<BusinessIdentity name={selected.profile.name||t('restaurants')} photo={selected.profile.establishment_photo_url} action={list&&list.total>1&&<button type="button" className="business-switch" aria-label={wc.choose} title={wc.choose} disabled={busy} onClick={async()=>{if(!await leaveWork())return;setCounterScope(null);setSelected(null);setPreview(null);void run(()=>loadList(1,''));}}>⌄</button>}/>;
   return <RestaurantPanelRecoveryContext.Provider value={{locale,scope:`${binding}:${path}`,backLabel:management.work,onBack:()=>void run(()=>loadTab('today'))}}><section className="rst container rst-management seller-workspace shida-responsive" aria-label={t("restaurants")}>{confirmation}
     <div className={selected ? 'rst-management-layout seller-layout' : ''}>
     {selected&&<aside className="rst-management-sidebar seller-sidebar">{identity}<SellerWorkspaceNavigation id="restaurant-navigation" className="rst-management-nav" label={t('restaurants')} items={navigation} current={tab} disabled={busy||profileRefreshPending} onNavigate={key=>void run(()=>loadTab(key))}/></aside>}

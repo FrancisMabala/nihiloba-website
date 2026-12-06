@@ -34,7 +34,7 @@ test('paired fixtures and actual computed fonts',async({page})=>{
    if(mode==='populated')await expect(page.locator('.svc-client-work tbody tr')).toHaveCount(2);
    if(mode==='empty')await expect(page.locator('.svc-work-empty')).toBeVisible();
    if(mode==='error')await expect(page.locator('.svc-work-kpi strong')).toHaveText(['—','—','—','—']);
-   if(mode==='loading')await expect(page.locator('.services-transactions [role=status]').first()).toBeVisible();
+   if(mode==='loading'){await expect(page.locator('.services-transactions .management-loading-state')).toBeVisible();await expect(page.locator('.services-transactions .svc-work-list')).toHaveCount(0);await expect(page.locator('.svc-work-mobile-actions .svc-icon-button')).toBeVisible();}
    await capture(page,`${mode}-${width}`);
    measurements.push({width,mode,fonts:await fonts(page),renderedFonts:await renderedFonts(page)});
   }

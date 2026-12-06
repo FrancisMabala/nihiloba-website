@@ -5,11 +5,7 @@
 .rst-seller.seller-design .rst-management .seller-layout{grid-template-columns:220px minmax(0,1fr);gap:0;align-items:stretch}
 .rst-seller.seller-design .rst-management .seller-sidebar{padding:12px 8px;border-right:1px solid var(--seller-line);top:0;background:#f8f6f0;align-self:start;min-height:calc(100dvh - 62px)}
 .rst-seller.seller-design .rst-management .seller-content{padding:16px 24px 40px;min-width:0}
-.rst-restaurant-identity{display:flex;align-items:center;gap:10px;padding:4px 4px 16px;margin-bottom:12px;border-bottom:1px solid #e0dfd4;min-width:0}
-.rst-restaurant-identity strong{font-size:.85rem;line-height:1.4;overflow-wrap:anywhere;flex:1;min-width:0}
-.rst-restaurant-identity button{min-width:40px;min-height:44px;background:transparent;border:0}
-.rst-identity-photo{position:relative;width:40px;height:40px;flex:none;border-radius:6px;overflow:hidden;display:grid;place-items:center;background:#e6ebdf}
-.rst-identity-photo img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%}
+.rst-management .business-switch{min-width:44px;min-height:44px;background:transparent;border:0;color:var(--shida-forest);font:inherit}
 .rst-seller.seller-design .rst-management .rst-focus-toolbar{float:right;position:relative;z-index:2;margin:0 0 10px 16px;padding:0;border:0;width:auto;min-height:44px}
 .rst-seller.seller-design .rst-management .rst-focus-toolbar>div{display:flex;gap:8px}
 .rst-management-content>p[role]:empty{display:none}

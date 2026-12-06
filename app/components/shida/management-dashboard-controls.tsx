@@ -1,9 +1,21 @@
 "use client";
-import type {ReactNode} from "react";
+import type {ReactNode,Ref} from "react";
 import {ServicesRefreshIcon} from "./services-mobile-controls";
 
 export function ManagementRefreshButton({label,busy=false,onClick}:{label:string;busy?:boolean;onClick:()=>void}){
  return <button type="button" className="svc-refresh management-refresh" aria-label={label} aria-busy={busy} disabled={busy} onClick={onClick}><ServicesRefreshIcon/><span className="svc-refresh-label" aria-hidden="true">{label}</span></button>;
+}
+
+export function ManagementTabs({label,children,className="",tabRef}:{label:string;children:ReactNode;className?:string;tabRef?:Ref<HTMLElement>}){
+ return <nav ref={tabRef} className={`management-tabs ${className}`} aria-label={label}>{children}</nav>;
+}
+
+export function ManagementStatusBadge({children,tone="neutral"}:{children:ReactNode;tone:"info"|"warning"|"success"|"danger"|"neutral"}){
+ return <span className="management-status-badge" data-tone={tone}>{children}</span>;
+}
+
+export function ManagementLoadingState({label}:{label:string}){
+ return <div className="management-loading-state" role="status" aria-live="polite"><span className="management-loading-mark" aria-hidden="true"/>{label}</div>;
 }
 
 export function ManagementDateLocation({date,location,locale,children}:{date:string;location:string;locale:string;children?:ReactNode}){
