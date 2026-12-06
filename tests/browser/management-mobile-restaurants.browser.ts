@@ -30,12 +30,13 @@ async function fixture(page:Page,count=1,advanced=true) {
 
 for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,390,430,820,1440])test(`Restaurants ${locale} ${width}`,async({page})=>{
  await fixture(page);await page.setViewportSize({width,height:900});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/restaurants/`);
+ const cookieNotice=page.locator('.website-statistics-notice');await expect(cookieNotice).toBeVisible();await cookieNotice.locator('.website-statistics-actions button').nth(1).click();await expect(cookieNotice).toBeHidden();
  const nav=page.locator('.management-mobile-nav');await expect(nav).toHaveCount(1);
- if(width<1024){await expect(nav).toBeVisible();const more=nav.locator('[aria-haspopup=dialog]');await more.click();const sheet=page.locator('.management-more-sheet');await expect(sheet).toBeVisible();await page.keyboard.press('Escape');await expect(more).toBeFocused();
+ if(width<1024){await expect(nav).toBeVisible();const more=nav.locator('[aria-haspopup=dialog]');await more.click();const sheet=page.locator('.management-more-sheet');await expect(sheet).toBeVisible();if(locale==='fr'&&width===390){await expect(sheet.locator('nav button').first()).toHaveCSS('border-top-width','0px');await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-restaurants-more-390.png`});}await page.keyboard.press('Escape');await expect(more).toBeFocused();
   for(const index of Array.from({length:await nav.locator('button:not([aria-haspopup])').count()},(_,i)=>i)){await nav.locator('button').nth(index).click();await expect(nav.locator('button').nth(index)).toHaveAttribute('aria-current','page');}
   if(locale==='fr'&&width===390){
    await more.click();await expect(page.locator('body')).toHaveCSS('overflow','hidden');await page.locator('.management-more-sheet').getByRole('button',{name:'Mon stock',exact:true}).click();await expect(page.locator('.management-more-sheet')).not.toBeVisible();await expect(more).toHaveAttribute('aria-current','page');
-   await nav.locator('button').nth(2).click();const search=page.locator('.rst-management-content input:visible').first();await search.focus();
+   const search=page.locator('.rst-management-content input:visible').first();await expect(search).toBeVisible();await search.focus();
    await page.evaluate(()=>{Object.defineProperty(window.visualViewport,'height',{configurable:true,value:300});window.visualViewport?.dispatchEvent(new Event('resize'));});await expect(nav).toBeHidden();
    await page.evaluate(()=>{Object.defineProperty(window.visualViewport,'height',{configurable:true,value:900});window.visualViewport?.dispatchEvent(new Event('resize'));});await expect(nav).toBeVisible();
    await nav.locator('button').first().click();await page.evaluate(()=>{document.documentElement.style.fontSize='200%';});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);await page.evaluate(()=>{document.documentElement.style.fontSize='';});

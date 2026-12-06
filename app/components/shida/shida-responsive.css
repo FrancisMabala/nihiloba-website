@@ -40,7 +40,25 @@
   grid-template-columns: repeat(auto-fit,minmax(min(100%,13.75rem),1fr));
   gap: var(--shida-space-3);
   container-type: inline-size;
+  align-items: stretch;
 }
+.shida-ui .shida-responsive .rst-ops-metrics > .shida-summary-card {
+  box-sizing: border-box;
+  min-height: 100%;
+}
+.shida-ui .meda-owner-manage.shida-responsive { gap: var(--shida-space-4); }
+.shida-ui .meda-owner-manage.shida-responsive :is(.meda-owner-header h1,.meda-owner-summary h2) {
+  color: var(--shida-forest);
+  font-family: var(--shida-font-serif);
+  font-weight: 600;
+}
+.shida-ui .meda-owner-manage.shida-responsive .meda-panel {
+  border-color: var(--shida-border);
+  border-radius: var(--shida-radius-card);
+  background: var(--shida-surface);
+}
+.shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs { border-color: var(--shida-border); }
+.shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs button[aria-current=page] { border-color: var(--shida-forest); }
 /* Nested labels and multi-currency amounts remain separate, readable values. */
 .shida-ui .shida-responsive .shida-summary-card :is(button,.svc-daily-icon,.wt-icon,.wz-metric-icon,i) {
   color: inherit;
@@ -72,6 +90,19 @@
 .shida-ui :is(.management-more-sheet,.selection-sheet,.finance-sheet)::backdrop { background: var(--shida-backdrop); }
 .shida-ui .management-sheet-content { padding: var(--shida-space-6); }
 .shida-ui .management-sheet-content :is(button,a) { min-height: var(--shida-target); font: 600 1rem/1.35 var(--shida-font-sans); }
+.shida-ui .management-sheet-content nav { gap: 0; }
+.shida-ui :is(.seller-design,.app-frame) .management-sheet-content nav button {
+  border: 0;
+  border-bottom: 1px solid var(--shida-border);
+  border-radius: 0;
+  padding: var(--shida-space-3) var(--shida-space-2);
+  background: transparent;
+}
+.shida-ui :is(.seller-design,.app-frame) .management-sheet-content nav button:last-child { border-bottom: 0; }
+.shida-ui :is(.seller-design,.app-frame) .management-sheet-content nav button[aria-current=page] {
+  background: var(--shida-selected-bg);
+  border-radius: var(--shida-radius-control);
+}
 .shida-ui :is(.selection-sheet,.finance-sheet) {
   border-color: var(--shida-border);
   background: var(--shida-surface);
@@ -99,6 +130,23 @@
   .shida-ui .shida-responsive :is(.svc-daily-kpis,.wt-metrics,.wz-today-metrics,.rst-ops-metrics,.svc-work-kpis) { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .shida-ui :is(.management-more-sheet,.selection-sheet,.finance-sheet) { width: 100%; inset: auto 0 0; margin: auto auto 0; border-radius: 16px 16px 0 0; }
   .shida-ui :is(.management-sheet-content,.selection-sheet-content) { padding: 16px 16px max(16px,env(safe-area-inset-bottom)); }
+}
+@media(max-width:600px) {
+  .shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs {
+    display: flex;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .shida-ui .meda-owner-manage.shida-responsive .meda-owner-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding-inline: var(--shida-space-3);
+  }
+  .shida-ui .meda-owner-manage.shida-responsive .meda-owner-request strong {
+    flex-basis: 100%;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
 }
 @container(max-width:17.5rem) {
   .shida-ui .shida-responsive .shida-summary-card { grid-column: 1/-1; }

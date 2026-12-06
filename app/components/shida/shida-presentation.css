@@ -39,6 +39,16 @@
   --shida-backdrop: rgba(4,30,25,.4);
 }
 
+/* Services is the management reference; public marketplace colours remain independent. */
+:is(.seller-design .shida-responsive,.app-frame.shida-responsive,.meda-owner-manage.shida-responsive) {
+  --shida-canvas: #f8f6f0;
+  --shida-surface: #fffdf9;
+  --shida-forest: #173e32;
+  --shida-text: #263d33;
+  --shida-text-muted: #666b62;
+  --shida-border: #ded8cc;
+}
+
 /* Reusable flat summary variants; data and lifecycle semantics stay in callers. */
 .shida-responsive [data-summary-tone=blue] { --summary-bg: var(--shida-info-bg); --summary-fg: var(--shida-info-fg); }
 .shida-responsive [data-summary-tone=amber] { --summary-bg: var(--shida-warning-bg); --summary-fg: var(--shida-warning-fg); }
