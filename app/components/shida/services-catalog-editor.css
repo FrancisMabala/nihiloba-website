@@ -108,6 +108,8 @@
 @media(max-width:650px){.svc-catalog-fields .svc-location-options,.svc-catalog-fields .svc-coverage fieldset{grid-template-columns:minmax(0,1fr)}.svc-coverage summary{flex-wrap:wrap}.svc-catalog .svc-archive-card button{align-self:stretch;min-height:44px}}
 
 /* Keep the mobile catalogue compact while leaving the desktop card layout intact. */
+.svc-catalog .svc-row-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;white-space:nowrap}
+.svc-catalog .svc-row-actions>button svg{width:18px;height:18px;flex:none}
 @media(max-width:850px){
  .svc-workday.svc-workday .svc-catalog-list-heading.svc-view-heading{margin-bottom:.5rem;padding-bottom:.5rem}
  .svc-workday.svc-workday .svc-catalog-list-heading.svc-view-heading h1{margin-bottom:0}
@@ -117,8 +119,7 @@
  .svc-catalog .svc-professional-service{padding:.75rem;gap:.45rem .65rem}
  .svc-catalog .svc-professional-service+.svc-professional-service{margin-top:.5rem}
  .svc-catalog .svc-row-actions{justify-content:flex-end;gap:var(--shida-space-2)}
- .svc-catalog .svc-row-actions>button{display:inline-flex;align-items:center;justify-content:center;gap:.4rem;min-height:44px;height:44px}
- .svc-catalog .svc-row-actions>button svg{width:18px;height:18px;flex:none}
+ .svc-catalog .svc-row-actions>button{height:44px}
  .svc-catalog .svc-service-actions>summary{height:44px;box-sizing:border-box}
 }
 @media(max-width:650px){
