@@ -3,9 +3,10 @@ import { scheduleCopy, type WeeklySchedule } from '@/app/lib/restaurant-schedule
 import { intakeSetupCopy } from '@/app/lib/restaurant-intake-setup-copy';
 import { workText } from '@/app/lib/restaurant-work-copy';
 import type { RestaurantLocale } from '@/app/services/shida/restaurants-client';
+import {WeeklyHoursPresentation} from './service-customer-presentation';
 export function WeeklySummary({value,locale}:{value:WeeklySchedule;locale:RestaurantLocale}){
  const c=scheduleCopy[locale];
- return <><ul>{value.weekly_periods.map((p,i)=><li key={i}>{c.days[p.weekday]} · {p.start} → {p.end}{p.end<p.start?' (+1)':''}</li>)}</ul><p>{c.lead}: {value.minimum_lead_minutes} · {c.cutoff}: {value.cutoff_minutes}</p><p>{value.allow_tomorrow?c.tomorrowOn:c.todayOnly}</p></>;
+ return <><WeeklyHoursPresentation locale={locale} intervals={value.weekly_periods} nextDay="+1"/><p>{c.lead}: {value.minimum_lead_minutes} · {c.cutoff}: {value.cutoff_minutes}</p><p>{value.allow_tomorrow?c.tomorrowOn:c.todayOnly}</p></>;
 }
 export function WeeklyEditor({value,onChange,locale}:{value:WeeklySchedule;onChange:(v:WeeklySchedule)=>void;locale:RestaurantLocale}){
  const c=scheduleCopy[locale],u=intakeSetupCopy[locale],t=(k:string)=>workText(locale,k);

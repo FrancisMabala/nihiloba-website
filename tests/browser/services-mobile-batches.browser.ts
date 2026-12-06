@@ -290,6 +290,15 @@ test('service editing sections expose location, pricing and publication clearly'
   if(width===320&&await page.getByRole('button',{name:'Tout refuser'}).isVisible())await page.getByRole('button',{name:'Tout refuser'}).click();
   await page.locator('.svc-professional-service').first().getByRole('button',{name:'Modifier',exact:true}).click();
   const editor=page.locator('.svc-service-editor');await editor.locator('.svc-editor-steps button').nth(1).click();await fits(page);
+  const savedHours=editor.locator('.svc-service-hours');
+  await expect(savedHours.locator('.svc-presentation-week')).toContainText('09:00–12:00');
+  await expect(savedHours.locator('.svc-presentation-week')).toContainText('13:00–17:00');
+  await expect(savedHours.locator('.svc-presentation-week')).toContainText('Fermé');
+  await expect(savedHours.locator('.svc-presentation-week')).toContainText('Heure de Kinshasa');
+  await expect(savedHours).not.toContainText('Africa/Kinshasa');
+  await expect(savedHours.locator('.svc-service-hours-settings')).toContainText('Confirmation');
+  await expect(savedHours.getByRole('button',{name:'Modifier les disponibilités'}).locator('svg')).toBeVisible();
+  await expect(editor.locator('#svc-field-booking_mode option[value="time_slots"]')).toHaveText('Le client choisit une date et une heure');
   await expect(editor.locator('.svc-location-options label')).toHaveCount(4);
   await expect(editor.locator('.svc-coverage summary')).toContainText('3 communes sélectionnées');
   await editor.locator('.svc-coverage summary').click();await editor.getByLabel('Rechercher une commune').fill('Lime');

@@ -18,6 +18,7 @@ import { RestaurantRetry } from "./restaurant-retry";
 import { restaurantDetailCopy, restaurantLanguageNames } from "../../lib/restaurant-detail-copy";
 import { restaurantReviewCopy } from "../../lib/restaurant-review-copy";
 import { RestaurantReviewForm, RestaurantReviewReport } from "./restaurant-review-form";
+import {WeeklyHoursPresentation} from "./service-customer-presentation";
 import "./restaurant-detail.css";
 import "./restaurant-storefront-refinement.css";
 
@@ -52,22 +53,11 @@ function Pagination({ locale, page, page_size, total, href }: { locale: Restaura
   const t = restaurantCopy[locale];
   return <nav className="restaurant-pagination" aria-label={t.page}>{page > 1 && <Internal href={href(page - 1)}>{t.previous}</Internal>}<span aria-current="page">{t.page} {page} / {Math.max(1, Math.ceil(total / page_size))}</span>{page * page_size < total && <Internal href={href(page + 1)}>{t.next}</Internal>}</nav>;
 }
-function groupedHours(hours: Restaurant["hours"]) {
-  const groups: { first: number; last: number; windows: { start: string; end: string }[] }[] = [];
-  for (let day = 0; day < 7; day++) {
-    const windows = hours.windows.filter(window => window.weekday === day).map(({ start, end }) => ({ start, end })).sort((a, b) => a.start.localeCompare(b.start) || a.end.localeCompare(b.end));
-    const previous = groups.at(-1);
-    if (previous && JSON.stringify(previous.windows) === JSON.stringify(windows)) previous.last = day;
-    else groups.push({ first: day, last: day, windows });
-  }
-  return groups;
-}
 function Status({ locale, hours }: { locale: RestaurantLocale; hours: Restaurant["hours"] }) { return <span className={`marketplace-status restaurant-hours-status status-${hours.status}`}>{restaurantCopy[locale][hours.status]}</span>; }
 export function RestaurantHours({ locale, hours }: { locale: RestaurantLocale; hours: Restaurant["hours"] }) {
   const t = restaurantCopy[locale];
   return <section className="restaurant-hours"><h2>{t.hours}</h2><Status locale={locale} hours={hours}/><p>{t.information}</p>
-    {hours.timezone_name && <p>{t.timezone}: {hours.timezone_name}</p>}
-    {hours.windows.length > 0 && <ul>{groupedHours(hours).map(({ first, last, windows }) => <li key={first}>{t.days[first]}{last > first ? ` – ${t.days[last]}` : ""}: {windows.length ? windows.map(({ start, end }) => `${start} – ${end}${end < start ? ` (${restaurantDetailCopy[locale].nextDay})` : ""}`).join(", ") : t.closed}</li>)}</ul>}
+    {hours.windows.length > 0 && <WeeklyHoursPresentation locale={locale} intervals={hours.windows} timezone={hours.timezone_name} nextDay={restaurantDetailCopy[locale].nextDay}/>}
     {!!hours.closures.length && <><h3>{t.closures}</h3><ul>{hours.closures.map((closure, index) => <li key={index}><DateValue value={closure.starts_at} timezone={hours.timezone_name} locale={locale}/> – <DateValue value={closure.ends_at} timezone={hours.timezone_name} locale={locale}/></li>)}</ul></>}
     {hours.evaluated_at && <p className="restaurant-note">{restaurantDetailCopy[locale].evaluated}: <DateValue value={hours.evaluated_at} timezone={hours.timezone_name} locale={locale}/></p>}
   </section>;
