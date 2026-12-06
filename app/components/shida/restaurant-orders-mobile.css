@@ -49,8 +49,7 @@
  .rst-seller.seller-design .rst-management:has(.rst-orders-screen) .seller-content{padding:8px 0 calc(var(--management-nav-space,84px) + 24px)}
  .rst-management:has(.rst-orders-screen) .management-restaurant-context{margin-bottom:8px}
  .rst-management:has(.rst-orders-screen) .management-restaurant-context .rst-focus-toolbar summary{width:44px;padding-inline:0;box-sizing:border-box}
- .rst-management:has(.rst-orders-screen) .management-restaurant-identity .rst-restaurant-identity{padding:6px 8px;gap:8px}
- .rst-management:has(.rst-orders-screen) .management-restaurant-identity .rst-identity-photo{width:32px;height:32px;flex:none}
+ .rst-management:has(.rst-orders-screen) .management-restaurant-identity .business-identity{gap:8px}
 }
 @media(max-width:1100px){.rst-orders-redesign.has-detail .rst-orders-top,.rst-orders-redesign.has-detail .rst-orders-heading,.rst-orders-redesign.has-detail .rst-orders-tools{display:none}}
 /* Search and filters keep their own height when history dates add a second row. */
@@ -71,6 +70,5 @@
  .rst-orders-redesign .rst-orders-filters{flex:1 1 100%;width:100%}
  .rst-orders-redesign .rst-orders-date-range{flex-wrap:wrap;flex-basis:100%}
  .rst-orders-redesign .rst-orders-date-range label{flex-basis:130px}
- .rst-management:has(.rst-orders-screen) .rst-focus-toolbar .rst-orders-fullscreen{display:grid;place-items:center;width:44px;min-width:44px;height:44px;font-size:0!important;padding:0}
- .rst-management:has(.rst-orders-screen) .rst-focus-toolbar .rst-orders-fullscreen::before{content:'⛶';font-size:22px;line-height:1}
+ .rst-management:has(.rst-orders-screen) .rst-focus-toolbar .rst-orders-fullscreen{display:none}
 }

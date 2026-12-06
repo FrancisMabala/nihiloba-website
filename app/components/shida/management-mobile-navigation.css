@@ -12,7 +12,7 @@
  .business-fullscreen span{display:none}.business-fullscreen{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 }
 
-.management-restaurant-identity{display:none}@media(max-width:1023px){.management-restaurant-identity{display:block;margin:0 0 12px}.seller-design .rst-management .management-restaurant-identity .rst-restaurant-identity{display:flex;align-items:center;gap:10px;border:1px solid #ded8ce;border-radius:8px;padding:8px;margin:0}.management-restaurant-identity strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:.9rem}.management-restaurant-identity .rst-identity-photo{flex:none;width:36px;height:36px}.management-restaurant-identity button{min-width:44px;min-height:44px}}
+.management-restaurant-identity{display:none}@media(max-width:1023px){.management-restaurant-identity{display:block;margin:0 0 8px}.seller-design .rst-management .management-restaurant-identity .business-identity{padding:0;margin:0}.management-restaurant-identity button{min-width:44px;min-height:44px}}
 
 /* Keep words intact; measured overflow destinations remain available in More. */
 @media(max-width:1023px){

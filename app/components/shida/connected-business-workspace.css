@@ -16,6 +16,7 @@
 
 .business-avatar .marketplace-image-fallback{min-height:0;padding:0;width:100%;height:100%;display:grid;place-items:center;font:inherit;background:transparent;color:inherit}
 .seller-design .connected-workspace .connected-mobile-bar{min-height:56px;padding-block:6px;border:0}
+.seller-design .connected-workspace .seller-heading:has([data-heading-visibility=accessible]):not(:has(.seller-heading-actions)){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;border:0}
 .seller-design .rst-shell[hidden]{display:none}
 
 .seller-design .rst.seller-workspace.connected-workspace,.seller-design .svc-workspace.container.connected-workspace{padding:0;margin:0;max-width:none;width:100%}.seller-design .connected-workspace .seller-heading{flex-direction:row;flex-wrap:wrap}.seller-design .connected-workspace .seller-heading>div:first-child{order:0}.seller-design .connected-workspace .seller-heading-actions{order:1}
@@ -39,6 +40,7 @@
  .seller-design .connected-workspace .svc-view-heading{align-items:center;gap:8px;margin:0 0 12px}
  .seller-design .connected-workspace .svc-heading-actions{width:auto;flex:0 0 auto;order:1}
  .seller-design .connected-workspace .connected-mobile-bar{gap:8px;padding:6px 12px 2px}
+ .seller-design .connected-workspace .seller-heading:has([data-heading-visibility=accessible]){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0;margin:0;border:0}
  .seller-design .connected-workspace .business-identity{gap:8px}.seller-design .connected-workspace .business-identity strong{margin:0;line-height:1.3}
  .seller-design .connected-workspace .business-identity select{margin:2px 0 0;min-height:36px}
  .seller-design .connected-workspace :is(.seller-content,.svc-content){padding-top:8px}
