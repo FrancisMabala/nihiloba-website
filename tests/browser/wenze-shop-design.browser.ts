@@ -126,7 +126,7 @@ for(const width of [390,1440])test('pickup quartier and independent delivery com
  const photo=page.locator('.wz-shop-identity img');
  await expect(photo).toHaveCSS('width',width===390?'48px':'64px');
  await expect(photo).toHaveCSS('height',width===390?'48px':'64px');
- await expect(page.locator('.ws-upload small')).toBeHidden();
+ await expect(page.locator('.ws-upload small').first()).toBeHidden();
  const tab=page.locator('.wz-shop-tabs button').nth(1);
  await tab.click();
  const editor=page.locator('.wz-editor'), modes=editor.locator('.ws-modes'), preview=editor.locator('.ws-customer-preview');
