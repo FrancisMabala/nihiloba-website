@@ -38,8 +38,11 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  await page.setViewportSize({width,height:900});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/wenze/?store=WNZ_fixture&view=shop`);
  const cookieNotice=page.locator('.website-statistics-notice');await expect(cookieNotice).toBeVisible();await cookieNotice.locator('.website-statistics-actions button').nth(1).click();await expect(cookieNotice).toBeHidden();
  const mobileIdentity=page.locator('.connected-mobile-bar .business-identity');
+ await expect(page.locator('.seller-heading [data-heading-visibility]')).toHaveAttribute('data-heading-visibility','accessible');
  if(width<1024){
   await expect(mobileIdentity).toBeVisible();
+  const identityBox=await mobileIdentity.boundingBox(),contentBox=await page.locator('.wz-shop-header').boundingBox();
+  expect(identityBox&&contentBox&&contentBox.y-(identityBox.y+identityBox.height)).toBeLessThanOrEqual(16);
   await expect(page.locator('.ws-shop-name>h2')).toBeHidden();
   if(width===390){
    await expect(mobileIdentity.locator('strong')).toBeHidden();
@@ -50,8 +53,9 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
   await expect(mobileIdentity).toBeHidden();
   await expect(page.locator('.ws-shop-name>h2')).toBeVisible();
  }
+ if(locale==='fr'&&[390,820,1440].includes(width))await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-wenze-shop-${width}.png`,fullPage:true});
  const nav=page.locator('.management-mobile-nav');await expect(nav).toHaveCount(1);
- if(width<1024){await expect(nav).toBeVisible();expect(await nav.locator('button').count()).toBeLessThanOrEqual(5);for(const index of Array.from({length:await nav.locator('button:not([aria-haspopup])').count()},(_,i)=>i)){await nav.locator('button').nth(index).click();await expect(nav.locator('button').nth(index)).toHaveAttribute('aria-current','page');}
+ if(width<1024){await expect(nav).toBeVisible();expect(await nav.locator('button').count()).toBeLessThanOrEqual(5);for(const index of Array.from({length:await nav.locator('button:not([aria-haspopup])').count()},(_,i)=>i)){await nav.locator('button').nth(index).click();await expect(nav.locator('button').nth(index)).toHaveAttribute('aria-current','page');await expect(page.locator('.seller-heading [data-heading-visibility]')).toHaveAttribute('data-heading-visibility','accessible');}
  }else {await expect(nav).toBeHidden();await expect(page.locator('.wz-desktop-navigation')).toBeVisible();}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);expect(writes).toBe(0);
  if(locale==='fr')await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-wenze-${width}.png`,fullPage:true});
