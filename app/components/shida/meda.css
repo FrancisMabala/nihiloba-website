@@ -517,3 +517,56 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
  .meda-detail-mobile-publisher{display:block;margin:14px 0}
  #meda-detail-actions>.shared-profile-identity{display:none}
 }
+
+/* A Meda detail uses the same flat public-page hierarchy for every listing type. */
+.meda-list-detail.meda-detail-open>.meda-public-detail{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(280px,1fr);grid-template-areas:'heading price' 'gallery price' 'route advertiser' 'facts advertiser' 'description advertiser';align-items:start;gap:20px 30px;background:transparent}
+.meda-public-detail>.meda-public-heading{grid-area:heading;min-width:0}
+.meda-public-detail>.meda-detail-gallery{grid-area:gallery;margin:0}
+.meda-public-detail>.meda-public-price{grid-area:price;min-width:0}
+.meda-public-detail>.meda-public-route{grid-area:route}
+.meda-public-detail>.meda-public-facts{grid-area:facts}
+.meda-public-detail>.meda-public-advertiser{grid-area:advertiser}
+.meda-public-detail>.meda-public-description{grid-area:description}
+.meda-public-detail:focus:not(:focus-visible){outline:none}
+.meda-public-detail :is(.meda-public-price,.meda-public-route,.meda-public-facts,.meda-public-advertiser,.meda-public-description){min-width:0;padding:0;border:0;border-radius:0;background:transparent}
+.meda-public-detail .meda-detail-back{border:0;background:transparent;padding:0 6px 0 0;min-height:44px;font-size:.875rem;text-align:left}
+.meda-public-detail .meda-eyebrow{margin:8px 0 3px;color:var(--muted)}
+.meda-public-detail h1{font-size:clamp(1.7rem,2.4vw,2.25rem);line-height:1.16;letter-spacing:-.02em;margin:0 0 8px}
+.meda-public-status{display:inline-block;padding:4px 10px;border-radius:999px;background:#e8f1e2;font-size:.8rem;font-weight:650}
+.meda-public-price{padding-top:48px!important}
+.meda-public-price-kind{display:block;color:var(--muted);font-size:.85rem}
+.meda-public-detail .meda-detail-price{font-size:clamp(1.8rem,2.6vw,2.5rem);line-height:1.1;margin:7px 0 2px}
+.meda-public-price>small{display:block;color:var(--muted);font-size:.82rem}
+.meda-public-price>.button,.meda-public-price>button{margin-top:20px}
+.meda-public-detail .meda-actions{margin-top:20px}
+.meda-public-detail .meda-actions>.button{width:100%;justify-content:center}
+.meda-public-route{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:3px}
+.meda-public-route>div{display:flex;align-items:flex-start;gap:10px;min-width:0}
+.meda-public-route svg{margin-top:3px}
+.meda-public-route span{display:grid;gap:3px;min-width:0}
+.meda-public-route small{color:var(--muted);font-size:.78rem}
+.meda-public-route strong{font-size:.95rem;line-height:1.35;overflow-wrap:anywhere}
+.meda-public-detail :is(.meda-public-facts,.meda-public-advertiser,.meda-public-description)>h2{display:flex;align-items:center;gap:9px;font-size:1.3rem;font-weight:600;margin:0 0 12px}
+.meda-public-detail .meda-public-facts dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,60%);gap:10px 12px;margin:0;align-items:baseline;font-size:.9rem}
+.meda-public-detail .meda-public-facts dt{color:var(--muted);font-size:.84rem}
+.meda-public-detail .meda-public-facts dd{margin:0;overflow-wrap:anywhere}
+.meda-public-advertiser .shared-profile-identity{display:inline-flex;align-items:center;gap:10px}
+.meda-public-description p{margin:0 0 16px;max-width:70ch;line-height:1.6}
+.meda-public-description .meda-carrier-message{white-space:pre-wrap}
+.meda-public-detail .meda-gallery-main{min-height:0;background:#f1f3ee;border:1px solid var(--line);border-radius:10px}
+.meda-public-detail .meda-gallery-main img{width:100%;height:auto;max-height:520px;object-fit:contain}
+.meda-public-detail .meda-gallery-thumbnails img{object-fit:contain;background:#f1f3ee}
+@media(max-width:900px){
+ .meda-list-detail.meda-detail-open>.meda-public-detail{grid-template-columns:minmax(0,1fr);grid-template-areas:'heading' 'gallery' 'price' 'route' 'facts' 'advertiser' 'description';gap:18px}
+ .meda-public-price{padding-top:0!important}
+ .meda-public-detail .meda-gallery-main img{max-height:400px}
+}
+@media(max-width:600px){
+ .meda-public-detail .meda-public-heading>h1{display:block}
+ .meda-public-detail .meda-gallery-main img{height:auto;max-height:320px;object-fit:contain}
+ .meda-public-detail .meda-public-route{gap:10px}
+ .meda-public-detail .meda-public-route strong{font-size:.85rem}
+ .meda-list-detail.meda-detail-open>.meda-public-detail{padding-bottom:calc(160px + env(safe-area-inset-bottom))}
+ .meda-public-detail .meda-detail-mobile-action{inset:auto 0 calc(71px + env(safe-area-inset-bottom));z-index:40;padding-bottom:10px}
+ body:has(.shida-navigation[data-keyboard=true]) .meda-public-detail .meda-detail-mobile-action{bottom:0}
+}
