@@ -402,7 +402,7 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
   .wzp-product-detail .marketplace-gallery-main {max-height:360px}
 }
 
-.wzp-product-detail .wzp-product-gallery {position:relative;grid-column:1;grid-row:1/span 2}
+.wzp-product-detail .wzp-product-gallery {position:relative;grid-column:1;grid-row:1/span 2;overflow:visible}
 .wzp-gallery-actions {position:absolute;top:10px;right:10px;z-index:2;display:flex;align-items:flex-start;gap:6px}
 .wzp-product-share {display:flex;gap:6px;position:relative}
 .wzp-product-share .wzp-share-action>summary {width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid #ffffff90;border-radius:6px;background:#fffdf8ed;color:var(--forest);cursor:pointer;box-shadow:0 2px 8px #082f2510}
@@ -411,13 +411,20 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 .wzp-payment-summary strong,.wzp-product-delivery strong {display:block;margin-bottom:5px}
 .wzp-payment-summary p {margin:3px 0;color:var(--muted);line-height:1.45}
 .wzp-payment-summary small {font-size:inherit}
+.wzp-payment-summary ul {display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;padding:0;margin:6px 0;color:var(--forest)}
+.wzp-payment-summary li {display:inline-flex;align-items:center;gap:6px;font-weight:400}
 .wzp-product-delivery {border-top:1px solid var(--line);padding:12px 0;margin-bottom:8px;font-size:.875rem}
 .wzp-product-delivery .wenze-fulfillment {margin:0}
+.wzp-product-delivery .wenze-fulfillment-compact {padding:0;border:0;background:transparent}
+.wzp-product-delivery .wenze-fulfillment li {display:flex;align-items:center;gap:7px;font-weight:400}
+.wzp-product-delivery .wenze-delivery-areas summary {cursor:pointer;min-height:44px;display:flex;align-items:center;gap:5px;color:var(--forest)}
+.wzp-product-delivery .wenze-delivery-areas details>div {padding:6px 0}
 .wzp-product-detail .wzp-product-info .wzp-product-facts {margin:8px 0}
 .wzp-product-detail .wzp-product-purchase {margin-bottom:10px}
 .wzp-product-detail .wzp-detail-seller {margin:6px 0 4px}
 .wzp-product-detail .wzp-detail-seller .wzp-product-seller {margin:0}
 .wzp-product-detail .wzp-detail-seller .wzp-product-seller {display:inline-flex;align-items:center;gap:4px}
+.wzp-product-detail .wzp-detail-seller a.wzp-product-seller {min-height:44px;text-decoration:none}
 .wzp-product-detail .wzp-detail-seller .wzp-seller-identity-link {min-height:44px;text-decoration:none;gap:10px;color:var(--forest)}
 .wzp-product-detail .wzp-detail-seller .wzp-seller-identity-link .shared-profile-identity {align-items:center}
 .wzp-product-detail .wzp-detail-seller .wzp-seller-identity-link .shared-profile-text {text-decoration:none}
@@ -427,8 +434,10 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 .wzp-product-detail .wzp-product-price {margin:6px 0 3px}
 .wzp-product-detail .wzp-product-meta {margin-bottom:2px}
 .wzp-safety-compact {background:transparent;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0;margin:8px 0;font-size:.875rem}
-.wzp-safety-compact details {margin:8px 0}
-.wzp-safety-compact summary {cursor:pointer;font-weight:600}
+.wzp-safety-message {display:flex;align-items:flex-start;gap:8px;color:#8c201e}
+.wzp-safety-message>svg {flex:none;margin-top:3px}
+.wzp-safety-message p {color:#77201e}
+.wzp-safety-compact .wzp-report-action {color:var(--forest)}
 .wenze-product-card-related {position:relative}
 .wenze-product-card-related .marketplace-card-body h2 a::after {content:"";position:absolute;inset:0}
 .wenze-product-card-related .wzp-product-heart {z-index:2}

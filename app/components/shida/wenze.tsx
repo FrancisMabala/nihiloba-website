@@ -33,7 +33,7 @@ import{WenzeVariantSelector}from"./wenze-variant-selector";
 import{WenzeDeliveryAreas,WenzeFulfillmentInfo}from"./wenze-fulfillment";
 import{WenzeCartActions}from"./wenze-cart-actions";
 import{MarketplaceBreadcrumb}from"./marketplace-primitives";
-import {WenzeBuyerProvider,WenzeRelation,WenzeFavourites,WenzeReviews,WenzeStoreRating} from "./wenze-buyer";
+import {WenzeBuyerProvider,WenzeRelation,WenzeReviews,WenzeStoreRating} from "./wenze-buyer";
 import {WenzePublicProductShare} from "./wenze-public-product-share";
 import {WenzePaymentSummary} from "./wenze-public-payment-summary";
 import {WenzeStickyPurchase} from "./wenze-sticky-purchase";
@@ -220,13 +220,12 @@ export async function WenzeProductPage({l,id}:{l:Locale;id:string}){
           {individual&&p.individual_inquiry_available===true&&<WenzeInquiryEntry key={p.public_ref} locale={l} product={p.public_ref}/>}
         </div>
         <WenzePaymentSummary locale={l} fulfillment={p.fulfillment} cashFlow={directEligible}/>
-        {p.fulfillment.methods.length>0&&<div className="wzp-product-delivery"><strong>{t.fulfillment}</strong><WenzeFulfillmentInfo fulfillment={p.fulfillment} locale={l} city={store?.city??null} compact/><WenzeDeliveryAreas fulfillment={p.fulfillment} locale={l} city={store?.city??null}/></div>}
-        <WenzeProductFacts product={p} locale={l}/>
-        <div className="wzp-product-details">{p.description&&<details open><summary>{detail.description}</summary><p>{p.description}</p></details>}</div>
+        {p.fulfillment.methods.length>0&&<div className="wzp-product-delivery"><strong>{p.fulfillment.methods.includes('delivery')&& !p.fulfillment.methods.includes('pickup')?({en:'Delivery',fr:'Livraison',ln:'Komema',sw:'Uwasilishaji'})[l]:t.fulfillment}</strong><WenzeFulfillmentInfo fulfillment={p.fulfillment} locale={l} city={store?.city??null} compact/><WenzeDeliveryAreas fulfillment={p.fulfillment} locale={l} city={store?.city??null}/></div>}
+        <WenzeProductFacts product={p} locale={l} showOptions={!p.has_variants}/>
+        {p.description&&<div className="wzp-product-details"><details open><summary>{detail.description}</summary><p>{p.description}</p></details></div>}
         {!individual&&<BusinessContact url={p.business_contact_url} l={l}/>}
-        {store&&<WenzeBuyerSafety locale={l} shops={[{reference:store.public_ref,name:individual?sharedProfileCopy[l].seller:store.name}]} compact/>}
+        {store&&<WenzeBuyerSafety locale={l} shops={[{reference:store.public_ref,name:individual?sharedProfileCopy[l].seller:store.name}]} compact directPayment={directEligible||Boolean(p.fulfillment.accepted_payment_methods?.length)}/>}
         {individual&&profile&&<PublicWenzeProfileReport locale={l} value={profile} source={{kind:"wenze_product",reference:p.public_ref}}/>}
-        <WenzeFavourites locale={l}/>
       </div>
     </div>
     {(purchasableVariant||!p.has_variants&&(directEligible||p.price_negotiable&&action))&&<WenzeStickyPurchase locale={l} productReference={p.public_ref} storeReference={store?.public_ref} negotiationUrl={p.price_negotiable? action:null} allowAdvertisedPrice={p.price_negotiable&&directEligible} variant={p.has_variants||!!proposal}/>}

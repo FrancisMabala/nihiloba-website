@@ -177,12 +177,15 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`${locale} public produc
   expect(order[0]).toBeLessThan(order[1]);expect(order[1]).toBeLessThan(order[2]);
   await expect(product.locator('.wzp-payment-summary')).toContainText({fr:'Moyens de paiement',en:'Payment methods',ln:'Ndenge ya kofuta',sw:'Njia za malipo'}[locale]);
   await expect(product.locator('.wzp-safety-compact')).toBeVisible();
-  await expect(product.locator('.wzp-safety-compact details')).not.toHaveAttribute('open','');
+  await expect(product.locator('.wzp-safety-compact')).toContainText({fr:'Vérifiez votre article avant de payer',en:'Check your item before paying',ln:'Talá eloko na yo liboso ya kofuta',sw:'Kagua bidhaa yako kabla ya kulipa'}[locale]);
+  await expect(product.locator('.wzp-safety-compact details')).toHaveCount(0);
   await expect(product.locator('.wzp-report-action')).toBeVisible();
+  await expect(product.locator('.wzp-favourites-link')).toHaveCount(0);
   await expect(product.locator('.wzp-product-share summary')).toHaveCount(1);
   await product.locator('.wzp-product-share summary').click();
   await expect(product.locator('.wzp-product-share').getByRole('button',{name:'WhatsApp'})).toBeVisible();
   await expect(product.locator('.wzp-product-share').getByRole('button',{name:{en:'Copy link',fr:'Copier le lien',ln:'Kopi lien',sw:'Nakili kiungo'}[locale]})).toBeVisible();
+  expect(await product.locator('.wzp-product-share').getByRole('button',{name:{en:'Copy link',fr:'Copier le lien',ln:'Kopi lien',sw:'Nakili kiungo'}[locale]}).evaluate(element=>{const box=element.getBoundingClientRect();return document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===element})).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(process.env.WENZE_BATCH1_EVIDENCE&&locale==='fr')await page.screenshot({path:`${process.env.WENZE_BATCH1_EVIDENCE}/fr-product-mobile.png`,fullPage:true});
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));

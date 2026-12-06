@@ -14,7 +14,7 @@
 .wzp-product.product-fashion_clothing .wzp-product-gallery{background:#f3eeea}
 .wzp-product-info h1{font:500 clamp(26px,3vw,38px)/1.2 Georgia,serif}
 .wzp-product-price{font-size:26px!important;font-weight:700}
-.wzp-product-info .wzp-product-facts{border-top:1px solid #e1e0d4;border-bottom:1px solid #e1e0d4;padding:12px 0;margin:16px 0}
+.wzp-product-info .wzp-product-facts{border:0;padding:4px 0;margin:8px 0}
 .wzp-product-info .wzp-product-facts>div{display:grid;grid-template-columns:1fr 2fr;gap:12px;padding:6px 0}
 .wzp-product-details details{border-bottom:1px solid #deded3;padding:16px 0}.wzp-product-details summary{font:18px Georgia;cursor:pointer}
 @media(max-width:760px){.wzp-store-heading{padding:20px!important;gap:16px}.wzp-store-monogram{width:72px!important;height:72px!important}.wzp-buyer-actions{justify-content:start}.wzp-buyer-actions .wzp-report-action{justify-content:start}.wzp-product-layout{gap:24px}.wzp-shop-navigation nav{overflow-x:auto;flex-wrap:nowrap}.wzp-shop-navigation nav a{white-space:nowrap}.wzp-product-info .wzp-product-facts>div{grid-template-columns:1fr 1.5fr}}
