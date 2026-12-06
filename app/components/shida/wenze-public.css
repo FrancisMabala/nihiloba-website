@@ -314,6 +314,7 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 }
 .wzp-compact-store .wzp-buyer-actions {grid-column:auto;justify-content:flex-start;gap:6px}
 .wzp-compact-store .wzp-buyer-actions .wzp-relation-icon button {width:44px;height:44px}
+.wzp-compact-store .wzp-buyer-actions .wzp-share-action>summary {width:44px;height:44px;padding:0;border:1px solid var(--line);border-radius:999px;background:#fffdf8;color:var(--forest)}
 .wzp-compact-store .professional-share button,.wzp-store-menu summary {
   min-height:44px;
   padding:8px 10px;
@@ -366,6 +367,8 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 .wzp-boutique .wzp-about {gap:24px}
 .wzp-boutique .wzp-about .wzp-shop-info {padding:0 0 0 24px;border:0;border-left:1px solid var(--line);border-radius:0;background:transparent}
 .wzp-boutique .wzp-shop-info .wzp-payment-summary {border:0;background:transparent;padding:0}
+.wzp-boutique .wzp-shop-info .wzp-payment-summary {margin-top:20px;padding-top:20px;border-top:1px solid var(--line)}
+.wzp-boutique .wzp-payment-direct-note {margin:10px 0 0;color:var(--muted);font-size:.875rem}
 @media(max-width:970px) {
   .wzp-boutique .wzp-buyer-actions {justify-content:flex-start}
 }

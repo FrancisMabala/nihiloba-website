@@ -1,7 +1,7 @@
 import {copy,label,storePath,wenzeStoreTypeLabel,wenzePrice,cardLocation,hasPhysicalStore,proposalTerms} from "./wenze-card-data";
 import {WenzeProductSeller,ProductCard,StoreCard} from "./wenze-cards";
 import {WenzeStoresLoadMore} from "./wenze-stores-load-more";
-import {ProfessionalShare} from "./professional-share";
+import {WenzeShareAction} from "./wenze-share-action";
 import {Suspense} from "react";
 import {wenzeDiscoveryQuery} from "../../lib/wenze-discovery";
 import {getWenzeProducts} from "../../services/shida/public-client";
@@ -86,7 +86,6 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
   const where=cardLocation(s)||s.city;
   const category=label(s.category,l),type=wenzeStoreTypeLabel(s.store_type,l);
   const kinshasa=s.city?.trim().toLowerCase()==="kinshasa";
-  const action=safePublicActionUrl(s.order_url)||safePublicActionUrl(s.whatsapp_url);
   const hasLocation=hasPhysicalStore(s)&&Boolean(s.commune||s.quartier||s.area||s.address||s.landmark);
   const paymentMethods=s.fulfillment.accepted_payment_methods?.filter(method=>["cash","mobile_money","other"].includes(method))??[];
   const hasFulfillment=Boolean(s.fulfillment.methods.length||paymentMethods.length);
@@ -95,8 +94,8 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
   const hasAbout=Boolean(category||where||type||s.description||hasLocation||hasFulfillment||hours||returnTerms);
   const count=s.products.length;
   const shown={
-    en:count===1?"item shown":"items shown",fr:count===1?"article affiché":"articles affichés",
-    ln:count===1?"eloko elakisami":"biloko elakisami",sw:count===1?"bidhaa imeonyeshwa":"bidhaa zimeonyeshwa",
+    en:count===1?"product":"products",fr:count===1?"produit":"produits",
+    ln:count===1?"eloko":"biloko",sw:"bidhaa",
   }[l];
   const catalog=marketplacePath(l,"/shida/wenze/catalog")+"?store="+encodeURIComponent(s.public_ref);
 
@@ -116,12 +115,10 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
       </div>
       <div className="wzp-buyer-actions">
         <WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} iconOnly/>
-        <ProfessionalShare locale={l} path={storePath(l,s)} name={name} iconOnly/>
+        <WenzeShareAction locale={l} title={name} url={storePath(l,s)} iconOnly/>
         <details className="wzp-store-menu">
           <summary aria-label={detail.actions}><span aria-hidden="true">•••</span></summary>
-          <div>{action?<a href={action} target="_blank" rel="noreferrer">{{en:"Contact shop on WhatsApp",fr:"Contacter la boutique sur WhatsApp",ln:"Sololá na butiki na WhatsApp",sw:"Wasiliana na duka kwenye WhatsApp"}[l]}</a>:<BusinessContact url={s.business_contact_url} l={l}/>}
-            <WenzeShopReport locale={l} shop={{reference:s.public_ref,name:individual?sharedProfileCopy[l].seller:name}}/>
-          </div>
+          <div><WenzeShopReport locale={l} shop={{reference:s.public_ref,name:individual?sharedProfileCopy[l].seller:name}}/></div>
         </details>
       </div>
     </header>
@@ -132,8 +129,8 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
         <a href="#reviews">{detail.reviews}</a>
       </nav>
     </div>
-    <section id="products" aria-labelledby="wenze-products" className="wzp-catalog">
-      <div className="wzp-section-title"><h2 id="wenze-products">{t.products}</h2>{count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}{count>0&&<Link className="wzp-store-filter" href={catalog}>{detail.filter}</Link>}</div>
+    <section id="products" aria-label={t.products} className="wzp-catalog">
+      <div className="wzp-section-title">{count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}{count>0&&<Link className="wzp-store-filter" href={catalog}>{detail.filter}</Link>}</div>
       {count>0?<>
         <div className="marketplace-grid wenze-product-grid">{s.products.map(p=><ProductCard key={p.public_ref} p={p} l={l} store={s} ownStore/>)}</div>
       </>:<div className="wenze-empty-products"><p>{t.noProducts}</p></div>}
@@ -161,7 +158,7 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
         {s.fulfillment.methods.length>0&&<h2>{detail.deliveryLabel}</h2>}
         <WenzeFulfillmentInfo fulfillment={s.fulfillment} locale={l} city={s.city} compact/>
         <WenzeDeliveryAreas fulfillment={s.fulfillment} locale={l} city={s.city}/>
-        {paymentMethods.length>0&&<WenzePaymentSummary locale={l} fulfillment={s.fulfillment} cashFlow={false} heading={detail.payment}/>}
+        {paymentMethods.length>0&&<WenzePaymentSummary locale={l} fulfillment={s.fulfillment} cashFlow={false} heading={detail.payment} directNotice/>}
       </aside>}
     </section>}
     <WenzeReviews locale={l} storeRef={s.public_ref}/>

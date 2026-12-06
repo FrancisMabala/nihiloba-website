@@ -137,6 +137,12 @@ test('boutique page keeps identity compact and products first across widths',asy
   await expect(boutique.getByRole('button',{name:'Suivre la boutique'})).toHaveCount(0);
   await expect(boutique.getByRole('link',{name:'Mes favoris'})).toHaveCount(0);
   await expect(boutique.locator('.wenze-product-card')).toHaveCount(4);
+  await expect(boutique.locator('#products .wzp-section-title')).toContainText('4 produits');
+  await expect(boutique.locator('#products > h2')).toHaveCount(0);
+  for(const control of [boutique.locator('.wzp-store-heading .wzp-relation-icon button'),boutique.locator('.wzp-store-heading .wzp-share-action summary'),boutique.locator('.wzp-store-menu summary')]){
+    const box=await control.boundingBox();expect(box?.width).toBeGreaterThanOrEqual(40);expect(box?.width).toBeLessThanOrEqual(48);expect(box?.height).toBeGreaterThanOrEqual(40);
+  }
+  await boutique.locator('.wzp-store-menu summary').click();await expect(boutique.getByRole('link',{name:/WhatsApp/})).toHaveCount(0);await expect(boutique.getByRole('button',{name:'Signaler cette boutique'})).toBeVisible();await boutique.locator('.wzp-store-menu summary').click();
   await expect(boutique.locator('.wenze-product-card').first()).not.toContainText('Controlled Boutique');
   await expect(boutique.getByRole('link',{name:'Filtres'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -158,6 +164,7 @@ test('unavailable boutique cover collapses and accepted payment methods show con
   await expect(boutique.locator('.wzp-public-store-cover')).toBeHidden();
   await expect(boutique.locator('.wzp-payment-summary')).toContainText('Payment methods accepted by this shop');
   await expect(boutique.locator('.wzp-payment-summary')).toContainText('Mobile Money');
+  await expect(boutique.locator('.wzp-payment-summary')).toContainText('Payments go directly to the shop');
   await expect(boutique.locator('.wzp-store-rating')).toContainText('4.5 ★ · 2');
   expect(reviewReads).toBe(1);
   await expect(boutique.locator('.wzp-store-menu summary')).toHaveAttribute('aria-label','More actions');
