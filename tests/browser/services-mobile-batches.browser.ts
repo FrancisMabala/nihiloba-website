@@ -106,9 +106,9 @@ test('work summaries match filtered lists, all tabs, details, refresh and failur
  }
  await page.locator('.svc-work-tabs').getByRole('button',{name:'Demandes et devis',exact:true}).click();await expect(page.locator('.svc-work-filters select').last()).toHaveValue('all');
  await page.locator('.svc-client-work').getByRole('button',{name:'Voir la demande',exact:true}).click();await expect(page.locator('.svc-work-detail')).toContainText('Client de démonstration');await page.locator('.svc-work-detail>button').first().click();await expect(page.locator('.svc-client-work')).toBeVisible();
- await page.locator('.svc-work-filters select').last().selectOption('sent');await expect(page.locator('.svc-work-empty')).toBeVisible();await page.locator('.svc-work-empty button').click();await expect(page.locator('.svc-client-work tbody tr')).toHaveCount(2);
- state.failed=true;await page.locator('.svc-work-filters .svc-icon-button').click();await expect(page.locator('.svc-work-kpi').first()).toContainText('—');await expect(page.locator('.svc-work-empty')).toHaveCount(0);
- state.failed=false;state.empty=true;await page.locator('.svc-work-filters .svc-icon-button').click();await expect(page.locator('.svc-work-empty')).toContainText('Aucune demande');await expect(page.locator('.svc-work-empty').getByRole('button',{name:'Partager mon profil'})).toBeVisible();
+ await page.locator('.svc-work-mobile-filter-open').click();await page.locator('.svc-work-filter-dialog select').last().selectOption('sent');await page.locator('.svc-work-filter-actions button').last().click();await expect(page.locator('.svc-work-empty')).toBeVisible();await page.locator('.svc-work-empty button').click();await expect(page.locator('.svc-client-work tbody tr')).toHaveCount(2);
+ state.failed=true;await page.locator('.svc-work-mobile-actions .svc-icon-button').click();await expect(page.locator('.svc-work-kpi').first()).toContainText('Nouvelles demandes1');await expect(page.locator('.svc-work [role=status]')).toBeVisible();await expect(page.locator('.svc-work-empty')).toHaveCount(0);
+ state.failed=false;state.empty=true;await page.locator('.svc-work-mobile-actions .svc-icon-button').click();await expect(page.locator('.svc-work-empty')).toContainText('Aucune demande');await expect(page.locator('.svc-work-empty').getByRole('button',{name:'Partager mon profil'})).toBeVisible();
 });
 
 test('one calendar agenda, shared date and service, month boundaries, details and return',async({page})=>{
