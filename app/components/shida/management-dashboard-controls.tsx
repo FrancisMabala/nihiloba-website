@@ -1,6 +1,7 @@
 "use client";
-import type {ReactNode,Ref} from "react";
+import {useEffect,useRef,useState,type ReactNode,type Ref} from "react";
 import {ServicesRefreshIcon} from "./services-mobile-controls";
+import {ShopIcon} from "./wenze-shop-icons";
 
 export function ManagementRefreshButton({label,busy=false,onClick}:{label:string;busy?:boolean;onClick:()=>void}){
  return <button type="button" className="svc-refresh management-refresh" aria-label={label} aria-busy={busy} disabled={busy} onClick={onClick}><ServicesRefreshIcon/><span className="svc-refresh-label" aria-hidden="true">{label}</span></button>;
@@ -8,6 +9,29 @@ export function ManagementRefreshButton({label,busy=false,onClick}:{label:string
 
 export function ManagementTabs({label,children,className="",tabRef}:{label:string;children:ReactNode;className?:string;tabRef?:Ref<HTMLElement>}){
  return <nav ref={tabRef} className={`management-tabs ${className}`} aria-label={label}>{children}</nav>;
+}
+
+export function ManagementContextMenu({label,name,closeLabel,children,className='',actionsClassName=''}:{label:string;name:string;closeLabel:string;children:ReactNode;className?:string;actionsClassName?:string}){
+ const details=useRef<HTMLDetailsElement>(null),summary=useRef<HTMLElement>(null),[open,setOpen]=useState(false);
+ const close=()=>{details.current?.removeAttribute('open');setOpen(false);};
+ useEffect(()=>{
+  if(!open)return;
+  const outside=(event:PointerEvent)=>{if(!details.current?.contains(event.target as Node))close();};
+  const escape=(event:KeyboardEvent)=>{if(event.key==='Escape'){event.preventDefault();close();summary.current?.focus();}};
+  document.addEventListener('pointerdown',outside);document.addEventListener('keydown',escape);
+  return()=>{document.removeEventListener('pointerdown',outside);document.removeEventListener('keydown',escape);};
+ },[open]);
+ return <details ref={details} className={`management-context-menu ${className}`} onToggle={event=>setOpen(event.currentTarget.open)} onClick={event=>{if(event.target===event.currentTarget)close();}} onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();close();summary.current?.focus();}}}>
+  <summary ref={summary} aria-label={`${label} · ${name}`}><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg></summary>
+  <div className={`management-context-actions ${actionsClassName}`} role="group" aria-label={`${label} · ${name}`} onClick={event=>{if((event.target as Element).closest('button,a'))close();}}>
+   <header><strong>{label}</strong><p>{name}</p><button type="button" aria-label={closeLabel} onClick={()=>{close();summary.current?.focus();}}><ShopIcon name="close"/></button></header>
+   {children}
+  </div>
+ </details>;
+}
+
+export function ManagementEmptyState({icon,message}:{icon:ReactNode;message:string}){
+ return <div className="management-empty-state"><span className="management-empty-icon" aria-hidden="true">{icon}</span><p>{message}</p></div>;
 }
 
 export function ManagementStatusBadge({children,tone="neutral"}:{children:ReactNode;tone:"info"|"warning"|"success"|"danger"|"neutral"}){
