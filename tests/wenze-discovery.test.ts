@@ -20,3 +20,8 @@ it("keeps price sorting paired with a selected currency",()=>{
  expect(orphan.has("sort")).toBe(false);expect(orphan.has("min_price")).toBe(false);expect(orphan.has("max_price")).toBe(false);
  expect(new URLSearchParams(wenzeDiscoveryQuery({sort:"price_desc",currency:"CDF"})).get("sort")).toBe("price_desc");
 });
+it('keeps an implicit discovery rotation pinned when returning to the catalogue',()=>{
+ const search=parseWenzeDiscovery({rotation_window:'42',rotation_ceiling:'WNP_123'});
+ expect(search.sort).toBe('discover');
+ expect(new URLSearchParams(wenzeDiscoveryQuery(search)).get('rotation_window')).toBe('42');
+});

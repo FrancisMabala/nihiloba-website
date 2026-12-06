@@ -17,7 +17,7 @@ describe('customer activity contract',()=>{
  it('separates individual proposals from historical Wenze negotiations',()=>{
   const proposal={...row,id:'negotiated:WNR_test',kind:'negotiated' as const,reference:'WNR_test',destination_kind:'negotiated',category:'requests' as const,individual_proposal:true as const};
   expect(activityHref(proposal,'en')).toContain('WNR_test');
-  expect(activityHref({...proposal,individual_proposal:undefined,category:'orders'},'en')).toBe('/shida/wenze/orders#WNR_test');
+  expect(activityHref({...proposal,individual_proposal:undefined,category:'orders'},'en')).toBe('/shida/wenze/orders/WNR_test');
  });
  it('opens a canonical Wenze article inquiry in its existing contextual conversation',()=>{
   const inquiry={...row,id:'inquiry:MSG_test',kind:'inquiry' as const,destination_kind:'wenze_inquiry',reference:'MSG_test',related_reference:'WNI_test',category:'requests' as const,amount:null,currency:null};
@@ -27,6 +27,9 @@ describe('customer activity contract',()=>{
  });
  it('rejects private detail fields and mismatched marketplace identities',()=>{
   expect(isActivityEnvelope(envelope([row]),'activity')).toBe(true);
+  expect(isActivityEnvelope(envelope([{...row,thumbnail_url:'https://images.example.test/order.jpg',item_count:2}]),'activity')).toBe(true);
+  expect(isActivityEnvelope(envelope([{...row,thumbnail_url:'https://images.example.test/order.jpg?token=private'}]),'activity')).toBe(false);
+  expect(isActivityEnvelope(envelope([{...row,item_count:0}]),'activity')).toBe(false);
   expect(isActivityEnvelope(envelope([{...row,details:{private_address:'hidden'}}]),'activity')).toBe(false);
   expect(isActivityEnvelope(envelope([{...row,module:'restaurants'}]),'activity')).toBe(false);
   expect(isActivityEnvelope(envelope([{...row,role:'seller'}]),'activity')).toBe(false);

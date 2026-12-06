@@ -42,7 +42,13 @@ it('rejects unexpected private detail fields and malformed dates without renderi
  expect(isOverview({...overview,items:[{...row,details:{guests:2}}]})).toBe(true);
 });
 
-it("keeps Wenze customer purchases in Orders with direct authorized history links",()=>{const purchase={...row,id:"wenze:SHO_TEST",kind:"wenze" as const,reference:"SHO_TEST"};expect(isOverview({...overview,items:[purchase]})).toBe(true);expect(transactionLink(purchase,"en")).toBe("/shida/wenze/orders#SHO_TEST");expect(isOverview({...overview,items:[{...purchase,category:"requests"}]})).toBe(false);});
+it("keeps Wenze customer purchases in Orders with direct authorized history links",()=>{const purchase={...row,id:"wenze:SHO_TEST",kind:"wenze" as const,reference:"SHO_TEST"};expect(isOverview({...overview,items:[purchase]})).toBe(true);expect(transactionLink(purchase,"en")).toBe("/shida/wenze/orders/SHO_TEST");expect(isOverview({...overview,items:[{...purchase,category:"requests"}]})).toBe(false);});
+
+it('keeps seller orders in the authorized seller workspace',()=>{
+ const sale={...row,kind:'wenze' as const,role:'seller' as const,store_reference:'WNZ_TEST',reference:'SH-SO-123456789A'};
+ expect(transactionLink(sale,'en')).toBe('/shida/space/?view=transactions&role=seller&store_ref=WNZ_TEST&order_ref=SH-SO-123456789A');
+ expect(transactionLink({...sale,reference:'SO_legacy'},'fr')).toBe('/fr/shida/seller/wenze?view=orders&store=WNZ_TEST');
+});
 
 it('requires an authorized store reference for personal-selling rows',()=>{
  const sale={...row,id:'wenze:SHO_TEST',kind:'wenze',role:'seller',store_reference:'WNZ_TEST',reference:'SHO_TEST'};

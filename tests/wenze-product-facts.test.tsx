@@ -36,4 +36,10 @@ describe("category product facts", () => {
     expect(html).toContain("Comme neuf"); expect(html).toContain("Stockage");
     expect(html).toContain("128 GB"); expect(html).not.toContain("Tailles");
   });
+  it("does not repeat variant choices beside the purchase selector",()=>{
+    const html=renderToStaticMarkup(<WenzeProductFacts locale="fr" showOptions={false} product={product({
+      variant_type:"option",variants:[variant("Noir"),variant("Bleu")]
+    })}/>);
+    expect(html).not.toContain("Noir");expect(html).not.toContain("Bleu");
+  });
 });

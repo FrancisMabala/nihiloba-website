@@ -80,6 +80,26 @@ it('uses only the organic feed for new products and boutiques and links to the c
  expect(fetchFeed).toHaveBeenCalledTimes(1);
 });
 
+it('uses rotating organic discovery and a distinct progressive catalogue without duplicates',async()=>{
+ const fresh={...product,public_ref:'WNP_FRESH',published_at:'2026-12-05T10:00:00Z'};
+ const older={...product,public_ref:'WNP_OLDER',published_at:'2026-11-15T10:00:00Z'};
+ const broader={...product,public_ref:'WNP_BROADER'};
+ const calls:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(input:string)=>{
+  const url=new URL(input);calls.push(url.pathname+url.search);
+  return new Response(JSON.stringify(url.pathname.endsWith('/discovery')
+   ?{new_products:[fresh],discover_products:[older],discover_stores:[store]}
+   :{items:[fresh,older,broader],count:3,has_more:false,next_cursor:null,rotation_window:42,rotation_ceiling:'WNP_BROADER'}));
+ }));
+ const html=renderToStaticMarkup(await WenzeCatalog({locale:'fr',raw:{},landing:false}));
+ expect(html).toContain('id="wenze-new-products"');
+ expect(html).toContain('id="wenze-discover-products"');
+ expect(html).not.toContain('id="wenze-discover-shops"');
+ expect(html.match(/<article class="marketplace-card wenze-product-card[^"]*">/g)).toHaveLength(3);
+ expect(calls[1]).toContain('sort=discover');
+ expect(html).not.toContain('class="wzp-sort"');
+});
+
 it('shows older-only discovery once without a duplicate fallback catalogue',async()=>{
  const fetchFeed=vi.fn(async()=>new Response(JSON.stringify({new_products:[],discover_stores:[],
    discover_products:[{...product,published_at:'2026-11-25T10:00:00Z'}]})));
@@ -98,8 +118,8 @@ it('falls back to the catalogue when the organic endpoint is unavailable',async(
  vi.stubGlobal('fetch',fetchCatalog);
  const html=renderToStaticMarkup(await WenzeCatalog({locale:'fr',raw:{},landing:true}));
  expect(html).toContain('Handmade coat');
- expect(html).not.toContain('Nouveautés');
- expect(html).not.toContain('Boutiques à découvrir');
+ expect(html).not.toContain('id="wenze-new-products"');
+ expect(html).not.toContain('id="wenze-discover-shops"');
  expect(fetchCatalog.mock.calls.map(([url])=>new URL(url).pathname)).toEqual([
    '/api/public/shida/wenze/discovery','/api/public/shida/wenze/products',
  ]);

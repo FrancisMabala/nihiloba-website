@@ -8,6 +8,7 @@ import {transactionText,transactionStatusText} from './transactions-copy';
 import {applicationStatus} from './personal-activity';
 import {workText} from './restaurant-work-copy';
 import {progressText} from '../components/shida/wenze-order-timeline';
+import {protectedWenzeOrderHref} from './protected-wenze-order';
 import {reservationCopy} from './restaurant-reservation-copy';
 export type TransactionCategory='all'|'orders'|'requests'|'documents';
 export type TransactionKind='wenze'|'negotiated'|'food'|'food_receipt'|'reservation'|'application'|'posted'|'service'|'booking'|'bill'|'hotel'|'transport'|'housing'|'visit';
@@ -19,7 +20,13 @@ export function transactionProposalHref(row:Transaction,locale:MarketplaceLocale
 }
 export function transactionLink(row:Transaction,locale:MarketplaceLocale){
  const prefix=locale==='en'?'':`/${locale}`,ref=encodeURIComponent(row.reference??'');
- if(row.kind==='wenze'||row.kind==='negotiated')return `${prefix}/shida/wenze/orders${ref?'#'+ref:''}`;
+ if(row.kind==='wenze'||row.kind==='negotiated'){
+  if(row.role==='seller'&&row.store_reference){
+   if(row.reference?.startsWith('SH-SO-'))return protectedWenzeOrderHref(locale,{role:'seller',reference:row.reference,store:row.store_reference});
+   return `${prefix}/shida/seller/wenze?view=orders&store=${encodeURIComponent(row.store_reference)}`;
+  }
+  return ref?`${prefix}/shida/wenze/orders/${ref}`:`${prefix}/shida/wenze/orders`;
+ }
  if(row.kind==='food'||row.kind==='food_receipt')return `${prefix}/shida/restaurant-orders/${ref}${row.kind==='food_receipt'?'/receipt':''}`;
  if(row.kind==='reservation')return `${prefix}/shida/restaurant-reservations?reservation=${ref}`;
  if(row.kind==='application')return `${locale==='fr'?'/fr/shida/mes-candidatures':prefix+'/shida/my-applications'}/${ref}`;

@@ -26,8 +26,10 @@ export function WenzeProductSeller({p,l,expanded=false}:{p:WenzeProduct;l:Locale
   const identity=<SharedProfileIdentity value={profile} locale={l} fallback={copy.seller} expanded={expanded}/>;
   if(!profile)return <span className="wzp-product-seller">{identity}</span>;
   const href=wenzeSellerPath(l,profile.profile_ref);
-  return expanded?<div className="wzp-product-seller">{identity} <Link href={href}>{copy.viewSeller}</Link></div>
-    :<Link className="wzp-product-seller" href={href}>{identity}</Link>;
+  return <Link className={`wzp-product-seller${expanded?' wzp-seller-identity-link':''}`} href={href}
+    aria-label={`${profile.display_name} · ${copy.viewSeller}`}>
+    {identity}{expanded&&<span className="wzp-seller-chevron" aria-hidden="true">›</span>}
+  </Link>;
 }
 
 export function ProductCard({p,l,store,detailOnly=false,ownStore=false}:{p:WenzeProduct;l:Locale;store?:WenzeStoreSummary;detailOnly?:boolean;ownStore?:boolean}){

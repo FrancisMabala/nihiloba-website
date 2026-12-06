@@ -22,6 +22,13 @@ export function variantTypeLabel(type: string | null, locale: Locale) {
   return labels[locale][type as keyof typeof labels.en] || labels[locale].other;
 }
 
+const colorNames=new Set(['black','white','red','blue','green','yellow','brown','grey','gray','noir','blanc','rouge','bleu','vert','jaune','marron','gris','nyei','pembe','nyekundu','bluu','kijani','njano','kahawia']);
+function selectionLabel(type:string|null,locale:Locale,variants:WenzeProductVariant[]){
+  if(type==='option'&&variants.length&&variants.every(variant=>colorNames.has(variant.label.trim().toLocaleLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''))))
+    return {en:'Colour',fr:'Couleur',ln:'Langi',sw:'Rangi'}[locale];
+  return variantTypeLabel(type,locale);
+}
+
 export function variantPurchaseUrl(variant: WenzeProductVariant | null) {
   return variant && variant.is_available && variant.available_stock !== 0
     ? safePublicActionUrl(variant.buy_url)
@@ -37,12 +44,13 @@ export function WenzeVariantSelector({ variants, type, l: locale, productReferen
     : eligible.find(variant => variant.public_ref === selected) ?? null;
   const prompt = eligible.length ? t.choose : t.sold;
   const purchaseUrl = variantPurchaseUrl(selectedVariant);
+  const label=selectionLabel(type,locale,variants);
 
   return <div className="wenze-variant-selector">
-    <fieldset><legend>{variantTypeLabel(type, locale)}</legend>
+    <fieldset><legend>{label}</legend>
       {variants.length <= WENZE_VARIANT_CHIP_LIMIT
         ? <div className="wenze-variant-chips">{variants.map((variant) => <button type="button" key={variant.public_ref} disabled={!available(variant)} aria-pressed={selectedVariant?.public_ref === variant.public_ref} onClick={() => setSelected(variant.public_ref)}>{variant.label}{!available(variant) && <small>{t.sold}</small>}</button>)}</div>
-        : <select aria-label={variantTypeLabel(type, locale)} value={selectedVariant?.public_ref ?? ""} onChange={(event) => setSelected(event.target.value)}><option value="">—</option>{variants.map((variant) => <option key={variant.public_ref} value={variant.public_ref} disabled={!available(variant)}>{variant.label}{!available(variant) ? ` — ${t.sold}` : ""}</option>)}</select>}
+        : <select aria-label={label} value={selectedVariant?.public_ref ?? ""} onChange={(event) => setSelected(event.target.value)}><option value="">—</option>{variants.map((variant) => <option key={variant.public_ref} value={variant.public_ref} disabled={!available(variant)}>{variant.label}{!available(variant) ? ` — ${t.sold}` : ""}</option>)}</select>}
     </fieldset>
     {proposalTerms?<>{allowAdvertisedPrice&&productReference&&<WenzeCartActions locale={locale} productReference={productReference} storeReference={storeReference} variantReference={selectedVariant?.public_ref??null} disabled={!selectedVariant} allowAdvertisedPrice/>}
       <WenzeProposalEntry terms={proposalTerms} variant={selectedVariant?.public_ref} locale={locale} disabled={!selectedVariant}/>

@@ -59,6 +59,16 @@ it("still renders existing professional names on all three surfaces", () => {
   expect(renderToStaticMarkup(<WenzeOrdersView {...sellerProps} order={row}/>)).toContain(customer);
 });
 
+it.each([["2500","2,500 USD"],["0","0 USD"]] as const)("shows a known delivery fee of %s",(fee,expected)=>{
+  const html=renderToStaticMarkup(<WenzeOrderDetail binding={binding} locale="en" order={{...buyerOrder,fulfillment_method:"delivery",delivery_fee_status:"known",delivery_fee:fee}}/>);
+  expect(html).toContain(`Delivery fee: ${expected}`);
+});
+
+it("keeps pending delivery fees explicit",()=>{
+  const html=renderToStaticMarkup(<WenzeOrderDetail binding={binding} locale="en" order={{...buyerOrder,fulfillment_method:"delivery",delivery_fee_status:"pending",delivery_fee:null}}/>);
+  expect(html).toContain("Delivery fee: Fee to be agreed");
+});
+
 it("renders a valid shared name even when the transaction cannot request a scoped avatar", () => {
   const html = renderToStaticMarkup(<TransactionCounterparty binding={binding} locale="en"
     item={{...transaction, reference: null, counterparty_profile: profile, merchant_name: alias}}/>);

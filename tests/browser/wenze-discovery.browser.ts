@@ -1,14 +1,30 @@
 import {test,expect} from "@playwright/test";
+test('seller invitations retain distinct artwork and readable layouts',async({page})=>{
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  await page.goto('/fr/shida/wenze');
+  await page.getByRole('button',{name:'Tout refuser'}).click();
+  const cards=page.locator('.wzp-selling article');
+  await expect(cards).toHaveCount(2);
+  await expect(cards.first().getByRole('link',{name:'Vendre un article'})).toBeVisible();
+  await expect(cards.last().getByRole('link',{name:'Créer ma boutique'})).toBeVisible();
+  const colors=await cards.evaluateAll(elements=>elements.map(element=>getComputedStyle(element).backgroundColor));
+  expect(colors[0]).not.toBe(colors[1]);
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(width===390||width===1440)await page.locator('.wzp-selling').screenshot({path:`test-results/wenze-promotion-${width}.png`});
+  }
+});
 for(const locale of ["en","fr"])test(`mobile catalog filters and continuation ${locale}`,async({page})=>{
-  await page.route("**/api/**",r=>r.fulfill({status:401,json:{}}));
+  await page.route("**/api/shida/personal/**",r=>r.fulfill({status:401,json:{}}));
   await page.setViewportSize({width:390,height:844});
   const path=(locale==="fr"?"/fr":"")+"/shida/wenze/catalog";
   await page.goto(path+"?currency=USD&min_price=10&variant_type=size&variant_option=M");
   await expect(page.getByRole("heading",{name:"Cotton shirt",exact:true})).toBeVisible();
-  await expect(page.locator(".wzp-product-facts")).toContainText(locale==="fr"?"D’occasion":"Used");
+  await expect(page.locator(".wenze-card-meta")).toContainText(locale==="fr"?"D’occasion":"Used");
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:`docs/evidence/wenze-discovery/${locale}-mobile.png`,fullPage:true});
-  await page.getByRole("link",{name:locale==="fr"?"Produits suivants":"Next products"}).click();
+  await page.getByRole("button",{name:locale==="fr"?"Voir plus de produits":"Load more products"}).click();
   await expect(page.getByRole("heading",{name:"Second item",exact:true})).toBeVisible();
   const url=new URL(page.url());expect(url.searchParams.get("currency")).toBe("USD");
   expect(url.searchParams.get("variant_option")).toBe("M");

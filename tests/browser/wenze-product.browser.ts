@@ -11,13 +11,19 @@ test('individual seller identity, actions, and private-data boundary fit phone a
   await expect(page.locator('.wzp-seller-heading')).toContainText('Téléphone vérifié');
   await expect(page.locator('.wzp-seller-heading')).toContainText('juillet 2026');
   await expect(page.locator('body')).not.toContainText('PRIVATE_TEST_ADDRESS');
+  await page.screenshot({path:'test-results/wenze-seller-correction-mobile.png',fullPage:true});
   await expect(page.locator('.wenze-product-card')).toHaveCount(1);
   await expect(page.locator('.wenze-product-card')).not.toContainText('Amina Seller With a Long Public Name');
   await expect(page.getByRole('button',{name:'Voir plus d’articles'})).toBeVisible();
   await page.evaluate(()=>history.replaceState(history.state,'',location.pathname+'?cursor=secret#private'));
   await page.evaluate(()=>Object.defineProperty(navigator,'share',{configurable:true,value:async (value:unknown)=>{sessionStorage.setItem('test-shared-profile',JSON.stringify(value));}}));
-  await page.getByRole('button',{name:'Partager le profil'}).click();
+  await page.locator('.wzp-share-action summary').click();
+  await page.getByRole('button',{name:'Partager avec une application'}).click();
   expect(JSON.parse(await page.evaluate(()=>sessionStorage.getItem('test-shared-profile')||'{}')).url).toBe(`http://127.0.0.1:3027/fr/shida/wenze/sellers/${ref}/`);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async()=>{throw Error('denied');}}}));
+  await page.locator('.wzp-share-action').getByRole('button',{name:'Copier le lien'}).click();
+  await expect(page.locator('.wzp-share-action [role="status"]')).toHaveText('Impossible de partager ce lien');
+  await page.locator('.wzp-share-action summary').click();
   await page.evaluate(()=>history.replaceState(history.state,'',location.pathname));
   await page.locator('.wzp-seller-more summary').click();
   await expect(page.getByRole('button',{name:'Signaler le profil'})).toBeVisible();
@@ -32,6 +38,7 @@ test('individual seller identity, actions, and private-data boundary fit phone a
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.setViewportSize({width:1440,height:900});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:'test-results/wenze-seller-correction-desktop.png',fullPage:true});
   await page.getByRole('button',{name:'Voir plus d’articles'}).click();
   await expect(page.locator('.wenze-product-card')).toHaveCount(2);
   await expect(page.getByRole('button',{name:'Voir plus d’articles'})).toHaveCount(0);
@@ -55,23 +62,23 @@ test('individual seller omits unavailable trust claims and shows an empty articl
 });
 
 for(const [locale,share,more] of [
-  ['ln','Kabola profil','Tala biloko mosusu'],
-  ['sw','Shiriki wasifu','Tazama bidhaa zaidi'],
+  ['ln','Kabola','Tala biloko mosusu'],
+  ['sw','Shiriki','Tazama bidhaa zaidi'],
 ] as const)test(`${locale} individual seller controls remain localized and fit a phone`,async({page})=>{
   await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
   await page.setViewportSize({width:320,height:844});
   await page.goto(`/${locale}/shida/wenze/sellers/PPR_${'a'.repeat(32)}/`);
   await expect(page.getByRole('heading',{name:'Amina Seller With a Long Public Name'})).toBeVisible();
-  await expect(page.getByRole('button',{name:share})).toBeVisible();
+  await expect(page.locator('.wzp-share-action summary')).toHaveAttribute('aria-label',share);
   await expect(page.getByRole('button',{name:more})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
 for(const [locale,headings] of Object.entries({
-  en:['New arrivals','Shops to discover','Products to discover'],
-  fr:['Nouveautés','Boutiques à découvrir','Produits à découvrir'],
-  ln:['Biloko ya sika','Baboutique ya kotala','Biloko ya kotala'],
-  sw:['Bidhaa mpya','Gundua maduka','Bidhaa za kugundua'],
+  en:['New arrivals','Shops to discover'],
+  fr:['Nouveautés','Boutiques à découvrir'],
+  ln:['Biloko ya sika','Baboutique ya kotala'],
+  sw:['Bidhaa mpya','Gundua maduka'],
 }))test(`${locale} Wenze discovery sections fit a phone`,async({page})=>{
   await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
   await page.setViewportSize({width:390,height:844});
@@ -134,6 +141,12 @@ test('boutique page keeps identity compact and products first across widths',asy
   await expect(boutique.getByRole('button',{name:'Suivre la boutique'})).toHaveCount(0);
   await expect(boutique.getByRole('link',{name:'Mes favoris'})).toHaveCount(0);
   await expect(boutique.locator('.wenze-product-card')).toHaveCount(4);
+  await expect(boutique.locator('#products .wzp-section-title')).toContainText('4 produits');
+  await expect(boutique.locator('#products > h2')).toHaveCount(0);
+  for(const control of [boutique.locator('.wzp-store-heading .wzp-relation-icon button'),boutique.locator('.wzp-store-heading .wzp-share-action summary'),boutique.locator('.wzp-store-menu summary')]){
+    const box=await control.boundingBox();expect(box?.width).toBeGreaterThanOrEqual(40);expect(box?.width).toBeLessThanOrEqual(48);expect(box?.height).toBeGreaterThanOrEqual(40);
+  }
+  await boutique.locator('.wzp-store-menu summary').click();await expect(boutique.getByRole('link',{name:/WhatsApp/})).toHaveCount(0);await expect(boutique.getByRole('button',{name:'Signaler cette boutique'})).toBeVisible();await boutique.locator('.wzp-store-menu summary').click();
   await expect(boutique.locator('.wenze-product-card').first()).not.toContainText('Controlled Boutique');
   await expect(boutique.getByRole('link',{name:'Filtres'})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -155,6 +168,7 @@ test('unavailable boutique cover collapses and accepted payment methods show con
   await expect(boutique.locator('.wzp-public-store-cover')).toBeHidden();
   await expect(boutique.locator('.wzp-payment-summary')).toContainText('Payment methods accepted by this shop');
   await expect(boutique.locator('.wzp-payment-summary')).toContainText('Mobile Money');
+  await expect(boutique.locator('.wzp-payment-summary')).toContainText('Payments go directly to the shop');
   await expect(boutique.locator('.wzp-store-rating')).toContainText('4.5 ★ · 2');
   expect(reviewReads).toBe(1);
   await expect(boutique.locator('.wzp-store-menu summary')).toHaveAttribute('aria-label','More actions');
@@ -174,9 +188,15 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`${locale} public produc
   expect(order[0]).toBeLessThan(order[1]);expect(order[1]).toBeLessThan(order[2]);
   await expect(product.locator('.wzp-payment-summary')).toContainText({fr:'Moyens de paiement',en:'Payment methods',ln:'Ndenge ya kofuta',sw:'Njia za malipo'}[locale]);
   await expect(product.locator('.wzp-safety-compact')).toBeVisible();
-  await expect(product.locator('.wzp-safety-compact details')).not.toHaveAttribute('open','');
+  await expect(product.locator('.wzp-safety-compact')).toContainText({fr:'Vérifiez votre article avant de payer',en:'Check your item before paying',ln:'Talá eloko na yo liboso ya kofuta',sw:'Kagua bidhaa yako kabla ya kulipa'}[locale]);
+  await expect(product.locator('.wzp-safety-compact details')).toHaveCount(0);
   await expect(product.locator('.wzp-report-action')).toBeVisible();
-  await expect(product.locator('.wzp-product-share button')).toHaveCount(2);
+  await expect(product.locator('.wzp-favourites-link')).toHaveCount(0);
+  await expect(product.locator('.wzp-product-share summary')).toHaveCount(1);
+  await product.locator('.wzp-product-share summary').click();
+  await expect(product.locator('.wzp-product-share').getByRole('button',{name:'WhatsApp'})).toBeVisible();
+  await expect(product.locator('.wzp-product-share').getByRole('button',{name:{en:'Copy link',fr:'Copier le lien',ln:'Kopi lien',sw:'Nakili kiungo'}[locale]})).toBeVisible();
+  expect(await product.locator('.wzp-product-share').getByRole('button',{name:{en:'Copy link',fr:'Copier le lien',ln:'Kopi lien',sw:'Nakili kiungo'}[locale]}).evaluate(element=>{const box=element.getBoundingClientRect();return document.elementFromPoint(box.left+box.width/2,box.top+box.height/2)===element})).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(process.env.WENZE_BATCH1_EVIDENCE&&locale==='fr')await page.screenshot({path:`${process.env.WENZE_BATCH1_EVIDENCE}/fr-product-mobile.png`,fullPage:true});
   await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));

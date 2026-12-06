@@ -32,7 +32,7 @@ export function ShidaNavigation(){
   document.addEventListener('focusin',update);document.addEventListener('focusout',update);
   return()=>{viewport?.removeEventListener('resize',update);viewport?.removeEventListener('scroll',update);document.removeEventListener('focusin',update);document.removeEventListener('focusout',update);};
  },[]);
- const personal=/^\/shida\/(space|my-applications|mes-candidatures|service-requests|service-bills|restaurant-orders|restaurant-reservations|inbox)(?:\/|$)/.test(path)||path==='/shida/wenze/orders';
+ const personal=/^\/shida\/(space|my-applications|mes-candidatures|service-requests|service-bills|restaurant-orders|restaurant-reservations|inbox)(?:\/|$)/.test(path)||path==='/shida/wenze/orders'||path.startsWith('/shida/wenze/orders/');
  const active=path==='/shida/wenze/sell'?3:path==='/shida/register'?2:path==='/shida'?(hash==='#explore'?1:0):personal?(query.get('view')==='manage'?3:2):1;
  const hrefs=[base,`${base}#explore`,`${base}/space`,...(management?[`${base}/space?view=manage`]:[])];
  const icons:SpaceIconName[]=['home','shop','requests','management'];
