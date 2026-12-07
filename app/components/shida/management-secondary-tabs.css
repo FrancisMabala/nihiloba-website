@@ -1,0 +1,16 @@
+.shida-secondary-tabs,.rst nav.shida-secondary-tabs{display:flex;flex-wrap:nowrap;align-items:stretch;gap:var(--shida-space-4,1rem);max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;scrollbar-width:none;-ms-overflow-style:none;scroll-behavior:smooth;touch-action:pan-x pan-y;border-bottom:1px solid var(--shida-border,#ded8cc);margin:0 0 var(--shida-space-4,1rem);padding:0;}
+.shida-secondary-tabs::-webkit-scrollbar{display:none}
+.shida-secondary-tabs>button,.wz-personal .wz .shida-secondary-tabs>button{position:relative;display:inline-flex;flex:none;align-items:center;justify-content:center;min-height:44px;padding:8px 2px;border:0;border-radius:0;background:transparent;color:var(--shida-text-muted,#5d6b65);font:500 .9rem/1.3 var(--shida-font-sans,inherit);white-space:nowrap;cursor:pointer;transition:color .18s ease}
+.shida-secondary-tabs>button::after{content:"";position:absolute;inset:auto 0 0;height:2px;background:var(--shida-forest,#173e32);transform:scaleX(0);transform-origin:center;transition:transform .18s ease}
+.shida-secondary-tabs>button[aria-current=page],.wz-personal .wz .shida-secondary-tabs>button[aria-current=page]{color:var(--shida-forest,#173e32);font-weight:600}
+.shida-secondary-tabs>button[aria-current=page]::after{transform:scaleX(1)}
+.shida-secondary-tabs>button:focus-visible{outline:2px solid var(--shida-forest,#173e32);outline-offset:-3px}
+@media(max-width:760px){.shida-secondary-tabs{gap:var(--shida-space-4,1rem);margin-bottom:var(--shida-space-3,.75rem)}.shida-secondary-tabs>button,.wz-personal .wz .shida-secondary-tabs>button{font-size:.875rem}}
+@media(prefers-reduced-motion:reduce){.shida-secondary-tabs,.shida-secondary-tabs>button,.shida-secondary-tabs>button::after{scroll-behavior:auto;transition:none}}
+/* Finance keeps one visible page title, then the shared secondary navigation. */
+.wz-personal .seller-content:has(>.shida-secondary-tabs)>.seller-heading{margin-bottom:var(--shida-space-2,.5rem);padding-bottom:0;border-bottom:0}
+.wz-personal .seller-content:has(>.shida-secondary-tabs)>.seller-heading h1{font-size:clamp(1.8rem,3vw,2.3rem)}
+.wz-personal .wm-workspace .we-filters{margin:0 0 var(--shida-space-4,1rem);padding:0;border:0;border-radius:0;background:transparent}
+.wz-personal .wm-workspace .we-filters>summary{min-height:44px;padding:0;gap:var(--shida-space-3,.75rem)}
+.wz-personal .wm-workspace .we-filters>summary strong{text-decoration:none;color:var(--shida-forest,#173e32)}
+@media(max-width:760px){.wz-personal .seller-content:has(>.shida-secondary-tabs)>.seller-heading{margin-bottom:var(--shida-space-2,.5rem)}.wz-personal .wm-workspace .we-filters>summary span{font-size:.875rem}}
