@@ -22,5 +22,5 @@ export function ManagementSecondaryTabs<Key extends string>({label,tabs,active,o
   const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(current+(event.key==="ArrowRight"?1:-1)+buttons.length)%buttons.length;
   event.preventDefault();buttons[next]?.focus();
  }
- return <nav ref={navigation} className={`shida-secondary-tabs ${className}`} aria-label={label} onKeyDown={onKeyDown}>{tabs.map(tab=><button type="button" key={tab.key} disabled={tab.disabled} aria-current={tab.key===active?"page":undefined} onClick={()=>onNavigate(tab.key)}>{tab.label}</button>)}</nav>;
+ return <nav ref={navigation} className={`shida-secondary-tabs ${className}`} aria-label={label} onKeyDown={onKeyDown}>{tabs.map(tab=><button type="button" key={tab.key} data-key={tab.key} disabled={tab.disabled} aria-current={tab.key===active?"page":undefined} onClick={()=>onNavigate(tab.key)}>{tab.label}</button>)}</nav>;
 }
