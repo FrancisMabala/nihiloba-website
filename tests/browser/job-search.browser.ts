@@ -71,8 +71,8 @@ for(const locale of ['fr','en','ln','sw'] as const){
     const data=await fixture(page,{initialSaved:true,expired:true});
     await page.goto(`${prefix}/shida/space?view=job-search&section=saved`);
     await expect(page.getByText(t.expired,{exact:true})).toBeVisible();
-    await expect(page.locator('.workspace-record-actions a').first()).toHaveAttribute('href',`${prefix}/shida/emplois/JOB_fixture`);
-    await page.getByRole('button',{name:t.remove,exact:true}).click();
+    await expect(page.locator('.saved-offer-link').first()).toHaveAttribute('href',`${prefix}/shida/emplois/JOB_fixture`);
+    await page.locator('.saved-offer-remove').click();
     await page.getByRole('dialog').getByRole('button',{name:t.remove,exact:true}).click();
     await expect(page.getByText(t.emptySaved,{exact:true})).toBeVisible();
     await page.locator('.search-tabs').getByRole('button',{name:personalSpaceMobileCopy[locale].tabs.applications,exact:true}).click();
@@ -283,21 +283,24 @@ for(const width of [390,1440])test('saved list removal is recoverable and synchr
  let fail=true;
  await page.route('**/relations/REL_*/**',r=>fail?r.fulfill({json:{},status:503}):r.fallback());
  const url=overview.replace('section=overview','section=saved');
- await page.goto(url);await expect(page.locator('.workspace-count')).toHaveText('1');
+ await page.goto(url);await expect(page.locator('.workspace-heading')).toHaveText('1 offre enregistrée');
  await expect(page.getByText('SERVTEC · Kinshasa')).toBeVisible();
  await page.screenshot({path:info.outputPath('saved-'+width+'.png'),fullPage:true});
- await page.getByRole('button',{name:'Retirer de ma liste'}).click();
+ await page.locator('.saved-offer-remove').click();
  const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Retirer de ma liste'}).click();
- await expect(dialog.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-count')).toHaveText('1');
- fail=false;await dialog.getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.workspace-count')).toHaveText('0');
+ await expect(dialog.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-heading')).toHaveText('1 offre enregistrée');
+ fail=false;await dialog.getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.workspace-heading')).toHaveText('0 offre enregistrée');
  await expect(page.getByRole('status')).toContainText('Offre retirée de votre liste.');
  await expect(page.getByText('Aucune offre enregistrée pour le moment.')).toBeVisible();
+ await page.getByRole('button',{name:'Annuler'}).click();await expect(page.locator('.workspace-heading')).toHaveText('1 offre enregistrée');
+ await expect(page.locator('.saved-offer-link')).toHaveCount(1);
+ await page.locator('.saved-offer-remove').click();await page.getByRole('dialog').getByRole('button',{name:'Retirer de ma liste'}).click();
  await page.goto(overview);await expect(page.locator('.search-counts strong').first()).toHaveText('0');
  await page.goto('/fr/shida/emplois/JOB_fixture');await expect(page.getByRole('button',{name:jobSearchCopy.fr.save,exact:true})).toHaveAttribute('aria-pressed','false');
  await page.route('**/job-search/saved/?*',r=>r.fulfill({json:{items:[{relation_ref:'REL_x',kind:'job',available:false,reference:null},{relation_ref:'REL_y',kind:'job',available:true,reference:'JOB_closed',status:'closed',name:'Un titre très long '.repeat(9),origin:'direct'}],total:2,page:1,has_more:false}}));
- await page.goto(url);await expect(page.locator('.workspace-count')).toHaveText('2');
+ await page.goto(url);await expect(page.locator('.workspace-heading')).toHaveText('2 offres enregistrées');
  await expect(page.getByText('Offre indisponible')).toBeVisible();await expect(page.getByText('Clôturée')).toBeVisible();
- await expect(page.locator('.workspace-record-actions a')).toHaveCount(1);await expect(page.locator('.workspace-record-actions button')).toHaveCount(2);
+ await expect(page.locator('.saved-offer-link')).toHaveCount(1);await expect(page.locator('.workspace-record-actions button')).toHaveCount(2);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
@@ -307,17 +310,17 @@ for(const width of [390,1440])test('application counts, empty next steps and rec
  let n=0,available=true,mode=0,failed=true;
  await page.route('**/job-search/saved/?*',r=>r.fulfill({json:{total:n,items:n?[{relation_ref:'REL_saved',name:'Emploi',available,reference:available?'JOB_fixture':null,kind:'job'}]:[],page:1,has_more:false}}));
  await page.route('**/employment/applications/*',r=>r.fulfill({status:failed?503:200,json:{applications:Array.from({length:mode},(_,i)=>({reference:'APP_'+i,job_title:'Travail '+i,employer_name:'Bureau',job_location:'Gombe',status:['interview_confirmed','under_review','interview_confirmed'][i],created_at:'2026-10-05T12:00:00Z',interview:i===0?{date:'2099-12-01',time:'10:00'}:{},messages:[],status_history:[]}))}}));
- await page.goto(url);await expect(page.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-count')).toHaveCount(0);
- failed=false;await page.getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.workspace-count')).toHaveText('0');
- await expect(page.getByText(applicationsCopy.fr.empty)).toBeVisible();await expect(page.locator('.workspace-app-empty a')).toHaveAttribute('href',/emplois\/?$/);
+ await page.goto(url);await expect(page.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-heading')).toHaveText('Mes candidatures');
+ failed=false;await page.getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.workspace-heading')).toHaveText('0 candidature');
+ await expect(page.getByText(applicationsCopy.fr.empty)).toBeVisible();await expect(page.locator('.shida-compact-empty a')).toHaveCount(0);
  for(const [total,access,single] of [[1,true,true],[2,true,false],[1,false,false]] as const){
-  n=total;available=access;await page.reload();const link=page.locator('.workspace-app-empty a');await expect(link).toHaveAttribute('href',single?'/fr/shida/emplois/JOB_fixture':'/fr/shida/space?view=job-search&section=saved');
+  n=total;available=access;await page.reload();const link=page.locator('.shida-compact-empty a');await expect(link).toHaveAttribute('href','/fr/shida/space?view=job-search&section=saved');
   if(single)await page.screenshot({path:info.outputPath('applications-empty-'+width+'.png'),fullPage:true});
  }
  for(const total of [1,3]){
-  mode=total;await page.goto(url);await expect(page.locator('.workspace-count')).toHaveText(String(total));await expect(page.locator('.workspace-app-list article')).toHaveCount(total);
-  await expect(page.getByRole('link',{name:'Voir l’entretien →'})).toHaveAttribute('href','/fr/shida/mes-candidatures/APP_0#interview');
-  if(total===3){await expect(page.getByText('En cours d’examen')).toBeVisible();await expect(page.getByRole('link',{name:'Voir ma candidature →'})).toHaveCount(2);await page.screenshot({path:info.outputPath('applications-'+width+'.png'),fullPage:true});}
+  mode=total;await page.goto(url);await expect(page.locator('.workspace-heading')).toHaveText(`${total} ${total===1?'candidature':'candidatures'}`);await expect(page.locator('.workspace-app-list article')).toHaveCount(total);
+  await expect(page.getByRole('link',{name:'Voir l’entretien'})).toHaveAttribute('href','/fr/shida/mes-candidatures/APP_0#interview');
+  if(total===3){await expect(page.getByText('En cours d’examen')).toBeVisible();await expect(page.getByRole('link',{name:'Voir ma candidature'})).toHaveCount(2);await page.screenshot({path:info.outputPath('applications-'+width+'.png'),fullPage:true});}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.goto(overview);await expect(page.locator('.search-counts strong').nth(1)).toHaveText(String(total));
  }
@@ -328,18 +331,20 @@ for(const width of [390,1440])test('followed organizations stay in SHIDA and syn
  const url=overview.replace('section=overview','section=following'),job='/fr/shida/emplois/JOB_fixture';
  await page.goto(job);await page.getByRole('button',{name:jobSearchCopy.fr.follow,exact:true}).click();
  await expect(page).toHaveURL(/section=following$/);
- await expect(page.locator('.workspace-count')).toHaveText('1');await expect(page.getByText('Profil créé par SHIDA')).toBeVisible();
- expect(await page.locator('.search-tabs [aria-current]').evaluate(a=>a.getBoundingClientRect().right<=a.parentElement!.getBoundingClientRect().right+1)).toBe(true);
+ await expect(page.locator('.workspace-heading')).toHaveText('1 entreprise suivie');await expect(page.getByText('Profil créé par SHIDA')).toBeVisible();
+ await expect.poll(()=>page.locator('.search-tabs [aria-current]').evaluate(a=>a.getBoundingClientRect().right<=a.parentElement!.getBoundingClientRect().right+1)).toBe(true);
  const profile='/fr/shida/emplois/employeurs/DIR_fixture';
  await expect(page.getByRole('link',{name:'1 offre ouverte'})).toHaveAttribute('href',profile+'#vacancies');
  await expect(page.locator('.followed-companies .followed-company-link')).toHaveAttribute('href',profile);
  await page.screenshot({path:info.outputPath('following-'+width+'.png'),fullPage:true});
+ await page.locator('.followed-companies .workspace-record-body h3').click();await expect(page).toHaveURL(new RegExp(profile+'$'));
+ await page.goto(url);await expect(page.locator('.followed-companies .workspace-record')).toBeVisible();
  let fail=true;await page.route('**/relations/REL_*/**',r=>fail?r.fulfill({status:503,json:{}}):r.fallback());
  await page.locator('.followed-companies .record-actions summary').click();await page.getByRole('button',{name:'Ne plus suivre'}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Ne plus suivre'}).click();
- await expect(dialog.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-count')).toHaveText('1');
+ await expect(dialog.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-heading')).toHaveText('1 entreprise suivie');
  fail=false;await dialog.getByRole('button',{name:'Réessayer'}).click();
  await expect(page.getByText('Vous ne suivez plus SERVTEC.')).toBeVisible();await expect(page.getByText('Vous ne suivez encore aucune entreprise.')).toBeVisible();
- await expect(page.locator('.workspace-count')).toHaveText('0');
+ await expect(page.locator('.workspace-heading')).toHaveText('0 entreprise suivie');
  await page.goto(overview);await expect(page.locator('.search-counts strong').nth(2)).toHaveText('0');
  await page.goto(job);await expect(page.getByRole('button',{name:jobSearchCopy.fr.follow,exact:true})).toHaveAttribute('aria-pressed','false');
  expect(f.writes.map(x=>x.body)).toEqual([{action:'follow',enabled:true},null]);
