@@ -9,7 +9,8 @@ import {jobSearchRequest,JobSearchError} from '../app/lib/job-search-api';
 for(const locale of ['fr','en','ln','sw'] as const){
  it(`provides all six real destinations in ${locale} and preserves legacy profiles`,()=>{
   const html=renderToStaticMarkup(<JobSearchSpace locale={locale} binding={'a'.repeat(64)} onUnauthorized={()=>{}}/>);
-  for(const key of jobSearchSections){expect(html).toContain(jobSearchCopy[locale][key]);expect(html).toContain(jobSearchPath(locale,key).replaceAll('&','&amp;'));}
+  for(const key of jobSearchSections){expect(html).toContain(`data-key="${key}"`);expect(jobSearchPath(locale,key)).toContain(`section=${key}`);}
+  expect(html).toContain(jobSearchCopy[locale].browse);
   const sidebar=renderToStaticMarkup(<SpaceSidebar locale={locale} view="job-search"/>);
   expect(sidebar).toContain(jobSearchCopy[locale].title);expect(sidebar).toContain('aria-current="page"');
   expect(resolveSpaceView('candidate')).toBe('candidate');expect(resolveSpaceView('job-search')).toBe('job-search');

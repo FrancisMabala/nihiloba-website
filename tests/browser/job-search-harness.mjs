@@ -4,9 +4,10 @@ import {createServer} from 'vite';
 import {fileURLToPath} from 'node:url';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const fixture = fileURLToPath(new URL('./job-search-harness.tsx', import.meta.url));
+const port = Number(process.env.SHIDA_JOB_SEARCH_TEST_PORT || 3049);
 const server = await createServer({
   configFile: false, root, cacheDir: 'test-results/job-search-vite',
-  server: {host: '127.0.0.1', port: 3049, strictPort: true},
+  server: {host: '127.0.0.1', port, strictPort: true},
   optimizeDeps:{include:['react','react-dom/client','react/jsx-runtime']},
   resolve: {dedupe:['react','react-dom'],alias: {'next/navigation': fixture, 'next/link': fixture, 'next/image': fixture, '@': root}},
   define: {'process.env.NEXT_PUBLIC_SHIDA_WEB_REGISTRATION_ENABLED': '"true"'},

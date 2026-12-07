@@ -2,7 +2,7 @@ import {candidateWorkspaceCopy} from '../../lib/candidate-workspace-copy';
 import {jobSearchCopy} from '../../lib/job-search-copy';
 import {jobOverviewCopy} from '../../lib/job-overview-copy';
 import type {JobSearchItem,JobSearchList} from '../../lib/job-search-api';
-import {SpaceIcon} from './account-space-icon';
+import {MarketplaceImage} from './marketplace-image';
 
 export const savedCopy={
  fr:{unavailable:'Offre indisponible',removed:'Offre retirée de votre liste.'},
@@ -18,12 +18,12 @@ export function SavedOffers({locale,list,destination,remove,busy}:{locale:keyof 
   const accessible=item.available&&!!item.reference;
   const status=item.status==='open'?u.open:item.status==='expired'?t.expired:['closed','archived'].includes(item.status??'')?u.closed:t.unavailable;
   return <article className="workspace-record" key={item.relation_ref}>
-   <span className="workspace-record-icon"><SpaceIcon name="bookmark"/></span>
+   <span className="workspace-record-icon saved-offer-photo" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={item.employer_name?.trim().slice(0,2).toLocaleUpperCase(locale)||'•'} sizes="44px"/></span>
    <div className="workspace-record-body"><h3>{accessible?item.name:savedCopy[locale].unavailable}</h3>
     {accessible&&<><p>{[item.employer_name,item.location].filter(Boolean).join(' · ')}</p>{item.external_redirect&&<p>{candidateWorkspaceCopy[locale].external}</p>}<div className="search-badges">
      {item.origin&&<span>{item.origin==='external'?t.external:u.direct}</span>}<span data-open={item.status==='open'}>{status}</span></div></>}
    </div>
-   <div className="workspace-record-actions">{accessible&&<a href={destination(item)}>{t.open} →</a>}<button type="button" disabled={busy} onClick={()=>remove(item)}>{t.remove}</button></div>
+   <div className="workspace-record-actions">{accessible&&<a href={destination(item)} aria-label={`${u.view}: ${item.name}`}>{u.view}</a>}<button type="button" disabled={busy} onClick={()=>remove(item)}>{t.remove}</button></div>
   </article>;
  })}</div>;
 }
