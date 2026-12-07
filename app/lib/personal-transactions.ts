@@ -55,9 +55,9 @@ export function transactionStatus(row:Transaction,locale:MarketplaceLocale){
  if(row.kind==='reservation')return reservationCopy[locale][row.status as keyof typeof reservationCopy.en]??transactionText(locale,'review');
  return transactionStatusText(locale,row.status);
 }
-export function transactionAmount(row:Transaction,locale:MarketplaceLocale){
+export function transactionAmount(row:Transaction,locale:MarketplaceLocale,compactWhole=false){
  if(row.amount===null||!row.currency||!Number.isFinite(Number(row.amount)))return '—';
- try{return new Intl.NumberFormat(locale,{style:'currency',currency:row.currency}).format(Number(row.amount));}catch{return '—';}
+ try{return new Intl.NumberFormat(locale,{style:'currency',currency:row.currency,...(compactWhole&&Number.isInteger(Number(row.amount))?{minimumFractionDigits:0}:{})}).format(Number(row.amount));}catch{return '—';}
 }
 export function transactionDetail(name:string,value:string|number,locale:MarketplaceLocale){
  if(['check_in','check_out','visit_date'].includes(name)){

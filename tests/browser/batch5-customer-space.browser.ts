@@ -1,8 +1,8 @@
 import {test,expect,type BrowserContext,type Page} from '@playwright/test';
-const evidence='C:/NIHILOBA/release-evidence/wenze-batches-20261128/batch5/screenshots';
+const evidence='C:/NIHILOBA/release-evidence/mes-commandes-demandes-20261207/screenshots';
 const binding='a'.repeat(64);
 const activity=[
- {id:'wenze:SH-SO-123456789A',kind:'wenze',module:'wenze',destination_kind:'wenze_transaction',role:'customer',category:'orders',reference:'SH-SO-123456789A',related_reference:null,title:'White shoes',merchant_name:null,status:'processing',date:'2026-11-29T10:00:00Z',amount:'45.00',currency:'USD',details:{}},
+ {id:'wenze:SH-SO-123456789A',kind:'wenze',module:'wenze',destination_kind:'wenze_transaction',role:'customer',category:'orders',reference:'SH-SO-123456789A',related_reference:null,title:'White shoes',merchant_name:null,status:'processing',date:'2026-11-29T10:00:00Z',amount:'45.00',currency:'USD',thumbnail_url:'https://images.example.test/order.jpg',details:{}},
  {id:'meda_proposal:MEQ_demo',kind:'meda_proposal',module:'meda',destination_kind:'meda_proposal',role:'customer',category:'requests',reference:'MEQ_demo',related_reference:null,title:'Cargo to Matadi',merchant_name:null,status:'proposed',date:'2026-11-28T12:00:00Z',amount:null,currency:null,details:{}},
  {id:'inquiry:MSG_demo',kind:'inquiry',module:'wenze',destination_kind:'wenze_inquiry',role:'customer',category:'requests',reference:'MSG_demo',related_reference:'WNI_demo',title:'',merchant_name:null,status:'open',date:'2026-11-27T12:00:00Z',amount:null,currency:null,details:{}}
 ];
@@ -12,6 +12,7 @@ const finance=[
 ];
 async function fixture(page:Page,context:BrowserContext){
  await context.addCookies([{name:'nihiloba_personal_session',value:'batch5-acceptance-session',domain:'127.0.0.1',path:'/'}]);
+ await page.route('https://images.example.test/order.jpg',route=>route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')}));
  await page.route('**/api/**',route=>{
   const url=new URL(route.request().url()),path=url.pathname.replace(/\/$/,'');
   const reply=(json:unknown,status=200)=>route.fulfill({status,json});
@@ -67,18 +68,53 @@ test('unified filters compose and survive return navigation from 320 to 1440 pix
   const reject=page.getByRole('button',{name:'Tout refuser'});
   if(await reject.isVisible().catch(()=>false))await reject.click();
   await page.getByRole('button',{name:'Demandes',exact:true}).click();
-  await page.locator('.customer-activity-controls select').nth(1).selectOption('meda');
+  await page.getByRole('button',{name:'Filtres'}).click();
+  const filters=page.getByRole('dialog',{name:'Filtres'});
+  await filters.getByRole('button',{name:'Meda'}).click();
+  await filters.getByRole('button',{name:'Afficher les résultats'}).click();
   await expect(page.locator('.customer-activity-card')).toHaveCount(1);
-  await expect(page.getByLabel('Statut')).toHaveValue('all');
+  await expect(page.locator('.customer-activity-active-filters')).toContainText('Marché: Meda');
   const filtered=page.url();
   expect(filtered).toContain('module=meda');
   expect(filtered).toContain('type=requests');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),`overflow at ${width}`).toBe(true);
   await page.goto('/fr/shida');
   await page.goto(filtered);
-  await expect(page.locator('.customer-activity-controls select').nth(1)).toHaveValue('meda');
+  await expect(page.locator('.customer-activity-active-filters')).toContainText('Marché: Meda');
   await expect(page.locator('.customer-activity-card')).toHaveCount(1);
  }
+});
+for(const width of [390,1440])test(`activity filters apply, reset and dismiss at ${width}`,async({page,context})=>{
+ await fixture(page,context);await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=customer-activity');
+ const reject=page.getByRole('button',{name:'Tout refuser'});if(await reject.isVisible().catch(()=>false))await reject.click();
+ const trigger=page.locator('.customer-activity-filter-trigger');await trigger.click();
+ const dialog=page.getByRole('dialog',{name:'Filtres'});await expect(dialog).toBeVisible();
+ await expect(dialog).toHaveAttribute('data-mobile',width===390?'true':'false');
+ if(width===1440){const anchor=await trigger.boundingBox(),panel=await dialog.boundingBox();expect(anchor&&panel&&Math.abs(anchor.x+anchor.width-panel.x-panel.width)).toBeLessThan(3);}
+ await dialog.getByRole('button',{name:'Meda'}).click();
+ await expect(dialog.getByRole('button',{name:'Meda'})).toHaveAttribute('aria-pressed','true');
+ expect(page.url()).not.toContain('module=meda');
+ await page.screenshot({path:`${evidence}/filters-${width}.png`,fullPage:true});
+ await page.keyboard.press('Escape');await expect(dialog).toHaveCount(0);await expect(trigger).toBeFocused();
+ await trigger.click();await dialog.getByRole('button',{name:'Meda'}).click();
+ await dialog.getByRole('button',{name:'Afficher les résultats'}).click();
+ await expect(page.locator('.customer-activity-active-filters')).toContainText('Marché: Meda');
+ expect(page.url()).toContain('module=meda');
+ await page.getByRole('button',{name:'Filtres (1)'}).click();
+ await dialog.getByRole('button',{name:'Réinitialiser'}).click();
+ await dialog.getByRole('button',{name:'Afficher les résultats'}).click();
+ await expect(page.locator('.customer-activity-active-filters')).toHaveCount(0);
+ expect(page.url()).not.toContain('module=meda');
+});
+test('order row opens its existing detail route with compact amount',async({page,context})=>{
+ await fixture(page,context);await page.setViewportSize({width:390,height:900});await page.goto('/fr/shida/space?view=customer-activity');
+ const row=page.locator('.customer-activity-space.is-orders .customer-activity-card').first();
+ await expect(row.locator('.customer-activity-amount')).not.toContainText('.00');
+ await expect(row.locator('.customer-activity-icon img')).toHaveAttribute('src','https://images.example.test/order.jpg');
+ const route=await row.locator('.customer-activity-row-link').getAttribute('href');
+ expect(route).toContain('/shida/wenze/transaction?ref=SH-SO-123456789A');
+ await row.locator('.customer-activity-row-link').click();
+ await expect(page).toHaveURL(/\/shida\/wenze\/transaction\/?\?ref=SH-SO-123456789A/);
 });
 test('customer-only overview uses bounded activity reads',async({page,context})=>{
  const reads:string[]=[];
