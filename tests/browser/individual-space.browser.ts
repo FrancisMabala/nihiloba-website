@@ -27,8 +27,10 @@ for(const kind of ['individual','mixed','partial','property','organization'])tes
  const listings=navigation.getByRole('link',{name:'My listings',exact:true});
  await expect(listings).toBeVisible();
  if(kind==='individual'){
-  await expect(page.locator('.managed-cards article')).toContainText('Controlled individual listing');
-  await expect(page.locator('.managed-cards article a')).toHaveAttribute('href',/item=WNP_fixture/);
+  await expect(page.locator('.managed-rows article')).toHaveCount(0);
+  await listings.click();
+  await expect(page.locator('.personal-listing')).toContainText('Controlled individual listing');
+  await expect(page.locator('.personal-listing a')).toHaveAttribute('href',/item=WNP_fixture/);
  }
  await page.screenshot({path:`test-results/individual-space-${kind}-desktop.png`,fullPage:true});
  await page.setViewportSize({width:390,height:844});

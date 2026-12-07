@@ -1,5 +1,4 @@
 import {test,expect} from '@playwright/test';
-import {overviewCopy} from '../../app/lib/activity-overview-copy';
 for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,390,768,1024,1440])test(`universal overview ${locale} ${width}`,async({page})=>{
  await page.setViewportSize({width,height:950});
  await page.route('**/api/**',route=>{
@@ -17,12 +16,11 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,390,7
  });
  await page.goto(`${locale==='en'?'':'/'+locale}/shida/space?view=overview`);
  await expect(page.locator('.space-overview-slogan')).toHaveText('Misala na yo nyonso, na esika moko!');
- const cards=page.locator('.overview-card');
- await expect(cards).toHaveCount(2);
- await expect(cards.filter({hasText:'Actual shop'})).toHaveAttribute('href',/store=WNZ_shop/);
- const profile=cards.filter({hasText:'Shared professional identity'});
- await expect(profile).toContainText(overviewCopy[locale].profile[0]);
- await expect(profile).toHaveAttribute('href',/provider=PRO_one/);
+ const rows=page.locator('.activity-overview .shared-activity-row');
+ await expect(rows).toHaveCount(2);
+ await expect(rows.filter({hasText:'Actual shop'}).locator('a.shared-activity-manage')).toHaveAttribute('href',/store=WNZ_shop/);
+ const profile=rows.filter({hasText:'Shared professional identity'});
+ await expect(profile.locator('a.shared-activity-manage')).toHaveAttribute('href',/provider=PRO_one/);
  await expect(page.locator('.overview-welcome')).toHaveCount(0);
  await expect(page.locator('.space-sidebar a[aria-current="page"]')).toHaveAttribute('href',/view=overview/);
  await page.locator('.activity-overview header button').click();
