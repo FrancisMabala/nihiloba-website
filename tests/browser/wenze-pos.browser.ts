@@ -38,8 +38,7 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`basket labels receipts 
   const group=['imports','inventory'].includes(view)?'productsStock':['costs','reports'].includes(view)?'money':null;
   if(group==='money')await page.locator('.wz-mobile-navigation').getByRole('button',{name:wenzeUX(locale,'more'),exact:true}).click();
   await page.locator('.wz-mobile-navigation').getByRole('button',{name:group?wenzeUX(locale,group as 'productsStock'|'money'):s(view),exact:true}).click();
-  if(view==='imports')await page.locator('.wp-catalog-actions').getByRole('button',{name:s(view),exact:true}).click();
-  else if(group)await page.locator('.shida-secondary-tabs').getByRole('button',{name:s(view),exact:true}).click();
+  if(group)await page.locator('.wz-section-tabs').getByRole('button',{name:s(view),exact:true}).click();
   await expect(page.getByRole('heading',{level:1})).toBeVisible();
   await expect(page.locator('.wz [role=status]')).toHaveCount(0);
   await expect(page.getByText('This access is no longer available.',{exact:true})).toHaveCount(0);
