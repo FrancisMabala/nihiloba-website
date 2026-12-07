@@ -1,0 +1,6 @@
+.shida-segmented-control{display:inline-flex;align-items:stretch;flex:0 1 auto;max-width:100%;min-width:0;overflow-x:auto;scrollbar-width:none;padding:3px;gap:2px;border-radius:12px;background:#e8ede7}
+.shida-segmented-control::-webkit-scrollbar{display:none}
+.shida-segmented-control button{min-height:44px;min-width:0;padding:.5rem .85rem;border:0;border-radius:9px;background:transparent;color:var(--shida-forest,#173e32);font:500 .9rem/1.2 var(--shida-font-sans,inherit);white-space:nowrap;cursor:pointer}
+.shida-segmented-control button[aria-pressed=true]{background:#fffdfa;box-shadow:0 1px 3px #173e3220;font-weight:600}
+.shida-segmented-control button:focus-visible{outline:2px solid var(--shida-forest,#173e32);outline-offset:-3px}
+@media(max-width:400px){.shida-segmented-control button{padding-inline:.55rem;font-size:.82rem}}

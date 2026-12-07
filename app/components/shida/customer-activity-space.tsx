@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import {useSearchParams} from 'next/navigation';
 import {useEffect,useRef,useState} from 'react';
 import type {MarketplaceLocale} from './marketplace-account-copy';
@@ -10,6 +11,8 @@ import {transactionText} from '../../lib/transactions-copy';
 import {transactionCopy} from '../../lib/wenze-individual-transaction-copy';
 import {orderConversationHref} from '../../lib/wenze-conversation';
 import {MedaConfirmedTransactions} from './meda-confirmed-transactions';
+import {ManagementSegmentedControl} from './management-segmented-control';
+import {CustomerActivityFilters,type CustomerActivityFilterValue} from './customer-activity-filters';
 import './customer-activity-space.css';
 
 type Props={binding:string;locale:MarketplaceLocale;mode:'activity'|'financial-history';onUnauthorized:()=>void};
@@ -73,14 +76,17 @@ export function CustomerActivitySpace({binding,locale,mode,onUnauthorized}:Props
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  },[binding,locale,mode,module,type,status,section,sort,page,attempt,key,financial]);
  const changeModule=(value:ActivityModule)=>{setModule(value);setPage(1);};
+ const applyFilters=(next:CustomerActivityFilterValue)=>{setModule(next.module);setStatus(next.status);setSort(next.sort);setPage(1);};
+ const activeFilters=[status!=='all'?`${t.status}: ${t[status as 'ongoing'|'finished'|'cancelled_group']}`:null,module!=='all'?`${t.market}: ${t[module]}`:null,sort!=='recent'?`${t.sort}: ${t.oldest}`:null].filter(Boolean).join(' · ');
  function card(item:ActivityRow){
   const href=activityHref(item,locale),document=financial?financialDocumentHref(item,locale):null;
   const back=new URLSearchParams({view:'customer-activity',module,type,status,sort,page:String(page)});
   const destination=!financial&&href?.includes('/shida/wenze/orders/')?`${href}?back=${encodeURIComponent(back.toString())}`:href;
   const date=dateText(item.date,locale);
-  const amount=item.amount!=null&&item.currency?transactionAmount(item as Parameters<typeof transactionAmount>[0],locale):null;
+  const amount=item.amount!=null&&item.currency?transactionAmount(item as Parameters<typeof transactionAmount>[0],locale,!financial):null;
   return <article key={item.id} className="customer-activity-card">
-   <span className="customer-activity-icon">{item.thumbnail_url?<img src={item.thumbnail_url} alt="" loading="lazy"/>:<SpaceIcon name={icons[item.module]}/>}</span>
+   {!financial&&destination&&<a className="customer-activity-row-link" href={destination} aria-label={`${item.title||(item.kind==='inquiry'?t.inquiry:t[item.module])} · ${item.reference??''}`}/>}
+   <span className="customer-activity-icon">{item.thumbnail_url?<Image src={item.thumbnail_url} width={52} height={52} unoptimized alt="" loading="lazy"/>:<SpaceIcon name={icons[item.module]}/>}</span>
    <div className="customer-activity-main"><span className="customer-activity-market">{t[item.module]}</span>
     <h2>{item.title||(item.kind==='inquiry'?t.inquiry:t[item.module])}</h2>
     {item.kind==='wenze'&&item.item_count!=null&&item.item_count>1&&<p>{new Intl.NumberFormat(locale==='ln'?'fr':locale).format(item.item_count)} {t.items}</p>}
@@ -89,7 +95,7 @@ export function CustomerActivitySpace({binding,locale,mode,onUnauthorized}:Props
     {financial&&documentText(item,locale)&&<small>{documentText(item,locale)}</small>}
     {financial&&item.section!=='documents'&&<small>{paymentText(item,locale)}</small>}
    </div>
-   <div className="customer-activity-side"><span className="customer-activity-status">{financial?activityStatus(locale,item.status):statusText(item,locale)}</span>
+   <div className="customer-activity-side"><span className="customer-activity-status" data-status={item.status}>{!financial&&<i aria-hidden="true"/>}{financial?activityStatus(locale,item.status):statusText(item,locale)}</span>
     {amount&&<strong className="customer-activity-amount">{amount}</strong>}
     <div className="customer-activity-actions">{destination&&<a className="customer-activity-primary" href={destination}>{financial?t.view:item.kind==='reservation'||item.kind==='booking'||item.kind==='hotel'?t.viewReservation:item.category==='requests'?t.viewRequest:t.viewOrder}</a>}
      {document&&document!==href&&<a href={document}>{t.document}</a>}
@@ -99,17 +105,14 @@ export function CustomerActivitySpace({binding,locale,mode,onUnauthorized}:Props
    </div>
   </article>;
  }
- return <section className="customer-activity-space" aria-busy={!data&&!failed}>
-  <p className="customer-activity-intro">{financial?t.financialIntro:t.intro}</p>
-  {!financial&&<a className="customer-activity-saved" href={`${locale==='en'?'':`/${locale}`}/shida/wenze#saved-articles`}>{t.savedArticles} →</a>}
+ return <section className={`customer-activity-space ${financial?'is-financial':'is-orders'}`} aria-busy={!data&&!failed}>
+  {financial&&<p className="customer-activity-intro">{t.financialIntro}</p>}
   {financial&&<nav className="customer-activity-tabs" aria-label={t.section}>{sections.map(value=><button type="button" key={value} aria-pressed={section===value} onClick={()=>{setSection(value);setPage(1);}}>{t[value]}</button>)}</nav>}
-  {!financial&&<nav className="customer-activity-tabs" aria-label={t.type}>{(['all','orders','requests'] as const).map(value=><button type="button" key={value} aria-pressed={type===value} onClick={()=>{setType(value);setPage(1);}}>{t[value]}</button>)}</nav>}
+  {!financial&&<><div className="customer-activity-toolbar"><ManagementSegmentedControl label={t.type} value={type} onChange={value=>{setType(value);setPage(1)}} options={(['all','orders','requests'] as const).map(value=>({value,label:t[value]}))}/><CustomerActivityFilters locale={locale} value={{module,status,sort}} onApply={applyFilters}/></div>{activeFilters&&<p className="customer-activity-active-filters">{activeFilters}</p>}</>}
   {financial&&<nav className="customer-activity-tabs" aria-label={t.market}>{activityModules.map(value=><button type="button" key={value} aria-pressed={module===value} onClick={()=>changeModule(value)}>{value==='all'?t.all:t[value]}</button>)}</nav>}
-  <div className="customer-activity-controls">
-   {!financial&&<label>{t.status}<select value={status} onChange={event=>{setStatus(event.target.value);setPage(1);}}><option value="all">{t.all}</option><option value="ongoing">{t.ongoing}</option><option value="finished">{t.finished}</option><option value="cancelled_group">{t.cancelled_group}</option></select></label>}
-   {!financial&&<label>{t.market}<select value={module} onChange={event=>changeModule(event.target.value as ActivityModule)}>{activityModules.map(value=><option key={value} value={value}>{value==='all'?t.allMarkets:t[value]}</option>)}</select></label>}
+  {financial&&<div className="customer-activity-controls">
    <label>{t.sort}<select value={sort} onChange={event=>{setSort(event.target.value as 'recent'|'oldest');setPage(1);}}><option value="recent">{t.recent}</option><option value="oldest">{t.oldest}</option></select></label>
-  </div>
+  </div>}
   {financial&&section==='all'&&(module==='all'||module==='meda')&&<MedaConfirmedTransactions binding={binding} locale={locale} onUnauthorized={onUnauthorized}/>}
   {failed?<div role="alert" className="customer-activity-message"><p>{t.failed}</p><button type="button" onClick={()=>setAttempt(value=>value+1)}>{t.retry}</button></div>
    :!data?<p role="status" className="customer-activity-message">{t.loading}</p>

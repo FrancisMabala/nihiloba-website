@@ -1,10 +1,16 @@
 import {describe,expect,it} from 'vitest';
 import {activityHref,financialDocumentHref,isActivityEnvelope,type ActivityRow} from '../app/lib/customer-activity';
+import {transactionAmount} from '../app/lib/personal-transactions';
 
 const row:ActivityRow={id:'wenze:SH-SO-123456789A',kind:'wenze',module:'wenze',destination_kind:'wenze_transaction',category:'orders',reference:'SH-SO-123456789A',related_reference:null,title:'Shoes',status:'processing',date:'2026-11-29T10:00:00Z',amount:'45.00',currency:'USD',role:'customer',details:{}};
 const envelope=(items:unknown[])=>({items,page:1,page_size:10,total:items.length,has_more:false,statuses:['processing']});
 
 describe('customer activity contract',()=>{
+ it('omits empty decimal zeros while keeping fractional currency precision when requested',()=>{
+  expect(transactionAmount(row as Parameters<typeof transactionAmount>[0],'en',true)).toBe('$45');
+  expect(transactionAmount({...row,amount:'45.25'} as Parameters<typeof transactionAmount>[0],'en',true)).toBe('$45.25');
+  expect(transactionAmount(row as Parameters<typeof transactionAmount>[0],'en')).toBe('$45.00');
+ });
  it('keeps a marked order on its canonical transaction page in every locale',()=>{
   for(const locale of ['en','fr','ln','sw'] as const){
    const prefix=locale==='en'?'':`/${locale}`;

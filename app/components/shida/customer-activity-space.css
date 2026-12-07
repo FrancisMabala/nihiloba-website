@@ -9,3 +9,29 @@
 @media(max-width:700px){.customer-activity-controls{justify-content:flex-start}.customer-activity-card{grid-template-columns:40px minmax(0,1fr);gap:10px;padding:14px}.customer-activity-icon{width:40px;height:40px}.customer-activity-side{grid-column:1/-1;justify-items:start;display:flex;flex-wrap:wrap;align-items:center}.customer-activity-actions{flex-basis:100%;justify-content:flex-start}.customer-activity-actions a,.customer-activity-actions summary{min-height:44px}.customer-activity-actions .customer-activity-primary{flex:1;justify-content:center}.customer-activity-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}.customer-activity-tabs button{flex:none}.customer-activity-main h2{font-size:1.08rem}.customer-activity-meda-confirmed .customer-activity-card{grid-template-columns:1fr}}
 @container (max-width:740px){.customer-activity-card{grid-template-columns:44px minmax(0,1fr)}.customer-activity-side{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;justify-items:start}.customer-activity-actions{width:100%;justify-content:flex-start}.customer-activity-actions .customer-activity-primary{flex:1;justify-content:center}.customer-activity-controls label{flex:1;min-width:min(135px,100%)}.customer-activity-tabs{overflow-x:auto;flex-wrap:nowrap}.customer-activity-tabs button{flex:none}}
 @container (max-width:400px){.customer-activity-card{gap:9px;padding:12px}.customer-activity-controls{gap:8px}.customer-activity-controls label{min-width:100%}.customer-activity-main h2{font-size:1.07rem}}
+
+/* Orders and requests use flat rows; financial history retains its existing presentation. */
+.customer-activity-space.is-orders{max-width:1120px}
+.is-orders .customer-activity-toolbar{display:flex;align-items:center;gap:.5rem;min-width:0;margin:0 0 .4rem}
+.is-orders .customer-activity-active-filters{margin:.25rem 0 .75rem;color:#596b61;font-size:.81rem}
+.is-orders .customer-activity-list{gap:0}
+.is-orders .customer-activity-card{position:relative;grid-template-columns:52px minmax(0,1fr) auto;gap:.2rem .85rem;align-items:center;min-width:0;padding:.75rem 0;border:0;border-radius:0;background:transparent}
+.is-orders .customer-activity-card+.customer-activity-card{border-top:1px solid var(--shida-border,#ded8cc)}
+.is-orders .customer-activity-row-link{position:absolute;inset:0;z-index:1;border-radius:.4rem}
+.is-orders .customer-activity-card:has(.customer-activity-row-link):hover{background:#f0f3ea}
+.is-orders .customer-activity-row-link:focus-visible{outline:2px solid #173e32;outline-offset:-2px}
+.is-orders .customer-activity-icon{width:52px;height:52px;border-radius:.55rem}
+.is-orders .customer-activity-main h2{font:600 1rem/1.3 Georgia,serif;margin:.1rem 0;overflow-wrap:break-word}
+.is-orders .customer-activity-main p{margin:.1rem 0;font-size:.85rem}
+.is-orders .customer-activity-market{font-size:.77rem;color:#52675a}
+.is-orders .customer-activity-meta{gap:.15rem .55rem;font-size:.76rem}
+.is-orders .customer-activity-side{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:.2rem .55rem;max-width:240px}
+.is-orders .customer-activity-status{display:inline-flex;align-items:center;gap:.35rem;padding:0;background:transparent;font-size:.78rem;white-space:nowrap}
+.is-orders .customer-activity-status i{width:7px;height:7px;flex:none;border-radius:50%;background:#60816d}
+.is-orders .customer-activity-status[data-status=cancelled] i,.is-orders .customer-activity-status[data-status=declined] i,.is-orders .customer-activity-status[data-status=disputed] i{background:#9e665c}
+.is-orders .customer-activity-status[data-status=completed] i,.is-orders .customer-activity-status[data-status=confirmed] i{background:#278455}
+.is-orders .customer-activity-amount{font-size:.88rem;white-space:nowrap}
+.is-orders .customer-activity-actions{position:relative;z-index:2;gap:0 .4rem;justify-content:flex-end}
+.is-orders .customer-activity-actions a,.is-orders .customer-activity-actions summary{min-height:44px;padding:.45rem .3rem;border:0;background:transparent;color:#174536;font-size:.83rem;font-weight:600;text-decoration:none}
+.is-orders .customer-activity-actions .customer-activity-primary{background:transparent;color:#174536}
+@container (max-width:740px){.is-orders .customer-activity-card{grid-template-columns:44px minmax(0,1fr);gap:.15rem .65rem;padding:.7rem 0}.is-orders .customer-activity-icon{width:44px;height:44px}.is-orders .customer-activity-side{grid-column:2;max-width:none;justify-content:flex-start}.is-orders .customer-activity-actions{width:auto;flex-basis:100%;justify-content:flex-start}.is-orders .customer-activity-actions .customer-activity-primary{flex:none}.is-orders .customer-activity-main h2{font-size:1rem}}
