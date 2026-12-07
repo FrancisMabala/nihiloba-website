@@ -28,6 +28,7 @@ const paths={
  card:'M2 5h20v14H2z M2 9h20 M5 15h5',
  info:'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 11v6 M12 7h.01',
  chart:'M3 3v18h18 M8 17V9 M13 17V5 M18 17v-5',
- slidersHorizontal:'M4 5h16 M4 12h16 M4 19h16 M9 2v6 M15 9v6 M9 16v6'
+ slidersHorizontal:'M4 5h16 M4 12h16 M4 19h16 M9 2v6 M15 9v6 M9 16v6',
+ switch:'M3 7h17m0 0-4-4m4 4-4 4M21 17H4m0 0 4-4m-4 4 4 4'
 } as const;
 export function ShopIcon({name}:{name:keyof typeof paths}){return <svg aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]}/></svg>;}

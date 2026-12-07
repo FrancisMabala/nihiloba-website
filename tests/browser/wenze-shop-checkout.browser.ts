@@ -5,6 +5,7 @@ import {fixture,basket,addShirt} from './wenze-checkout-fixture';
 async function screenshot(page:Page,name:string){await page.screenshot({path:`test-results/checkout-review/${name}.png`,fullPage:!(await page.locator('dialog[open]').count())});}
 for(const width of [360,390,768,1024,1440])test(`integrated cash sale and receipt ${width}`,async({page})=>{
  const {writes,errors,url}=await fixture(page);await page.setViewportSize({width,height:960});await page.goto(url+'&view=sales');
+ await page.getByRole('button',{name:'Fermer l’avis sur les cookies'}).click();
  await expect(page.locator('.wz-pos-product')).toHaveCount(3);await screenshot(page,`${width}-catalog`);
  await addShirt(page,'fr');const cart=await basket(page);await cart.getByRole('button',{name:/Augmenter/}).click();
  await expect(cart.getByRole('spinbutton')).toHaveValue('2');await expect(cart.getByRole('checkbox')).toHaveCount(0);
@@ -45,14 +46,48 @@ test('online-only shop retains receipts without counter',async({page})=>{
 
 test('barcode, remove, clear, known rejection and preserved payment',async({page})=>{
  const {url,writes}=await fixture(page,{locale:'en',reject:true});await page.goto(url+'&view=sales');
- await page.locator('.wz-checkout-search input').fill('WNP_soap');await page.locator('.wz-checkout-search button').click();const cart=await basket(page);await expect(cart.locator('.wz-checkout-line')).toHaveCount(1);
+ await page.getByRole('button',{name:'Dismiss cookie notice'}).click();
+ await page.locator('.management-search-field input').fill('WNP_soap');await page.locator('.management-search-field input').press('Enter');const cart=await basket(page);await expect(cart.locator('.wz-checkout-line')).toHaveCount(1);
  await cart.getByRole('button',{name:'Remove',exact:true}).click();await expect(cart.locator('.wz-checkout-line')).toHaveCount(0);
  await page.locator('.wz-pos-product-button').filter({hasText:'Savon doux'}).click();await cart.getByRole('button',{name:'Clear basket',exact:true}).click();await expect(cart.locator('.wz-checkout-line')).toHaveCount(0);
  await page.locator('.wz-pos-product-button').filter({hasText:'Savon doux'}).click();await cart.getByRole('button',{name:'Cash',exact:true}).click();await cart.getByLabel('Amount received · USD').fill('10');await cart.getByRole('button',{name:'Record payment received'}).click();
  const error=page.getByRole('dialog',{name:'Could not record the sale'});await expect(error).toBeVisible();await error.getByRole('button',{name:'Cancel',exact:true}).click();await expect(cart.getByLabel('Amount received · USD')).toHaveValue('10');await expect(cart.getByLabel('Amount received · USD')).toBeEnabled();
  await cart.getByRole('button',{name:'Record payment received'}).click();await expect(page.locator('.wz-success-confirmation')).toBeVisible();expect(writes).toHaveLength(2);expect(writes[0].key).not.toEqual(writes[1].key);
  await page.emulateMedia({reducedMotion:'reduce'});await expect(page.locator('.wz-success-check')).toHaveCSS('animation-name','none');
- await page.locator('.wz-success-confirmation').getByRole('button').first().click();const popup=page.waitForEvent('popup');await page.getByRole('button',{name:'Print',exact:true}).click();await (await popup).close();
+ await page.locator('.wz-success-confirmation').getByRole('button').first().click();await page.getByRole('button',{name:'Print',exact:true}).click();await expect(page.locator('iframe[title="Sale receipt"]')).toBeAttached();
+});
+
+test('catalog search is debounced and remains usable on narrow screens',async({page})=>{
+ const {url}=await fixture(page,{locale:'fr'});await page.setViewportSize({width:320,height:800});await page.goto(url+'&view=sales');
+ await page.getByRole('button',{name:'Fermer l’avis sur les cookies'}).click();
+ await expect(page.locator('.wz-pos-product')).toHaveCount(3);
+ const searches:string[]=[];page.on('request',request=>{if(request.url().includes('/pos/catalog'))searches.push(new URL(request.url()).searchParams.get('search')??'');});
+ const search=page.locator('.management-search-field input');await search.fill('Sa');await search.fill('Savon');
+ await expect.poll(()=>searches).toEqual(['Savon']);
+ await expect(page.locator('.wz-pos-product')).toHaveCount(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const row=page.locator('.wz-pos-product-button').filter({hasText:'Savon doux'});await expect(row).toBeVisible();
+ const add=await row.locator('.wz-pos-add').boundingBox();expect(add?.width).toBeGreaterThanOrEqual(44);expect(add?.height).toBeGreaterThanOrEqual(44);
+ await screenshot(page,'320-compact-catalog');
+});
+
+test('catalog refresh keeps search focus and applies the latest query',async({page})=>{
+ const {url}=await fixture(page,{locale:'fr'});await page.setViewportSize({width:390,height:844});await page.goto(url+'&view=sales');
+ await page.getByRole('button',{name:'Fermer l’avis sur les cookies'}).click();await expect(page.locator('.wz-pos-product')).toHaveCount(3);
+ let release!:()=>void;let held=new Promise<void>(resolve=>{release=resolve;});let hold=true;const searches:string[]=[];
+ await page.route(/\/pos\/catalog\/?(?:\?|$)/,async route=>{const search=new URL(route.request().url()).searchParams.get('search')??'';searches.push(search);if(hold){hold=false;await held;}await route.fallback();});
+ await page.locator('.management-refresh').click();const search=page.locator('.management-search-field input');await search.fill('Savon');await expect(search).toBeFocused();
+ await page.waitForTimeout(450);release();await expect.poll(()=>searches).toContain('Savon');await expect(page.locator('.wz-pos-product')).toHaveCount(1);await expect(page.locator('.wz-pos-product')).toContainText('Savon doux');
+ held=new Promise<void>(resolve=>{release=resolve;});hold=true;await search.fill('Chemise');await page.locator('.management-refresh').click();await search.fill('Savon');await expect(search).toBeFocused();await page.waitForTimeout(450);release();
+ await expect.poll(()=>searches.slice(-2)).toEqual(['Chemise','Savon']);await expect(page.locator('.wz-pos-product')).toHaveCount(1);await expect(page.locator('.wz-pos-product')).toContainText('Savon doux');
+});
+
+test('barcode Enter waits for a catalog refresh without losing the scan',async({page})=>{
+ const {url}=await fixture(page,{locale:'en'});await page.goto(url+'&view=sales');await page.getByRole('button',{name:'Dismiss cookie notice'}).click();await expect(page.locator('.wz-pos-product')).toHaveCount(3);
+ let release!:()=>void;const held=new Promise<void>(resolve=>{release=resolve;});let hold=true;
+ await page.route(/\/pos\/catalog\/?(?:\?|$)/,async route=>{if(hold){hold=false;await held;}await route.fallback();});
+ await page.locator('.management-refresh').click();const search=page.locator('.management-search-field input');await search.fill('WNP_soap');await search.press('Enter');await expect(search).toBeFocused();release();
+ const cart=await basket(page);await expect(cart.locator('.wz-checkout-line')).toHaveCount(1);await expect(cart).toContainText('Savon doux');
 });
 
 for(const width of [360,390,768,1024,1440])test(`large mixed currency amounts and calculator alignment ${width}`,async({page})=>{
@@ -69,7 +104,7 @@ for(const width of [360,390,768,1024,1440])test(`large mixed currency amounts an
 for(const width of [390,1440])test(`history is secondary and reversal remains contextual ${width}`,async({page})=>{
  const {url}=await fixture(page,{locale:'en'});await page.setViewportSize({width,height:960});
  await page.route('**/api/**/physical-sales/priced/**',route=>route.fulfill({json:{sales:[{sale_ref:'SALE_one',target_label:'Controlled sale',quantity:2,total_revenue:'30000',currency:'CDF',gross_profit:'10000',status:'active',completed_at:'2026-10-31T09:00:00Z'},{sale_ref:'SALE_two',target_label:'Corrected sale',quantity:1,total_revenue:'15000',currency:'CDF',gross_profit:null,status:'reversed',completed_at:'2026-10-30T09:00:00Z',reversal_ref:'REV_two'}]}}));
- await page.goto(url+'&view=sales');const history=page.locator('.wz-legacy-sales');await expect(history).not.toHaveAttribute('open','');
+ await page.goto(url+'&view=sales');await page.getByRole('button',{name:'Dismiss cookie notice'}).click();const history=page.locator('.wz-legacy-sales');await expect(history).not.toHaveAttribute('open','');
  await screenshot(page,`${width}-history-collapsed`);await history.locator(':scope > summary').click();await expect(history.locator('input:visible')).toHaveCount(0);
  await expect(history.locator('.wz-history-status')).toHaveText(['Active','Reversed']);await screenshot(page,`${width}-history-expanded`);
  await history.locator('.wz-history-action summary').first().click();await expect(history.getByRole('combobox',{name:'Reason'})).toBeVisible();await expect(history.getByRole('textbox')).toBeVisible();

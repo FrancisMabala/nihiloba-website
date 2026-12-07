@@ -4,10 +4,11 @@ import type {WenzeLocale} from "@/app/lib/wenze-copy";
 import {posText} from "@/app/lib/wenze-pos-copy";
 import {cameraCopy} from "@/app/lib/wenze-camera-copy";
 import {wenzeScanCode} from "@/app/lib/wenze-scan-code";
+import {ShopIcon} from "./wenze-shop-icons";
 
 type Detector={detect:(video:HTMLVideoElement)=>Promise<{rawValue:string}[]>};
 type DetectorClass={new(options:{formats:string[]}):Detector;getSupportedFormats?:()=>Promise<string[]>};
-export function WenzeCamera({onCode,locale,parseCode=wenzeScanCode,scanCopy,requiredFormats}:{onCode:(value:string)=>void;locale:WenzeLocale;parseCode?:(value:string)=>string|null;requiredFormats?:readonly ("code_128"|"qr_code")[];scanCopy?:Partial<Record<keyof typeof cameraCopy["en"],string>>}){
+export function WenzeCamera({onCode,locale,parseCode=wenzeScanCode,scanCopy,requiredFormats,compact=false}:{onCode:(value:string)=>void;locale:WenzeLocale;parseCode?:(value:string)=>string|null;requiredFormats?:readonly ("code_128"|"qr_code")[];scanCopy?:Partial<Record<keyof typeof cameraCopy["en"],string>>;compact?:boolean}){
  const t={...cameraCopy[locale],...scanCopy},video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null);
  const controls=useRef<{stop:()=>void}|null>(null),generation=useRef(0),frame=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [open,setOpen]=useState(false),[message,setMessage]=useState("");
@@ -48,5 +49,5 @@ export function WenzeCamera({onCode,locale,parseCode=wenzeScanCode,scanCopy,requ
    void tick();
   }catch(error){if(version!==generation.current)return;stop();const name=error instanceof DOMException?error.name:"";setMessage(name==="NotAllowedError"?t.denied:name==="NotFoundError"||name==="OverconstrainedError"?t.missing:t.failed);}
  }
- return <div className="wz-camera-control"><button type="button" onClick={()=>open?stop():void start()}>{posText(locale,open?"stop":"camera")}</button><video hidden={!open} ref={video} playsInline muted className="wz-camera" aria-label={t.guide}/>{message&&<p role="status">{message}</p>}</div>;
+ return <div className={`wz-camera-control ${compact?"wz-camera-compact":""}`}><button type="button" aria-label={posText(locale,open?"stop":"camera")} onClick={()=>open?stop():void start()}>{compact?<ShopIcon name={open?"close":"camera"}/>:posText(locale,open?"stop":"camera")}</button><video hidden={!open} ref={video} playsInline muted className="wz-camera" aria-label={t.guide}/>{message&&<p role="status">{message}</p>}</div>;
 }

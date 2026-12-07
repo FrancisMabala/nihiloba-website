@@ -94,6 +94,10 @@
 
 /* Keep the local day and its controls together without changing dashboard calculations. */
 .wt-date-short{display:none}
+.wt-dashboard .management-dashboard-actions .wt-new-sale{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;white-space:nowrap}
+.wt-dashboard .management-location-choice summary{gap:6px}.wt-dashboard .management-location-choice summary svg{width:18px;height:18px}
+@media(max-width:767px){.seller-design .wz-personal .wt-dashboard .management-dashboard-toolbar{grid-template-columns:minmax(0,1fr) auto auto;gap:8px}.seller-design .wz-personal .wt-dashboard .management-dashboard-actions>.management-refresh{grid-column:2;grid-row:1}.seller-design .wz-personal .wt-dashboard .management-dashboard-actions>.wt-new-sale{grid-column:3;grid-row:1;margin:0;padding:0 10px}}
+@media(max-width:480px){.seller-design .wz-personal .wt-dashboard .management-dashboard-actions>.wt-new-sale{width:44px;padding:0}.wt-new-sale span{display:none}}
 @media(max-width:600px){
  .wt-dashboard .wt-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;margin-bottom:12px}
  .wt-toolbar .wt-date,.wt-toolbar .wt-tools{display:contents}
