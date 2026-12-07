@@ -6,11 +6,12 @@ import {isProtectedSellerOrderRef} from '@/app/lib/protected-wenze-order';
 import {paymentText} from '@/app/lib/wenze-payment-copy';
 import Link from 'next/link';
 import {transactionCopy,transactionReference,wenzeTransactionHref} from '@/app/lib/wenze-individual-transaction-copy';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useState,type ReactNode} from 'react';
 import {CheckoutDialog} from './wenze-checkout-dialog';
 import {SellerWorkspaceIcon} from './seller-workspace';
-import {ShopIcon} from './wenze-shop-icons';
-import {ManagementRefreshButton,ManagementStatusBadge,ManagementTabs} from './management-dashboard-controls';
+import {ManagementRefreshButton,ManagementStatusBadge} from './management-dashboard-controls';
+import {ManagementSecondaryTabs} from './management-secondary-tabs';
+import {ManagementSearchField} from './management-search-field';
 import {BusinessFullscreen} from './connected-business-workspace';
 import {WenzeReceipt,type Receipt} from './wenze-pos';
 import {progressText,type Timeline} from './wenze-order-timeline';
@@ -29,8 +30,6 @@ type Props={personalBinding?:string;conversationLink?:(order:SellerOrder)=>React
 export function WenzeOrdersView(p:Props){
  const {locale,order,busy,personalBinding}=p,c=(key:string)=>ordersText(locale,key),t=(key:string)=>r6Text(locale,key);
  const [menu,setMenu]=useState(false),[info,setInfo]=useState(false);
- const tabs=useRef<HTMLElement>(null);
- useEffect(()=>{const selected=tabs.current?.querySelector<HTMLElement>('[aria-pressed=true]');if(selected&&tabs.current){const rail=tabs.current;rail.scrollLeft=Math.max(0,selected.offsetLeft-rail.offsetLeft-(rail.clientWidth-selected.offsetWidth)/2);}},[p.bucket,order]);
  const amount=(value:string)=>Number.isFinite(Number(value))?new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(Number(value)):'—';
  const badge=(row:SellerOrder)=><ManagementStatusBadge tone={row.bucket==='action_required'?'danger':row.bucket==='in_progress'?'warning':row.bucket==='completed'?'success':'neutral'}>{row.status_label}</ManagementStatusBadge>;
  const actionLabel=(key:string)=>key==='completed'?c('complete'):key==='cancelled'?t('cancelOrder'):key==='preparing'?progressText(locale,key):t(key);
@@ -42,8 +41,8 @@ export function WenzeOrdersView(p:Props){
  {!order?<><div className="wo-intro"><span>{c('intro')}</span><button type="button" className="wo-information" aria-label={c('about')} onClick={()=>setInfo(true)}>ⓘ</button></div>
  {info&&<CheckoutDialog title={c('about')} locale={locale} onClose={()=>setInfo(false)}><div className="wo-explanation"><p>{c('onlineNotice')}</p>{p.onCheckout&&<p>{c('salesNotice')}</p>}</div></CheckoutDialog>}
  {p.orderingUnavailable&&<p className="wo-readiness" role="status">{c('historyNotice')}</p>}
- <div className="wo-filter-rail"><ManagementTabs tabRef={tabs} label={c('status')} className="wo-tabs">{['all','action_required','in_progress','completed','cancelled'].map(key=><button type="button" key={key} data-status={key} disabled={busy} aria-pressed={p.bucket===key} onClick={()=>p.onFilter(key)}>{t(key)} <span>({p.counts[key]??0})</span></button>)}</ManagementTabs><button type="button" className="wo-scroll-filters" aria-label={c('moreFilters')} onClick={()=>{const rail=tabs.current;if(rail)rail.scrollTo({left:rail.scrollLeft+rail.clientWidth>=rail.scrollWidth-2?0:rail.scrollLeft+rail.clientWidth*.75,behavior:'smooth'});}}>›</button></div>
- <div className="wo-toolbar"><form className="wo-search" onSubmit={e=>{e.preventDefault();p.onSearch();}}><label><span className="wz-visually-hidden">{t('search')}</span><input type="search" value={p.search} placeholder={c('search')} onChange={e=>p.onSearchChange(e.target.value)}/></label><button disabled={busy}><ShopIcon name="search"/><span>{t('search')}</span></button>{p.search&&<button type="button" disabled={busy} onClick={p.onClear}>{c('clear')}</button>}</form><ManagementRefreshButton label={sellerText(locale,'refresh')} busy={busy} onClick={p.onRetry}/><BusinessFullscreen locale={locale}/></div>
+ <ManagementSecondaryTabs label={c('status')} tabs={(['all','action_required','in_progress','completed','cancelled'] as const).map(key=>({key,label:`${t(key)} (${p.counts[key]??0})`,disabled:busy}))} active={p.bucket} onNavigate={p.onFilter} className="wo-status-tabs"/>
+ <div className="wo-toolbar"><ManagementSearchField label={c('search')} clearLabel={c('clear')} value={p.search} onChange={p.onSearchChange} onClear={p.onClear} onSubmit={p.onSearch} className="wo-search-field"/><ManagementRefreshButton label={sellerText(locale,'refresh')} busy={busy} onClick={p.onRetry}/><BusinessFullscreen locale={locale}/></div>
  {busy?<p role="status" className="wo-loading">{t('loading')}</p>:p.error?<div className="wo-error"><p role="alert">{t(p.error)}</p><button onClick={p.onRetry}>{c('retry')}</button></div>:p.orders.length?<><div className="wo-list" role="list"><div className="wo-list-heading" aria-hidden="true"><span>{c('order')} / {c('items')}</span><span>{c('customer')}</span><span>{c('total')}</span><span>{c('fulfillment')}</span><span>{c('payment')}</span><span>{c('status')}</span><span>{c('date')}</span></div>{p.orders.map(row=><div role="listitem" key={row.reference}><button className="wo-row" onClick={()=>p.onOpen(row)} aria-label={`${c('view')} ${row.reference}`}><span className="wo-order-item"><span className="wo-product-icon"><SellerWorkspaceIcon name="catalog"/></span><span><strong>{row.reference}</strong><small>{row.items.map(item=>`${item.name}${item.variant?' · '+item.variant:''} × ${item.quantity}`).join(' · ')}</small></span></span><span className="wo-customer">{usesSharedCounterparty(row)
   ?<SharedProfileIdentity value={row.counterparty_profile} locale={locale} fallback={c("customer")} binding={personalBinding} source={profileOrderSource(row.reference,"seller")}/>
   :row.buyer_name}</span><strong className="wo-amount">{amount(row.total)} {row.currency}</strong><span className="wo-fulfillment"><small className="wo-mobile-label">{c('fulfillment')}</small>{t(row.fulfillment_method)}</span><span className="wo-payment"><small className="wo-mobile-label">{c('payment')}</small>{t(row.payment_verified?'paid':'unverified')}</span><span className="wo-row-status">{badge(row)}</span><time className="wo-date" dateTime={row.created_at}>{orderDate(row.created_at,locale)}</time></button></div>)}</div>{p.pages}</>:<div className="wo-empty"><span className="wo-empty-icon"><SellerWorkspaceIcon name="catalog"/></span><h3>{c(p.searched?'noSearch':'empty_'+p.bucket)}</h3>{!p.searched&&['all','action_required'].includes(p.bucket)&&<p>{c(p.bucket==='all'?'newOrders':'upToDate')}</p>}{p.searched&&<button onClick={p.onClear}>{c('clear')}</button>}</div>}</>:<>

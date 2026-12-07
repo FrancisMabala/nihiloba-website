@@ -11,6 +11,7 @@ import {WenzeOrderUpdates} from "./wenze-order-updates";
 import {progressText} from "./wenze-order-timeline";
 import {type Receipt} from "./wenze-pos";
 import {WenzeOrdersView,type SellerOrder} from "./wenze-orders-view";
+import {useDebouncedSearch} from "./management-search-field";
 import {posText} from "@/app/lib/wenze-pos-copy";
 import {useWenzeConfirm} from "./wenze-confirm";
 import { useWorkDraft, leaveWork } from "@/app/lib/wenze-work";
@@ -53,6 +54,7 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
   const [initialLocation]=useState(()=>readOrderLocation(typeof window==='undefined'?'':location.search));
   const listScroll=useRef(0);
   const [bucket, setBucket] = useState(initialLocation.bucket), [search, setSearch] = useState(initialLocation.search), [offset, setOffset] = useState(initialLocation.offset), [total, setTotal] = useState(0), [action, setAction] = useState("");
+  const debouncedOrderSearch=useDebouncedSearch(search,400);
   function rememberOrders(page=offset,group=bucket,needle=search,reference?:string){const url=new URL(window.location.href);if(url.searchParams.get('view')==='orders')window.history.replaceState(window.history.state,'',writeOrderLocation(url,group,needle,page,reference));}
 
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -100,6 +102,10 @@ export function WenzeR6Workspace({ context, locale, initialView, initialStore, i
     if (!alive.current) return;
     rememberOrders(page,group,needle);setAppliedSearch(needle);setOrders(data.orders); setCounts(data.counts); setTotal(data.total); setOffset(page);
   }
+  useEffect(()=>{
+    if(view!=="orders"||busy||order||detailBack||debouncedOrderSearch!==search||debouncedOrderSearch===appliedSearch)return;
+    void guarded(()=>loadOrders(0,bucket,shop,debouncedOrderSearch));
+  },[view,busy,order,detailBack,debouncedOrderSearch,appliedSearch,bucket,shop]); // eslint-disable-line react-hooks/exhaustive-deps
   async function loadJobs(page = 0, store = shop) {
     const data = await request(`${base}/catalog-imports?store_ref=${enc(store)}&offset=${page}&limit=20`) as { jobs: Job[]; total: number };
     if (!alive.current) return;

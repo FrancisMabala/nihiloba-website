@@ -85,15 +85,3 @@
  .wd-details .wd-prices summary{font-size:1rem}
  .wd-details .wd-description{padding:8px 12px;border:1px solid #dedbd1;border-radius:8px}
 }
-
-.wd-import-menu{display:none}
-@media(max-width:760px){
- .seller-workspace .wd-catalog-tabs{display:flex;min-width:0;gap:6px;overflow:visible}
- .seller-workspace .wd-catalog-tabs>button{flex:1;min-width:0;padding:8px;white-space:normal}
- .seller-workspace .wd-catalog-tabs>.wd-import-desktop{display:none}
- .wd-catalog-tabs .wd-import-menu{display:block;position:relative;margin:0;border:0;padding:0;flex:0 0 44px;background:transparent}
- .wd-import-menu>summary{display:grid;place-items:center;min-width:44px;min-height:44px;border:1px solid #dedbd1;border-radius:6px;cursor:pointer;list-style:none}
- .wd-import-menu>summary::-webkit-details-marker{display:none}
- .wd-import-menu>div{position:absolute;right:0;top:100%;z-index:8;min-width:200px;max-width:calc(100vw - 40px);padding:6px;border:1px solid #dedbd1;border-radius:6px;background:#fffefa;box-shadow:0 4px 14px #1232}
- .wd-import-menu>div>button{width:100%;min-height:44px;white-space:normal;text-align:left}
-}
