@@ -36,17 +36,17 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
     await expect(refresh.locator('.svc-refresh-label')).toBeHidden();
   }else await expect(refresh.locator('.svc-refresh-label')).toBeVisible();
   if(width<=600){
-    const buttons=await area.locator('nav.sf-tabs').first().locator('button').all();
+    const buttons=await area.locator('nav.shida-secondary-tabs').locator('button').all();
     const boxes=await Promise.all(buttons.map(button=>button.boundingBox()));
     expect(boxes[0]!.y).toBe(boxes[1]!.y);
     expect(boxes[2]!.y).toBe(boxes[3]!.y);
-    expect(boxes[2]!.y).toBeGreaterThan(boxes[0]!.y);
+    expect(boxes[2]!.y).toBe(boxes[0]!.y);
   }
   await expect(area.locator('.sf-range-label')).not.toContainText(/\d{4}-\d{2}-\d{2}/);
   if(width<=760)await expect(page.locator(".svc-view-heading h1")).toBeVisible();
   else expect((await page.locator(".svc-view-heading>div:first-child").boundingBox())?.width).toBeLessThan(3);
   await expect(area.locator(".sf-metrics section")).toHaveCount(5);
-  if(width===390||width===1440)await area.locator('nav.sf-tabs').first().getByRole('button',{name:'Encaissements',exact:true}).click();
+  if(width===390||width===1440)await area.locator('nav.shida-secondary-tabs').getByRole('button',{name:'Encaissements',exact:true}).click();
   const settings=page.getByRole("button",{name:"Paramètres des documents"});
   await expect(settings).toBeVisible();await settings.click();
   await expect(page.getByRole("heading",{name:"Paramètres des documents"})).toBeVisible();
@@ -58,15 +58,15 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
   await page.getByRole("button",{name:/Retour aux finances/}).click();
   if(width===390||width===1440){
     expect(new URL(page.url()).searchParams.get('tab')).toBe('receipts');
-    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Encaissements',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(area.locator('nav.shida-secondary-tabs').getByRole('button',{name:'Encaissements',exact:true})).toHaveAttribute('aria-current','page');
     await page.reload();
-    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Encaissements',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(area.locator('nav.shida-secondary-tabs').getByRole('button',{name:'Encaissements',exact:true})).toHaveAttribute('aria-current','page');
     await settings.click();
     expect(new URL(page.url()).searchParams.get('tab')).toBe('quote');
     await page.reload();
     await expect(page.getByRole('button',{name:'Modèles de devis'})).toHaveAttribute('aria-pressed','true');
     await page.getByRole('button',{name:/Retour aux finances/}).click();
-    await area.locator('nav.sf-tabs').first().getByRole('button',{name:'Vue d’ensemble',exact:true}).click();
+    await area.locator('nav.shida-secondary-tabs').getByRole('button',{name:'Vue d’ensemble',exact:true}).click();
   }
   await expect(area.locator(".sf-metrics section")).toHaveCount(5);
   const initialReads=reads.length;
@@ -102,9 +102,9 @@ for(const width of [320,390,768,1024,1440])test("French provider finances at "+w
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(width===390){
     await page.goto('/fr/shida/seller/services?view=reports');
-    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Rapports',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(area.locator('nav.shida-secondary-tabs').getByRole('button',{name:'Rapports',exact:true})).toHaveAttribute('aria-current','page');
     await settings.click();await page.getByRole('button',{name:/Retour aux finances/}).click();
-    await expect(area.locator('nav.sf-tabs').first().getByRole('button',{name:'Rapports',exact:true})).toHaveAttribute('aria-current','page');
+    await expect(area.locator('nav.shida-secondary-tabs').getByRole('button',{name:'Rapports',exact:true})).toHaveAttribute('aria-current','page');
     expect(new URL(page.url()).searchParams.get('tab')).toBe('reports');
   }
 });

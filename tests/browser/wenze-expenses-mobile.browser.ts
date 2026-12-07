@@ -26,7 +26,7 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  await expect(page.locator('.we-filters')).not.toHaveAttribute('open','');
  await expect(page.locator('.we-list')).not.toContainText('Note privée');await expect(rows.nth(1).locator('.we-badge')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- if(width<768){const trigger=page.locator('.finance-section-trigger');await expect(trigger).toBeVisible();await trigger.click();expect(await page.locator('.finance-sheet-nav button').count()).toBeGreaterThanOrEqual(5);await page.keyboard.press('Escape');await expect(trigger).toBeFocused();}else{await expect(page.locator('.finance-section-trigger')).toBeHidden();}
+ const tabs=page.locator('.shida-secondary-tabs');await expect(tabs.locator('button')).toHaveCount(6);await expect(tabs.locator('[aria-current="page"]')).toHaveCount(1);await expect(page.locator('.finance-section-trigger,.finance-sheet-nav')).toHaveCount(0);
  await rows.nth(10).scrollIntoViewIfNeeded();const scroll=await page.evaluate(()=>scrollY);await rows.nth(10).click();
  await expect(page.locator('.we-detail')).toBeVisible();await expect(page.locator('.we-detail')).toContainText('Note privée');
  expect(await page.locator('.we-detail').evaluate(e=>e.scrollWidth<=e.clientWidth+1)).toBe(true);
@@ -59,7 +59,7 @@ test('period, timezone, export, pagination and section selection',async({page})=
  await page.locator('.we-secondary summary').click();const download=page.waitForEvent('download');await page.locator('.we-secondary button').click();expect((await download).suggestedFilename()).toBe('expenses.csv');
  expect(f.reads.at(-1)).toContain('period=last_7_days');if(!business)expect(f.reads.at(-1)).toContain('Africa%2FLubumbashi');
  await page.getByRole('button',{name:'Suivant',exact:true}).click();await expect(page.locator('.we-row')).toHaveCount(business?2:22);
- await page.locator('.finance-section-trigger').click();await page.locator('.finance-sheet-nav').getByRole('button',{name:sellerText('fr','costs'),exact:true}).click();await expect(page.locator('.we-list')).toHaveCount(0);await expect(page.locator('.wm-purchase')).toContainText(sellerText('fr','empty'));expect(f.errors).toEqual([]);
+ await page.locator('.shida-secondary-tabs').getByRole('button',{name:sellerText('fr','costs'),exact:true}).click();await expect(page.locator('.we-list')).toHaveCount(0);await expect(page.locator('.wm-purchase')).toContainText(sellerText('fr','empty'));expect(f.errors).toEqual([]);
 });
 
 test('cancellation on a later page retains the list and correction opens its editor',async({page})=>{

@@ -1,8 +1,6 @@
 "use client";
 import "./wenze-expense-list.css";
-import {useEffect,useState} from "react";
-import {FinanceSheet} from "./finance-sheet";
-import {SellerWorkspaceIcon} from "./seller-workspace";
+import {ManagementSecondaryTabs} from "./management-secondary-tabs";
 import editorCopy from "@/app/lib/wenze-editor-copy.json";
 import {SellerWorkspaceNavigation, type SellerNavigationItem} from "./seller-workspace";
 import {ManagementMobileNavigation} from "./management-mobile-navigation";
@@ -24,9 +22,8 @@ export function WenzeNavigation({locale,view,onNavigate,physical=false,showOrder
 }
 export function WenzeSubnavigation({locale,view,onNavigate,physical=false}:{physical?:boolean;locale:WenzeLocale;view:string;onNavigate:(view:string)=>void}){
  const group=wenzeGroup(view),tabs=group==="today"&&physical?["today","sales"]:group==="catalog"?["catalog","inventory","imports"]:group==="money"?["money","costs","expenses","reports","schedules","receipts"]:[];
- const [open,setOpen]=useState(false);
- useEffect(()=>{const close=()=>setOpen(false);window.addEventListener("popstate",close);return()=>window.removeEventListener("popstate",close);},[]);
  const label=(tab:string)=>tab==="sales"?checkoutText(locale,"counter"):tab==="money"?moneyText(locale,"overview"):tab==="catalog"?sellerText(locale,"products"):tab==="receipts"?posText(locale,"receipts"):sellerText(locale,tab);
- const icons={money:"overview",costs:"catalog",expenses:"finance",reports:"reports",schedules:"calendar",receipts:"document"} as const;
- return tabs.length?<>{group==="money"&&<><button className="finance-section-trigger" aria-haspopup="dialog" aria-expanded={open} onClick={()=>setOpen(true)}>{label(view)}<span aria-hidden="true">⌄</span></button>{open&&<FinanceSheet title={wenzeUX(locale,"money")} locale={locale} onClose={()=>setOpen(false)}><nav className="finance-sheet-nav" aria-label={wenzeUX(locale,"money")}>{tabs.map(tab=><button key={tab} aria-current={view===tab?"page":undefined} onClick={()=>{setOpen(false);onNavigate(tab);}}><SellerWorkspaceIcon name={icons[tab as keyof typeof icons]}/><span>{label(tab)}</span><span aria-hidden="true">{view===tab?"✓":"›"}</span></button>)}</nav></FinanceSheet>}</>}<nav className={`wz-section-tabs ${group==="catalog"?"wd-catalog-tabs":""} ${group==="money"?"we-section-tabs":""}`} aria-label={group==="today"?sellerText(locale,"today"):wenzeUX(locale,group==="catalog"?"productsStock":group==="shop"?"shop":"money")}>{tabs.map(tab=><button key={tab} className={group==="catalog"&&tab==="imports"?"wd-import-desktop":undefined} aria-current={view===tab?"page":undefined} onClick={()=>onNavigate(tab)}>{tab==="sales"?checkoutText(locale,"counter"):tab==="money"?moneyText(locale,"overview"):tab==="catalog"?sellerText(locale,"products"):tab==="receipts"?posText(locale,"receipts"):sellerText(locale,tab)}</button>)}{group==="catalog"&&<details className="wd-import-menu"><summary aria-label={editorCopy[locale].more}>•••</summary><div><button aria-current={view==="imports"?"page":undefined} onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");onNavigate("imports");}}>{sellerText(locale,"imports")}</button></div></details>}</nav></>:null;
+ if(!tabs.length)return null;
+ if(group==="money")return <ManagementSecondaryTabs label={wenzeUX(locale,"money")} tabs={tabs.map(tab=>({key:tab,label:label(tab)}))} active={view} onNavigate={onNavigate}/>;
+ return <nav className={`wz-section-tabs ${group==="catalog"?"wd-catalog-tabs":""}`} aria-label={group==="today"?sellerText(locale,"today"):wenzeUX(locale,"productsStock")}>{tabs.map(tab=><button key={tab} className={group==="catalog"&&tab==="imports"?"wd-import-desktop":undefined} aria-current={view===tab?"page":undefined} onClick={()=>onNavigate(tab)}>{label(tab)}</button>)}{group==="catalog"&&<details className="wd-import-menu"><summary aria-label={editorCopy[locale].more}>•••</summary><div><button aria-current={view==="imports"?"page":undefined} onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");onNavigate("imports");}}>{sellerText(locale,"imports")}</button></div></details>}</nav>;
 }

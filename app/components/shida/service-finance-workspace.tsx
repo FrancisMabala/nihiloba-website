@@ -7,6 +7,7 @@ import {counterCopy} from "@/app/lib/services-counter-copy";
 import {type Report,type Offering,type Draft,type FinanceTab,period,localToday,exportDays} from "@/app/lib/service-finance-workspace";
 import {ServiceFinanceForm} from "./service-finance-form";
 import {ShopIcon} from "./wenze-shop-icons";
+import {ManagementSecondaryTabs} from "./management-secondary-tabs";
 import "./service-finance-workspace.css";
 
 type Props={openJob:(ref:string)=>void;base:string;binding:string;locale:FinanceLocale;offerings:Offering[];initialTab:FinanceTab;manual:boolean;
@@ -45,7 +46,7 @@ export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,i
   const closeReport=draft?.kind==="close"&&(report||loaded?.report);
   const close=async()=>{if(!(await leaveWork()))return;setService("");setPreset("today");setRange(period("today"));setDraft({kind:"close"});};
   return <section className="sf-workspace">
-    <nav className="sf-tabs" aria-label={t("financial")}>{(["overview",...(manual?["receipts","expenses"]:[]),...(reports?["reports"]:[])] as FinanceTab[]).map(k=><button type="button" key={k} aria-current={k===tab?"page":undefined} onClick={()=>void change(k)}>{t(k)}</button>)}</nav>
+    <ManagementSecondaryTabs label={t("financial")} tabs={(["overview",...(manual?["receipts","expenses"]:[]),...(reports?["reports"]:[])] as FinanceTab[]).map(k=>({key:k,label:t(k)}))} active={tab} onNavigate={k=>void change(k)}/>
     {tab==="reports"&&<div className="sf-tabs sf-report-types" role="group" aria-label={t("reports")}><button aria-pressed={activityOpen} onClick={()=>setActivityOpen(true)}>{t("activity")}</button><button aria-pressed={!activityOpen} onClick={()=>setActivityOpen(false)}>{t("financial")}</button></div>}
     {tab==="reports"&&activityOpen?activity:<>
     <div className="sf-toolbar"><div className="sf-tabs sf-period-buttons">{["today","week","month","custom"].map(k=><button key={k} aria-pressed={preset===k} onClick={async()=>{if(!(await leaveWork()))return;setDraft(null);setPreset(k);if(k!=="custom")setRange(period(k));}}>{t(k)}</button>)}</div>
