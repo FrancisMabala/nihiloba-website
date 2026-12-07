@@ -66,9 +66,9 @@ for(const option of [{orderReady:null,empty:true},{orderReady:false,empty:true,h
 
 test('switching shops updates navigation and isolates order content',async({page})=>{
  await setup(page,{multiple:true});await expect(page.locator('.wo-row')).toHaveCount(3);
- await page.getByRole('combobox',{name:'Shops',exact:true}).selectOption('WNZ_second');await expect(page.locator('.wo-unavailable')).toBeVisible();await expect(page.locator('.wo-row')).toHaveCount(0);await expect(page.locator('.wz-desktop-navigation').getByRole('button',{name:'Online orders',exact:true})).toHaveCount(0);
+ await page.getByRole('combobox',{name:'Switch shop',exact:true}).selectOption('WNZ_second');await expect(page.locator('.wo-unavailable')).toBeVisible();await expect(page.locator('.wo-row')).toHaveCount(0);await expect(page.locator('.wz-desktop-navigation').getByRole('button',{name:'Online orders',exact:true})).toHaveCount(0);
  await page.screenshot({path:`${process.env.WENZE_EVIDENCE??'test-results/orders-evidence'}/shop-switch-disabled.png`,fullPage:true});
- await page.getByRole('combobox',{name:'Shops',exact:true}).selectOption('WNZ_fixture');await expect(page.locator('.wo-row')).toHaveCount(3);await expect(page.locator('.wz-desktop-navigation').getByRole('button',{name:'Online orders',exact:true})).toBeVisible();
+ await page.getByRole('combobox',{name:'Switch shop',exact:true}).selectOption('WNZ_fixture');await expect(page.locator('.wo-row')).toHaveCount(3);await expect(page.locator('.wz-desktop-navigation').getByRole('button',{name:'Online orders',exact:true})).toBeVisible();
 });
 
 for(const bucket of ['all','action_required','in_progress','completed','cancelled'])test(`direct link, refresh and return: ${bucket}`,async({page})=>{

@@ -135,8 +135,6 @@
 
 /* The selected provider replaces the repeated mobile context label. */
 @media(max-width:1023px){
- .seller-design .svc-workspace .connected-mobile-bar .business-identity>div:has(>.svc-provider-selector)>strong{display:none}
- .seller-design .svc-workspace .connected-mobile-bar .svc-provider-selector select{min-height:44px}
  .seller-design .svc-workspace[data-services-view="activity"] .svc-professional-summary>div>h2{display:none}
  .seller-design .svc-workspace .connected-mobile-bar .business-secondary-actions{display:none}
 }
