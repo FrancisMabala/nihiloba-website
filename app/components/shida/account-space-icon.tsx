@@ -1,5 +1,5 @@
-export type SpaceIconName='qr'|'meda'|'luggage'|'plane'|'container'|'grid'|'pin'|'filters'|'bell'|'send'|'bookmark'|'home'|'orders'|'requests'|'messages'|'receipts'|'settings'|'management'|'menu'|'restaurant'|'shop'|'key'|'email'|'phone'|'lock'|'shield'|'whatsapp'|'monitor'|'trash'|'warning'|'edit'|'check'|'search'|'business'|'tool'|'people';
-const paths:Record<SpaceIconName,string>={
+export type SpaceIconName='wallet'|'info'|'qr'|'meda'|'luggage'|'plane'|'container'|'grid'|'pin'|'filters'|'bell'|'send'|'bookmark'|'home'|'orders'|'requests'|'messages'|'receipts'|'settings'|'management'|'menu'|'restaurant'|'shop'|'key'|'email'|'phone'|'lock'|'shield'|'whatsapp'|'monitor'|'trash'|'warning'|'edit'|'check'|'search'|'business'|'tool'|'people';
+const paths:Record<SpaceIconName,string>={wallet:'M3 6h18v14H3Zm0 4h18M16 14h3M5 6V4h14',info:'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20ZM12 10v6M12 7h.01',
  qr:'M3 3h7v7H3Zm2 2v3h3V5Zm9-2h7v7h-7Zm2 2v3h3V5ZM3 14h7v7H3Zm2 2v3h3v-3Zm9-2h3m4 0v3h-3v4h3m-7-3h2m2-2h3m-7 5h3',
  meda:'m2 6 6-3 6 3v10l-6 3-6-3Zm0 0 6 3 6-3M8 9v10M16 11h7m-3-3 3 3-3 3',
  luggage:'M4 7h16v14H4ZM8 7V3h8v4M7 7v4m10-4v4',

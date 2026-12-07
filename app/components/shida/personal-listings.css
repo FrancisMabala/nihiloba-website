@@ -53,3 +53,6 @@
 .meda-manage-pending{display:inline-block;width:1.2em;text-align:center;margin-left:.3em}
 .messages-tabs a{display:flex;align-items:center;min-height:44px;padding:10px 14px;border-radius:8px}.messages-tabs a[aria-current=page]{background:var(--green);color:#fff}
 @media(max-width:640px){.my-listings .listing-choices>div{grid-template-columns:1fr}.my-listings .listing-choices>div>.button{min-height:62px;padding:12px}.meda-listing-row .listing-identity{min-width:0}}
+@media (max-width:700px){
+ .account-space .my-listings>header>.space-page-title{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}

@@ -70,8 +70,8 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  const loading=['saved','following'].includes(section)?!list:section==='applications'?!applications:false;
  return <section className="candidate-workspace job-search-workspace" aria-busy={busy}>
   {confirmation}
-  <div className="search-intro"><a className="search-browse-action" href={`${prefix}/shida/emplois`}><SpaceIcon name="search"/>{t.browse}</a></div>
   <ManagementSecondaryTabs className="search-tabs" label={t.title} tabs={jobSearchSections.map(key=>({key,label:personalSpaceMobileCopy[locale].tabs[key]}))} active={section} onNavigate={key=>{void leaveWork().then(allowed=>{if(allowed)window.location.assign(jobSearchPath(locale,key));});}}/>
+  <div className="search-intro"><a className="search-browse-action" href={`${prefix}/shida/emplois`}><SpaceIcon name="search"/>{t.browse}</a></div>
   {section!=='overview'&&section!=='profiles'&&<h2 className="workspace-heading">{countLabel||t[section]}</h2>}
   {notice&&<div className="workspace-toast" role="status"><span>{notice}</span>{undoItem&&<button type="button" disabled={busy} onClick={undoRemoval}>{savedCopy[locale].undo}</button>}</div>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}

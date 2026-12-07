@@ -35,3 +35,32 @@
 .is-orders .customer-activity-actions a,.is-orders .customer-activity-actions summary{min-height:44px;padding:.45rem .3rem;border:0;background:transparent;color:#174536;font-size:.83rem;font-weight:600;text-decoration:none}
 .is-orders .customer-activity-actions .customer-activity-primary{background:transparent;color:#174536}
 @container (max-width:740px){.is-orders .customer-activity-card{grid-template-columns:44px minmax(0,1fr);gap:.15rem .65rem;padding:.7rem 0}.is-orders .customer-activity-icon{width:44px;height:44px}.is-orders .customer-activity-side{grid-column:2;max-width:none;justify-content:flex-start}.is-orders .customer-activity-actions{width:auto;flex-basis:100%;justify-content:flex-start}.is-orders .customer-activity-actions .customer-activity-primary{flex:none}.is-orders .customer-activity-main h2{font-size:1rem}}
+/* Shared financial history uses the same lightweight navigation and list language. */
+.account-transactions-page:has(.is-financial) .space-content>h1.space-page-title{position:static;width:auto;height:auto;clip-path:none;overflow:visible;white-space:normal;margin:0 0 .4rem;font-size:clamp(1.7rem,3vw,2.25rem)}
+.is-financial .customer-financial-tabs{margin:0 0 .4rem}
+.is-financial .customer-financial-toolbar{display:flex;align-items:center;gap:.65rem;min-height:44px;margin:0 0 .75rem}
+.is-financial .customer-activity-active-filters{margin:0;color:#53665c;font-size:.81rem}
+.is-financial .customer-activity-list{gap:0}
+.is-financial > .customer-activity-list > .customer-activity-card{position:relative;grid-template-columns:52px minmax(0,1fr) auto;align-items:center;gap:.75rem;padding:.7rem 0;border:0;border-radius:0;background:transparent}
+.is-financial .customer-activity-card+.customer-activity-card{border-top:1px solid var(--shida-border,#ded8cc)}
+.is-financial .customer-activity-row-link{position:absolute;inset:0;z-index:1;border-radius:5px}
+.is-financial .customer-activity-card:has(.customer-activity-row-link):hover{background:#edf2e8}
+.is-financial .customer-activity-icon{width:48px;height:48px}
+.is-financial .customer-activity-main h2{font:600 1rem/1.3 var(--shida-font-sans,inherit);margin:.1rem 0}
+.is-financial .customer-activity-main p{margin:.1rem 0;font-size:.83rem}
+.is-financial .customer-activity-main small{margin-top:3px;font-size:.78rem}
+.is-financial .customer-activity-payment-warning{color:#7a5221!important;line-height:1.35}
+.is-financial .customer-activity-side{gap:.2rem;max-width:210px}
+.is-financial .customer-activity-status{padding:0;background:transparent;font-size:.78rem}
+.is-financial .customer-activity-amount{font-size:.92rem;white-space:nowrap}
+.is-financial .customer-activity-actions{position:relative;z-index:2}
+.is-financial .customer-activity-actions a,.is-financial .customer-activity-actions summary{min-height:44px;padding:4px 6px;border:0;background:transparent;color:#174536;font-size:.81rem;font-weight:600}
+.is-financial .shida-compact-empty{margin:1rem auto}
+.is-financial .shida-compact-empty-action a{display:inline-flex;align-items:center;min-height:44px;color:#174536;font-weight:600;text-decoration:none}
+.is-financial .customer-financial-info{margin:.6rem 0;color:#53665c;font-size:.8rem}
+.is-financial .customer-financial-info summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;color:#174536}
+.is-financial .customer-financial-info summary svg{width:18px;height:18px}
+.is-financial .customer-financial-info p{max-width:68ch;margin:.2rem 0 .5rem;line-height:1.5}
+@container (max-width:740px){.is-financial > .customer-activity-list > .customer-activity-card{grid-template-columns:44px minmax(0,1fr);gap:.15rem .65rem}.is-financial .customer-activity-icon{width:44px;height:44px}.is-financial .customer-activity-side{grid-column:2;display:flex;align-items:center;justify-content:flex-start;max-width:none;gap:.3rem .6rem}.is-financial .customer-activity-actions{width:auto;flex-basis:auto}}
+.is-financial .customer-activity-meda-confirmed{margin:.5rem 0;padding:.5rem 0;border:0;border-radius:0;background:transparent}
+.is-financial .customer-activity-meda-confirmed h2{font-size:1.15rem;font-weight:400}

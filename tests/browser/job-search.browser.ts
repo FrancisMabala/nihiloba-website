@@ -164,6 +164,13 @@ test('overview preserves loaded sections if follows fail on mobile',async({page}
  await expect(page.locator('.search-counts strong')).toHaveText(['1','1','—']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+for(const width of [320,390,1440])test(`job search action follows tabs at ${width}px`,async({page})=>{
+ await page.setViewportSize({width,height:900});await fixture(page,{initialSaved:true});
+ await page.goto('/fr/shida/space?view=job-search&section=overview');
+ const tabs=await page.locator('.search-tabs').boundingBox(),action=await page.locator('.search-browse-action').boundingBox();
+ expect(tabs&&action&&action.y>=tabs.y+tabs.height).toBe(true);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
 
 for(const width of [820,1440])test('populated overview at '+width+'px',async({page},info)=>{
  await page.setViewportSize({width,height:900});await fixture(page,{initialSaved:true,initialFollowing:true});
