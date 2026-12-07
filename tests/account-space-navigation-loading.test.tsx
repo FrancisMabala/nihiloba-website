@@ -27,5 +27,5 @@ it.each(['settings','transactions','messages','orders','requests','listings'])('
 it.each(['overview','management','manage','profiles'])('retains activity reads for %s',view=>{
  const binding='a'.repeat(64);state.session={binding,user:{display_name:'Synthetic'}};state.calls=0;
  AccountSpace({locale:'fr',initialView:view});
- expect(state.activity).toHaveBeenCalledWith(binding,1,0,view==='overview'||view==='management',view==='manage'||view==='profiles',view==='overview');
+ expect(state.activity).toHaveBeenCalledWith(binding,1,0,view==='overview'||view==='management',view==='manage'||view==='management'||view==='profiles',view==='overview');
 });

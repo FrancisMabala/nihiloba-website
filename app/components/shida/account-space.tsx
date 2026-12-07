@@ -68,7 +68,7 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
  const n=accountNavigationCopy[locale];
  const [activityRevision,setActivityRevision]=useState(0);
  const activityView=['overview','management','manage','profiles'].includes(requestedView);
- const activityData=usePersonalActivityData(activityView?session?.binding??null:null,1,activityRevision,requestedView==='overview'||requestedView==='management',requestedView==='manage'||requestedView==='profiles',requestedView==='overview');
+ const activityData=usePersonalActivityData(activityView?session?.binding??null:null,1,activityRevision,requestedView==='overview'||requestedView==='management',requestedView==='manage'||requestedView==='management'||requestedView==='profiles',requestedView==='overview');
  const view=requestedView;
  useEffect(()=>{
   if(view!=='settings')return;

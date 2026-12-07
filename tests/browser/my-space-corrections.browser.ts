@@ -63,8 +63,8 @@ test('archived and incomplete activities remain visible and link to exact manage
  await page.route('**/api/shida/personal/job-offer/**',route=>route.fulfill({json:{rows:[]}}));
  await page.route('**/api/shida/personal/apartments/manage/**',route=>route.fulfill({json:{items:[],has_more:false}}));
  await page.goto('/fr/shida/space?view=management');
- await expect(page.locator('.managed-cards article')).toHaveCount(2);
- const old=page.locator('.managed-cards article[data-ref="WNZ_old"]');
+ await expect(page.locator('.managed-rows article')).toHaveCount(2);
+ const old=page.locator('.managed-rows article[data-ref="WNZ_old"]');
  await expect(old).toContainText('À compléter');
  await expect(old.getByRole('link')).toHaveAttribute('href',/store=WNZ_old&view=shop/);
  await expect(old.getByRole('button',{name:/Aperçu/})).toBeVisible();
