@@ -13,7 +13,7 @@ export function ManagementSecondaryTabs<Key extends string>({label,tabs,active,o
   const outer=nav.getBoundingClientRect(),inner=selected.getBoundingClientRect();
   if(inner.left<outer.left)nav.scrollLeft-=outer.left-inner.left;
   else if(inner.right>outer.right)nav.scrollLeft+=inner.right-outer.right;
- },[active,tabs]);
+ },[active]);
  function onKeyDown(event:KeyboardEvent<HTMLElement>){
   if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;
   const buttons=Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
