@@ -115,8 +115,8 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
  const rows=(items:[string,string,SpaceIconName][])=> <div className="space-destinations">{items.map(([label,url,icon])=><a href={url} key={url}><SpaceIcon name={icon}/><span>{label}</span></a>)}</div>;
  const orders:[string,string,SpaceIconName][]=[[t.wenzeOrders,`${bilingual}/shida/wenze/orders`,'shop'],[t.foodOrders,`${prefix}/shida/restaurant-orders`,'restaurant']];
  const requests:[string,string,SpaceIconName][]=[[t.serviceRequests,`${prefix}/shida/service-requests`,'requests'],[w('applications'),locale==='fr'?'/fr/shida/mes-candidatures':`${prefix}/shida/my-applications`,'requests'],[w('reservations'),`${prefix}/shida/restaurant-reservations`,'restaurant']];
- return <div className={`account-space${view==='manage'?' management-selector-page':''}${view==='settings'?' account-settings-page':(view==='management'||view==='overview')?' account-activities-page':view==='transactions'||view==='customer-activity'?' account-transactions-page':''}`} lang={locale}>
-  {view!=='manage'&&<SpaceSidebar binding={session?.binding} locale={locale} view={view==='candidate'?'job-search':view} onNavigate={async event=>{
+ return <div className={`account-space${view==='manage'?' management-selector-page':''}${view==='settings'?' account-settings-page':(view==='management'||view==='overview')?' account-activities-page':view==='transactions'||view==='customer-activity'?' account-transactions-page':''}${view==='overview'?' account-overview-page':''}`} lang={locale}>
+  {view!=='manage'&&<SpaceSidebar binding={session?.binding} locale={locale} view={view==='candidate'?'job-search':view} onSelect={key=>{void leaveWork().then(allowed=>{if(allowed)router.push(href(key as View));});}} onNavigate={async event=>{
    if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
    const destination=new URL(event.currentTarget.href);
    if(destination.origin!==window.location.origin)return;

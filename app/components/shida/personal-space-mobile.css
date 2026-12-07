@@ -34,3 +34,11 @@
  .account-space .personal-selling-shortcut svg{width:24px;height:24px}
 }
 @media(max-width:700px){.job-profile-cards .candidate-profile-panel{position:relative}.job-profile-cards .candidate-profile-panel:has(.record-actions) h3{padding-inline-end:36px}.job-profile-cards .record-actions{position:absolute;inset:8px 8px auto auto;margin:0}.job-profile-cards .record-actions[open]{z-index:2;width:calc(100% - 16px)}.job-profile-cards .record-actions>summary{justify-content:flex-end;padding:8px}.job-profile-cards .record-actions>div{box-shadow:0 4px 12px #203f3420}.job-search-workspace>.workspace-heading{margin:12px 0}.job-profile-cards{margin-top:16px}}
+@media(max-width:700px){
+ .account-space .space-sidebar{padding:14px 0 0;min-width:0}
+ .account-space .space-sidebar>h2{display:block;margin:0 16px 8px;padding:0;font:500 30px/1.2 Georgia,serif}
+ .account-space .space-section-selector{display:none}
+ .account-space .space-mobile-sections{display:flex;margin:0 0 4px;padding-inline:16px;scroll-padding-inline:16px;max-width:100vw;border-bottom:1px solid #dedbd0}
+ .account-space .space-mobile-sections>button{flex:none;white-space:nowrap;min-height:44px;padding-inline:2px}
+ .account-space .space-content{padding-top:10px}
+}
