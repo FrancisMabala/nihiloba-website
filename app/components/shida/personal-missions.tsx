@@ -20,6 +20,8 @@ import {FinanceSheet} from './finance-sheet';
 import {useWorkDraft,WenzeLeaveDialog,leaveWork} from '../../lib/wenze-work';
 import {MissionPeople} from './mission-people';
 import {SpaceIcon} from './account-space-icon';
+import {ManagementSecondaryTabs} from './management-secondary-tabs';
+import {PersonalListingStatus} from './personal-listing-status';
 import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
 import {PersonalEmployerPhoto} from './personal-employer-photo';
 import {isArticleRef} from '../../lib/individual-article-manager';
@@ -179,7 +181,7 @@ const manageLabels = {article:'articleAction',job:'jobAction',service:'serviceAc
 
 function ListingThumbnail({row}:{row:Row}) {
  const [failed,markFailed]=useState(false);
- const photo=row.type==='article' && row.photo && /^https:\/\//i.test(row.photo) && !failed;
+ const photo=row.photo && /^(https:\/\/|\/api\/)/i.test(row.photo) && !failed;
  return <div className="listing-thumbnail">{photo && row.photo
    ? <Image src={row.photo} unoptimized width={64} height={64} alt="" referrerPolicy="no-referrer" onError={()=>markFailed(true)}/>
    : <SpaceIcon name={icons[row.type]}/>}</div>;
@@ -195,9 +197,8 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
  function updateMedaFilter(status:string,side:string,page=1){setMeda(null);setMedaStatus(status);setMedaSide(side);setMedaPage(page);const url=new URL(location.href);for(const [key,value] of [['meda_status',status],['meda_side',side],['meda_page',page>1?String(page):'']]){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key)}history.replaceState({...history.state,shidaListings:{path:url.pathname+url.search,scrollY:window.scrollY}},'',url);}
  const [articleCount,setArticleCount]=useState<number|null>(null);
  const [menu,open] = useState(initial==='meda');
- const strip=useRef<HTMLDivElement>(null),restored=useRef(false);
+ const restored=useRef(false);
  useEffect(()=>{const sync=()=>{const value=new URLSearchParams(location.search).get('tab');choose(filters.find(k=>k===value)||'all')};window.addEventListener('popstate',sync);return()=>window.removeEventListener('popstate',sync)},[]);
- useEffect(()=>{const button=strip.current?.querySelector<HTMLButtonElement>('[aria-pressed=true]');if(button&&strip.current&&tab!=='article'){const box=button.getBoundingClientRect(),parent=strip.current.getBoundingClientRect();if(box.left<parent.left)strip.current.scrollLeft-=parent.left-box.left;else if(box.right>parent.right)strip.current.scrollLeft+=box.right-parent.right;}},[tab,data]);
  useEffect(()=>{if(!data||((tab==='all'||tab==='meda')&&!meda)||restored.current)return;restored.current=true;const path=location.pathname+location.search;let saved=history.state?.shidaListings;try{if(saved?.path!==path)saved=JSON.parse(sessionStorage.getItem('shidaMedaListReturn')??'null');}catch{/* Ignore unavailable or malformed browser storage. */}if(saved?.path===path&&Number.isFinite(saved.scrollY))requestAnimationFrame(()=>window.scrollTo(0,Math.max(0,saved.scrollY)));},[data,meda,tab]);
  async function selectTab(value:typeof filters[number]){if(!await leaveWork())return;const url=new URL(location.href);if(value==='all')url.searchParams.delete('tab');else url.searchParams.set('tab',value);url.searchParams.delete('item');url.searchParams.delete('article_status');url.searchParams.delete('article_page');remember();window.location.assign(url.toString());}
  function remember(){const saved={path:location.pathname+location.search,scrollY:window.scrollY};history.replaceState({...history.state,shidaListings:saved},'');try{sessionStorage.setItem('shidaMedaListReturn',JSON.stringify(saved));}catch{/* History state remains the fallback. */}}
@@ -233,16 +234,14 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
      : <a href={job?missionQuery('listings',{kind:'applications',offer:row.reference,...(tab!=='all'?{listing_tab:tab}:{})}):service+'?view=work&offering='+ref}>
        {t(job?(count===1?'viewApplication':'viewApplications'):(count===1?'viewRequest':'viewRequests')).replace('{n}',String(count))}
      </a>;
-   return <article className="personal-listing" key={row.type+row.reference}>
+   return <article className="personal-listing" key={row.type+row.reference} data-kind={row.type}>
      <ListingThumbnail key={row.photo} row={row}/>
      <div className="listing-identity"><small>{t(typeLabels[row.type])}</small><h2>{row.title||t('untitled')}</h2></div>
      <div className="listing-meta">{row.location&&<span>{row.location}</span>}{row.price&&<span>{row.price} {row.currency}</span>}{responses&&<span>{responses}</span>}</div>
-     <div className="listing-controls"><span className="listing-status">{t(row.status)}</span><a className="button" href={manage} aria-label={`${t(manageLabels[row.type])}: ${row.title||t('untitled')}`}>{t(row.status==='draft'?'resumeDraft':'manage')} <span aria-hidden="true">›</span></a></div>
+     <div className="listing-controls"><PersonalListingStatus status={row.status} label={t(row.status)}/><a className="button" href={manage} aria-label={`${t(manageLabels[row.type])}: ${row.title||t('untitled')}`}>{t(row.status==='draft'?'resumeDraft':'manage')}</a></div>
    </article>;
  }
- const categoryNavigation=<div className="listing-filters" ref={strip} role="group" aria-label={t('list')}>{filters.map(key=><button className={'button'+(tab===key?' button-primary':'')} key={key} aria-pressed={key===tab} onClick={()=>selectTab(key)}>
-       {key==='meda'?'Meda':personalSpaceMobileCopy[locale].listingTabs[key]}{key==='meda'?(meda?.all_total!==undefined?` (${meda.all_total})`:''):key==='all'?(meda?.all_total!==undefined?` (${data.rows.filter(row=>row.type!=='article').length+(articleCount??data.rows.filter(row=>row.type==='article').length)+meda.all_total})`:''):` (${key==='article'?(articleCount??data.rows.filter(row=>row.type==='article').length):data.rows.filter(row=>row.type===key).length})`}
-     </button>)}</div>;
+ const categoryNavigation=<ManagementSecondaryTabs className="listing-filters" label={t('list')} active={tab} onNavigate={key=>void selectTab(key as typeof filters[number])} tabs={filters.map(key=>({key,label:`${key==='meda'?'Meda':personalSpaceMobileCopy[locale].listingTabs[key]}${key==='meda'?(meda?.all_total!==undefined?` (${meda.all_total})`:''):key==='all'?(meda?.all_total!==undefined?` (${data.rows.filter(row=>row.type!=='article').length+(articleCount??data.rows.filter(row=>row.type==='article').length)+meda.all_total})`:''):` (${key==='article'?(articleCount??data.rows.filter(row=>row.type==='article').length):data.rows.filter(row=>row.type===key).length})`}`}))}/>;
  return <div className={`my-listings${tab==='article'?' my-article-listings':''}`} onClickCapture={event=>{if((event.target as HTMLElement).closest('a'))remember()}}>
   {tab==='article'
    ?<QuickSell locale={locale} embedded heading={title} categoriesNav={categoryNavigation} onInventoryLoaded={setArticleCount}/>
