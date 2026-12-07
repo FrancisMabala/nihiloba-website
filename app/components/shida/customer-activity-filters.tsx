@@ -8,11 +8,11 @@ import './customer-activity-filters.css';
 
 export type CustomerActivityFilterValue={module:ActivityModule;status:string;sort:'recent'|'oldest'};
 
-export function CustomerActivityFilters({locale,value,onApply}:{locale:MarketplaceLocale;value:CustomerActivityFilterValue;onApply:(next:CustomerActivityFilterValue)=>void}){
+export function CustomerActivityFilters({locale,value,onApply,showStatus=true}:{locale:MarketplaceLocale;value:CustomerActivityFilterValue;onApply:(next:CustomerActivityFilterValue)=>void;showStatus?:boolean}){
  const t=customerActivityCopy[locale],copy=customerActivityFilterCopy[locale];
  const [open,setOpen]=useState(false),[draft,setDraft]=useState(value);
  const dialog=useRef<HTMLDialogElement>(null),trigger=useRef<HTMLButtonElement>(null);
- const active=Number(value.module!=='all')+Number(value.status!=='all')+Number(value.sort!=='recent');
+ const active=Number(value.module!=='all')+Number(showStatus&&value.status!=='all')+Number(value.sort!=='recent');
  useEffect(()=>{
   if(!open)return;
   const element=dialog.current,opener=trigger.current;if(!element)return;
@@ -32,7 +32,7 @@ export function CustomerActivityFilters({locale,value,onApply}:{locale:Marketpla
   <button ref={trigger} type="button" className="customer-activity-filter-trigger" aria-label={`${copy.filters}${active?` (${active})`:''}`} aria-expanded={open} onClick={()=>{setDraft(value);setOpen(true)}}><SpaceIcon name="filters"/><span className="customer-activity-filter-label">{copy.filters}</span>{active>0&&<span className="customer-activity-filter-count" aria-hidden="true">{active}</span>}</button>
   {open&&<dialog ref={dialog} className="customer-activity-filter-dialog" aria-label={copy.filters} onCancel={event=>{event.preventDefault();setOpen(false)}}>
    <header><h2>{copy.filters}</h2><button type="button" aria-label={copy.close} onClick={()=>setOpen(false)}>×</button></header>
-   <section><h3>{t.status}</h3><div role="group" aria-label={t.status}>{(['all','ongoing','finished','cancelled_group'] as const).map(option=><div key={option}>{row(t[option],draft.status===option,()=>setDraft(current=>({...current,status:option})))}</div>)}</div></section>
+   {showStatus&&<section><h3>{t.status}</h3><div role="group" aria-label={t.status}>{(['all','ongoing','finished','cancelled_group'] as const).map(option=><div key={option}>{row(t[option],draft.status===option,()=>setDraft(current=>({...current,status:option})))}</div>)}</div></section>}
    <section><h3>{t.market}</h3><div role="group" aria-label={t.market}>{activityModules.map(option=><div key={option}>{row(option==='all'?t.allMarkets:t[option],draft.module===option,()=>setDraft(current=>({...current,module:option})))}</div>)}</div></section>
    <section><h3>{t.sort}</h3><div role="group" aria-label={t.sort}>{(['recent','oldest'] as const).map(option=><div key={option}>{row(t[option],draft.sort===option,()=>setDraft(current=>({...current,sort:option})))}</div>)}</div></section>
    <footer><button type="button" onClick={()=>setDraft({module:'all',status:'all',sort:'recent'})}>{copy.reset}</button><button type="button" onClick={()=>{onApply(draft);setOpen(false)}}>{copy.show}</button></footer>

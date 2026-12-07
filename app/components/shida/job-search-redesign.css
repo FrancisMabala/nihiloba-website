@@ -88,3 +88,6 @@
 .job-search-workspace .workspace-toast{display:flex;align-items:center;gap:12px;bottom:max(90px,env(safe-area-inset-bottom))}
 .job-search-workspace .workspace-toast button{min-height:44px;padding:4px 8px;border:1px solid currentColor;border-radius:6px;color:inherit;background:transparent;font-weight:600}
 @media(max-width:700px){.job-search-workspace .saved-offer-row{grid-template-columns:44px minmax(0,1fr) 44px}.job-search-workspace .followed-companies .workspace-record{grid-template-columns:44px minmax(0,1fr) 44px}.job-search-workspace .saved-offer-row .workspace-record-actions{grid-column:3}.job-search-workspace .workspace-app-list .workspace-record{gap:8px}}
+.job-search-workspace .search-browse-action{border:0;background:transparent;padding:4px 8px}
+.job-search-workspace>.search-tabs{margin-bottom:2px}
+.job-search-workspace>.search-intro{margin:0 0 var(--shida-space-2,.5rem)}

@@ -36,6 +36,63 @@ async function fixture(page:Page,context:BrowserContext){
  });
 }
 const paths=['customer-activity','transactions','overview'] as const;
+for(const locale of ['fr','en','ln','sw'] as const)test(`financial history presentation ${locale}`,async({page,context})=>{
+ await fixture(page,context);await page.setViewportSize({width:390,height:900});
+ await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=transactions`);
+ const reject=page.getByRole('button',{name:locale==='fr'?'Tout refuser':locale==='en'?'Reject all':locale==='ln'?'Boya nyonso':'Kataa zote'});
+ if(await reject.isVisible().catch(()=>false))await reject.click();
+ await expect(page.locator('.customer-financial-tabs button')).toHaveCount(4);
+ await expect(page.locator('.is-financial .customer-activity-card')).toHaveCount(2);
+ await expect(page.locator('.customer-activity-payment-warning')).toHaveCount(1);
+ await expect(page.locator('.customer-financial-info summary')).toHaveText(locale==='fr'?'À propos des montants':locale==='en'?'About these amounts':locale==='ln'?'Mpo na mbongo oyo':'Kuhusu kiasi hiki');
+ await expect(page.locator('.is-financial .customer-activity-row-link')).toHaveCount(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('financial filters and disclosure retain their behavior',async({page,context})=>{
+ const queries:string[]=[];page.on('request',request=>{if(request.url().includes('/transactions/financial-history/'))queries.push(request.url());});
+ await fixture(page,context);await page.setViewportSize({width:390,height:900});
+ await page.goto('/fr/shida/space?view=transactions');
+ const reject=page.getByRole('button',{name:'Tout refuser'});if(await reject.isVisible().catch(()=>false))await reject.click();
+ const filter=page.locator('.is-financial .customer-activity-filter-trigger');await filter.click();
+ const dialog=page.getByRole('dialog',{name:'Filtres'});await expect(dialog.getByRole('group',{name:'Statut'})).toHaveCount(0);
+ await dialog.getByRole('button',{name:'Meda'}).click();await dialog.getByRole('button',{name:'Plus anciennes'}).click();
+ await dialog.getByRole('button',{name:'Afficher les résultats'}).click();
+ await expect(page.locator('.is-financial .customer-activity-active-filters')).toContainText('Marché: Meda · Trier par: Plus anciennes');
+ await expect.poll(()=>queries.some(query=>{const params=new URL(query).searchParams;return params.get('module')==='meda'&&params.get('sort')==='oldest'&&params.get('section')==='all'&&!params.has('status');})).toBe(true);
+ await expect(page.locator('.customer-financial-info p')).not.toBeVisible();
+ await page.locator('.customer-financial-info summary').click();
+ await expect(page.locator('.customer-financial-info p')).toContainText('devises d’origine');
+});
+for(const width of [320,1440])test(`financial responsive layout ${width}`,async({page,context})=>{
+ await fixture(page,context);await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=transactions');
+ const reject=page.getByRole('button',{name:'Tout refuser'});await reject.waitFor({state:'visible',timeout:5000}).catch(()=>{});if(await reject.isVisible().catch(()=>false))await reject.click();
+ await expect(page.locator('.customer-financial-tabs button[aria-current=page]')).toHaveCount(1);
+ await expect(page.locator('.is-financial .customer-activity-card')).toHaveCount(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:`test-results/account-transactions-20261207/financial-${width}.png`,fullPage:true});
+});
+for(const width of [320,1440])test(`confirmed Meda rows keep their layout at ${width}`,async({page,context})=>{
+ await fixture(page,context);await page.route('**/api/shida/personal/meda/enquiries/?*',route=>route.fulfill({json:{page:1,has_more:false,items:[{reference:'MEQ_fixture',listing:{title:'Paris to Kinshasa'},agreement_mutual:true,transaction:{status:'reserved',role:'sender',actions:[],recovery:null}}]}}));
+ await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=transactions');
+ const row=page.locator('.customer-activity-meda-confirmed .customer-activity-card');await expect(row).toHaveCount(1);
+ expect(await row.evaluate(element=>getComputedStyle(element).gridTemplateColumns.split(' ').length)).toBe(width===320?1:2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('empty financial history uses the shared wallet state',async({page,context})=>{
+ await fixture(page,context);await page.route('**/api/shida/personal/transactions/financial-history/?*',route=>route.fulfill({json:{items:[],page:1,page_size:10,total:0,has_more:false}}));
+ await page.setViewportSize({width:390,height:900});await page.goto('/fr/shida/space?view=transactions');
+ await expect(page.locator('.is-financial .shida-compact-empty')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Aucune transaction'})).toBeVisible();
+ await expect(page.locator('.is-financial .shida-compact-empty a')).toHaveAttribute('href','/fr/shida');
+});
+for(const width of [390,1440])test(`listings heading avoids mobile repetition at ${width}`,async({page,context})=>{
+ await fixture(page,context);
+ await page.route('**/api/shida/personal/job-offer/?kind=catalogue',route=>route.fulfill({json:{rows:[],version:'fixture',values:{},profile:null}}));
+ await page.route('**/api/shida/personal/meda/listings/?*',route=>route.fulfill({json:{items:[],has_more:false,total:0,all_total:0}}));
+ await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=listings');
+ await expect(page.locator('.my-listings h1.space-page-title')).toHaveCSS('position',width===390?'absolute':'static');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
 for(const locale of ['fr','en','ln','sw'] as const)test(`Batch 5 pages ${locale}`,async({page,context})=>{
  await fixture(page,context);
  for(const width of locale==='fr'?[320,360,390,430,820,1440]:[320,390,1440]){

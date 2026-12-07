@@ -8,7 +8,7 @@ for(const width of [320,390,1536])test(`compact listings ${width}`,async({page,c
  await page.getByRole('button',{name:'Tout refuser'}).click();
  const list=page.locator('.my-listings');
  await expect(list.locator('.personal-listing')).toHaveCount(5);
- await expect(list.getByRole('heading',{name:'Mes annonces'})).toBeVisible();
+ await expect(list.locator('h1.space-page-title')).toHaveCSS('position',width===1536?'static':'absolute');
  await expect(list.getByRole('button',{name:'Créer une annonce'})).toBeVisible();
  await expect(list.locator('nav.listing-filters button[aria-current=page]')).toHaveCount(1);
  await expect(list.locator('.personal-listing .listing-status-dot')).toHaveCount(5);
