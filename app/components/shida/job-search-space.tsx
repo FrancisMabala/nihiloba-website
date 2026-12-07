@@ -8,15 +8,17 @@ import {WorkspaceApplications} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
 import {leaveWork} from '../../lib/wenze-work';
 import {useConfirmation} from './confirmation-dialog';
-import {candidateWorkspaceCopy} from '../../lib/candidate-workspace-copy';
 import {JobOverview} from './job-search-overview';
 import './candidate-profile-space.css';
 import './job-search-overview.css';
 import './job-search-records.css';
 import './personal-space-mobile.css';
+import './job-search-redesign.css';
 import {personalSpaceMobileCopy} from '../../lib/personal-space-mobile-copy';
 import {FollowedEmployers,followListCopy} from './followed-employers';
 import {SavedOffers,savedCopy} from './saved-offers';
+import {ManagementSecondaryTabs} from './management-secondary-tabs';
+import {SpaceIcon} from './account-space-icon';
 
 type JobSearchSpaceProps={locale:keyof typeof jobSearchCopy;binding:string;initialSection?:string;onUnauthorized:()=>void};
 export function JobSearchSpace(props:JobSearchSpaceProps){
@@ -27,10 +29,6 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  const section:JobSearchSection=jobSearchSections.includes(initialSection as JobSearchSection)?initialSection as JobSearchSection:'overview';
  const [list,setList]=useState<JobSearchList|null>(null),[applications,setApplications]=useState<Awaited<ReturnType<typeof loadApplicationPage>>|null>(null);
  const [page,setPage]=useState(1),[revision,setRevision]=useState(0),[error,setError]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
- const tabs=useRef<HTMLElement>(null);
- useEffect(()=>{const nav=tabs.current,active=nav?.querySelector<HTMLElement>('[aria-current="page"]');if(!nav||!active)return;
-  const a=active.getBoundingClientRect(),n=nav.getBoundingClientRect();if(a.right>n.right)nav.scrollLeft+=a.right-n.right+8;else if(a.left<n.left)nav.scrollLeft+=a.left-n.left-8;
- },[section]);
  const lock=useRef(false),alive=useRef(false),unauthorized=useRef(onUnauthorized);
  const {request:confirm,confirmation}=useConfirmation(locale);
  useEffect(()=>{unauthorized.current=onUnauthorized;},[onUnauthorized]);
@@ -68,8 +66,8 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  const loading=['saved','following'].includes(section)?!list:section==='applications'?!applications:false;
  return <section className="candidate-workspace job-search-workspace" aria-busy={busy}>
   {confirmation}
-  <div className={section==='overview'?'search-intro':'search-intro search-intro-compact'}>{section==='overview'&&<p>{candidateWorkspaceCopy[locale].intro}</p>}<a className={section==='overview'?'space-primary-action':undefined} href={`${prefix}/shida/emplois`}>{t.browse} →</a></div>
-  <nav ref={tabs} className="search-tabs" aria-label={t.title}>{jobSearchSections.map(key=><a key={key} href={jobSearchPath(locale,key)} aria-label={t[key]} aria-current={section===key?'page':undefined} onClick={async e=>{e.preventDefault();const href=e.currentTarget.href;if(await leaveWork())window.location.assign(href);}}>{personalSpaceMobileCopy[locale].tabs[key]}</a>)}</nav>
+  <div className="search-intro"><a className="search-browse-action" href={`${prefix}/shida/emplois`}><SpaceIcon name="search"/>{t.browse}</a></div>
+  <ManagementSecondaryTabs className="search-tabs" label={t.title} tabs={jobSearchSections.map(key=>({key,label:personalSpaceMobileCopy[locale].tabs[key]}))} active={section} onNavigate={key=>{void leaveWork().then(allowed=>{if(allowed)window.location.assign(jobSearchPath(locale,key));});}}/>
   {section!=='overview'&&section!=='profiles'&&<h2 className="workspace-heading">{t[section]}{section==='applications'&&applications&&<span className="workspace-count">{applications.total}</span>}{(section==='saved'||section==='following')&&list&&<span className="workspace-count">{list.total}</span>}</h2>}
   {notice&&<p className="workspace-toast" role="status">{notice}</p>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}

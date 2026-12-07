@@ -4,6 +4,7 @@ import {SpaceIcon} from './account-space-icon';
 import {MarketplaceImage} from './marketplace-image';
 import {employerCopy} from '../../lib/employer-page-copy';
 import {jobSearchCopy} from '../../lib/job-search-copy';
+import {jobOverviewCopy} from '../../lib/job-overview-copy';
 import type {JobSearchItem,JobSearchList} from '../../lib/job-search-api';
 
 export const followListCopy={
@@ -13,7 +14,7 @@ export const followListCopy={
  sw:{one:'nafasi wazi',many:'nafasi wazi',none:'Hakuna nafasi wazi',removed:'Hufuati tena {name}.'}
 };
 export function FollowedEmployers({locale,list,destination,remove,busy,retry}:{locale:keyof typeof jobSearchCopy;list:JobSearchList;destination:(item:JobSearchItem)=>string;remove:(item:JobSearchItem)=>void;busy:boolean;retry:()=>void}){
- const t=jobSearchCopy[locale],c=followListCopy[locale],owner=employerCopy[locale];
+ const t=jobSearchCopy[locale],c=followListCopy[locale],owner=employerCopy[locale],u=jobOverviewCopy[locale];
  if(!list.items.length)return <p>{t.emptyFollowing}</p>;
  return <div className="workspace-records candidate-application-list followed-companies">{list.items.map(item=>{
   const href=item.available&&item.reference?destination(item):null,n=item.open_job_count;
@@ -21,9 +22,9 @@ export function FollowedEmployers({locale,list,destination,remove,busy,retry}:{l
    <span className="workspace-record-icon follow-tile" aria-hidden="true"><MarketplaceImage src={item.logo??null} sizes="48px" alt="" fallback={Array.from(item.name?.trim()||'')[0]?.toLocaleUpperCase(locale)||'•'}/></span>
    <div className="workspace-record-body"><h3>{item.name||t.unavailable}</h3>
     {item.management_status&&<p>{item.management_status==='managed'?personalSpaceMobileCopy[locale].managed:owner.created}</p>}
-    {href&&typeof n==='number'&&(n===0?<p>{c.none}</p>:<a className="workspace-inline-link" href={href+(item.kind==='company'&&!item.employer_ref?'?view=jobs':'')+'#vacancies'}><SpaceIcon name="management"/>{new Intl.NumberFormat(locale).format(n)} {n===1?c.one:c.many} →</a>)}
+    {href&&typeof n==='number'&&(n===0?<p>{c.none}</p>:<a className="workspace-inline-link" href={href+(item.kind==='company'&&!item.employer_ref?'?view=jobs':'')+'#vacancies'}><SpaceIcon name="management"/>{new Intl.NumberFormat(locale).format(n)} {n===1?c.one:c.many}</a>)}
     {href&&item.metadata_error&&<div role="alert">{t.error} <button onClick={retry}>{t.retry}</button></div>}
-   </div><div className="workspace-record-actions">{href&&<a href={href}>{t.organisation} →</a>}</div><RecordActions locale={locale} name={item.name||t.unavailable}><button type="button" disabled={busy} onClick={()=>remove(item)}>{t.unfollow}</button></RecordActions>
+   </div><div className="workspace-record-actions">{href&&<a href={href} className="followed-company-link" aria-label={`${u.view}: ${item.name}`}>{u.view}</a>}</div><RecordActions locale={locale} name={item.name||t.unavailable}><button type="button" disabled={busy} onClick={()=>remove(item)}>{t.unfollow}</button></RecordActions>
   </article>;
  })}</div>;
 }
