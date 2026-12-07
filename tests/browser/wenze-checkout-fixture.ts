@@ -23,7 +23,7 @@ export async function fixture(page:Page,{orderReady=true as boolean|null,online=
   if(path.endsWith('/inventory/summary'))return reply({low_stock_items:0,untracked_items:0});
   if(path.endsWith('/inventory/stock'))return reply({items:[]});
   if(path.endsWith('/physical-sales/priced'))return reply({sales:[]});
-  if(path.endsWith('/pos/catalog')){const category=url.searchParams.get('category'),found=items.filter(i=>!category||i.category===category);return reply({items:found,categories:['fashion_clothing','phones_electronics','other'],total:new Set(found.map(i=>i.product_ref)).size});}
+  if(path.endsWith('/pos/catalog')){const category=url.searchParams.get('category'),search=(url.searchParams.get('search')??'').toLocaleLowerCase(),found=items.filter(i=>(!category||i.category===category)&&(!search||[i.name,i.barcode,i.product_ref].some(value=>value.toLocaleLowerCase().includes(search))));return reply({items:found,categories:['fashion_clothing','phones_electronics','other'],total:new Set(found.map(i=>i.product_ref)).size});}
   if(path.includes('/pos/lookup/'))return reply(items.find(i=>path.endsWith(i.barcode)));
   if(path.endsWith('/pos/checkout')){writes.push({key:req.headers()['idempotency-key'],body:req.postDataJSON()});if(writes.length===1&&network)return route.abort('failed');if(writes.length===1&&reject)return reply({detail:'stock changed'},409);if(writes.length===1&&truncated)return route.fulfill({body:'{',contentType:'application/json'});return retry&&writes.length===1?reply({detail:'temporarily unavailable'},503):reply({...receipt,payment:req.postDataJSON().payment});}
   if(path.endsWith('/pos/receipts/WRC_fixture'))return reply(receipt);

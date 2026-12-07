@@ -42,12 +42,12 @@ for(const scenario of ['new','zero','active','attention','error','partial','rest
  await fixture(page,scenario);await page.setViewportSize({width,height:900});await page.goto('/shida/seller/wenze?store=WNZ_demo');
  const dashboard=page.locator('.wt-dashboard');await expect(dashboard).toHaveAttribute('aria-busy','false');
  await expect(page.locator('.wt-setup')).toHaveCount(scenario==='new'?1:0);
- await expect(page.locator('.wt-clear')).toHaveCount(['new','zero','restricted'].includes(scenario)?1:0);
+ await expect(page.locator('.management-clear')).toHaveCount(['new','zero','restricted'].includes(scenario)?1:0);
  await expect(page.locator('.wt-attention')).toHaveCount(['active','attention','mixed'].includes(scenario)?1:0);
- if(scenario==='error'||scenario==='daily-error')await expect(page.locator('.wt-metrics')).not.toContainText('0');
+ if(scenario==='error'||scenario==='daily-error')await expect(page.locator('.management-kpi-grid')).not.toContainText('0');
  if(scenario==='partial')await expect(page.locator('.wt-stock')).toContainText('—');
- if(scenario==='restricted')await expect(page.locator('.wt-metric').first()).toContainText('—');
- if(scenario==='active'||scenario==='attention'||scenario==='mixed'){await expect(page.locator('.wt-metrics')).toContainText('84,000 CDF');await expect(page.locator('.wt-order').first()).toContainText('42,000 CDF');}
+ if(scenario==='restricted')await expect(page.locator('.management-kpi-grid').first()).toContainText('—');
+ if(scenario==='active'||scenario==='attention'||scenario==='mixed'){await expect(page.locator('.management-kpi-grid')).toContainText('84,000 CDF');await expect(page.locator('.wt-order').first()).toContainText('42,000 CDF');}
  await expect(dashboard).not.toContainText('%');
  if(scenario==='mixed'){
   await expect(page.locator('.wt-sold-total')).toHaveCount(2);
@@ -69,9 +69,9 @@ test('shop switching, order detail and new sale destinations',async({page})=>{
  await fixture(page,'active');await page.goto('/shida/seller/wenze?store=WNZ_demo');await expect(page.locator('.wt-order').first()).toBeVisible();
  await page.locator('.wt-order').first().click();await expect(page).toHaveURL(/view=orders/);await expect(page.getByRole('heading',{name:/WOR_review/})).toBeVisible();
  await page.goto('/shida/seller/wenze?store=WNZ_demo');await expect(page.locator('.wt-dashboard')).toHaveAttribute('aria-busy','false');
- await page.locator('.wz-store-selector select:visible').selectOption('WNZ_second');await expect(page.locator('.wt-followers-stat').first()).toContainText('73');await expect(page.locator('.wt-order')).toHaveCount(0);await expect(page.locator('.wt-toolbar select')).toHaveValue('Africa/Lubumbashi');
+ await page.locator('.wz-store-selector select:visible').selectOption('WNZ_second');await expect(page.locator('.wt-followers-stat').first()).toContainText('73');await expect(page.locator('.wt-order')).toHaveCount(0);await expect(page.locator('.management-location-choice summary')).toContainText('Lubumbashi');
  await page.screenshot({path:`${process.env.WENZE_EVIDENCE??'test-results/wenze-today'}/shop-switch.png`,fullPage:true});
- await page.locator('.wt-tools .seller-primary').click();await expect(page).toHaveURL(/view=sales/);
+ await page.locator('.wt-new-sale').click();await expect(page).toHaveURL(/view=sales/);
 });
 test('loading is not an all-clear and setup links keep the shop',async({page})=>{
  await fixture(page,'new');let release!:()=>void;const held=new Promise<void>(resolve=>release=resolve);
