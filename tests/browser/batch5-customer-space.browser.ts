@@ -85,6 +85,14 @@ test('empty financial history uses the shared wallet state',async({page,context}
  await expect(page.getByRole('heading',{name:'Aucune transaction'})).toBeVisible();
  await expect(page.locator('.is-financial .shida-compact-empty a')).toHaveAttribute('href','/fr/shida');
 });
+for(const width of [390,1440])test(`listings heading avoids mobile repetition at ${width}`,async({page,context})=>{
+ await fixture(page,context);
+ await page.route('**/api/shida/personal/job-offer/?kind=catalogue',route=>route.fulfill({json:{rows:[],version:'fixture',values:{},profile:null}}));
+ await page.route('**/api/shida/personal/meda/listings/?*',route=>route.fulfill({json:{items:[],has_more:false,total:0,all_total:0}}));
+ await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=listings');
+ await expect(page.locator('.my-listings h1.space-page-title')).toHaveCSS('position',width===390?'absolute':'static');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
 for(const locale of ['fr','en','ln','sw'] as const)test(`Batch 5 pages ${locale}`,async({page,context})=>{
  await fixture(page,context);
  for(const width of locale==='fr'?[320,360,390,430,820,1440]:[320,390,1440]){
