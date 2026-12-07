@@ -5,6 +5,7 @@ import {fixture} from './wenze-checkout-fixture';
 import {savedText,type SavedProduct} from '../../app/lib/wenze-saved';
 import {wenzeCopy,type WenzeLocale} from '../../app/lib/wenze-copy';
 import {posText} from '../../app/lib/wenze-pos-copy';
+import {sellerText} from '../../app/lib/wenze-seller-copy';
 
 const evidence=process.env.WENZE_LAYOUT_EVIDENCE;
 const title='Chemise élégante à manches longues';
@@ -41,6 +42,7 @@ async function setup(page:Page,locale:WenzeLocale){
    await route.fallback();
  });
  await page.goto(f.url+'&view=catalog');
+ const cookie=page.locator('.website-statistics-notice');if(await cookie.isVisible())await cookie.locator('.website-statistics-actions button').last().click();
  return f;
 }
 async function shot(page:Page,name:string){
@@ -48,7 +50,7 @@ async function shot(page:Page,name:string){
  await page.evaluate(()=>window.scrollTo(0,0));mkdirSync(evidence,{recursive:true});
  await page.screenshot({path:join(evidence,name+'.png'),animations:'disabled'});
 }
-const positions=(page:Page)=>page.locator('.wz-header, .market-avatar, .market-language, .seller-sidebar, .seller-heading, .wz-current-shop, .wz-section-tabs, .wz-section-tabs button').evaluateAll(elements=>elements.map(el=>{const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height];}));
+const positions=(page:Page)=>page.locator('.wz-header, .market-avatar, .market-language, .seller-sidebar, .seller-heading, .wz-current-shop, .shida-secondary-tabs, .shida-secondary-tabs button').evaluateAll(elements=>elements.map(el=>{const {x,y,width,height}=el.getBoundingClientRect();return [x,y,width,height];}));
 
 for(const locale of ['fr','en','ln','sw'] as const)test('Manage keeps the catalogue layout and selection '+locale,async({page})=>{
  await page.setViewportSize({width:1536,height:1024});const f=await setup(page,locale);
@@ -61,7 +63,7 @@ for(const locale of ['fr','en','ln','sw'] as const)test('Manage keeps the catalo
  if(locale==='fr')await shot(page,'desktop-list');
  await manage(title);await expect(detail.locator('h2')).toHaveText(title);
  expect(await positions(page)).toEqual(original);
- await expect(page.locator('.wz-section-tabs button').first()).toHaveAttribute('aria-current','page');
+ await expect(page.locator('.shida-secondary-tabs button').first()).toHaveAttribute('aria-current','page');
  await expect(detail.locator('.wd-stock-count')).toContainText(savedText(locale,'availableCount',19));
  await expect(table.getByRole('row').filter({has:page.getByRole('cell',{name:'L',exact:true})}).getByRole('cell').nth(2)).toHaveText('3');
  await detail.locator('.wd-prices select').selectOption('WNV_L');await expect(detail.locator('output')).toHaveText(/7\D?500 CDF/);
@@ -74,12 +76,12 @@ for(const locale of ['fr','en','ln','sw'] as const)test('Manage keeps the catalo
  await detail.getByRole('button',{name:posText(locale,'labels')}).click();const labels=page.locator('.wd-labels');
  const download=page.waitForEvent('download');await labels.getByRole('button',{name:posText(locale,'download')}).click();await download;
  const print=page.waitForEvent('popup');await labels.getByRole('button',{name:savedText(locale,'printOne')}).click();await (await print).close();await page.locator('.wd-back').click();await page.locator('.wd-back').click();
- await list.getByRole('textbox').fill('Chemise');await list.locator('select').selectOption('all');await list.locator('form button').click();await list.getByRole('button',{name:wenzeCopy[locale].next}).click();await manage(title);
+ await list.locator('.management-search-field input').fill('Chemise');await list.locator('.wp-catalog-filter>summary').click();await list.locator('.wp-catalog-filter select').selectOption('all');await list.getByRole('button',{name:wenzeCopy[locale].next}).click();await manage(title);
  const names={fr:'English',en:'Lingala',ln:'Kiswahili',sw:'Français'};
  await page.locator('.market-language').click();await page.locator('.market-menu').getByRole('button',{name:names[locale]}).click();
  await expect(detail.locator('h2')).toHaveText(title);await expect(page.locator('.market-language')).toHaveText({fr:'EN',en:'LN',ln:'SW',sw:'FR'}[locale]);
- await page.locator('.wd-back').click();await expect(list.getByRole('textbox')).toHaveValue('Chemise');await expect(list.locator('select')).toHaveValue('all');await expect(list).toContainText('21–21 / 21');
- await page.locator('.wz-section-tabs button').nth(1).click();const inventory=page.locator('.wi-product').filter({hasText:title});await expect(inventory.locator('.wi-metric').nth(2)).toContainText('19');await inventory.locator('button[aria-expanded]').click();await expect(inventory.locator('tbody tr').filter({has:page.getByRole('button',{name:/ · L \/ Vert$/})}).locator('td').last()).toHaveText('3');
+ await page.locator('.wd-back').click();await expect(list.locator('.management-search-field input')).toHaveValue('Chemise');await list.locator('.wp-catalog-filter>summary').click();await expect(list.locator('.wp-catalog-filter select')).toHaveValue('all');await expect(list).toContainText('21–21 / 21');
+ await page.locator('.shida-secondary-tabs button').nth(1).click();const inventory=page.locator('.wi-product').filter({hasText:title});await expect(inventory.locator('.wi-metric').nth(2)).toContainText('19');await inventory.locator('button[aria-expanded]').click();await expect(inventory.locator('tbody tr').filter({has:page.getByRole('button',{name:/ · L \/ Vert$/})}).locator('td').last()).toHaveText('3');
  expect(f.errors).toEqual([]);
 });
 test('mobile detail follows the seller navigation and reading order',async({page})=>{
@@ -96,7 +98,7 @@ test('mobile detail follows the seller navigation and reading order',async({page
 for(const width of [320,375,390,430,768,1440])test(`compact product actions and stock ${width}`,async({page})=>{
  await page.setViewportSize({width,height:900});const f=await setup(page,'fr');await page.locator('.wp-catalog tr').filter({hasText:title}).getByRole('button').click();
  const detail=page.locator('.wd-details');await expect(detail.locator('h2')).toHaveText(title);await expect(detail.locator('.wd-price')).toContainText(/15\D?000 CDF/);
- if(width<=760){await expect(detail.locator('.wd-prices')).not.toHaveAttribute('open','');const edit=await detail.locator('.wd-actions>.seller-primary').boundingBox(),hero=await detail.locator('.wd-hero').boundingBox();expect(edit!.width).toBeGreaterThan(hero!.width-3);await expect(page.locator('.management-mobile-nav [aria-current=page]')).toContainText('Produits');await expect(page.locator('.wd-import-desktop')).toBeHidden();}
+ if(width<=760){await expect(detail.locator('.wd-prices')).not.toHaveAttribute('open','');const edit=await detail.locator('.wd-actions>.seller-primary').boundingBox(),hero=await detail.locator('.wd-hero').boundingBox();expect(edit!.width).toBeGreaterThan(hero!.width-3);await expect(page.locator('.management-mobile-nav [aria-current=page]')).toContainText(width===320?'Plus':'Produits');await expect(page.locator('.wd-import-menu')).toHaveCount(0);}
  await detail.locator('.wd-description summary').click();await expect(detail.locator('.wd-description p')).toBeVisible();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await shot(page,`product-${width}`);await detail.getByRole('button',{name:savedText('fr','viewPhotos'),exact:true}).click();await expect(page.locator('.wp-gallery img')).toHaveCount(1);await page.locator('.wd-back').click();
  await page.locator('.wd-actions>.seller-primary').click();await expect(page.locator('.wz-editing-product')).toBeVisible();expect(f.errors).toEqual([]);
@@ -115,9 +117,9 @@ test('archived simple product retains restricted costs and zero stock',async({pa
  await expect(page.locator('.wd-actions>.seller-primary')).toHaveCount(0);await expect(page.getByRole('button',{name:savedText('en','editStock'),exact:true})).toHaveCount(0);await expect(page.locator('.wd-stock-count')).toHaveText(savedText('en','availableCount',0));await page.locator('.wd-prices>summary').click();await expect(page.locator('.wd-prices output')).toHaveCount(0);await expect(page.locator('.wd-price')).toContainText('3.5 USD');await page.locator('.wd-menu summary').click();await expect(page.locator('.wd-menu')).toContainText('Restore');
 });
 test('product list scroll and criteria survive detail return; import and inventory remain reachable',async({page})=>{
- await page.setViewportSize({width:390,height:800});await setup(page,'en');const list=page.locator('.wp-catalog');await list.getByRole('textbox').fill('Chemise');await list.locator('select').selectOption('all');await list.locator('form button').click();await expect(list.locator('tbody tr')).toHaveCount(20);
- await page.route('**/products/WNP_other15/',r=>r.fulfill({json:{...shirt,public_ref:'WNP_other15',name:'Chemise 16'}}));const manage=list.locator('tr').filter({hasText:'Chemise 16'}).getByRole('button');await manage.scrollIntoViewIfNeeded();const before=await page.evaluate(()=>scrollY);await manage.click();await expect(page.locator('.wd-details')).toBeVisible();await page.locator('.wd-back').click();await expect(list.getByRole('textbox')).toHaveValue('Chemise');await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(before-30);
- await page.locator('.wz-section-tabs>button').nth(1).click();await expect(page.locator('.wi-page')).toBeVisible();await page.route('**/catalog-imports/?**',r=>r.fulfill({json:{jobs:[],total:0}}));await page.locator('.wd-import-menu>summary').click();await page.locator('.wd-import-menu button').click();await expect(page.locator('.wp-import')).toBeVisible();await expect(page).toHaveURL(/view=imports/);await expect(page.locator('.wd-import-menu')).not.toHaveAttribute('open','');
+ await page.setViewportSize({width:390,height:800});await setup(page,'en');const list=page.locator('.wp-catalog');await list.locator('.management-search-field input').fill('Chemise');await list.locator('.wp-catalog-filter>summary').click();await list.locator('.wp-catalog-filter select').selectOption('all');await expect(list.locator('tbody tr')).toHaveCount(20);
+ await page.route('**/products/WNP_other15/',r=>r.fulfill({json:{...shirt,public_ref:'WNP_other15',name:'Chemise 16'}}));const manage=list.locator('tr').filter({hasText:'Chemise 16'}).getByRole('button');await manage.scrollIntoViewIfNeeded();const before=await page.evaluate(()=>scrollY);await manage.click();await expect(page.locator('.wd-details')).toBeVisible();await page.locator('.wd-back').click();await expect(list.locator('.management-search-field input')).toHaveValue('Chemise');await expect.poll(()=>page.evaluate(()=>scrollY)).toBeGreaterThan(before-30);
+ await page.locator('.shida-secondary-tabs>button').nth(1).click();await expect(page.locator('.wi-page')).toBeVisible();await page.route('**/catalog-imports/?**',r=>r.fulfill({json:{jobs:[],total:0}}));await page.locator('.shida-secondary-tabs>button').first().click();await expect(page.locator('.wp-catalog')).toBeVisible();await page.locator('.wp-catalog-actions').getByRole('button',{name:sellerText('en','imports')}).click();await expect(page.locator('.wp-import')).toBeVisible();await expect(page).toHaveURL(/view=imports/);await expect(page.locator('.wd-import-menu')).toHaveCount(0);
 });
 
 test('unknown quantities and prices stay unknown; free plan does not request private costs',async({page})=>{

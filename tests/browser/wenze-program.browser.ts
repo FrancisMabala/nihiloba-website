@@ -1,5 +1,4 @@
 import {test,expect,type Page} from '@playwright/test';
-import {checkoutText as copy} from '../../app/lib/wenze-checkout-copy';
 import {managementRefinement} from '../../app/lib/wenze-management-copy';
 import {wenzeUX} from '../../app/lib/wenze-ux-copy';
 import {sellerText} from '../../app/lib/wenze-seller-copy';
@@ -47,7 +46,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [390,768,1
  const nav=page.locator(width<768?'.wz-mobile-navigation':'.wz-desktop-navigation');
  await nav.getByRole('button',{name:wenzeUX(locale,'productsStock'),exact:true}).click();
  await expect(page.getByRole('button',{name:posText(locale,'labels'),exact:true})).toBeVisible();
- await page.locator('.wz-section-tabs').getByRole('button',{name:sellerText(locale,'inventory'),exact:true}).click();
+ await page.locator('.shida-secondary-tabs').getByRole('button',{name:sellerText(locale,'inventory'),exact:true}).click();
  await page.getByLabel(managementRefinement[locale].search,{exact:true}).fill('Chemise');
  const requested=page.waitForRequest(r=>r.url().includes('/inventory/stock')&&r.url().includes('availability=out'));
  await page.getByRole('button',{name:managementRefinement[locale].out,exact:true}).click();await requested;
@@ -57,7 +56,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [390,768,1
  await expect(page.getByText(managementRefinement[locale].scope,{exact:true})).toBeVisible();
  await expect(page.getByText(managementRefinement[locale].coverage,{exact:true})).toBeVisible();
  await expect(page.locator('.wz-report-group')).toHaveCount(0);
- await page.locator('.wz-section-tabs').getByRole('button',{name:sellerText(locale,'reports'),exact:true}).click();
+ await page.locator('.shida-secondary-tabs').getByRole('button',{name:sellerText(locale,'reports'),exact:true}).click();
  await expect(page.getByText(managementRefinement[locale].exports,{exact:true})).toBeVisible();
  expect(errors).toEqual([]);
 });

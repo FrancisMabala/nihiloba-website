@@ -1,7 +1,6 @@
 "use client";
 import "./wenze-expense-list.css";
 import {ManagementSecondaryTabs} from "./management-secondary-tabs";
-import editorCopy from "@/app/lib/wenze-editor-copy.json";
 import {SellerWorkspaceNavigation, type SellerNavigationItem} from "./seller-workspace";
 import {ManagementMobileNavigation} from "./management-mobile-navigation";
 import {ordersText} from '@/app/lib/wenze-orders-copy';
@@ -21,9 +20,9 @@ export function WenzeNavigation({locale,view,onNavigate,physical=false,showOrder
 
 }
 export function WenzeSubnavigation({locale,view,onNavigate,physical=false}:{physical?:boolean;locale:WenzeLocale;view:string;onNavigate:(view:string)=>void}){
- const group=wenzeGroup(view),tabs=group==="today"&&physical?["today","sales"]:group==="catalog"?["catalog","inventory","imports"]:group==="money"?["money","costs","expenses","reports","schedules","receipts"]:[];
+ const group=wenzeGroup(view),tabs=group==="today"&&physical?["today","sales"]:group==="catalog"?["catalog","inventory"]:group==="money"?["money","costs","expenses","reports","schedules","receipts"]:[];
  const label=(tab:string)=>tab==="sales"?checkoutText(locale,"counter"):tab==="money"?moneyText(locale,"overview"):tab==="catalog"?sellerText(locale,"products"):tab==="receipts"?posText(locale,"receipts"):sellerText(locale,tab);
  if(!tabs.length)return null;
- if(group==="money")return <ManagementSecondaryTabs label={wenzeUX(locale,"money")} tabs={tabs.map(tab=>({key:tab,label:label(tab)}))} active={view} onNavigate={onNavigate}/>;
- return <nav className={`wz-section-tabs ${group==="catalog"?"wd-catalog-tabs":""}`} aria-label={group==="today"?sellerText(locale,"today"):wenzeUX(locale,"productsStock")}>{tabs.map(tab=><button key={tab} className={group==="catalog"&&tab==="imports"?"wd-import-desktop":undefined} aria-current={view===tab?"page":undefined} onClick={()=>onNavigate(tab)}>{label(tab)}</button>)}{group==="catalog"&&<details className="wd-import-menu"><summary aria-label={editorCopy[locale].more}>•••</summary><div><button aria-current={view==="imports"?"page":undefined} onClick={event=>{event.currentTarget.closest("details")?.removeAttribute("open");onNavigate("imports");}}>{sellerText(locale,"imports")}</button></div></details>}</nav>;
+ if(group==="money"||group==="catalog")return <ManagementSecondaryTabs label={group==="money"?wenzeUX(locale,"money"):wenzeUX(locale,"productsStock")} tabs={tabs.map(tab=>({key:tab,label:label(tab)}))} active={view==="imports"?"catalog":view} onNavigate={onNavigate}/>;
+ return <nav className="wz-section-tabs" aria-label={sellerText(locale,"today")}>{tabs.map(tab=><button key={tab} aria-current={view===tab?"page":undefined} onClick={()=>onNavigate(tab)}>{label(tab)}</button>)}</nav>;
 }
