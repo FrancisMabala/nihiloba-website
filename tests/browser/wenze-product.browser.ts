@@ -228,10 +228,11 @@ test('Mon espace favourites filters and removes a hidden item without leaking de
   let removed=false;const binding='a'.repeat(64),key='b'.repeat(64);
   await page.route('**/api/**',route=>{
     const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'');
+    if(path==='/api/apartments/photos/APF_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa')return route.fulfill({contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')});
     if(path.endsWith('/employment/session'))return route.fulfill({json:{binding,user:{display_name:'Fixture buyer'}}});
     if(path===`/api/shida/personal/saved-items/${key}`&&request.method()==='DELETE'){removed=true;return route.fulfill({json:{removed:true}});}
     if(path==='/api/shida/personal/saved-items')return route.fulfill({json:{page:1,has_more:false,items:[
-      {kind:'wenze_product',reference:'WNP_SHIRT',name:'Cotton shirt',available:true,removal_key:'a'.repeat(64),price:'50000',currency:'CDF',seller:'Fixture shop',location:'Kinshasa'},
+      {kind:'wenze_product',reference:'WNP_SHIRT',name:'Cotton shirt',available:true,removal_key:'a'.repeat(64),price:'50000',currency:'CDF',seller:'Fixture shop',location:'Kinshasa',thumbnail_urls:['https://images.test/legacy.jpg','https://api.nihiloba.com/api/apartments/photos/APF_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa']},
       ...(!removed?[{kind:'wenze_product',reference:null,name:null,available:false,removal_key:key}]:[]),
     ]}});
     return route.fulfill({status:404,json:{}});
@@ -242,11 +243,58 @@ test('Mon espace favourites filters and removes a hidden item without leaking de
   await expect(page.locator('.saved-items-space').getByRole('link',{name:'Cotton shirt'})).toBeVisible();
   await expect(page.locator('.saved-items-space')).toContainText('Indisponible');
   await page.getByRole('button',{name:'Wenze',exact:true}).click();
-  await expect(page.getByRole('button',{name:'Wenze',exact:true})).toHaveAttribute('aria-pressed','true');
+  await expect(page.getByRole('button',{name:'Wenze',exact:true})).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.saved-item-visual img').first()).toHaveAttribute('src',/api\.nihiloba\.com\/api\/apartments\/photos/);
+  await expect.poll(()=>page.locator('.saved-item-visual img').first().evaluate(image=>(image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('.saved-items-space')).toContainText('50\u00a0000');
   await page.getByRole('button',{name:'Retirer des favoris: Indisponible'}).click();
-  await expect(page.locator('.saved-items-grid .saved-item')).toHaveCount(1);
+  await expect(page).toHaveURL(/view=favourites/);
+  await expect(page.locator('.saved-item')).toHaveCount(1);
   expect(removed).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('favourites row navigation stays separate from confirmed unavailable removal',async({page})=>{
+  const removed:string[]=[],attempts:string[]=[],binding='a'.repeat(64),hidden=['b'.repeat(64),'c'.repeat(64)];let failSecond=true;
+  await page.route('**/api/**',route=>{
+    const request=route.request(),path=new URL(request.url()).pathname.replace(/\/$/,'');
+    if(path.endsWith('/employment/session'))return route.fulfill({json:{binding,user:{display_name:'Fixture buyer'}}});
+    if(path.startsWith('/api/shida/personal/saved-items/')&&request.method()==='DELETE'){
+      const key=path.split('/').pop()??'';attempts.push(key);
+      if(key===hidden[1]&&failSecond){failSecond=false;return route.fulfill({status:503,json:{}});}
+      removed.push(key);return route.fulfill({json:{removed:true}});
+    }
+    if(path==='/api/shida/personal/saved-items')return route.fulfill({json:{page:1,has_more:false,items:[
+      {kind:'wenze_product',reference:'WNP_SHIRT',name:'Cotton shirt',available:true,removal_key:'d'.repeat(64),price:'45000.00',currency:'CDF',seller:'Fixture shop',location:'Kinshasa'},
+      ...hidden.filter(key=>!removed.includes(key)).map(removal_key=>({kind:'wenze_product',reference:null,name:null,available:false,removal_key})),
+    ]}});
+    return route.fulfill({status:404,json:{}});
+  });
+  await page.setViewportSize({width:320,height:740});
+  await page.goto('/fr/shida/space/?view=favourites');
+  await expect(page.locator('.saved-item')).toHaveCount(3);
+  await expect(page.locator('.saved-item-price')).toContainText('45\u00a0000');
+  await page.getByRole('button',{name:'Retirer les favoris indisponibles affichés'}).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button',{name:'Revenir'}).click();
+  expect(removed).toHaveLength(0);
+  await page.getByRole('button',{name:'Retirer les favoris indisponibles affichés'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Retirer les favoris indisponibles affichés'}).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.locator('.saved-items-notice[role="alert"]')).toContainText('Impossible de mettre à jour vos favoris');
+  await expect(page.locator('.saved-item')).toHaveCount(2);
+  await page.getByRole('button',{name:'Retirer les favoris indisponibles affichés'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:'Retirer les favoris indisponibles affichés'}).click();
+  await expect(page.locator('.saved-item')).toHaveCount(1);
+  expect(removed).toEqual(hidden);
+  expect(attempts).toEqual([hidden[0],hidden[1],hidden[1]]);
+  await expect(page.locator('.saved-item-link')).toHaveAttribute('href','/fr/shida/wenze/produits/WNP_SHIRT');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.setViewportSize({width:1280,height:800});
+  await expect(page.locator('.saved-item')).toHaveCount(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.locator('.saved-item-link').first().click();
+  await expect(page).toHaveURL(/\/fr\/shida\/wenze\/produits\/WNP_SHIRT/);
 });
 
 test('product heart rolls back a failed save and recovers on retry',async({page})=>{
