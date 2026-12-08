@@ -105,6 +105,7 @@ export type PublicJobApplication = {
   capability: PublicJobApplicationCapability;
   apply_url: string | null;
   external_action: PublicJobExternalAction | null;
+  methods?: Array<"web" | "whatsapp">;
 };
 export type PublicJobExperience = {
   text: string | null;
