@@ -80,3 +80,42 @@ test('changing sector updates suggestions without replacing manual desired title
  const roles=wizard.getByLabel(candidateCopy.en.fields.desired_titles,{exact:true});for(const value of ['Manual second','Manual third','Cannot add fourth']){await roles.fill(value);await roles.press('Enter');}
  await expect(wizard.locator('.candidate-chips button')).toHaveCount(3);
 });
+
+for(const width of [320,1440])test(`professional history stays usable at ${width}px`,async({page},info)=>{
+ const {writes}=await fixture(page,'en');await page.setViewportSize({width,height:900});
+ await page.goto('/shida/space/?view=job-search&section=profiles&profile=professional');
+ const wizard=page.locator('.professional-wizard');
+ const experience=wizard.getByRole('region',{name:'Work experience'});
+ await experience.getByRole('button',{name:'Add · Work experience'}).click();
+ await experience.getByRole('textbox',{name:'Role'}).fill('Analyst');
+ await experience.getByRole('textbox',{name:'Organisation'}).fill('SODEICO');
+ await experience.getByRole('textbox',{name:'Start'}).fill('2025-01');
+ await experience.getByRole('checkbox',{name:'Current'}).check();
+ const education=wizard.getByRole('region',{name:'Education'});
+ await education.getByRole('button',{name:'Add · Education'}).click();
+ await education.getByRole('textbox',{name:'Qualification or course'}).fill('Degree');
+ await education.getByRole('textbox',{name:'Institution'}).fill('University');
+ await expect(wizard).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+ await page.screenshot({path:info.outputPath(`candidate-history-editor-${width}.png`),fullPage:true});
+ await wizard.getByRole('button',{name:candidateCopy.en.save,exact:true}).click();
+ await expect.poll(()=>writes.filter(w=>w.body.action==='save').length).toBeGreaterThan(0);
+ const saved=writes.filter(w=>w.body.action==='save').at(-1)?.body.values as Record<string,unknown>;
+ expect(saved.experience_entries).toMatchObject([{title:'Analyst',organization:'SODEICO',start_date:'2025-01',current:true}]);
+ expect(saved.education_entries).toMatchObject([{qualification:'Degree',institution:'University'}]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
+
+test('first-job candidate can review without inventing employment',async({page})=>{
+ await fixture(page,'en');await page.setViewportSize({width:390,height:844});
+ await page.goto('/shida/space/?view=job-search&section=profiles&profile=professional');
+ const wizard=page.locator('.professional-wizard');
+ await wizard.getByRole('checkbox',{name:/I am starting my career/}).check();
+ await wizard.locator('[data-field="skills"] input').fill('Careful writing');
+ await wizard.locator('[data-field="skills"] input').press('Enter');
+ await wizard.locator('[data-field="description"] textarea').fill('I have completed training projects and want to begin my career.');
+ await wizard.getByRole('button',{name:'Review my profile',exact:true}).click();
+ await expect(wizard.getByRole('heading',{name:candidateCopy.en.review})).toBeVisible();
+ await expect(wizard.locator('.candidate-review').nth(1)).toContainText('I am starting my career');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+});
