@@ -6,6 +6,7 @@ import {loadApplicationPage,EmploymentBrowserError} from '../../services/shida/e
 import {EmployerAlerts} from './employer-alerts';
 import {WorkspaceApplications,applicationsCopy} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
+import {CandidateDocumentWorkspace} from './candidate-document-workspace';
 import {leaveWork} from '../../lib/wenze-work';
 import {useConfirmation} from './confirmation-dialog';
 import {JobOverview} from './job-search-overview';
@@ -71,13 +72,14 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  return <section className="candidate-workspace job-search-workspace" aria-busy={busy}>
   {confirmation}
   <ManagementSecondaryTabs className="search-tabs" label={t.title} tabs={jobSearchSections.map(key=>({key,label:personalSpaceMobileCopy[locale].tabs[key]}))} active={section} onNavigate={key=>{void leaveWork().then(allowed=>{if(allowed)window.location.assign(jobSearchPath(locale,key));});}}/>
-  <div className="search-intro"><a className="search-browse-action" href={`${prefix}/shida/emplois`}><SpaceIcon name="search"/>{t.browse}</a></div>
-  {section!=='overview'&&section!=='profiles'&&<h2 className="workspace-heading">{countLabel||t[section]}</h2>}
+  {section!=='documents'&&<div className="search-intro"><a className="search-browse-action" href={`${prefix}/shida/emplois`}><SpaceIcon name="search"/>{t.browse}</a></div>}
+  {section!=='overview'&&section!=='profiles'&&section!=='documents'&&<h2 className="workspace-heading">{countLabel||t[section]}</h2>}
   {notice&&<div className="workspace-toast" role="status"><span>{notice}</span>{undoItem&&<button type="button" disabled={busy} onClick={undoRemoval}>{savedCopy[locale].undo}</button>}</div>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}
   {section==='overview'&&<JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/>}
   {section==='profiles'&&<CandidateProfileSpace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/>}
+  {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/>}
   {section==='applications'&&applications&&<WorkspaceApplications refresh={revision} locale={locale} binding={binding} applications={applications.applications} unauthorized={onUnauthorized}/>}
   {section==='applications'&&applications&&(page>1||applications.has_more)&&<nav className="candidate-actions" aria-label={t.applications}>
     {page>1&&<button onClick={()=>{setApplications(null);setPage(page-1);}}>{t.previous}</button>}{applications.has_more&&<button onClick={()=>{setApplications(null);setPage(page+1);}}>{t.next}</button>}
