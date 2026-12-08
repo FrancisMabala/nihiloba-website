@@ -29,10 +29,12 @@ global.fetch=async(input,init)=>{const url=new URL(typeof input==='string'?input
  else if(url.pathname==='/api/public/shida/wenze/stores/WNZ_FIXTURE')data={...shop,products};
  else if(url.pathname==='/api/public/shida/wenze/stores/WNZ_EXTRA')data={...shop,public_ref:'WNZ_EXTRA',name:'Additional Boutique',products};
  else if(url.pathname==='/api/public/shida/wenze/stores/WNZ_PAY')data={...shop,public_ref:'WNZ_PAY',name:'Controlled Boutique with a longer name for narrow screens',cover_image:{url:'https://api.nihiloba.com/api/apartments/photos/APF_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',alt:''},fulfillment:{...fulfillment,accepted_payment_methods:['cash','mobile_money']},products};
+ else if(url.pathname==='/api/public/shida/wenze/stores/WNZ_SINGLE')data={...shop,public_ref:'WNZ_SINGLE',name:'One product boutique',products:products.slice(0,1)};
  else if(url.pathname===`/api/public/shida/wenze/sellers/${sellerRef}`)data={profile:sellerProfile,items:url.searchParams.has('cursor')?[sellerProducts[1]]:[sellerProducts[0]],next_cursor:url.searchParams.has('cursor')?null:'fixture-seller-next'};
  else if(url.pathname===`/api/public/shida/wenze/sellers/${emptySellerRef}`)data={profile:{...sellerProfile,profile_ref:emptySellerRef,display_name:'New Seller',public_city:null,member_since:null,verification:{}},items:[],next_cursor:null};
  else if(url.pathname.endsWith('/WNP_OUT'))data={...products[0],public_ref:'WNP_OUT',name:'Unavailable shirt',available_stock:0};
  else if(url.pathname.endsWith('/WNP_NEG'))data={...products[0],public_ref:'WNP_NEG',name:'Negotiable shirt',price_negotiable:true,buy_url:'https://wa.me/243812345678'};
+ else if(url.pathname.endsWith('/WNP_COVERAGE'))data={...products[0],public_ref:'WNP_COVERAGE',name:'Delivery coverage shirt',fulfillment:{...fulfillment,delivery:{...fulfillment.delivery,areas:['Bandalungwa','Barumbu','Gombe','Kalamu','Kasa-Vubu','Kinshasa','Kintambo','Lemba','Limete','Lingwala','Mont-Ngafula','Ngiri-Ngiri','Masina','Matete']}}};
  else if(url.pathname.startsWith('/api/public/shida/wenze/products/'))data=[...products,shared,extra].find(p=>url.pathname.endsWith(p.public_ref));
  return new Response(JSON.stringify(data??{}),{status:data?200:404,headers:{'Content-Type':'application/json'}});
 }return original(input,init);};

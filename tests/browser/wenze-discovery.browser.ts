@@ -1,4 +1,25 @@
 import {test,expect} from "@playwright/test";
+for(const locale of ['en','fr','ln','sw'] as const)test(`compact Wenze discovery navigation ${locale}`,async({page})=>{
+  const path=(locale==='en'?'':`/${locale}`)+'/shida/wenze';
+  await page.route('**/api/shida/personal/**',r=>r.fulfill({status:401,json:{}}));
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.goto(path);
+    const tabs=page.locator('.wz-public-tabs');
+    await expect(tabs.locator('a')).toHaveCount(2);
+    await expect(tabs.locator('a[aria-current=page]')).toHaveCount(1);
+    const category=page.locator('.wz-category-browser:visible').first();
+    await expect(category).toBeVisible();
+    const chip=category.locator('.mp-chips').first(),more=category.locator('summary').first();
+    const chipBox=await chip.boundingBox(),moreBox=await more.boundingBox();
+    expect(chipBox!.x+chipBox!.width).toBeLessThanOrEqual(moreBox!.x+1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(locale==='fr'&&[320,390,1440].includes(width))await page.screenshot({path:`test-results/wenze-marketplace-${width}.png`});
+  }
+  await page.locator('.wz-public-tabs a').last().click();
+  await expect(page).toHaveURL(/view=shops/);
+  await expect(page.locator('.wz-public-tabs a[aria-current=page]')).toHaveCount(1);
+});
 test('seller invitations retain distinct artwork and readable layouts',async({page})=>{
   await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
   await page.goto('/fr/shida/wenze');

@@ -2,6 +2,161 @@ import {readFile} from 'node:fs/promises';
 import {test,expect,type Page} from '@playwright/test';
 import {fixture} from './wenze-checkout-fixture';
 import {item} from './wenze-products-fixture';
+
+for(const width of [390,1440])test(`compact finance overview ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ const f=await moneyFixture(page,'mixed');
+ await page.goto(f.url+'&view=money');
+ await page.getByRole('button',{name:'Dismiss cookie notice'}).click();
+ await expect(page.locator('.wm-currency')).toHaveCount(2);
+ await expect(page.locator('.wm-warning').first()).toContainText('50 %');
+ await expect(page.locator('.we-filters>summary svg')).toBeVisible();
+ const amounts=page.locator('.wm-chart-grid details').first();
+ await amounts.locator('summary').click();
+ await expect(amounts.locator('table')).toBeVisible();
+ const calculation=page.locator('.wm-workspace .wz-report-group').last();
+ await calculation.locator('summary').evaluate(node=>node.scrollIntoView({block:'center',behavior:'instant'}));
+ await calculation.locator('summary').click();
+ await expect(calculation).toHaveAttribute('open','');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:`test-results/money-evidence/compact-overview-${width}.png`,fullPage:true});
+ expect(f.writes).toHaveLength(0);
+ expect(f.errors).toEqual([]);
+});
+
+for(const width of [390,1440])test(`compact purchase costs ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const f=await moneyFixture(page,'complete');
+ await page.goto(f.url+'&view=costs');
+ await page.getByRole('button',{name:'Dismiss cookie notice'}).click();
+ await expect(page.locator('.wm-cost-tools .management-search-field svg')).toBeVisible();
+ await expect(page.locator('.wm-cost-tools .shida-segmented-control button')).toHaveCount(2);
+ const rows=page.locator(width<767?'.finance-cost-mobile .finance-cost-row':'.finance-cost-desktop tbody tr');
+ await expect(rows.first()).toContainText('5,000');
+ await page.screenshot({path:`test-results/money-evidence/compact-costs-${width}.png`,fullPage:true});
+ await page.locator('.wm-cost-tools .shida-segmented-control button').last().click();
+ await expect(page.locator(width<767?'.finance-cost-mobile':'.finance-cost-desktop')).toContainText('No purchase cost recorded');
+ await page.locator('.wm-cost-tools .shida-segmented-control button').first().click();
+ if(width<767){await rows.first().click();await expect(page.locator('.finance-sheet')).toContainText('5,000');}
+ else {await page.getByRole('button',{name:'Edit cost',exact:true}).first().click();await expect(page.locator('.wm-editor')).toBeVisible();}
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(f.writes).toHaveLength(0);
+ expect(f.errors).toEqual([]);
+});
+
+for(const locale of ['fr','en','ln','sw'] as const)test(`compact expense empty ${locale}`,async({page})=>{
+ await page.setViewportSize({width:390,height:900});
+ const f=await moneyFixture(page,'empty',locale);
+ await page.goto(f.url+'&view=expenses');
+ const empty=page.locator('.wm-expense-empty');
+ await expect(empty).toBeVisible();
+ await expect(page.locator('.wm-workspace .we-list')).toHaveCount(0);
+ await expect(page.locator('.we-filters>summary svg')).toBeVisible();
+ await page.screenshot({path:`test-results/money-evidence/compact-expense-${locale}.png`,fullPage:true});
+ await empty.getByRole('button').click();
+ await expect(page.locator('.wm-editor')).toBeVisible();
+ expect(f.writes).toHaveLength(0);
+ expect(f.errors).toEqual([]);
+});
+
+for(const width of [390,1440])test(`compact report disclosures ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const f=await moneyFixture(page,'complete');
+ await page.goto(f.url+'&view=reports');
+ await page.getByRole('button',{name:'Dismiss cookie notice'}).click();
+ const sections=page.locator('.wm-period .finance-report-section');
+ await expect(sections).toHaveCount(5);
+ const first=sections.first();
+ await expect(first).toHaveAttribute('open','');
+ await first.locator('summary').click();
+ await expect(first).not.toHaveAttribute('open','');
+ await first.locator('summary').click();
+ await expect(first).toHaveAttribute('open','');
+ const marker=await first.locator('summary').evaluate(node=>({display:getComputedStyle(node).listStyleType,content:getComputedStyle(node,'::after').content}));
+ expect(marker.content).toContain('−');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:`test-results/money-evidence/compact-reports-${width}.png`,fullPage:true});
+ expect(f.writes).toHaveLength(0);
+ expect(f.errors).toEqual([]);
+});
+
+for(const locale of ['fr','en','ln','sw'] as const)test(`compact scheduled report ${locale}`,async({page})=>{
+ await page.setViewportSize({width:390,height:900});
+ const f=await moneyFixture(page,'complete',locale);
+ let schedule={frequency:'weekly',enabled:true,formats:['pdf'],timing:{zone:'UTC',weekday:0,month_day:1,clock:'08:00'},revision:1,next_run_at:'2026-12-07T08:00:00Z',period_start:'2026-11-30T00:00:00Z',period_end:'2026-12-07T00:00:00Z',last_run:'WRA_fixture'};
+ const writes:unknown[]=[];
+ await page.route('**/report-schedules**',async route=>{if(route.request().method()==='PUT'){const body=route.request().postDataJSON();writes.push(body);schedule={...schedule,enabled:body.enabled,revision:schedule.revision+1};return route.fulfill({json:schedule});}return route.fulfill({json:{schedules:[schedule]}});});
+ await page.goto(f.url+'&view=schedules');
+ const row=page.locator('.wm-schedule');
+ await expect(row).toHaveCount(1);
+ await expect(row).toContainText('UTC');
+ await expect(row).toContainText('PDF');
+ await expect(row.locator('.notice-menu>button')).toBeEnabled();
+ await page.screenshot({path:`test-results/money-evidence/compact-schedule-${locale}.png`,fullPage:true});
+ await row.locator('.notice-menu>button').click();
+ await expect(row.locator('[role=menuitem]')).toHaveCount(2);
+ await row.locator('[role=menuitem]').last().click();
+ await expect.poll(()=>writes.length).toBe(1);
+ expect(writes[0]).toMatchObject({enabled:false,timing:{zone:'UTC',clock:'08:00'}});
+ expect(f.errors).toEqual([]);
+});
+
+for(const locale of ['fr','en','ln','sw'] as const)test(`compact schedule form ${locale}`,async({page})=>{
+ await page.setViewportSize({width:320,height:900});
+ const f=await moneyFixture(page,'complete',locale);
+ const schedule={frequency:'weekly',enabled:true,formats:['pdf'],timing:{zone:'UTC',weekday:0,month_day:1,clock:'08:00'},revision:1,next_run_at:'2026-12-07T08:00:00Z',period_start:'2026-11-30T00:00:00Z',period_end:'2026-12-07T00:00:00Z'};
+ const writes:Record<string,unknown>[]=[];
+ await page.route('**/report-schedules**',route=>{if(new URL(route.request().url()).pathname.replace(/\/$/,'').endsWith('/preview'))return route.fulfill({json:{next_run_at:'2027-01-01T09:00:00Z',period_start:'2026-12-01T00:00:00Z',period_end:'2027-01-01T00:00:00Z'}});if(route.request().method()==='PUT'){writes.push(route.request().postDataJSON());return route.fulfill({json:{...schedule,...writes[0],revision:2}});}return route.fulfill({json:{schedules:[schedule]}});});
+ await page.goto(f.url+'&view=schedules');
+ await page.locator('.wm-schedule-toolbar button').click();
+ const form=page.locator('.wm-schedule-form');
+ await expect(form).toBeVisible();
+ await expect(form.locator('select').first()).toHaveValue('monthly');
+ await expect(form.locator('select').nth(1)).toHaveValue('1');
+ await expect(page.locator('.wm-schedule-help')).toHaveCount(1);
+ await form.locator('select').nth(1).selectOption('30');
+ await expect(page.locator('.wm-schedule-help')).toHaveCount(2);
+ await form.locator('input[type=time]').fill('09:30');
+ await form.locator('input[type=time]').press('Escape');
+ await expect(page.locator('.wm-report-dates')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:`test-results/money-evidence/compact-schedule-form-${locale}.png`,fullPage:true});
+ expect(await form.evaluate(el=>(el as HTMLFormElement).checkValidity())).toBe(true);
+ if(locale==='fr'){
+  await form.locator('button.seller-primary').click();
+  if(await form.count())await form.locator('button.seller-primary').click();
+  await expect.poll(()=>writes.length+f.writes.length).toBe(1);
+  expect((writes[0]??f.writes[0].body)).toMatchObject({timing:{zone:'Africa/Kinshasa',month_day:30,clock:'09:30'},formats:['pdf']});
+ }else await form.locator('.wm-schedule-actions button[type=button]').click();
+ expect(f.errors).toEqual([]);
+});
+
+for(const width of [320,390,1440])test(`compact receipt rows and cancelled detail ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ const f=await moneyFixture(page,'complete','fr');
+ const base={store_ref:'WNZ_fixture',shop_name:'Boutique du Fleuve',city:'Kinshasa',source:'basket',sold_at:'2026-10-21T12:30:00Z',payment:'seller_recorded_cash',totals:[{currency:'CDF',amount:'30000'}],lines:[{name:'Chemise blanche',quantity:2,unit_price:'15000',total:'30000',currency:'CDF',reversed:true}]};
+ const cancelled={...base,receipt_ref:'WRC_CANCELLED_LONG_REFERENCE_2026',has_reversals:true};
+ const available={...base,receipt_ref:'WRC_AVAILABLE',has_reversals:false,lines:[{...base.lines[0],reversed:false}]};
+ await page.route('**/pos/receipts/**',route=>{const path=new URL(route.request().url()).pathname.replace(/\/$/,'');return route.fulfill({json:path.endsWith('WRC_CANCELLED_LONG_REFERENCE_2026')?cancelled:path.endsWith('WRC_AVAILABLE')?available:{receipts:[cancelled,available],total:2}});});
+ await page.goto(f.url+'&view=receipts');
+ await page.getByRole('button',{name:'Fermer l’avis sur les cookies'}).click();
+ const rows=page.locator('.wm-receipt-list .wz-receipt-history');
+ await expect(rows).toHaveCount(2);
+ await expect(page.locator('.wm-receipt-list>.wz-actions')).toHaveCount(0);
+ await expect(rows.first()).toContainText('Annulé');
+ await expect(rows.last()).toContainText('Disponible');
+ expect(await rows.first().evaluate(el=>el.getBoundingClientRect().height)).toBeLessThan(130);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:`test-results/money-evidence/compact-receipts-${width}.png`,fullPage:true});
+ await rows.first().click();
+ await expect(page.locator('.wm-cancelled-ticket')).toContainText('REÇU ANNULÉ');
+ await expect(page.locator('.wz-receipt-total')).toContainText('Total d’origine');
+ await expect(page.locator('.wz-receipt-paper')).toContainText('ne confirme ni retrait ni paiement');
+ await page.getByRole('combobox',{name:'Format du papier'}).selectOption('58');
+ await page.screenshot({path:`test-results/money-evidence/compact-receipt-detail-${width}.png`,fullPage:true});
+ expect(f.writes).toHaveLength(0);expect(f.errors).toEqual([]);
+});
 type Scenario='complete'|'incomplete'|'empty'|'mixed';
 function summary(currency:string,partial:boolean){return{currency,combined_sales:{total_revenue:currency==='CDF'?'30000':'85',known_gross_profit:currency==='CDF'?'10000':'25',sale_facts_count:2,sales_missing_cost:partial?1:0},recorded_operating_expenses:{total:currency==='CDF'?'2000':'5',expense_count:2,top_categories:[{category:'RENT',total_expenses:currency==='CDF'?'1500':'3'},{category:'TRANSPORT',total_expenses:currency==='CDF'?'500':'2'}]},operational_result:currency==='CDF'?'8000':'20',completeness:{profit_complete:!partial,operational_result_complete:!partial,revenue_cost_coverage_percent:partial?'50':'100'}};}
 async function moneyFixture(page:Page,scenario:Scenario='incomplete',locale:'en'|'fr'|'ln'|'sw'='en'){
@@ -43,7 +198,7 @@ test('private costs denied do not expose cached figures',async({page})=>{const f
 test('receipt PDF and print retain the historical payment caveat',async({page})=>{const f=await moneyFixture(page);await page.goto(f.url+'&view=receipts');await page.locator('.wz-receipt-history').click();await expect(page.locator('.wz-receipt-paper')).toContainText('does not verify payment');const download=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF',exact:true}).click();expect((await download).suggestedFilename()).toBe('receipt.pdf');const popup=page.waitForEvent('popup');await page.getByRole('button',{name:'Print',exact:true}).click();await(await popup).close();expect(f.writes).toHaveLength(0);});
 
 
-test('receipt filters are page-scoped and never claim physical printing',async({page})=>{const f=await moneyFixture(page);await page.goto(f.url+'&view=receipts');await expect(page.locator('.wz-receipt-history')).toHaveCount(1);await page.getByRole('searchbox').fill('no-match');await expect(page.locator('.wz-receipt-history')).toHaveCount(0);await expect(page.getByText('No receipts match these filters.')).toBeVisible();await page.getByRole('searchbox').fill('');await page.locator('.wm-receipt-filters summary').click();await page.locator('.wm-receipt-filters select').selectOption('seller_recorded_card');await expect(page.locator('.wz-receipt-history')).toHaveCount(0);await page.locator('.wm-receipt-filters select').selectOption('');await page.locator('.wz-receipt-history').click();await expect(page.locator('.wz-receipt-history')).toHaveAttribute('aria-pressed','true');await expect(page.locator('.wm-receipts')).not.toContainText('Printed');await expect(page.locator('.wz-receipt-paper')).toContainText('Payment recorded by seller');await page.getByRole('combobox',{name:'Paper size'}).selectOption('58');const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF',exact:true}).click();await downloaded;expect(f.writes).toHaveLength(0);});
+test('receipt filters are page-scoped and never claim physical printing',async({page})=>{const f=await moneyFixture(page);await page.goto(f.url+'&view=receipts');await expect(page.locator('.wz-receipt-history')).toHaveCount(1);await page.getByRole('searchbox').fill('no-match');await expect(page.locator('.wz-receipt-history')).toHaveCount(0);await expect(page.getByText('No receipts match your search')).toBeVisible();await page.getByRole('searchbox').fill('');await page.locator('.wm-receipt-filters summary').click();await page.locator('.wm-receipt-filters select').first().selectOption('seller_recorded_card');await expect(page.locator('.wz-receipt-history')).toHaveCount(0);await page.locator('.wm-receipt-filters select').first().selectOption('');await page.locator('.wm-receipt-filters summary').click();await page.locator('.wz-receipt-history').click();await expect(page.locator('.wz-receipt-history')).toHaveAttribute('aria-pressed','true');await expect(page.locator('.wm-receipts')).not.toContainText('Printed');await expect(page.locator('.wz-receipt-paper')).toContainText('Payment recorded by seller');await page.getByRole('combobox',{name:'Paper size'}).selectOption('58');const downloaded=page.waitForEvent('download');await page.getByRole('button',{name:'Download PDF',exact:true}).click();await downloaded;expect(f.writes).toHaveLength(0);});
 
 test('report details and exports remain available',async({page})=>{const f=await moneyFixture(page);await page.goto(f.url+'&view=reports');await expect(page.locator('.wm-dashboard .wm-kpis')).toBeVisible();const details=page.locator('.wm-workspace>fieldset>.wz-report-group');for(const section of await details.all()){await section.locator(':scope > summary').click();}await page.screenshot({path:'test-results/money-evidence/reports-expanded.png',fullPage:true});await page.locator('.wz-export-bar').getByRole('button',{name:'PDF report',exact:true}).click();await expect.poll(()=>f.writes.length).toBe(1);expect(f.writes[0].body).toMatchObject({formats:['pdf'],timezone:'Africa/Kinshasa'});});
 

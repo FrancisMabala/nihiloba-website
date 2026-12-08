@@ -19,7 +19,7 @@ for(const locale of ['en','fr','ln','sw'])for(const width of [360,820,1440])test
  const icon=await job.locator('.discovery-job-icon').boundingBox(),title=await job.locator('h4').boundingBox();
  expect(title!.x).toBeGreaterThan(icon!.x+icon!.width);expect(Math.abs(title!.y-icon!.y)).toBeLessThan(2);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- await expect(page.locator('.discovery-categories>a')).toHaveCount(7);
+ await expect(page.locator('.discovery-categories>a')).toHaveCount(8);
  await expect(page.locator('.discovery .service-card').first()).toBeVisible();
  await expect(page.locator('.discovery-job')).toHaveCount(3);
  await expect(page.locator('.discovery-job time')).toHaveCount(2);
@@ -27,7 +27,7 @@ for(const locale of ['en','fr','ln','sw'])for(const width of [360,820,1440])test
  await expect(page.locator('.discovery-feed')).not.toContainText('PRIVATE_LANDMARK_SENTINEL');
  if(width===1440){const heights=await page.locator('.discovery-job').evaluateAll(els=>els.map(el=>el.getBoundingClientRect().height));expect(Math.max(...heights)-Math.min(...heights)).toBeLessThan(2);}
  const heading=page.locator('.discovery-group-heading h3').first();expect(await heading.evaluate(el=>getComputedStyle(el).fontWeight)).toBe('700');
- const link=job.locator('.discovery-detail');await link.focus();await expect(link).toBeFocused();
+ const link=job.locator('h4 a');await link.focus();await expect(link).toBeFocused();
  await link.blur();
  if(locale==='fr'&&browserName==='chromium')await page.locator('.discovery-listings').screenshot({path:`docs/evidence/home-listings-20261024/listings-${width}.png`});
 });

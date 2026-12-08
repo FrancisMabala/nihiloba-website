@@ -14,6 +14,7 @@ import {JobsDiscoveryHero, JobsInvitations} from "./jobs-discovery-final";
 import {JobListDetail} from "./job-list-detail";
 import Link from "next/link";
 import "./jobs-public.css";
+import "./management-segmented-control.css";
 import type {ServiceLocale as Locale} from "../../lib/services-i18n";
 import {safePublicImageUrl} from "../../lib/safe-public-url";
 import {getJobPreview, getJobEmployer, getJobs, getJobCategories, jobSearchQuery, ShidaApiError} from "../../services/shida/public-client";
@@ -38,7 +39,7 @@ function JobFilters({locale,search,categories}:{locale:Locale;search:JobSearch;c
     </div>
     <div className="jobs-search-secondary">
       <details open={Boolean(search.area||search.commune||search.contract)||undefined}>
-        <summary>{compactMarketplaceCopy[locale].filters}</summary>
+        <summary><SpaceIcon name="filters"/>{compactMarketplaceCopy[locale].filters}</summary>
         <div className="jobs-search-advanced"><label>{jobDiscoveryCopy[locale].categories}<select name="category" defaultValue={search.category||""}><option value="">{jobDiscoveryCopy[locale].all}</option>{search.category&&!categories.some(c=>c.id===search.category)&&<option value={search.category}>{search.category}</option>}{categories.map(c=><option value={c.id} key={c.id}>{c.label}</option>)}</select></label>
           <label>{t.contract}<select name="contract" defaultValue={search.contract?.toLowerCase()||""}><option value="">—</option>{Array.from(new Set(["cdi","cdd","stage",...(search.contract?[search.contract.toLowerCase()]:[])])).map(key=><option key={key} value={key}>{contractLabel(key,locale)}</option>)}</select></label>
           <label>{t.area}<input name="area" defaultValue={search.area} maxLength={120}/></label>
@@ -54,9 +55,9 @@ export function JobPagination({locale,search,collection}:{locale:Locale;search:J
   const t=copy[locale],p=collection.pagination;
   if(p.total_pages<=1)return null;
   return <nav className="jobs-pagination" aria-label={`${t.page} ${p.page} ${t.of} ${p.total_pages}`}>
-    {p.page>1?<Link className="jobs-page-previous" href={pageHref(locale,search,p.page-1)} rel="prev"><span aria-hidden="true">←</span> {t.previous}</Link>:<span className="jobs-page-previous" aria-disabled="true"><span aria-hidden="true">←</span> {t.previous}</span>}
+    {p.page>1?<Link className="jobs-page-previous" href={pageHref(locale,search,p.page-1)} rel="prev">{t.previous}</Link>:<span className="jobs-page-previous" aria-disabled="true">{t.previous}</span>}
     <span className="jobs-page-position" aria-current="page">{t.page} {p.page} {t.of} {p.total_pages}</span>
-    {p.page<p.total_pages?<Link className="jobs-page-next" href={pageHref(locale,search,p.page+1)} rel="next">{t.next} <span aria-hidden="true">→</span></Link>:<span className="jobs-page-next" aria-disabled="true">{t.next} <span aria-hidden="true">→</span></span>}
+    {p.page<p.total_pages?<Link className="jobs-page-next" href={pageHref(locale,search,p.page+1)} rel="next">{t.next}</Link>:<span className="jobs-page-next" aria-disabled="true">{t.next}</span>}
   </nav>;
 }
 export async function JobCollectionPage({locale,search,initialOffer}:{locale:Locale;search:JobSearch;initialOffer?:string}) {
@@ -76,7 +77,7 @@ export async function JobCollectionPage({locale,search,initialOffer}:{locale:Loc
       <JobsDiscoveryHero locale={locale}/>
     <section id="job-discovery" className="jobs-public-discovery" aria-labelledby="job-discovery-title">
       <JobFilters locale={locale} search={search} categories={categories}/>
-      <JobCategories locale={locale} search={search} categories={categories}/><nav className="job-offer-tabs mp-chips" aria-label={t.jobs}>
+      <JobCategories locale={locale} search={search} categories={categories}/><nav className="job-offer-tabs mp-chips shida-segmented-control" aria-label={t.jobs}>
         <Link href={pageHref(locale,{...search,view:undefined},1)} className={!search.view?"job-offer-tab-active":undefined} aria-current={!search.view?"page":undefined}>{compactMarketplaceCopy[locale].all}</Link>
         <Link href={viewHref(locale,search,"professional")} className={search.view==="professional"?"job-offer-tab-active":undefined} aria-current={search.view==="professional"?"page":undefined}>{compactMarketplaceCopy[locale].professional}</Link>
         <Link href={viewHref(locale,search,"individual")} className={search.view==="individual"?"job-offer-tab-active":undefined} aria-current={search.view==="individual"?"page":undefined}>{compactMarketplaceCopy[locale].individual}</Link>

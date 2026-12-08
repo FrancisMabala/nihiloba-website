@@ -75,3 +75,34 @@
 .account-settings-cards .space-danger>summary{display:flex;align-items:center;gap:8px;font-weight:600}
 .account-settings-cards .space-danger>summary::after{content:'⌄';margin-left:auto}
 .account-settings-cards .space-danger[open]>summary::after{content:'⌃'}
+/* Batch 01: compact account settings while retaining the existing security flows. */
+.account-settings-cards{display:flex;flex-direction:column;gap:0;max-width:820px}
+.account-settings-cards>.account-security-panels{display:contents}
+.account-settings-page .account-settings-cards .space-profile,.account-settings-page .account-settings-cards .space-security{width:100%;margin:0;padding:16px 0;border:0;border-bottom:1px solid #dedbd0;border-radius:0;background:transparent;box-shadow:none}
+.account-settings-page .account-settings-cards .space-security-setting{margin:0;border:0;border-bottom:1px solid #e6e5dd;border-radius:0;background:transparent}
+.account-settings-page .account-settings-cards .space-security-setting:last-child{border-bottom:0}
+.account-settings-page .account-settings-cards .space-security-setting>summary{grid-template-columns:24px minmax(0,1fr) auto 20px;align-items:center;gap:10px;padding:10px 0;min-height:48px}
+.account-settings-page .account-settings-cards .space-security-setting>summary::marker{content:''}
+.account-settings-page .account-settings-cards .space-security-setting>summary::-webkit-details-marker{display:none}
+.account-settings-page .account-settings-cards .space-security-setting small{background:transparent;padding:0;text-align:right;max-width:220px;overflow-wrap:anywhere}
+.account-settings-page .account-settings-cards .space-setting-chevron{grid-column:4;width:20px;height:20px;border:0;transform:none;font:400 20px/1 Arial,sans-serif;text-align:center}
+.account-settings-page .account-settings-cards .space-setting-chevron::before{content:'+'}
+.account-settings-page .account-settings-cards .space-security-setting[open] .space-setting-chevron{transform:none}
+.account-settings-page .account-settings-cards .space-security-setting[open] .space-setting-chevron::before{content:'−'}
+.account-settings-page .account-settings-cards .space-security-setting[open]{background:transparent;border-color:#e6e5dd}
+.account-settings-page .account-settings-cards .space-security-detail{padding:0 0 14px 34px}
+.account-settings-page .account-settings-cards .space-profile-details>div{grid-template-columns:minmax(130px,32%) minmax(0,1fr);gap:10px;border-bottom:1px solid #e6e5dd;padding:10px 0}
+.account-settings-page .account-settings-cards .space-danger{margin:0;padding:0}
+.account-settings-page .account-settings-cards .space-danger>summary{list-style:none;min-height:48px}
+.account-settings-page .account-settings-cards .space-danger>summary::-webkit-details-marker{display:none}
+.account-settings-cards .space-danger>summary::after{content:'+';font:400 20px/1 Arial,sans-serif}
+.account-settings-cards .space-danger[open]>summary::after{content:'−'}
+.account-settings-page .account-settings-cards .space-lost-phone{border:0;padding:8px 0;background:transparent}
+.account-settings-page .account-settings-cards .space-lost-phone>span:last-child{display:none}
+.account-settings-page .account-settings-cards .account-protection{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px}
+.account-settings-page .account-settings-cards .account-protection>a{margin:0;border:0;background:transparent;padding:8px 0;color:#176449;font-weight:600}
+.account-settings-page .account-settings-cards .account-sessions fieldset>details>summary,.account-settings-page .account-settings-cards .public-profile-preview>summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;width:100%;min-height:44px}
+.account-settings-page .account-settings-cards .account-sessions fieldset>details>summary::-webkit-details-marker,.account-settings-page .account-settings-cards .public-profile-preview>summary::-webkit-details-marker{display:none}
+.account-settings-page .account-settings-cards .account-sessions fieldset>details>summary::after,.account-settings-page .account-settings-cards .public-profile-preview>summary::after{content:'+';font:400 20px/1 Arial,sans-serif}
+.account-settings-page .account-settings-cards .account-sessions fieldset>details[open]>summary::after,.account-settings-page .account-settings-cards .public-profile-preview[open]>summary::after{content:'−'}
+@media(max-width:700px){.account-settings-page .space-content{padding:10px 16px calc(var(--shida-bottom-nav-height,80px) + env(safe-area-inset-bottom) + 24px)}.account-settings-page .account-settings-cards .space-security-setting>summary{grid-template-columns:22px minmax(0,1fr) 20px}.account-settings-page .account-settings-cards .space-security-setting small{grid-column:2;grid-row:2;text-align:left;max-width:none}.account-settings-page .account-settings-cards .space-setting-chevron{grid-column:3;grid-row:1}.account-settings-page .account-settings-cards .space-profile-details>div{grid-template-columns:minmax(105px,38%) minmax(0,1fr);gap:8px}.account-settings-page .account-settings-cards .space-security-detail{padding:0 0 14px 32px}.account-settings-page .account-settings-cards .account-protection{grid-template-columns:28px minmax(0,1fr)}.account-settings-page .account-settings-cards .account-protection>a{grid-column:2;justify-self:start;min-height:44px}}

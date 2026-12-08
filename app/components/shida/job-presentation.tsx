@@ -178,11 +178,11 @@ export function JobDetailContent({locale,item,similar,embedded=false}:{locale:Lo
   return <>
     {item.origin==="external"&&<JobViewTracker jobReference={item.public_ref}/>}
     <section className="marketplace-detail-hero job-detail-hero"><div className="container">
-      {!embedded&&<nav className="job-detail-return"><JobResultsLink href={marketplacePath(locale,"/shida/emplois")} locale={locale}/><Link href={jobSearchPath(locale)}>{jobSearchCopy[locale].title} →</Link></nav>}
+      {!embedded&&<nav className="job-detail-return"><JobResultsLink href={marketplacePath(locale,"/shida/emplois")} locale={locale}/></nav>}
       <div className="job-detail-labels"><span className="job-type-label">{item.offer_type==="enterprise"?u.company:listingText(locale,'jobType')}</span>{item.origin==="external"&&<span className="job-origin-label job-origin-external">{{fr:'Offre externe',en:'External offer',ln:'Mosala ya libándá',sw:'Nafasi kutoka nje'}[locale]}</span>}{organizationLabel(item,locale)&&<span className="job-origin-label">{organizationLabel(item,locale)}</span>}{stateText&&<strong className="job-lifecycle-state" role="status">{stateText}</strong>}</div>
       <div className="job-detail-title"><JobCategoryIcon category={item.professional_category||item.category} individual={item.offer_type==="individual"}/><Title>{item.title}</Title></div>
       <div className="job-detail-identity">{item.offer_type==="enterprise"?<EmployerIdentity employer={item.employer} locale={locale}/>:<p className="job-personal-employer">{t.personalEmployer}</p>}<span id="detail-follow-control"/>
-        {employerOffers && <ButtonLink href={employerOffers} variant="text">{t.employerProfile}</ButtonLink>}
+        {employerOffers && <Link className="job-employer-offers" href={employerOffers}>{t.employerProfile}</Link>}
       </div>
       <dl className="job-offer-facts">
         <DetailItem label={t.location} value={location || missing}/>
@@ -215,7 +215,7 @@ export function JobDetailContent({locale,item,similar,embedded=false}:{locale:Lo
         </dl>}
         {item.origin === 'external' && <StructuredJobSection title={factsCopy[locale].instructions} value={item.external_source?.application_instructions || null}/>}
         {item.origin==="external"&&item.external_source&&<section className="job-external-source"><h2>{d.source}</h2><p>{item.external_source.explanation}</p>{source&&<a href={source} target="_blank" rel="noopener noreferrer">{item.external_source.source_label}</a>}</section>}
-        {!embedded&&<section className="job-final-action"><ButtonLink href={marketplacePath(locale,"/shida/emplois")} variant="text">{inactive?(({fr:"Voir des offres similaires",en:"View similar jobs",ln:"Tala misala ya ndenge moko",sw:"Tazama kazi zinazofanana"})[locale]):t.back}</ButtonLink></section>}
+        {!embedded&&<section className="job-final-action"><Link href={marketplacePath(locale,"/shida/emplois")}>{inactive?(({fr:"Voir des offres similaires",en:"View similar jobs",ln:"Tala misala ya ndenge moko",sw:"Tazama kazi zinazofanana"})[locale]):t.back}</Link></section>}
       </Content>
       <aside className="job-detail-sidebar"><section className="job-application-panel" id="job-application"><h2>{u.applicationSection}</h2>{directAction&&<><p>{u.handoff}</p><p className="job-application-account">{u.account}</p></>}{(!inactive&&applyButton&&<JobMobileApplication>{applyButton}</JobMobileApplication>)||<p className="marketplace-action-unavailable">{t.actionUnavailable}</p>}{item.origin==='external'&&!inactive&&<p className="job-no-profile">{{fr:'Aucun profil de chercheur d’emploi SHIDA requis pour postuler.',en:'No SHIDA jobseeker profile is required to apply.',ln:'Profil ya moluki mosala ya SHIDA esengami te mpo na kotinda bosɛngi.',sw:'Wasifu wa mtafuta kazi wa SHIDA hauhitajiki kutuma ombi.'}[locale]}</p>}{directAction&&<Link href={marketplacePath(locale,`/shida/space?view=candidate&job=${encodeURIComponent(item.public_ref)}`)}>{candidateCopy[locale].title}</Link>}{item.origin!=="external"&&<Link className="job-my-applications" href={jobSearchPath(locale,'applications')}>{u.applications} →</Link>}</section><section className="job-applicant-safety"><p><SpaceIcon name="warning"/><span>{u.safety}</span></p><JobReportLink locale={locale} jobReference={item.public_ref} reportUrl={item.report_url}/></section></aside>
     </div></section>

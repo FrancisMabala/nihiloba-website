@@ -7,16 +7,45 @@ for(const width of [360,390,768,1024,1440])test(`discovery and shared storefront
  await expect(page.locator('.service-card')).toHaveCount(3);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  await page.screenshot({path:`test-results/marketplace-discovery-${width}.png`,fullPage:true});
- await page.getByRole('link',{name:'View all professionals →',exact:true}).click();await expect(page.locator('.svc-professional-card')).toHaveCount(1);
- await page.getByRole('link',{name:'View professional profile',exact:true}).click();await expect(page.locator('#professional-services .professional-service-row')).toHaveCount(3);
+ await page.getByRole('link',{name:'View all professionals',exact:true}).click();await expect(page.locator('.svc-professional-card')).toHaveCount(1);
+ await page.locator('.svc-professional-card h2 a').first().click();await expect(page.locator('#professional-services .professional-service-row')).toHaveCount(3);
  await page.getByRole('link',{name:'About',exact:true}).click();await expect(page.locator('#professional-about')).toBeVisible();
  await page.screenshot({path:`test-results/marketplace-professional-${width}.png`,fullPage:true});
  await page.goto('/shida/services/home-repair');await expect(page.locator('#booking')).toBeVisible();
- await expect(page.getByRole('link',{name:'Request a quotation',exact:true})).toBeVisible();
+ await expect(page.locator('.service-identity-provider')).toHaveCount(1);
+ await expect(page.locator('.service-professional-card')).toHaveCount(0);
+ await expect(page.locator('.service-quotation').getByRole('link',{name:'Send a request',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  await page.screenshot({path:`test-results/marketplace-detail-${width}.png`,fullPage:true});
 });
 for(const lang of ['fr','ln','sw'])test(`localized discovery ${lang}`,async({page})=>{await page.goto(`/${lang}/shida/services?mode=professionals`);await expect(page.locator('.svc-professional-card')).toHaveCount(1);await expect(page.locator('.illustrated-services .svc-brand-slogan:visible')).toHaveText('Mosala na yo, na maboko ya bato ya mayele!');});
+for(const lang of ['en','fr','ln','sw'] as const)test(`compact service detail ${lang}`,async({page})=>{
+ for(const width of lang==='fr'?[320,390,1440]:[390]){
+  await page.setViewportSize({width,height:900});
+  await page.goto(`${lang==='en'?'':`/${lang}`}/shida/services/home-repair`);
+  await expect(page.locator('.service-identity h1')).toHaveText('Home repair');
+  await expect(page.locator('.service-identity-provider')).toHaveCount(1);
+  await expect(page.locator('.service-professional-card')).toHaveCount(0);
+  await expect(page.locator('.svc-presentation-facts')).toContainText('25 USD');
+  await expect(page.locator('#booking')).toBeVisible();
+  await expect(page.locator('#reviews')).toBeVisible();
+  await expect(page.locator('.service-related .service-card')).toHaveCount(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ }
+});
+for(const lang of ['en','fr','ln','sw'] as const)test(`shared commune coverage and profession art ${lang}`,async({page})=>{
+ await page.setViewportSize({width:320,height:900});
+ for(const [slug,art] of [['architect-coverage','architect'],['tax-lawyer-coverage','tax-lawyer'],['teacher-coverage','teacher']] as const){
+  await page.goto(`${lang==='en'?'':`/${lang}`}/shida/services/${slug}`);
+  await expect(page.locator('.service-identity-photo .professional-art')).toHaveAttribute('data-illustration',art);
+  const coverage=page.locator('.svc-presentation-locations .shida-coverage-disclosure');
+  await expect(coverage).toBeVisible();
+  await coverage.locator('summary').click();
+  await expect(coverage.locator('.shida-coverage-list li')).toHaveCount(6);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  if(lang==='fr'&&slug==='architect-coverage')await page.screenshot({path:'test-results/services-coverage-architect-320.png',fullPage:true});
+ }
+});
 test('empty and error are distinct',async({page})=>{await page.goto('/shida/services?mode=professionals&query=empty');await expect(page.getByText('No professionals match your search.')).toBeVisible();await page.goto('/shida/services?query=failure');await expect(page.getByText('Services are temporarily unavailable. Please try again shortly.')).toBeVisible();});
 
 test('public appointment selection creates one WhatsApp handoff and handles a stale time',async({page})=>{

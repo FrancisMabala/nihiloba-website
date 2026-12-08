@@ -41,3 +41,25 @@
  .notification-center .notification-filters select{width:100%;font-size:.875rem}
  .notification-center .notification-controls button{padding:8px 10px}
 }
+/* Lightweight notification list on account and business surfaces. */
+.notification-center .notification-panel .notification-card{margin:0;padding:12px 0;border:0;border-bottom:1px solid #e3e5dc;border-radius:0;background:transparent}
+.notification-center .notification-panel .notification-unread{border-left:0;background:transparent}
+.notification-center .notice-market-icon{width:32px;height:32px;border-radius:9px;background:#eaf0e8}
+.notification-center .notification-panel .notice-content h3{font-size:.95rem;font-weight:500;line-height:1.4}
+.notification-center .notification-panel .notice-content p{margin:3px 0}
+.notification-center .notification-day-heading{margin:18px 0 2px;font:600 .85rem/1.4 var(--shida-font-sans,inherit);color:#58685f}
+.notification-center .notification-controls{flex-wrap:nowrap;justify-content:space-between;margin:0 0 10px}
+.notification-center .notification-controls .shida-segmented-control{flex:none}
+.notification-center .notification-controls .shida-segmented-control button{border:0;border-radius:9px;background:transparent;padding:.5rem .85rem;min-height:44px}
+.notification-center .notification-controls .shida-segmented-control button[aria-pressed=true]{background:#fffdfa;color:#173e32}
+.notification-center .notification-filter-toggle{display:inline-flex;position:relative;align-items:center;justify-content:center;flex:none;width:44px;height:44px;min-height:44px;padding:8px;border:0;background:transparent}
+.notification-center .notification-filter-toggle svg{width:22px;height:22px}
+.notification-center .notification-filter-count{position:absolute;right:0;top:0;min-width:16px;border-radius:20px;background:#173e32;color:white;font-size:10px;line-height:16px}
+.notification-center .notification-filters{display:none}
+.notification-center .notification-filters[data-open=true]{display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;margin:0 0 8px}
+.notification-center .notification-filters[data-open=true] select{flex:1 1 180px}
+.notification-center .notification-toolbar{margin:0 0 4px}
+.notification-center .notification-toolbar .notice-bulk{border:0;text-decoration:none;color:#176449;font-weight:600}
+.notification-center .notification-load-more{display:flex;justify-content:center;margin:14px 0 0}
+.notification-center .notification-load-more button{border:0;background:transparent;color:#176449;font-weight:600}
+@media(max-width:700px){.notification-center .notification-filters[data-open=true]{padding:10px 0;background:transparent}.notification-center .notification-controls .shida-segmented-control button{padding-inline:.6rem}}

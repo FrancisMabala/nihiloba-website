@@ -3,11 +3,12 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import type {WenzeLocale} from '@/app/lib/wenze-copy';
 import {expenseText} from '@/app/lib/wenze-expense-copy';
 import {ConfirmationDialog} from './confirmation-dialog';
+import {ShopIcon} from './wenze-shop-icons';
 import './wenze-expense-list.css';
 type Row=Record<string,unknown>;
 const text=(v:unknown)=>v==null?'—':String(v);
 export function ExpenseFilters({summary,locale,children}:{summary:string;locale:WenzeLocale;children:ReactNode}){
- return <details className="we-filters"><summary><span>{summary}</span><strong>{expenseText(locale,'filters')}</strong></summary>{children}</details>;
+ return <details className="we-filters"><summary><span>{summary}</span><strong><ShopIcon name="slidersHorizontal"/>{expenseText(locale,'filters')}</strong></summary>{children}</details>;
 }
 export function WenzeExpenseList({items,locale,canEdit,busy,label,amount,date,onReverse,onCorrect,feedback}:{items:Row[];locale:WenzeLocale;canEdit:boolean;busy:boolean;label:(key:string)=>string;amount:(value:unknown)=>string;date:(value:unknown,key:string)=>string;onReverse:(row:Row,reason:string,note:string)=>Promise<void>;onCorrect:(row:Row)=>void;feedback?:ReactNode}){
  const [selected,setSelected]=useState('');
@@ -18,7 +19,7 @@ export function WenzeExpenseList({items,locale,canEdit,busy,label,amount,date,on
  function close(){if(window.history.state?.wenzeExpense===selected)window.history.back();else setSelected('');}
  useEffect(()=>{const back=()=>setSelected('');window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);},[]);
  useEffect(()=>{if(!selected){opener.current?.focus({preventScroll:true});if(opener.current)window.scrollTo({top:scroll.current,behavior:'instant'});const next=afterClose.current;afterClose.current=null;next?.();}},[selected]);
- return <><ul className="we-list">{items.map(item=><li key={text(item.expense_ref)}><button type="button" className="we-row" aria-haspopup="dialog" onClick={e=>open(item,e.currentTarget)}><span className="we-label"><strong>{label(text(item.category))}</strong><small>{date(item.occurred_on,'occurred_on')}</small></span><span className="we-value"><strong>{amount(item.amount)} {text(item.currency)}</strong>{item.status!=='active'&&<small className="we-badge">{item.status==='reversed'?c('cancelled'):label(text(item.status))}</small>}</span><span aria-hidden="true">›</span></button></li>)}</ul>{row&&<ExpenseDetail key={selected} row={row} locale={locale} close={close} canEdit={canEdit} busy={busy} label={label} amount={amount} date={date} onReverse={onReverse} onCorrect={()=>{afterClose.current=()=>onCorrect(row);close();}} feedback={feedback}/>}</>;
+ return <>{items.length>0&&<ul className="we-list">{items.map(item=><li key={text(item.expense_ref)}><button type="button" className="we-row" aria-haspopup="dialog" onClick={e=>open(item,e.currentTarget)}><span className="we-label"><strong>{label(text(item.category))}</strong><small>{date(item.occurred_on,'occurred_on')}</small></span><span className="we-value"><strong>{amount(item.amount)} {text(item.currency)}</strong>{item.status!=='active'&&<small className="we-badge">{item.status==='reversed'?c('cancelled'):label(text(item.status))}</small>}</span><span aria-hidden="true">›</span></button></li>)}</ul>}{row&&<ExpenseDetail key={selected} row={row} locale={locale} close={close} canEdit={canEdit} busy={busy} label={label} amount={amount} date={date} onReverse={onReverse} onCorrect={()=>{afterClose.current=()=>onCorrect(row);close();}} feedback={feedback}/>}</>;
 }
 function ExpenseDetail({row,locale,close,canEdit,busy,label,amount,date,onReverse,onCorrect,feedback}:{row:Row;locale:WenzeLocale;close:()=>void;canEdit:boolean;busy:boolean;label:(key:string)=>string;amount:(value:unknown)=>string;date:(value:unknown,key:string)=>string;onReverse:(row:Row,reason:string,note:string)=>Promise<void>;onCorrect:()=>void;feedback?:ReactNode}){
  const dialog=useRef<HTMLDialogElement>(null),[confirm,setConfirm]=useState(false),[reason,setReason]=useState('wrong_amount'),[note,setNote]=useState('');

@@ -32,6 +32,31 @@ async function dismissConsent(page:Page){
  await notice.waitFor({state:'visible',timeout:2000}).catch(()=>{});
  if(await notice.isVisible())await notice.locator('.website-statistics-actions button').nth(1).click();
 }
+for(const locale of ['fr','en','ln','sw'] as const)test(`compact Meda discovery ${locale}`,async({page})=>{
+ await page.setViewportSize({width:320,height:900});await fixture(page);
+ await page.goto(`${locale==='en'?'':`/${locale}`}/shida/meda/`);await dismissConsent(page);
+ await expect(page.locator('.meda-public-card')).toHaveCount(1);
+ await expect(page.locator('.meda-entry-actions a')).toHaveCount(2);
+ await expect(page.locator('.meda-filter-details')).not.toHaveAttribute('open','');
+ await page.locator('.meda-filter-details summary').click();
+ await expect(page.locator('.meda-categories button')).toHaveCount(4);
+ await expect(page.locator('.meda-sides button')).toHaveCount(3);
+ await expect(page.locator('.meda-public-card .meda-public-media img')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(locale==='fr'){await page.locator('.meda-filter-details summary').click();await page.screenshot({path:'test-results/meda-compact-fr-320.png',fullPage:true});}
+});
+for(const width of [320,390,1440])test(`flat Meda listing detail ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});await fixture(page,true);
+ await page.goto('/fr/shida/meda/');await dismissConsent(page);
+ await page.locator('.meda-public-card>button').click();
+ const detail=page.locator('.meda-detail-open .meda-detail');await expect(detail).toBeVisible();
+ await expect(detail.locator('h2:visible',{hasText:'Space for a parcel'})).toHaveCount(1);
+ await expect(detail.locator('.meda-detail-mobile-price')).toContainText('15');
+ await expect(detail.locator('.meda-route:visible')).toHaveCount(1);
+ await expect(detail.locator('.meda-panel').first()).toHaveCSS('border-top-width','0px');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(width===390)await page.screenshot({path:'test-results/meda-detail-flat-390.png',fullPage:true});
+});
 
 for(const width of [320,360,390,430,1440])test(`public preview fits ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});await fixture(page);await page.goto('/fr/shida/meda/');await dismissConsent(page);

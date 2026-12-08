@@ -1,0 +1,16 @@
+.management-plus-minus>summary{display:flex;align-items:center;gap:12px;min-height:44px;list-style:none;cursor:pointer}
+.management-plus-minus>summary::-webkit-details-marker{display:none}
+.management-plus-minus>summary::after{content:'+';display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin-inline-start:auto;border-radius:6px;background:#e8efe7;color:#173e32;font:500 1.1rem/1 Arial,sans-serif}
+.management-plus-minus[open]>summary::after{content:'−'}
+.management-plus-minus>summary:focus-visible{outline:2px solid #173e32;outline-offset:2px}
+.wm-workspace .wm-period{gap:4px}
+.wm-workspace .wm-period .finance-report-section,.wm-workspace .wm-period>details:not(.finance-export){border:0;border-bottom:1px solid #e1e4dc;padding:0;margin:0;background:transparent;border-radius:0}
+.wm-workspace .wm-period .finance-report-section>summary{padding:9px 0;font-size:1rem}
+.wm-workspace .wm-period .finance-export>summary{border:0;background:transparent;padding:0!important}
+.wm-workspace .wm-period .management-plus-minus>summary::marker{content:''}
+.wm-workspace .wm-period .management-plus-minus>summary::after{content:'+';display:inline-grid;place-items:center;flex:none;width:24px;height:24px;margin-inline-start:auto;border-radius:6px;background:#e8efe7;color:#173e32;font:500 1.1rem/1 Arial,sans-serif}
+.wm-workspace .wm-period .management-plus-minus[open]>summary::after{content:'−'}
+.wm-workspace .wm-period .wm-legend+details>summary{display:flex;align-items:center;min-height:44px;list-style:none;cursor:pointer}
+.wm-workspace .wm-period .wm-legend+details>summary::-webkit-details-marker{display:none}
+.wm-workspace .wm-period .wm-legend+details>summary::after{content:'+';margin-inline-start:auto}
+.wm-workspace .wm-period .wm-legend+details[open]>summary::after{content:'−'}

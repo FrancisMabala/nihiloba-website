@@ -1,0 +1,10 @@
+.shida-coverage{min-width:0;margin:8px 0}
+.shida-coverage>strong{display:block;margin-bottom:8px}
+.shida-coverage-list{display:flex;flex-wrap:wrap;gap:6px;min-width:0;max-width:100%;padding:0;margin:8px 0 0;list-style:none}
+.shida-coverage-list li{display:inline-flex;align-items:center;min-height:32px;max-width:100%;padding:5px 10px;border:1px solid #d5dfd3;border-radius:8px;background:#edf3e9;color:#173e32;font-size:.8125rem;line-height:1.35;white-space:normal;word-break:normal;overflow-wrap:normal}
+.shida-coverage-disclosure>summary{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-height:44px;list-style:none;cursor:pointer;color:#173e32}
+.shida-coverage-disclosure>summary::-webkit-details-marker{display:none}
+.shida-coverage-disclosure>summary span{font-size:.875rem}
+.shida-coverage-disclosure>summary::after{content:"+";font-size:1.15rem;line-height:1;margin-left:auto}
+.shida-coverage-disclosure[open]>summary::after{content:"−"}
+.shida-coverage-disclosure>summary:focus-visible{outline:2px solid #173e32;outline-offset:2px}

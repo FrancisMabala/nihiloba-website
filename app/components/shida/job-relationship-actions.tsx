@@ -8,6 +8,7 @@ import {restorePersonalSession,PersonalSessionError,PERSONAL_SESSION_EVENT,type 
 import {LOGIN_EVENT} from '../../lib/personal-login-browser';
 import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
 import {useConfirmation} from './confirmation-dialog';
+import {SpaceIcon} from './account-space-icon';
 // The detail header and its portal target mount together and keep the same DOM identity.
 const subscribeToHeader = () => () => {};
 type Action='save'|'follow'|'unsave'|'unfollow';
@@ -51,7 +52,7 @@ export function JobRelationshipActions({locale,jobReference,canSave,canFollow,de
  const followButton=showFollow&&(canFollow||state?.employer)&&<button type="button" className="job-action-button" disabled={busy||phase==='loading'||phase==='error'||phase==='ready'&&!state?.employer} aria-label={state?.employer?.following?t.unfollow:t.follow} aria-pressed={!!state?.employer?.following} onClick={()=>click('follow')}>{state?.employer?.following?labels.followed+" ✓":t.follow}</button>;
  return <div className="job-relationship-actions" aria-busy={busy||phase==='loading'}>
   {confirmation}
-  {(canSave||state?.saved)&&<button type="button" className="job-action-button" disabled={busy||phase==='loading'||phase==='error'||phase==='ready'&&!state?.saved&&!state?.can_save} aria-label={state?.saved?t.unsave:t.save} aria-pressed={!!state?.saved} onClick={()=>click('save')}><span aria-hidden="true">⚑ </span>{state?.saved?labels.saved+" ✓":t.save}</button>}
+  {(canSave||state?.saved)&&<button type="button" className="job-action-button" disabled={busy||phase==='loading'||phase==='error'||phase==='ready'&&!state?.saved&&!state?.can_save} aria-label={state?.saved?t.unsave:t.save} aria-pressed={!!state?.saved} onClick={()=>click('save')}><SpaceIcon name="bookmark"/>{state?.saved?labels.saved:t.save}</button>}
   {mount?createPortal(followButton,mount):followButton}
   {phase==='error'&&<p role="alert">{t.error} <button type="button" onClick={()=>setRevision(v=>v+1)}>{t.retry}</button></p>}
   {notice&&<div className="job-success-toast" onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)} onFocus={()=>setFocus(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false);}}><span aria-hidden="true">✓</span><div><strong role="status">{notice.text}</strong><a href={jobSearchPath(locale,notice.action==='save'?'saved':'following')}>{notice.action==='save'?t.saved:employerCopy[locale].following} →</a></div><button aria-label={labels.close} onClick={()=>{setNotice(null);setFocus(false);setHover(false);}}>×</button></div>}

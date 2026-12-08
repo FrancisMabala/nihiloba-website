@@ -9,6 +9,7 @@ import {OfferText} from './offer-text';
 import {JobRelationshipActions} from "./job-relationship-actions";
 import type { ServiceLocale as Locale } from "../../lib/services-i18n";
 import type { PublicJobExternalAction } from "../../types/shida-public";
+import {ShareIcon} from './services-mobile-controls';
 
 const copy = {
   en: { save:"Save in SHIDA", follow:"Follow on SHIDA", share:"Share", shared:"Link copied", report:"Report offer", hint:"Opens in a new tab.", blocked:"Allow a new tab for SHIDA, then try again.", redirect:"Apply on employer website", instructions:"See how to apply", opening:"Opening employer website…", unavailable:"This offer is no longer open for applications.", failed:"The application link is temporarily unavailable." },
@@ -118,7 +119,7 @@ export function JobPublicActions({ locale, jobReference, title, path, origin, ca
   // Report links live alongside the applicant safety information.
   return <div className={compact?"job-public-actions job-public-actions-compact":"job-public-actions"}>
     <JobRelationshipActions key={`${locale}:${jobReference}`} locale={locale} jobReference={jobReference} canSave={canSave} canFollow={canFollow} detail={!compact} showFollow={showFollow}/>
-    {canShare&&<button type="button" className="job-action-button" onClick={()=>void share()}>{shared?t.shared:t.share}</button>}
+    {canShare&&<button type="button" className="job-action-button" onClick={()=>void share()}><ShareIcon/>{shared?t.shared:t.share}</button>}
 
     <span className="sr-only" role="status" aria-live="polite">{shared?t.shared:""}</span>
   </div>;

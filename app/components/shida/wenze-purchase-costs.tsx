@@ -10,6 +10,8 @@ import {leaveWork,useWorkDraft} from '@/app/lib/wenze-work';
 import type {WenzeLocale} from '@/app/lib/wenze-copy';
 import {useWenzeConfirm} from './wenze-confirm';
 import {moneyValue} from './wenze-money-dashboard';
+import {ManagementSearchField,useDebouncedSearch} from './management-search-field';
+import {ManagementSegmentedControl} from './management-segmented-control';
 
 type Target={name:string;option:string|null;product_ref:string;target_ref:string;target_type:string;price:string|null;sale_currency:string;unit_cost:string|null;currency:string|null;revision:number;image_url:string|null};
 type Revision={revision:number;unit_cost:string|null;currency:string|null;changed_at:string};
@@ -28,6 +30,7 @@ export function PurchaseCosts({base,locale,initialFilter,initialCurrency}:{base:
  const {request}=useWenzeApi(),{confirm,confirmation}=useWenzeConfirm(locale);
  const c=(key:string)=>moneyText(locale,key),t=(key:string)=>sellerText(locale,key);
  const [missing,setMissing]=useState(initialFilter),[search,setSearch]=useState(''),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0);
+ const debouncedSearch=useDebouncedSearch(search);
  const [currencyFilter,setCurrencyFilter]=useState(initialCurrency),[page,setPage]=useState<{key:string;items:Target[];total:number}|null>(null);
  const [error,setError]=useState(''),[notice,setNotice]=useState(''),[edit,setEdit]=useState<Target|null>(null),[amount,setAmount]=useState(''),[currency,setCurrency]=useState('CDF');
  const [saving,setSaving]=useState(false),[saveError,setSaveError]=useState(''),[history,setHistory]=useState<Revision[]|null>(null),[historyOpen,setHistoryOpen]=useState(false),[historyError,setHistoryError]=useState(false);
@@ -37,15 +40,15 @@ export function PurchaseCosts({base,locale,initialFilter,initialCurrency}:{base:
  useEffect(()=>{if(!detail)return;const back=()=>{if(window.history.state?.wenzeCost===detail.target_ref)return;if(saving){window.history.forward();return;}void leaveWork().then(ok=>{if(ok){setEdit(null);setDetail(null);requestAnimationFrame(()=>window.scrollTo(0,listScroll.current));}else window.history.forward();});};window.addEventListener('popstate',back);return()=>window.removeEventListener('popstate',back);},[detail,saving]);
  const lock=useRef(false),editSequence=useRef(0);
  const path=(row:Target,history=false)=>base+'/products/'+encodeURIComponent(row.product_ref)+'/private-cost'+(history?'/history':'')+(row.target_type==='variant'?'?variant_ref='+encodeURIComponent(row.target_ref):'');
- const key=JSON.stringify([base,missing,currencyFilter,search,offset,refresh]);
+ const key=JSON.stringify([base,missing,currencyFilter,debouncedSearch,offset,refresh]);
  const value=normalized(amount),changed=!!edit&&(edit.unit_cost===null?!!amount:!valid(value)||cents(value)!==cents(edit.unit_cost)||currency!==edit.currency);
  useWorkDraft(changed,t('leave'));
  useEffect(()=>{let current=true;
-  const params=new URLSearchParams({missing:String(missing),search,offset:String(offset),limit:'30'});
+  const params=new URLSearchParams({missing:String(missing),search:debouncedSearch,offset:String(offset),limit:'30'});
   if(currencyFilter)params.set('currency',currencyFilter);
   request(base+'/purchase-costs?'+params).then(raw=>{if(!current)return;setError('');const data=raw as {items:Target[];total:number};if(offset>0&&offset>=data.total){setOffset(Math.max(0,offset-30));return;}setPage({...data,key});setDetail(current=>current?data.items.find(row=>row.target_ref===current.target_ref)??null:null);}).catch(e=>{if(current){setPage(null);setEdit(null);setDetail(null);setError(e instanceof DashboardApiError&&[403,404].includes(e.status)?'accessDenied':'unavailable');}});
   return()=>{current=false;};
- },[request,base,missing,currencyFilter,search,offset,refresh,key]);
+ },[request,base,missing,currencyFilter,debouncedSearch,offset,refresh,key]);
  async function start(row:Target){if(!await leaveWork())return;editSequence.current++;setEdit(row);setAmount(row.unit_cost??'');setCurrency(row.currency??row.sale_currency);setHistory(null);setHistoryError(false);setHistoryOpen(false);setSaveError('');}
  async function showHistory(row:Target){
   const sequence=editSequence.current;setHistoryError(false);
@@ -76,10 +79,10 @@ export function PurchaseCosts({base,locale,initialFilter,initialCurrency}:{base:
  const groups=new Map<string,Target[]>();for(const row of shown?.items??[]){const group=groups.get(row.product_ref)??[];group.push(row);groups.set(row.product_ref,group);}
  const identity=(row:Target)=><div className="finance-cost-identity">{row.image_url&&<Image unoptimized src={row.image_url} alt="" width={56} height={56}/>}<span><strong>{row.name}</strong>{row.option&&<small>{row.option}</small>}</span></div>;
  return <div className="wm-purchase">{confirmation}<div className="wm-cost-tools">
- <label><span className="wz-visually-hidden">{c('searchProduct')}</span><input type="search" placeholder={c('searchProduct')} value={search} disabled={saving} maxLength={180} onChange={async e=>{const next=e.target.value;if(!await leaveWork())return;setEdit(null);setOffset(0);setSearch(next);}}/></label>
- {[false,true].map(filter=><button key={String(filter)} disabled={saving} aria-pressed={missing===filter} onClick={async()=>{if(!await leaveWork())return;setEdit(null);setMissing(filter);setCurrencyFilter('');setOffset(0);const url=new URL(location.href);if(filter)url.searchParams.set('costFilter','missing');else url.searchParams.delete('costFilter');url.searchParams.delete('costCurrency');window.history.replaceState(window.history.state,'',url);}}>{c(filter?'missingFilter':'allProducts')}</button>)}{currencyFilter&&<small>{currencyFilter}</small>}</div>
+ <ManagementSearchField label={c('searchProduct')} clearLabel={{fr:'Effacer',en:'Clear',ln:'Longola',sw:'Futa'}[locale]} value={search} disabled={saving} onChange={next=>{void leaveWork().then(ok=>{if(ok){setEdit(null);setOffset(0);setSearch(next.slice(0,180));}});}} onClear={()=>{setOffset(0);setSearch('');}}/>
+ <ManagementSegmentedControl label={c('unitCost')} options={[{value:'all',label:c('allProducts')},{value:'missing',label:c('missingFilter')}]} value={missing?'missing':'all'} onChange={value=>{void (async()=>{if(!await leaveWork())return;const filter=value==='missing';setEdit(null);setMissing(filter);setCurrencyFilter('');setOffset(0);const url=new URL(location.href);if(filter)url.searchParams.set('costFilter','missing');else url.searchParams.delete('costFilter');url.searchParams.delete('costCurrency');window.history.replaceState(window.history.state,'',url);})();}}/>{currencyFilter&&<small>{currencyFilter}</small>}</div>
  {notice&&<p role="status">{notice}</p>}{error?<p role="alert">{t(error)} <button onClick={()=>{setError('');setRefresh(v=>v+1);}}>{t('retry')}</button></p>:!shown?<p role="status">{t('loading')}</p>:!shown.items.length?<p>{search?c('noProducts'):missing?c('costComplete'):t('empty')}</p>:
- <><div className="finance-cost-mobile">{Array.from(groups,([ref,items])=><div className="finance-cost-group" key={ref}>{identity({...items[0],option:null})}{items.length>1&&<small className="finance-cost-count">{c("listedVariants").replace("{n}",String(items.length))}</small>}{items.map(row=><button key={row.target_ref} className="finance-cost-row" onClick={()=>openDetail(row)}><span>{row.option??c('standardTarget')}</span><span className={row.unit_cost===null?'wm-partial':undefined}>{row.unit_cost===null?c('missing'):moneyValue(row.unit_cost,locale)+' '+row.currency}</span><span aria-hidden="true">›</span></button>)}</div>)}</div><table className="wm-cost-list wm-ledger finance-cost-desktop"><thead><tr>{columns.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{shown.items.map(row=><Fragment key={row.target_ref}><tr>
+ <><div className="finance-cost-mobile">{Array.from(groups,([ref,items])=><div className="finance-cost-group" key={ref}>{identity({...items[0],option:null})}{items.length>1&&<small className="finance-cost-count">{c("listedVariants").replace("{n}",String(items.length))}</small>}{items.map(row=><button key={row.target_ref} className="finance-cost-row" onClick={()=>openDetail(row)}><span>{row.option??c('standardTarget')}</span><span className={row.unit_cost===null?'wm-partial':undefined}>{row.unit_cost===null?c('missing'):moneyValue(row.unit_cost,locale)+' '+row.currency}</span></button>)}</div>)}</div><table className="wm-cost-list wm-ledger finance-cost-desktop"><thead><tr>{columns.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{shown.items.map(row=><Fragment key={row.target_ref}><tr>
  <th scope="row"><div className="wm-product-name">{row.image_url&&<Image unoptimized src={row.image_url} alt="" width={52} height={56}/>}<span>{row.name}{row.option&&<small>{row.option}</small>}</span></div></th>
  <td data-label={columns[1]}>{row.price===null?'—':moneyValue(row.price,locale)+' '+row.sale_currency}</td>
  <td data-label={columns[2]}>{row.unit_cost===null?<span className="wm-partial">{c('missing')}</span>:moneyValue(row.unit_cost,locale)+' '+row.currency}</td>

@@ -12,6 +12,7 @@ import {helpText} from '../../lib/help-questions-copy';
 import {messagesText} from '../../lib/messages-design-copy';
 import {SpaceIcon,type SpaceIconName} from './account-space-icon';
 import Image from 'next/image';
+import {ManagementSegmentedControl} from './management-segmented-control';
 type Notice = {reference:string; marketplace:string; title:string; description:string; created_at:string; read:boolean; action_required:boolean; expired:boolean; acknowledged:boolean; action_url:string|null;event_type?:string;activity_reference?:string|null;can_handoff?:boolean};
 type Locale=keyof typeof copy;
 const mutationCountListeners=new Set<(apiBase:string,binding:string,prepare?:()=>void)=>void>();
@@ -40,6 +41,7 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
  const filterId=useId();
  const pages=useRef(1),restorePages=useRef(1),restoreScroll=useRef<number|null>(null),mutation=useRef(false);
  const sharedCount=usePersonalNotificationCount(binding),count=personal?sharedCount:localCount;
+ const hasUnread=items.some(item=>!item.read)||(count??0)>0;
  const panel=useRef<HTMLDivElement>(null),bell=useRef<HTMLButtonElement>(null),generation=useRef(0),seen=useRef(new Set<string>());
  useEffect(()=>{
   const sync=()=>{const url=new URL(window.location.href),next=url.searchParams.get('notice_mode')??'all',marketplace=url.searchParams.get('notice_market')??'';
@@ -118,7 +120,7 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
    if(g===generation.current)applyAction(references,action);
    await refreshAfterAction(g);
    if(g!==generation.current)return false;
-   requestAnimationFrame(()=>{if(focused instanceof HTMLElement&&!focused.isConnected)(focusedRow?.isConnected?focusedRow.querySelector<HTMLElement>('a,button'):panel.current?.querySelector<HTMLButtonElement>('.notification-tabs button[aria-pressed=true]'))?.focus({preventScroll:true});});return true;
+   requestAnimationFrame(()=>{if(focused instanceof HTMLElement&&!focused.isConnected)(focusedRow?.isConnected?focusedRow.querySelector<HTMLElement>('a,button'):panel.current?.querySelector<HTMLButtonElement>('.shida-segmented-control button[aria-pressed=true]'))?.focus({preventScroll:true});});return true;
   }catch{if(g===generation.current)setError(true);return false;}finally{mutation.current=false;if(g===generation.current)setBusy(false);}
  }
  async function handoff(reference:string){
@@ -159,36 +161,40 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
  return <div className={inline?"notification-center notification-inline":"notification-center"}>
   {!inline&&<button ref={bell} type="button" aria-expanded={open} aria-label={t[0]+(count===null?'':` (${count})`)} onClick={()=>setOpen(v=>!v)} className="notification-bell"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>{t[0]}</span>{count!==null&&count>0&&<strong>{count>99?'99+':count}</strong>}</button>}
   {open&&<div ref={panel} className="notification-panel" role="region" aria-label={t[0]}>
-   <header className="notification-toolbar">{!inline&&<h2>{t[0]}</h2>}{inline&&<button className="notice-bulk" disabled={busy||!(items.some(i=>!i.read)||(count??0)>0)} onClick={()=>void markAll()}>{messagesText(locale,'allRead')}</button>}{!inline&&<button onClick={()=>{setOpen(false);bell.current?.focus();}}>{t[1]}</button>}</header>
-   <div className="notification-controls"><div className="notification-tabs" role="group" aria-label={t[0]}>{['all','unread'].map(value=><button key={value} type="button" disabled={busy} aria-pressed={mode===value} onClick={()=>filter(value,market)}>{value==='all'?layout.all:`${t[3]}${count===null?'':` (${count})`}`}</button>)}</div>
-    <button className="notification-filter-toggle" type="button" aria-expanded={filtersOpen} aria-controls={filterId} disabled={busy} onClick={()=>setFiltersOpen(v=>!v)}>{layout.filters}{(market||mode==='action_required')&&' · '+[Boolean(market),mode==='action_required'].filter(Boolean).length}</button>
+   <header className="notification-toolbar">{!inline&&<h2>{t[0]}</h2>}{inline&&hasUnread&&<button className="notice-bulk" disabled={busy} onClick={()=>void markAll()}>{messagesText(locale,'allRead')}</button>}{!inline&&<button onClick={()=>{setOpen(false);bell.current?.focus();}}>{t[1]}</button>}</header>
+   <div className="notification-controls"><ManagementSegmentedControl label={t[0]} value={mode==='unread'?'unread':'all'} onChange={value=>filter(value,market)} options={[{value:'all',label:layout.all},{value:'unread',label:`${t[3]}${count===null?'':` (${count})`}`}]}/>
+    <button className="notification-filter-toggle" type="button" aria-label={`${layout.filters}${(market||mode==='action_required')?' · '+[Boolean(market),mode==='action_required'].filter(Boolean).length:''}`} aria-expanded={filtersOpen} aria-controls={filterId} disabled={busy} onClick={()=>setFiltersOpen(v=>!v)}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg>{(market||mode==='action_required')&&<span className="notification-filter-count">{[Boolean(market),mode==='action_required'].filter(Boolean).length}</span>}</button>
    </div>
    <div id={filterId} className="notification-filters" data-open={filtersOpen}><select disabled={busy} aria-label={t[2]} value={mode} onChange={e=>filter(e.target.value,market)}>{['all','unread','action_required'].map((v,i)=><option key={v} value={v}>{t[i+2]}</option>)}</select><select disabled={busy} aria-label={t[5]} value={market} onChange={e=>filter(mode,e.target.value)}><option value="">{t[5]}</option>{modules.map((m,i)=><option key={m} value={m}>{moduleNames[locale][i]}</option>)}</select>{(market||mode!=='all')&&<button type="button" disabled={busy} onClick={()=>filter('all','')}>{layout.clear}</button>}</div>
    {!inline&&market&&market!=='security'&&market!=='support'&&<label><input type="checkbox" checked={badge} disabled={busy} onChange={async e=>{const value=e.target.checked,g=generation.current;setBusy(true);try{await call('/preferences',{marketplace:market,optional_badge:value},'PUT');if(g===generation.current){setBadge(value);await refresh(true);}}catch{if(g===generation.current)setError(true);}finally{if(g===generation.current)setBusy(false);}}}/>{t[18]}<small>{t[19]}</small></label>}
    {error&&<p role="alert">{t[13]} <button disabled={busy} onClick={()=>{restorePages.current=Math.max(1,pages.current);restoreScroll.current=window.scrollY;void load();}}>{t[20]}</button></p>}
    {busy&&<p role="status">{t[15]}</p>}
-   {!busy&&!error&&!items.length&&(cursor?<p>{t[6]}</p>:mode==='all'&&!market?<section className="messages-empty"><Image unoptimized src="/images/shida/notifications-empty.svg" alt="" width={420} height={220}/><h2>{mySpaceCopy[locale].emptyNotifications}</h2><p>{messagesText(locale,'emptyBody')}</p><a href={`${locale==='en'?'':'/'+locale}/shida/`}>{messagesText(locale,'explore')} <span aria-hidden="true">→</span></a></section>:<p>{t[6]}</p>)}
+   {!busy&&!error&&!items.length&&(cursor?<p>{t[6]}</p>:mode==='all'&&!market?<section className="messages-empty"><Image unoptimized src="/images/shida/notifications-empty.svg" alt="" width={420} height={220}/><h2>{mySpaceCopy[locale].emptyNotifications}</h2><p>{messagesText(locale,'emptyBody')}</p><a href={`${locale==='en'?'':'/'+locale}/shida/`}>{messagesText(locale,'explore')}</a></section>:<p>{t[6]}</p>)}
    {!inline&&items.some(i=>!i.read)&&<button disabled={busy} onClick={()=>void act(items.filter(i=>!i.read).slice(0,50).map(i=>i.reference),'read')}>{t[14]}</button>}
-   {items.map(item=>{
+   {items.map((item,index)=>{
     const message=item.event_type==='message',whatsapp=item.can_handoff===true&&!item.expired;
     const link=safeActivityUrl(item.action_url),marketName=moduleNames[locale][modules.indexOf(item.marketplace)]??'SHIDA';
     const title=item.marketplace==='meda'?medaParticipationCopy[locale].notice:message?messagesText(locale,item.marketplace==='services'?'reservationMessage':item.marketplace==='employment'?'applicationMessage':item.read?'orderMessage':'newOrderMessage'):item.event_type==='private_report_ready'?messagesText(locale,'reportReady'):item.title;
+    const generic=/^(nouvelle publication|new publication|publication mpya|publication ya sika)$/i.test(title.trim());
+    const primary=generic&&item.description.trim()?item.description:title;
+    const secondary=generic?'':item.description;
     const action=message?messagesText(locale,item.read?'openWa':'readWa'):t[10];
     const firstUnread=message&&!item.read&&item.reference===items.find(row=>row.event_type==='message'&&row.can_handoff&&!row.expired&&!row.read)?.reference;
     const waPrimary=whatsapp&&(message||!link),stamp=notificationTimestamp(item.created_at,locale);
-    const content=<><span className="notice-market-icon"><SpaceIcon name={icons[item.marketplace]??'bell'}/></span><div className="notice-content"><h3><span className="sr-only">{item.read?layout.read:layout.unread}. </span>{!item.read&&<span className="notice-unread-dot" aria-hidden="true"/>}{title}</h3><p>{item.description}</p><div className="notice-context">{marketName}{item.activity_reference&&<> · {item.activity_reference}</>}</div><time className="notice-meta" dateTime={item.created_at} title={stamp.full} aria-label={stamp.full}>{stamp.short}</time>{item.expired&&<small>{t[16]}</small>}</div></>;
+    const content=<><span className="notice-market-icon"><SpaceIcon name={icons[item.marketplace]??'bell'}/></span><div className="notice-content"><h3><span className="sr-only">{item.read?layout.read:layout.unread}. </span>{!item.read&&<span className="notice-unread-dot" aria-hidden="true"/>}{primary}</h3>{secondary&&<p>{secondary}</p>}<div className="notice-context">{marketName}{item.activity_reference&&<> · {item.activity_reference}</>}</div><time className="notice-meta" dateTime={item.created_at} title={stamp.full} aria-label={stamp.full}>{stamp.short}</time>{item.expired&&<small>{t[16]}</small>}</div></>;
     const menuActions=[...(!item.read?[t[8]]:[]),...(!inline&&item.action_required&&!item.expired&&!item.acknowledged?[t[9]]:[])];
-    return <article key={item.reference} data-reference={item.reference} className={item.read?'notification-card':'notification-card notification-unread'}>
+    const day=new Date(item.created_at).toDateString(),previous=index?new Date(items[index-1].created_at).toDateString():null;
+    return <div key={item.reference}>{day!==previous&&<h2 className="notification-day-heading">{new Intl.DateTimeFormat(locale,{dateStyle:'long'}).format(new Date(item.created_at))}</h2>}<article data-reference={item.reference} className={item.read?'notification-card':'notification-card notification-unread'}>
      {link&&!waPrimary?<a className="notice-main" href={link} aria-label={`${item.read?layout.read:layout.unread}. ${noticeAction(item,locale)}: ${title}`} onClick={async e=>{
       remember();if(item.read)return;if(busy){e.preventDefault();return;}
       if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey){void act([item.reference],'read');return;}
       e.preventDefault();if(await act([item.reference],'read')){remember();window.location.assign(link);}
-     }}>{content}<span className="notice-arrow" aria-hidden="true">›</span></a>:<div className="notice-main">{content}</div>}
+     }}>{content}</a>:<div className="notice-main">{content}</div>}
      {menuActions.length>0&&<NotificationActionMenu label={`${layout.actions}: ${title}`} disabled={busy} actions={menuActions} onAction={label=>void act([item.reference],label===t[8]?'read':'acknowledge')}/>}
      {waPrimary&&<div className="notification-actions">{ticket?.reference===item.reference?<a target="_blank" rel="noopener noreferrer" href={ticket.url} onClick={()=>{remember();setTicket(null);}}>{action}</a>:<button disabled={busy} onClick={()=>{remember();void handoff(item.reference);}}>{action}</button>}{firstUnread&&<small>{messagesText(locale,'sendHint')}</small>}</div>}
-    </article>;
+    </article></div>;
    })}
-   {cursor&&<button disabled={busy} onClick={()=>void load(cursor)}>{t[12]}</button>}
+   {cursor&&<div className="notification-load-more"><button disabled={busy} onClick={()=>void load(cursor)}>{t[12]}</button></div>}
   </div>}
  </div>;
 }

@@ -28,7 +28,7 @@ export function WenzeProductSeller({p,l,expanded=false}:{p:WenzeProduct;l:Locale
   const href=wenzeSellerPath(l,profile.profile_ref);
   return <Link className={`wzp-product-seller${expanded?' wzp-seller-identity-link':''}`} href={href}
     aria-label={`${profile.display_name} · ${copy.viewSeller}`}>
-    {identity}{expanded&&<span className="wzp-seller-chevron" aria-hidden="true">›</span>}
+    {identity}
   </Link>;
 }
 
@@ -78,7 +78,7 @@ export function StoreCard({s,l}:{s:WenzeStore;l:Locale}) {
  const t=copy[l],where=cardLocation(s),href=storePath(l,s),image=safePublicImageUrl(s.profile_image?.url);
  return <article className="marketplace-card wenze-store-card">
   <div className="wzp-store-heart"><WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} iconOnly/></div>
-  <Link className="wzp-shop-mark" href={href} aria-label={`${t.details}: ${s.selling_mode==="individual"?quickSellCopy[l].individual:s.name}`}>{image?<Image src={image} alt={s.profile_image?.alt||s.name} width={88} height={88}/>:<span aria-hidden="true"><SpaceIcon name="shop"/></span>}<span className="wzp-shop-category">{label(s.category,l)||"Wenze"}</span></Link>
-  <div className="marketplace-card-body"><p className="wenze-store-type">{s.selling_mode==="individual"?quickSellCopy[l].individual:wenzeStoreTypeLabel(s.store_type,l)}</p><h2><Link href={href}>{s.selling_mode==="individual"?quickSellCopy[l].individual:s.name}</Link></h2>{where&&<p className="marketplace-location">{where}</p>}</div>
+  <Link className="wzp-shop-mark" href={href} aria-label={`${t.details}: ${s.selling_mode==="individual"?quickSellCopy[l].individual:s.name}`}>{image?<Image src={image} alt={s.profile_image?.alt||s.name} width={88} height={88}/>:<span aria-hidden="true"><SpaceIcon name="shop"/></span>}</Link>
+  <div className="marketplace-card-body"><h2><Link href={href}>{s.selling_mode==="individual"?quickSellCopy[l].individual:s.name}</Link></h2><p className="wzp-shop-category">{label(s.category,l)||"Wenze"}</p>{where&&<p className="marketplace-location">{where}</p>}<p className="wenze-store-type">{s.selling_mode==="individual"?quickSellCopy[l].individual:wenzeStoreTypeLabel(s.store_type,l)}</p></div>
  </article>;
 }
