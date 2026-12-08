@@ -1,4 +1,5 @@
 import { parseCandidateApplication } from "./employment-client";
+import type {CandidateInterview} from "./employment-client";
 import { announcePersonalSessionChange } from "../../lib/personal-session-browser";
 import { announceLoginAttempt, authMutation, personalAuthBusy, loginUnconfirmed, markLoginUnconfirmed } from "../../lib/personal-login-browser";
 import type { CandidateApplication, EmploymentSession } from "../../types/shida-employment";
@@ -77,4 +78,16 @@ export async function loadCandidateApplications(signal?:AbortSignal): Promise<Ca
 
 export async function loadCandidateApplication(reference: string): Promise<CandidateApplication> {
   return parseCandidateApplication((await request(`/applications/${encodeURIComponent(reference)}`)).application);
+}
+
+export async function loadCandidateInterview(reference: string): Promise<CandidateInterview> {
+  return await request(`/applications/${encodeURIComponent(reference)}/interview`) as CandidateInterview;
+}
+
+export async function respondToCandidateInterview(reference: string, interview: CandidateInterview,
+  action: "confirm" | "decline" | "request_reschedule", availability?: string): Promise<CandidateInterview> {
+  return await request(`/applications/${encodeURIComponent(reference)}/interview/commands`, {
+    method:"POST", body:JSON.stringify({action, expected_revision:interview.revision,
+      operation_key:crypto.randomUUID(), ...(availability ? {availability} : {})}),
+  }) as CandidateInterview;
 }

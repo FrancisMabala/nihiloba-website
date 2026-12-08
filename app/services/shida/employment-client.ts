@@ -157,3 +157,42 @@ export async function getCandidateApplication(token: string, reference: string):
   const envelope = record((await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(reference)}`, {}, token)).payload);
   return parseCandidateApplication(envelope.application);
 }
+
+export type CandidateInterview = {
+  reference: string; revision: number; state: "proposed" | "confirmed" | "reschedule_requested" | "declined" | "cancelled" | "completed" | "no_show";
+  starts_at: string; ends_at: string; timezone_name: string; mode: "in_person" | "video" | "phone";
+  title: string; location: string | null; meeting_link: string | null; instructions: string | null; candidate_availability: string | null;
+  can_respond: boolean; allowed_actions: Array<"confirm" | "decline" | "request_reschedule">;
+};
+
+function parseCandidateInterview(value: unknown): CandidateInterview {
+  const row = record(value);
+  const states = ["proposed", "confirmed", "reschedule_requested", "declined", "cancelled", "completed", "no_show"];
+  const modes = ["in_person", "video", "phone"];
+  if (!states.includes(String(row.state)) || !modes.includes(String(row.mode)) ||
+      !Number.isSafeInteger(row.revision) || (row.revision as number) < 1) throw new EmploymentApiError("malformed_response", 502);
+  const starts = text(row.starts_at, true)!; const ends = text(row.ends_at, true)!;
+  if (Number.isNaN(Date.parse(starts)) || Number.isNaN(Date.parse(ends))) throw new EmploymentApiError("malformed_response", 502);
+  const allowedActions = ["confirm", "decline", "request_reschedule"] as const;
+  if (!Array.isArray(row.allowed_actions) || row.allowed_actions.some(action => !allowedActions.includes(action)))
+    throw new EmploymentApiError("malformed_response", 502);
+  return {
+    reference: text(row.reference, true)!, revision: row.revision as number, state: row.state as CandidateInterview["state"],
+    starts_at: starts, ends_at: ends, timezone_name: text(row.timezone_name, true)!, mode: row.mode as CandidateInterview["mode"],
+    title: text(row.title, true)!, location: text(row.location), meeting_link: text(row.meeting_link),
+    instructions: text(row.instructions), candidate_availability: text(row.candidate_availability),
+    can_respond: row.can_respond === true, allowed_actions: row.allowed_actions as CandidateInterview["allowed_actions"],
+  };
+}
+
+export async function getCandidateInterview(token: string, applicationReference: string): Promise<CandidateInterview> {
+  const {payload} = await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(applicationReference)}/interview`, {}, token);
+  return parseCandidateInterview(payload);
+}
+
+export async function commandCandidateInterview(token: string, applicationReference: string, origin: string,
+  command: {action: "confirm" | "decline" | "request_reschedule"; expected_revision: number; operation_key: string; availability?: string}): Promise<CandidateInterview> {
+  const {payload} = await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(applicationReference)}/interview/commands`,
+    {method:"POST", headers:{Origin:origin}, body:JSON.stringify(command)}, token);
+  return parseCandidateInterview(payload);
+}

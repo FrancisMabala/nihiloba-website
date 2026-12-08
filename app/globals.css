@@ -65,6 +65,16 @@
 .candidate-detail-aside dl div { display: grid; gap: .15rem; }
 .candidate-detail-aside dt { color: #68716b; font-size: .8rem; font-weight: 750; text-transform: uppercase; }
 .candidate-detail-aside dd { margin: 0; }
+.candidate-interview-summary { display: grid; gap: .75rem; min-width: 0; }
+.candidate-interview-summary h3, .candidate-interview-summary p { margin: 0; }
+.candidate-interview-summary dl { margin: 0; }
+.candidate-interview-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.candidate-interview-actions button, .candidate-interview-availability button { min-height: 44px; padding: .5rem .75rem; border: 1px solid #c9d3ca; border-radius: .5rem; color: #153f32; background: transparent; cursor: pointer; }
+.candidate-interview-actions button:first-child, .candidate-interview-availability button:first-of-type { background: #153f32; color: #fff; }
+.candidate-interview-actions button:focus-visible, .candidate-interview-availability button:focus-visible, .candidate-interview-summary a:focus-visible { outline: 3px solid #a48a39; outline-offset: 2px; }
+.candidate-interview-availability { display: flex; flex-wrap: wrap; gap: .5rem; }
+.candidate-interview-availability label, .candidate-interview-availability textarea { flex-basis: 100%; }
+.candidate-interview-availability textarea { min-height: 5rem; width: 100%; resize: vertical; }
 .candidate-authority-note { padding: 1rem; border-left: 3px solid #b78b35; background: #f7f0df; font-size: .9rem; }
 .candidate-empty, .candidate-state { display: grid; justify-items: start; gap: 1rem; }
 .candidate-skeleton, .candidate-route-loading { display: grid; gap: .8rem; padding: 2rem; }

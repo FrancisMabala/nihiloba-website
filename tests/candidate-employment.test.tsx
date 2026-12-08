@@ -11,6 +11,8 @@ import { parseCandidateApplication } from "../app/services/shida/employment-clie
 import type { EmploymentApplicationStatus } from "../app/types/shida-employment";
 import { GET as listApplications } from "../app/api/shida/employment/applications/route";
 import { GET as getApplication } from "../app/api/shida/employment/applications/[application]/route";
+import { GET as getInterview } from "../app/api/shida/employment/applications/[application]/interview/route";
+import { POST as respondInterview } from "../app/api/shida/employment/applications/[application]/interview/commands/route";
 import { POST as verifyCode } from "../app/api/shida/employment/auth/verify-code/route";
 
 const rawApplication = {
@@ -51,11 +53,11 @@ describe("authenticated candidate Employment UI", () => {
     expect(html).toContain("Entretien proposé");
   });
 
-  it("renders the private timeline, messages and interview without unsupported actions", () => {
+  it("renders the private timeline and messages while interview details load", () => {
     const html = renderToStaticMarkup(<CandidateApplicationDetailView locale="en" application={application}/>);
     expect(html).toContain("Status timeline");
     expect(html).toContain("We would like to meet you.");
-    expect(html).toContain("Online");
+    expect(html).toContain("Interview proposal");
     expect(html).toContain("existing SHIDA recruitment conversation");
     expect(html).not.toContain("Accept interview");
     expect(html).not.toContain("Withdraw application");
@@ -82,6 +84,27 @@ describe("authenticated candidate Employment UI", () => {
     expect(metadata.robots).toMatchObject({ index: false, follow: false, noarchive: true });
     expect(JSON.stringify(metadata)).not.toContain(application.reference);
     expect(JSON.stringify(metadata)).not.toContain(application.job_title);
+  });
+});
+
+describe("candidate interview gateway", () => {
+  const params={params:Promise.resolve({application:"APP_candidate-safe"})};
+  const interview={reference:"INT_safe",revision:1,state:"proposed",starts_at:"2026-12-10T10:00:00Z",ends_at:"2026-12-10T10:30:00Z",timezone_name:"Africa/Kinshasa",mode:"video",title:"Interview",location:null,meeting_link:"https://meet.google.com/abc-defg-hij",instructions:"Join on time",candidate_availability:null,can_respond:true,allowed_actions:["confirm","decline","request_reschedule"],candidate_name:"PRIVATE"};
+  it("requires a session and same-origin mutation",async()=>{
+    expect((await getInterview(new Request("https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/interview"),params)).status).toBe(401);
+    storedToken="opaque_session_token_safe";
+    const request=new Request("https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/interview/commands",{method:"POST",headers:{"content-type":"application/json",origin:"https://attacker.invalid"},body:JSON.stringify({action:"confirm",expected_revision:1,operation_key:"valid-operation-key"})});
+    expect((await respondInterview(request,params)).status).toBe(403);
+  });
+  it("projects only allowed interview fields and relays an authorized response",async()=>{
+    storedToken="opaque_session_token_safe";
+    const fetcher=vi.fn(async(_input: RequestInfo | URL)=>new Response(JSON.stringify(interview),{status:200}));vi.stubGlobal("fetch",fetcher);
+    const detail=await getInterview(new Request("https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/interview"),params);
+    expect(detail.status).toBe(200);expect(JSON.stringify(await detail.json())).not.toContain("PRIVATE");
+    const request=new Request("https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/interview/commands",{method:"POST",headers:{"content-type":"application/json",origin:"https://nihiloba.com"},body:JSON.stringify({action:"confirm",expected_revision:1,operation_key:"valid-operation-key"})});
+    const result=await respondInterview(request,params);
+    expect(result.status).toBe(200);
+    expect(fetcher.mock.calls.at(-1)?.[0]).toContain("/interview/commands");
   });
 });
 

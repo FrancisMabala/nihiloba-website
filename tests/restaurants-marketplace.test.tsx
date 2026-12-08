@@ -85,6 +85,18 @@ describe("Restaurant released public contract", () => {
     const html = renderToStaticMarkup(await RestaurantBusinessPage({ locale: "sw", id: "BUS-TEST1", search: { back: "city=Kinshasa&page=2" } }));
     expect(html).toContain('/sw/shida/restaurants/RST-TEST1?back=city%3DKinshasa%26page%3D2');
   });
+  it('shows a published Organization introduction without private contacts',async()=>{
+    const publicBusiness={...business,city:'Kinshasa',area:'Gombe',description:'We recruit locally.',verification_status:'verified',profile_image:null,employer_ref:'EMP_followable',private_email:'PRIVATE_RECRUITER_SENTINEL'};
+    mockApi({'/api/public/shida/businesses/BUS-TEST1':publicBusiness});
+    const html=renderToStaticMarkup(await RestaurantBusinessPage({locale:'fr',id:'BUS-TEST1'}));
+    expect(html).toContain('We recruit locally.');
+    expect(html).toContain('Organisation vérifiée');
+    expect(html).toContain('Suivre l’organisation');
+    expect(parseBusiness(publicBusiness).employer_ref).toBe('EMP_followable');
+    expect(parseBusiness({...publicBusiness,employer_ref:'https://example.invalid/unsafe'}).employer_ref).toBeNull();
+    expect(html).not.toContain('PRIVATE_RECRUITER_SENTINEL');
+    expect(JSON.stringify(parseBusiness(publicBusiness))).not.toContain('PRIVATE_RECRUITER_SENTINEL');
+  });
   it("allowlists fields and honors public location consent", () => {
     expect(JSON.stringify(parseRestaurant(restaurant))).not.toContain("PRIVATE_");
     expect(parseRestaurant({ ...restaurant, location: { ...restaurant.location, address_visibility: "public", address: "Public venue", landmark: null } }).location).toContain("Public venue");

@@ -12,6 +12,10 @@ import { MarketplaceBreadcrumb } from "./marketplace-primitives";
 import { RestaurantInterest } from './restaurant-interest';
 import { RestaurantPhoto } from "./restaurant-photo";
 import { RestaurantPrice } from "./restaurant-menu-price";
+import Image from 'next/image';
+import {ProfessionalShare} from './professional-share';
+import {businessPublicCopy} from '../../lib/business-public-copy';
+import {JobRelationshipActions} from './job-relationship-actions';
 export { RestaurantPrice } from "./restaurant-menu-price";
 import { RestaurantRevalidation } from "./restaurant-revalidation";
 import { RestaurantRetry } from "./restaurant-retry";
@@ -21,6 +25,7 @@ import { RestaurantReviewForm, RestaurantReviewReport } from "./restaurant-revie
 import {WeeklyHoursPresentation} from "./service-customer-presentation";
 import "./restaurant-detail.css";
 import "./restaurant-storefront-refinement.css";
+import './business-public-profile.css';
 
 // Native document navigation deliberately re-reads eligibility rather than prefetching public projections.
 function Internal({ href, children }: { href: string; children: React.ReactNode }) { return <a className="restaurant-link" href={href}>{children}</a>; }
@@ -150,6 +155,10 @@ export async function RestaurantBusinessPage({ locale, id, search = {} }: { loca
   try { business = await getRestaurantBusiness(locale, id, page,vacanciesOnly); } catch (error) { if (error instanceof ShidaApiError && error.kind === "not-found") notFound(); return <Shell locale={locale} title={t.business} business={id}><Failure locale={locale} href={`${businessPath(locale, id)}?${context}&page=${page}`}/></Shell>; }
   return <Shell locale={locale} title={business.name || t.business} business={id} search={`${context}&page=${page}`}>
     {establishment && <Internal href={`${restaurantPath(locale, `/${establishment}`)}?${new URLSearchParams({ back })}`}>{t.details}</Internal>}
+    <div className="business-public-identity"><div className="business-public-identity-main">{business.profile_image&&<Image unoptimized src={business.profile_image.url} alt={business.profile_image.alt} width={88} height={88}/>}
+      <div>{business.verification_status==='verified'&&<p className="business-public-verified">{businessPublicCopy[locale].verified}</p>}{(business.city||business.area)&&<p>{[business.city,business.area].filter(Boolean).join(' · ')}</p>}</div></div>
+      <div className="business-public-actions">{business.employer_ref&&<JobRelationshipActions locale={locale} employerReference={business.employer_ref} canSave={false} canFollow={true}/>}<ProfessionalShare locale={locale} path={businessPath(locale,id)} name={business.name||t.business}/></div></div>
+    {business.description&&<section className="business-public-about"><h2>{businessPublicCopy[locale].about}</h2><p>{business.description}</p></section>}
     <h2 id={vacanciesOnly?'vacancies':undefined}>{vacanciesOnly?t.jobs:t.activities}</h2>{!business.activities.items.length && <p>{t.noActivities}</p>}
     <ul className="restaurant-activities">{business.activities.items.map((activity) => {
       // These are the four reviewed backend adapters, not all Business modules.

@@ -171,7 +171,13 @@ export async function getRestaurantActions(locale: RestaurantLocale, id: string)
 }
 export function parseBusiness(value: unknown) {
   const data = object(value);
-  return { ...identity(data), vacancies_only:data.vacancies_only===true, activities: envelope(data.activities, (value) => {
+  const image=data.profile_image==null?null:object(data.profile_image);
+  const imageUrl=image?safePublicImageUrl(text(image.url)):null;
+  return { ...identity(data),city:text(data.city),area:text(data.area),description:text(data.description),
+    profile_image:imageUrl?{url:imageUrl,alt:text(image?.alt)??text(data.name)??''}:null,
+    employer_ref:typeof data.employer_ref==='string'&&/^EMP_[A-Za-z0-9_-]+$/.test(data.employer_ref)?data.employer_ref:null,
+    verification_status:data.verification_status==='verified'?'verified' as const:'unverified' as const,
+    vacancies_only:data.vacancies_only===true, activities: envelope(data.activities, (value) => {
     const activity = object(value);
     return { ...identity(activity), marketplace: choice(activity.marketplace, ["restaurants", "services", "wenze", "jobs"]) };
   }) };

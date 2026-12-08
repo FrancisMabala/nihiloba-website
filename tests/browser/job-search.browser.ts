@@ -7,7 +7,7 @@ import {candidateCopy} from '../../app/lib/candidate-profile-copy';
 import {personalSpaceMobileCopy} from '../../app/lib/personal-space-mobile-copy';
 
 async function fixture(page:Page,{guest=false,directory=false,expired=false,initialSaved=false,initialFollowing=false}={}) {
-  let signedIn=!guest,account='a',saved=initialSaved,following=initialFollowing,notifications=false;
+  let signedIn=!guest,account='a',saved=initialSaved,following=initialFollowing,notifications=false,application:string|null=null;
   const writes:{path:string;body:Record<string,unknown>|null}[]=[];
   await page.addInitScript(()=>{window.open=()=>null;});
   await page.route('**/api/**',async route=>{
@@ -24,6 +24,7 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     if(method!=='GET')writes.push({path,body:method==='DELETE'?null:request.postDataJSON()});
     const employer={kind:directory?'organization_directory':'company',reference:directory?'DIR_fixture':'BUS_fixture',name:'SERVTEC',following};
     if(path.includes('/jobs/')){
+      if(path.endsWith('/application')){if(method==='POST'){const body=request.postDataJSON();expect(body).toMatchObject({profile_ref:'CND_fixture',expected_job_revision:'revision-1',confirmed:true});application='APP_fixture';return reply({application:{reference:application,status:'received'},replayed:false});}return reply({job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open'},profiles:[{reference:'CND_fixture',name:'Candidate synthetic'}],application:application?{reference:application,status:'received'}:null});}
       if(method==='PUT'){const body=request.postDataJSON();if(body.action==='save')saved=body.enabled;else following=body.enabled;}
       return reply({saved:account==='a'&&saved,can_save:!expired,employer:{...employer,following:account==='a'&&following}});
     }
@@ -35,6 +36,21 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     return reply({items,total:items.length,page:1,has_more:false});
   });
   return {writes,switchAccount:()=>{account='b';},expireSession:()=>{signedIn=false;}};
+}
+
+for(const [locale,width] of [['fr',320],['en',1440]] as const){
+ test(`professional Web application submits one profile ${locale} ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:900});const data=await fixture(page);
+  const prefix=locale==='en'?'':`/${locale}`;
+  await page.goto(`${prefix}/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture`);
+  await expect(page.getByRole('heading',{name:locale==='fr'?'Postuler à cette offre':'Apply for this job'})).toBeVisible();
+  await expect(page.getByText('Accountant',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:locale==='fr'?'Envoyer ma candidature':'Submit my application'}).click();
+  await expect(page.getByRole('link',{name:locale==='fr'?'Voir ma candidature':'View my application'})).toHaveAttribute('href',`${prefix}/shida/${locale==='fr'?'mes-candidatures':'my-applications'}/APP_fixture`);
+  expect(data.writes.filter(item=>item.path.endsWith('/application'))).toHaveLength(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`test-results/job-search/professional-apply-${locale}-${width}.png`,fullPage:true});
+ });
 }
 
 for(const locale of ['fr','en','ln','sw'] as const){

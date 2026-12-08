@@ -35,6 +35,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const path=(await context.params).path??[],query=new URL(request.url).searchParams,method=request.method;
  const reference=/^[A-Za-z0-9_-]{1,100}$/;
  const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts'].includes(path[0]))
+  ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
   ||(method==='POST'&&path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='recruitment-contact')
   ||(path.length===2&&['jobs','employers'].includes(path[0])&&reference.test(path[1])&&['GET','PUT'].includes(method))
   ||(path.length===2&&path[0]==='relations'&&/^REL_[a-f0-9]{64}$/.test(path[1])&&method==='DELETE')
@@ -51,12 +52,12 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const token=(await cookies()).get(PERSONAL_SESSION_COOKIE)?.value;
  if(!token||!/^[A-Za-z0-9_-]{20,256}$/.test(token)||request.headers.get('X-Shida-Session')!==personalSessionBinding(token))return fail(401);
  let body:string|undefined;
- if(method==='PUT'){
+ if(method==='PUT'||method==='POST'&&path[2]==='application'){
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(415);
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
   if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>2048){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
   body=Buffer.concat(chunks).toString();
-  try{const value=JSON.parse(body);if(path[0]==='delivery-channel'){if(!value||Object.keys(value).length!==1||!['whatsapp','email'].includes(value.channel))return fail(422);}else if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.enabled!=='boolean'||Object.keys(value).some(k=>!['enabled',...(path[0]==='jobs'?['action']:[])].includes(k))||path[0]==='jobs'&&!['save','follow'].includes(value.action))return fail(422);}catch{return fail(422);}
+  try{const value=JSON.parse(body);if(path[2]==='application'){if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==4||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.idempotency_key!=='string'||! /^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key)||value.confirmed!==true)return fail(422);}else if(path[0]==='delivery-channel'){if(!value||Object.keys(value).length!==1||!['whatsapp','email'].includes(value.channel))return fail(422);}else if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.enabled!=='boolean'||Object.keys(value).some(k=>!['enabled',...(path[0]==='jobs'?['action']:[])].includes(k))||path[0]==='jobs'&&!['save','follow'].includes(value.action))return fail(422);}catch{return fail(422);}
  }
  try{
   const base=new URL(process.env.SHIDA_API_BASE_URL??'https://api.nihiloba.com');
@@ -66,7 +67,15 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(response.status===401)await clearEmploymentToken();
   if(!response.ok)return fail(response.status>=400&&response.status<600?response.status:502);
   const result=await response.json();
+  if(method==='POST'&&path[2]==='application'){
+   if(!result||typeof result!=='object'||!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'||typeof result.replayed!=='boolean')return fail(502);
+   return Response.json({application:{reference:result.application.reference,status:result.application.status},replayed:result.replayed},{headers:PRIVATE_HEADERS});
+  }
   if(method==='POST')return Response.json({email:result.email,phone:result.phone},{headers:PRIVATE_HEADERS});
+  if(path[2]==='application'){
+   if(!result||typeof result!=='object'||!result.job||result.job.reference!==path[1]||typeof result.job.title!=='string'||typeof result.job.revision!=='string'||!['open','closed'].includes(result.job.status)||!Array.isArray(result.profiles)||result.profiles.length>10||!result.profiles.every((p:unknown)=>typeof p==='object'&&p!==null&&typeof (p as {reference?:unknown}).reference==='string'&&/^CND_[A-Za-z0-9_-]{1,60}$/.test((p as {reference:string}).reference)&&typeof (p as {name?:unknown}).name==='string')||result.application!==null&&(!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'))return fail(502);
+   return Response.json({job:{reference:result.job.reference,title:result.job.title,revision:result.job.revision,status:result.job.status},profiles:result.profiles.map((p:{reference:string;name:string})=>({reference:p.reference,name:p.name})),application:result.application?{reference:result.application.reference,status:result.application.status}:null},{headers:PRIVATE_HEADERS});
+  }
   return Response.json(overview||cards||method==='GET'&&path[0]==='saved'?await enrich(result,(query.get('language')||'fr') as 'en'|'fr'|'ln'|'sw',overview,token):result,{headers:PRIVATE_HEADERS});
  }catch{return fail(503);}
 }
