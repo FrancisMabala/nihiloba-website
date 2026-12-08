@@ -24,6 +24,7 @@ export function selectsJobPane(event:Pick<MouseEvent<HTMLAnchorElement>,"button"
 }
 
 function localizedDeadline(item:PublicJobSummary,locale:ServiceLocale){
+ if(item.deadline_label)return item.deadline_label;
  const match=item.application_deadline?.match(/^(\d{4})-(\d{2})-(\d{2})/);
  if(!match)return item.deadline_label;
  const date=new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00Z`);
