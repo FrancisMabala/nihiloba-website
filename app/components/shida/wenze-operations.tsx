@@ -1,5 +1,6 @@
 "use client";
 import {WenzeExpenseList,ExpenseFilters} from "./wenze-expense-list";
+import {CompactEmptyState} from "./compact-empty-state";
 import {expenseText} from "@/app/lib/wenze-expense-copy";
 import {loadInventoryCatalogue} from "@/app/lib/wenze-inventory-catalogue";
 import {messagesText} from '../../lib/messages-design-copy';
@@ -207,7 +208,7 @@ export function WenzeOperations({store,locale,view,onChoose,onEditStock,onCreate
  {Array.isArray(data.expenses)&&<>{rows(data.expenses).length>0&&<><div className="wm-expense-summary"><h3>{mc('expenseTotal')}</h3>{rows(expenseSummary.currency_summaries).filter(row=>Number(row.expense_count)>0||rows(data.expenses).some(e=>e.currency===row.currency)).map(row=><strong key={str(row.currency)}>{moneyValue(row.total_expenses,locale)} {str(row.currency)}</strong>)}</div>
  <div className="wz-actions we-expense-actions">{expenseSummary.can_edit===true&&!expenseOpen&&<button className="seller-primary" onClick={()=>setExpenseOpen(true)}>＋ {mc('addExpense')}</button>}
  <details className="we-secondary"><summary>{expenseText(locale,'more')}</summary><button onClick={()=>void guard(async()=>{const file=await apiFile(base+'/reports/expenses.csv?'+range()+'&language=fr');if(!file.size){setMessage('noExport');return;}const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);})}>{mc('csv')}</button></details></div></>}
- {!rows(data.expenses).length&&!expenseOpen&&<div className="wm-empty"><SellerWorkspaceIcon name="document"/><h3>{mc('emptyExpense')}</h3>{expenseSummary.can_edit===true&&<button className="seller-primary" onClick={()=>setExpenseOpen(true)}>＋ {mc('addExpense')}</button>}</div>}
+ {!rows(data.expenses).length&&!expenseOpen&&<CompactEmptyState className="wm-expense-empty" icon={<SellerWorkspaceIcon name="finance"/>} title={mc('emptyExpense')} action={expenseSummary.can_edit===true?<button className="seller-primary" onClick={()=>setExpenseOpen(true)}>＋ {mc('addExpense')}</button>:undefined}/>}
  {expenseSummary.can_edit===true&&expenseOpen&&<section className="wm-editor" ref={editorRef} tabIndex={-1}><h3>{mc('addExpense')}</h3>{correction&&<p>{t('correction')}</p>}
  <form className="wm-expense-fields" key={formVersion} onChange={()=>setDirty(true)} onSubmit={e=>submit(e,f=>mutate('expenses','POST',{amount:value(f,'amount').replace(/\s/g,'').replace(',','.'),currency:value(f,'currency'),category:value(f,'category'),occurred_on:value(f,'occurred_on'),timezone_name:reportZone,note:value(f,'note')||null,...(correction?{correction_reversal_ref:correction}:{})}))}>
  <label>{t('amount')}<input required name="amount" inputMode="decimal"/></label>{currency()}

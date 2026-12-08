@@ -4,6 +4,7 @@ import {marketplaceDiscoveryCopy} from '../../lib/marketplace-discovery-copy';
 import {marketplacePath} from './marketplace';
 import {IllustratedMarketplaceHero,StorefrontIllustration} from './illustrated-marketplace-hero';
 import type {ServiceLocale} from '../../lib/services-i18n';
+import './management-segmented-control.css';
 export const wenzeRefinementCopy={
  en:{intro:'Sell, buy and discuss prices. Clothes, phones and home essentials — find them on SHIDA.',discover:'Discover products',categories:'Categories'},
  fr:{intro:'Achetez, vendez et discutez des prix sur Wenze.',discover:'Découvrir les produits',categories:'Catégories'},
@@ -17,7 +18,7 @@ export function WenzeDiscoveryHero({locale}:{locale:ServiceLocale}){
 export function WenzePublicTabs({locale,shops=false}:{locale:ServiceLocale;shops?:boolean}){
  const t=marketplaceDiscoveryCopy[locale],root=marketplacePath(locale,'/shida/wenze');
  return <div className="wz-discovery-navigation">
-   <nav className="mp-chips wz-public-tabs" aria-label="Wenze">
+   <nav className="shida-segmented-control wz-public-tabs" aria-label="Wenze">
      <Link href={root} aria-current={!shops?'page':undefined}>{t.products}</Link>
      <Link href={root+'?view=shops'} aria-current={shops?'page':undefined}>{t.shops}</Link>
    </nav>

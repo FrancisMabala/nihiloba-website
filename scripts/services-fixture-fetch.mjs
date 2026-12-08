@@ -36,6 +36,10 @@ globalThis.fetch=async(input,init)=>{
  }
  if(path.startsWith("/api/public/shida/services/providers/"))return Response.json({...provider,location,categories:["repair_maintenance","cleaning","education_training"],service_count:3,rating:service.rating,services:items});
  if(path==="/api/public/shida/services/beauty-packages")return Response.json({...service,slug:"beauty-packages",service_name:"Hair care (test)",category:"beauty_wellness",provider:{...provider,name:"Studio Grace (test)",slug:"professional-beauty",profile_image:fixturePhoto},description:"Controlled package selection fixture.",images:[fixturePhoto],image_preview:fixturePhoto,offerings:[{...service.starting_price,public_ref:"SPK_basic",name:"Basic styling",price:"20",duration_minutes:30},{...service.starting_price,public_ref:"SPK_care",name:"Hair treatment",price:"35",duration_minutes:60}],availability_endpoint:path+"/availability"});
+ if(/\/api\/public\/shida\/services\/(architect-coverage|tax-lawyer-coverage|teacher-coverage)$/.test(path)){
+  const kind=path.split('/').at(-1),category=kind==='teacher-coverage'?'education_training':'professional_services';
+  return Response.json({...service,slug:kind,service_name:kind==='architect-coverage'?'Architect consultation':kind==='tax-lawyer-coverage'?'Avocat fiscaliste':'Private teacher',category,offer_terms:{delivery:{modes:['customer'],communes:['Bandalungwa','Barumbu','Gombe','Kinshasa','Lemba','Matete'],workplace:''}},description:'Controlled coverage fixture.',offerings:[],images:[],social_link:null,completion_mode:null,availability_endpoint:path+'/availability'});
+ }
  const teamBooking = path.includes('/team-appointments');
  if((teamBooking && path.endsWith('/availability')) || path==="/api/public/shida/services/appointments/availability"){
   const day=new Date(Date.now()+7*86400000).toISOString().slice(0,10);

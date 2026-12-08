@@ -1,5 +1,6 @@
 import type { ServiceLocale as Locale } from "../../lib/services-i18n";
 import type { WenzeFulfillment } from "../../types/shida-public";
+import {CoverageDisclosure} from './coverage-disclosure';
 
 const copy = {
   en: { pickup: "Pickup available", pickupCompact: "Pickup available", delivery: "Delivery available", free: "Free delivery", areas: "Delivery areas", communes: "Communes served", show:"View areas" },
@@ -63,9 +64,5 @@ export function WenzeDeliveryAreas({ fulfillment, locale, city }: {
   if (!fulfillment.methods.includes("delivery") || areas.length === 0) return null;
   const t = copy[locale];
   const label=city?.toLowerCase()==="kinshasa"?t.communes:t.areas;
-  const list=<div>{areas.map((area) => <span key={area}>{area}</span>)}</div>;
-  return <div className="wenze-delivery-areas">
-    {areas.length>6?<details><summary><strong>{areas.length} {label.toLowerCase()}</strong> · {t.show}</summary>{list}</details>
-      :<><strong>{label}</strong>{list}</>}
-  </div>;
+  return <div className="wenze-delivery-areas"><CoverageDisclosure items={areas} label={label} showLabel={t.show} locale={locale} collapsible={areas.length>6}/></div>;
 }

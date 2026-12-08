@@ -158,6 +158,21 @@ test('boutique page keeps identity compact and products first across widths',asy
   await expect(page).toHaveURL(/#about$/);
 });
 
+for(const locale of ['en','fr','ln','sw'] as const)test(`${locale} single-product boutique stays compact`,async({page})=>{
+  await page.route('**/api/**',route=>route.fulfill({status:401,json:{}}));
+  for(const width of locale==='fr'?[320,390,768,1440]:[390]){
+    await page.setViewportSize({width,height:900});
+    await page.goto(`${locale==='en'?'':'/'+locale}/shida/wenze/WNZ_SINGLE/`);
+    const boutique=page.locator('.wzp-boutique');
+    await expect(boutique.getByRole('heading',{name:'One product boutique'})).toBeVisible();
+    await expect(boutique.locator('.wzp-store-filter')).toHaveCount(0);
+    await expect(boutique.locator('.wenze-product-card')).toHaveCount(1);
+    await expect(boutique.locator('#about dl:empty')).toHaveCount(0);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(locale==='fr'&&[320,390,1440].includes(width))await page.screenshot({path:`test-results/wenze-boutique-single-${width}.png`});
+  }
+});
+
 test('unavailable boutique cover collapses and accepted payment methods show configured facts',async({page})=>{
   let reviewReads=0;
   await page.route('**/api/**',route=>{if(new URL(route.request().url()).pathname.startsWith('/api/shida/wenze-reviews/')){reviewReads++;return route.fulfill({json:{items:[{review_ref:'RVW_fixture',rating:5,comment:'Good service',verified_experience:true}],total:2,summary:{average:4.5,count:2}}});}return route.fulfill({status:401,json:{}});});
@@ -193,6 +208,8 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`${locale} public produc
   await expect(product.locator('.wzp-report-action')).toBeVisible();
   await expect(product.locator('.wzp-favourites-link')).toHaveCount(0);
   await expect(product.locator('.wzp-product-share summary')).toHaveCount(1);
+  const actionSizes=await product.locator('.wzp-gallery-actions .wzp-relation-icon button, .wzp-product-share summary').evaluateAll(elements=>elements.map(element=>({width:element.getBoundingClientRect().width,height:element.getBoundingClientRect().height})));
+  expect(actionSizes).toEqual([{width:44,height:44},{width:44,height:44}]);
   await product.locator('.wzp-product-share summary').click();
   await expect(product.locator('.wzp-product-share').getByRole('button',{name:'WhatsApp'})).toBeVisible();
   await expect(product.locator('.wzp-product-share').getByRole('button',{name:{en:'Copy link',fr:'Copier le lien',ln:'Kopi lien',sw:'Nakili kiungo'}[locale]})).toBeVisible();
@@ -209,6 +226,26 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`${locale} public produc
   expect(boxes[0].right).toBeLessThan(boxes[1].left);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   if(process.env.WENZE_BATCH1_EVIDENCE&&locale==='fr')await page.screenshot({path:`${process.env.WENZE_BATCH1_EVIDENCE}/fr-product-desktop.png`,fullPage:true});
+});
+
+for(const locale of ['en','fr','ln','sw'] as const)test(`${locale} delivery coverage wraps without clipping`,async({page})=>{
+  await page.route('**/api/**',route=>route.fulfill({status:401,json:{}}));
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:900});
+    await page.goto(`${locale==='en'?'':'/'+locale}/shida/wenze/${locale==='fr'?'produits':'products'}/WNP_COVERAGE/`);
+    const cookieNotice=page.locator('.website-statistics-notice');
+    await cookieNotice.waitFor({state:'visible',timeout:2000}).catch(()=>{});
+    if(await cookieNotice.isVisible())await cookieNotice.locator('.website-statistics-close').click();
+    const coverage=page.locator('.shida-coverage-disclosure:visible');
+    await expect(coverage).toBeVisible();
+    await expect(coverage.locator('summary')).toContainText('14');
+    await coverage.locator('summary').click();
+    await expect(coverage.locator('.shida-coverage-list li')).toHaveCount(14);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    const overflows=await coverage.locator('.shida-coverage-list li').evaluateAll(elements=>elements.filter(element=>element.scrollWidth>element.clientWidth+1).map(element=>element.textContent));
+    expect(overflows).toEqual([]);
+    if(locale==='fr'&&[320,390,1440].includes(width))await coverage.screenshot({path:`test-results/wenze-coverage-${width}.png`});
+  }
 });
 
 test('sold-out and negotiable products keep their purchase restrictions',async({page})=>{
@@ -358,4 +395,35 @@ for(const [locale,title,empty] of [
   await expect(page.getByRole('heading',{name:title})).toBeVisible();
   await expect(page.getByRole('heading',{name:empty})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+for(const locale of ['en','fr','ln','sw'] as const)test(`compact Wenze boutique directory ${locale}`,async({page})=>{
+  await page.route('**/api/shida/personal/**',route=>route.fulfill({status:401,json:{}}));
+  const path=(locale==='en'?'':`/${locale}`)+'/shida/wenze?view=shops';
+  for(const width of locale==='fr'?[320,390,768,1440]:[390]){
+    await page.setViewportSize({width,height:844});
+    await page.goto(path);
+    const cookieReject=page.getByRole('button',{name:locale==='fr'?'Tout refuser':'Reject all'});
+    if(await cookieReject.isVisible())await cookieReject.click();
+    const filter=page.locator('.wzp-filter-bottom summary');
+    await expect(filter).toBeVisible();
+    await expect(filter.locator('svg')).toHaveCount(1);
+    await expect(page.locator('.wzp-clear-filters')).toHaveCount(0);
+    const card=page.locator('.wenze-store-card').first();
+    await expect(card).toContainText('Controlled Boutique');
+    await expect(card.locator('.marketplace-location')).toContainText('Kinshasa');
+    const cityBox=await page.locator('.wzp-search input[name=city]').boundingBox();
+    const filterBox=await filter.boundingBox();
+    if(width<768)expect(Math.abs(cityBox!.y-filterBox!.y)).toBeLessThan(3);
+    const categories=page.locator('.wz-category-browser:visible').first();
+    const chipBox=await categories.locator('.mp-chips').first().boundingBox();
+    const expandBox=await categories.locator('summary').first().boundingBox();
+    if(width<768)expect(chipBox!.x+chipBox!.width).toBeLessThanOrEqual(expandBox!.x+1);
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+    if(locale==='fr'&&width===390)await card.screenshot({path:'test-results/wenze-boutique-directory-390.png'});
+  }
+  if(locale==='fr'){
+    await page.goto(path+'&city=Kinshasa');
+    await expect(page.locator('.wzp-clear-filters:visible').first()).toBeVisible();
+  }
 });

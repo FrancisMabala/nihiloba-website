@@ -138,7 +138,7 @@ export function MedaReport({locale,reference,call,binding,kind='publication',all
   if(binding){const response=await fetch('/api/shida/personal/trust/reports',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'x-shida-session':binding,'Content-Type':'application/json'},body:JSON.stringify({marketplace:'meda',target_type:kind,target_ref:reference,reason,message,language:locale,channel:'web',...(photoRefs.length?{photo_refs:photoRefs}:{})})});if(!response.ok)throw Error();const value=await response.json();if(!/^SCT_[A-Za-z0-9_-]{1,36}$/.test(String(value.reference)))throw Error();setState(`${t.saved} · ${value.reference}`);}
   else{await call(`reports/${reference}/`,{reason:'other',message,language:locale});setState(t.saved);}
  }catch{setState(t.error);}}
- return <details><summary>{t.report}</summary><form onSubmit={event=>void send(event)}>{kind==='transaction'&&<p>{transactionLabels[locale].danger}</p>}
+ return <details className="meda-report"><summary>{t.report}</summary><form onSubmit={event=>void send(event)}>{kind==='transaction'&&<p>{transactionLabels[locale].danger}</p>}
   <label>{t.reason}<select value={reason} onChange={event=>setReason(event.target.value)}>
    {(kind==='transaction'?transactionReasons:kind==='conversation'?['harassment','fraud','off_platform_pressure','other'] as const:['misleading','prohibited','fraud','other'] as const).map(code=><option key={code} value={code}>{code in transactionLabels[locale]?transactionLabels[locale][code as keyof typeof transactionLabels.fr]:labels[locale][code as keyof typeof labels.fr]}</option>)}
    {contentSubstitution&&<option value="content_substitution">{medaSenderCopy[locale].contentSubstitution}</option>}

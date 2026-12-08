@@ -11,6 +11,20 @@ import {deletionReviewText} from '../../app/lib/deletion-review-copy';
 import {deletionText} from '../../app/lib/account-deletion-copy';
 import {securityActionErrorText} from '../../app/lib/account-security-errors';
 
+for(const locale of ['en','fr','ln','sw'] as const)test(`compact account settings ${locale}`,async({page})=>{
+ await fixture(page);
+ for(const width of locale==='fr'?[320,360,390,768,1440]:[390]){
+  await page.setViewportSize({width,height:844});
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/space/?view=settings`);
+  await expect(page.locator('.account-settings-cards .space-security-setting').first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const disclosure=page.locator('.account-settings-cards .space-security-setting').first();
+  await disclosure.locator('summary').click();
+  await expect(disclosure).toHaveAttribute('open','');
+  await page.screenshot({path:`test-results/account-security/compact-${locale}-${width}.png`,fullPage:true});
+ }
+});
+
 for(const locale of ['en','fr','ln','sw'] as const)for(const method of ['missing','new-passkey','new-email'] as const)test(`deletion verification guidance ${locale} ${method}`,async({page})=>{
  await fixture(page);let writes=0;
  await page.route('**/api/shida/personal/security/**',async route=>{

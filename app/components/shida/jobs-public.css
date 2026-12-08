@@ -207,6 +207,28 @@ body .market-surface .jobs-public.marketplace-public .job-category-strip .job-ca
 .employer-vacancies .employer-job-card h3 {display:block;overflow:visible;-webkit-line-clamp:unset;margin:.25rem 0;word-break:normal;overflow-wrap:anywhere}
 .employer-job-link:focus-visible,.employer-page :is(button,a):focus-visible {outline:3px solid var(--gold,#9c7b33);outline-offset:3px}
 .employer-title-row .job-action-button {border-radius:.4rem;min-height:44px;max-width:100%;padding:0 1rem;white-space:normal}
+
+/* Job detail follows the compact public listing rhythm. */
+body .market-surface .job-detail-hero{padding-block:1rem;background:transparent}
+body .market-surface .job-detail-return{margin:0 0 .65rem;justify-content:flex-start}
+body .market-surface .job-detail-return a{display:inline-flex;align-items:center;min-height:44px;font-size:.85rem;text-decoration:none}
+body .market-surface .job-detail-title{margin:.5rem 0}
+body .market-surface .job-detail-title h1{font-size:clamp(1.55rem,2.7vw,2.2rem);line-height:1.16}
+body .market-surface .job-detail-identity{gap:.5rem;margin:.5rem 0}
+body .market-surface .job-detail-identity>.button{min-height:44px;padding:.35rem .5rem;font-size:.8rem;text-decoration:none}
+body .market-surface .job-employer-offers{display:inline-flex;align-items:center;min-height:44px;font-size:.8rem;font-weight:600;text-decoration:none}
+body .market-surface .job-detail-primary-actions{margin-top:.7rem}
+body .market-surface .job-detail-primary-actions .job-action-button{display:inline-flex;align-items:center;gap:.45rem;min-height:44px;border:0;background:transparent;padding:.45rem .6rem;font-weight:600}
+body .market-surface .job-detail-primary-actions .job-action-button:hover,body .market-surface .job-detail-primary-actions .job-action-button[aria-pressed=true]{background:#e8f0e5}
+body .market-surface .job-detail-primary-actions .job-action-button svg{width:18px;height:18px;flex:none}
+body .market-surface .job-detail-content{border:0;background:transparent;padding:0}
+body .market-surface .job-detail-sidebar>section{border:0;border-radius:0;padding:1rem;background:transparent}
+body .market-surface .job-detail-sidebar .job-applicant-safety{border:1px solid #e8d8b8;border-radius:8px;background:#fff5e5}
+body .market-surface .job-detail-sidebar .job-applicant-safety p{display:flex;align-items:flex-start;gap:.5rem}
+body .market-surface .job-detail-sidebar .job-applicant-safety svg{flex:none}
+body .market-surface .job-final-action{margin-top:1.5rem;padding-top:0;border:0}
+body .market-surface .job-final-action a{display:inline-flex;align-items:center;min-height:44px;font-size:.8rem;font-weight:600;text-decoration:none}
+@media(max-width:760px){body .market-surface .job-detail-sidebar>section{padding:1rem 0}body .market-surface .job-detail-sidebar .job-applicant-safety{padding:1rem}body .market-surface .job-detail-primary-actions .job-action-button{width:auto}}
 .employer-invitation {display:flex;align-items:flex-start;gap:1rem;background:#f0f0e7;padding:clamp(1rem,2.4vw,2rem);border-radius:.75rem;overflow-wrap:anywhere}
 .employer-invitation>div {min-width:0}
 .employer-invitation>svg {width:1.75rem;flex:none}
@@ -255,4 +277,34 @@ body .market-surface .jobs-public.marketplace-public .job-category-strip .job-ca
  /* A text-relative basis stacks controls when enlarged labels need more room. */
  .jobs-pagination :is(.jobs-page-previous,.jobs-page-next) {flex:1 1 9em;padding:.65rem .5rem}
 }
+
+/* Shared lightweight discovery controls and compact job rows. */
+body .market-surface .jobs-public.marketplace-public .jobs-public-filters{padding:0;border:0;background:transparent}
+.jobs-search-secondary summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;list-style:none;color:#173e32}
+.jobs-search-secondary summary::-webkit-details-marker{display:none}
+.jobs-search-secondary summary svg{width:18px;height:18px;flex:0 0 18px}
+.jobs-search-secondary summary::after{content:"+";font-size:1.05rem}
+.jobs-search-secondary details[open] summary::after{content:"−"}
+.jobs-public .job-offer-tabs::-webkit-scrollbar{display:none}
+.jobs-public .job-offer-tabs a:focus-visible{outline:2px solid #173e32;outline-offset:-2px}
+.jobs-public .job-list-rows{border:0;border-radius:0;background:transparent}
+.jobs-public .job-list-rows>li+li{border-top:1px solid #e0e5dc}
+.jobs-public .job-list-row{padding:12px 0;border-inline-start:0}
+.jobs-public .job-list-row[aria-current]{background:#edf3e9}
+.jobs-public .job-list-row h3{margin:2px 0 3px}
+.jobs-public .job-list-employer,.jobs-public .job-list-location{margin:2px 0}
+.jobs-public .job-list-meta{margin-top:4px}
+.jobs-public .jobs-pagination{margin:14px 0;gap:8px}
+.jobs-public .jobs-pagination :is(.jobs-page-previous,.jobs-page-next){border:0;background:transparent;color:#173e32;padding:6px 8px}
+.jobs-public .jobs-pagination [aria-disabled]{color:#8a958d}
+.jobs-public .jobs-invitations{gap:12px;margin:18px 0 26px}
+.jobs-public .jobs-invitation{padding:16px;gap:6px}
+.jobs-public .jobs-invitation .button{width:auto;margin-top:8px;padding:8px 12px}
+.jobs-public .jobs-invitation>a:not(.button){text-decoration:none;font-weight:600}
+@media(max-width:767px){.jobs-public .jobs-invitation{grid-template-columns:30px minmax(0,1fr);column-gap:10px}.jobs-public .jobs-invitation>svg{width:28px;height:28px}.jobs-public .job-list-row{padding:10px 0}.jobs-public .jobs-pagination{display:grid;grid-template-columns:1fr auto 1fr}.jobs-public .jobs-pagination .jobs-page-position{grid-column:1/-1;order:-1}.jobs-public .jobs-pagination :is(.jobs-page-previous,.jobs-page-next){flex:none}}
+@media(max-width:767px){body .market-surface .jobs-public.marketplace-public .mp-search{--filter-width:min(44%,8rem)}body .market-surface .jobs-public.marketplace-public .mp-search details>summary:after{content:"+"}body .market-surface .jobs-public.marketplace-public .mp-search details[open]>summary:after{content:"−"}}
+body .market-surface .jobs-public.marketplace-public .job-offer-tabs.shida-segmented-control{display:inline-flex;width:auto;max-width:100%;gap:2px;margin:6px 0 12px;padding:3px;border:0;border-radius:12px;background:#e8ede7}
+body .market-surface .jobs-public.marketplace-public .job-offer-tabs.shida-segmented-control>a,body .market-surface .jobs-public.marketplace-public .job-offer-tabs.shida-segmented-control>a[aria-current]{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 10px;border:0;border-radius:9px;background:transparent;color:#173e32;font-size:.81rem;font-weight:500;white-space:nowrap;box-shadow:none}
+body .market-surface .jobs-public.marketplace-public .job-offer-tabs.shida-segmented-control>a[aria-current]{background:#fffdfa;box-shadow:0 1px 3px #173e3220;font-weight:600}
+@media(max-width:767px){body .market-surface .jobs-public.marketplace-public .jobs-invitation{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:10px;padding:12px;border:0;border-radius:8px;background:#edf4fb}body .market-surface .jobs-public.marketplace-public .jobs-invitation-personal{background:#fff3e8}body .market-surface .jobs-public.marketplace-public .jobs-invitation-business{background:#eff5e9}body .market-surface .jobs-public.marketplace-public .jobs-invitation>svg{display:block;grid-column:1;grid-row:1/3}body .market-surface .jobs-public.marketplace-public .jobs-invitation :is(h2,p){display:block;grid-column:2;margin:0}body .market-surface .jobs-public.marketplace-public .jobs-invitation :is(a,small){grid-column:2}body .market-surface .jobs-public.marketplace-public .jobs-invitation .button{justify-self:start}}
 .personal-employer-identity{display:inline-flex;align-items:center;gap:10px;max-width:100%;vertical-align:middle}.personal-employer-portrait{position:relative;display:inline-block;width:48px;height:48px;flex:0 0 48px;overflow:hidden;border-radius:50%;background:#eef1e8}.personal-employer-portrait img{object-fit:cover}.mission-publisher>.personal-employer-identity{margin-inline-start:4px}.job-list-row>.personal-employer-identity{align-self:flex-start}

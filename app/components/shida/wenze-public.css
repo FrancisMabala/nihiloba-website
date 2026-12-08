@@ -409,6 +409,8 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 .wzp-gallery-actions {position:absolute;top:10px;right:10px;z-index:2;display:flex;align-items:flex-start;gap:6px}
 .wzp-product-share {display:flex;gap:6px;position:relative}
 .wzp-product-share .wzp-share-action>summary {width:44px;height:44px;padding:0;display:grid;place-items:center;border:1px solid #ffffff90;border-radius:6px;background:#fffdf8ed;color:var(--forest);cursor:pointer;box-shadow:0 2px 8px #082f2510}
+.wzp-product-detail .wzp-gallery-actions :is(.wzp-relation-icon button,.wzp-share-action>summary){width:44px;height:44px;border-radius:10px}
+.wzp-product-detail .wzp-gallery-actions :is(.wzp-relation-icon button,.wzp-share-action>summary) svg{width:22px;height:22px}
 .wzp-product-share small {position:absolute;top:48px;right:0;width:max-content;max-width:180px;padding:6px;background:var(--paper);border:1px solid var(--line);border-radius:4px;font-size:12px}
 .wzp-payment-summary {border-top:1px solid var(--line);padding:12px 0;margin:0 0 12px;font-size:.875rem}
 .wzp-payment-summary strong,.wzp-product-delivery strong {display:block;margin-bottom:5px}
@@ -421,6 +423,11 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
 .wzp-product-delivery .wenze-fulfillment-compact {padding:0;border:0;background:transparent}
 .wzp-product-delivery .wenze-fulfillment li {display:flex;align-items:center;gap:7px;font-weight:400}
 .wzp-product-delivery .wenze-delivery-areas summary {cursor:pointer;min-height:44px;display:flex;align-items:center;gap:5px;color:var(--forest)}
+.wzp-product-detail :is(.wenze-delivery-areas,.wzp-product-details) summary{list-style:none}
+.wzp-product-detail :is(.wenze-delivery-areas,.wzp-product-details) summary::-webkit-details-marker{display:none}
+.wzp-product-detail :is(.wenze-delivery-areas,.wzp-product-details) summary::after{content:"+";margin-left:8px;font-size:1.1rem}
+.wzp-product-detail :is(.wenze-delivery-areas,.wzp-product-details) details[open]>summary::after{content:"−"}
+.wzp-product-detail .shida-coverage-disclosure>summary::after{margin-left:auto}
 .wzp-product-delivery .wenze-delivery-areas details>div {padding:6px 0}
 .wzp-product-detail .wzp-product-info .wzp-product-facts {margin:8px 0}
 .wzp-product-detail .wzp-product-purchase {margin-bottom:10px}
@@ -461,3 +468,21 @@ body .market-surface .wenze-public .wenze-product-grid .marketplace-card.wenze-p
   .wzp-sticky-purchase .wenze-cart-action-buttons {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
   .wzp-sticky-purchase .wenze-cart-action-buttons .button {min-height:44px;padding:8px;font-size:.8125rem;white-space:normal}
 }
+
+/* Compact public shop identity and section navigation. */
+.wzp-boutique.wenze-public .wzp-store-heading.wzp-compact-store{gap:10px 14px;padding-bottom:10px!important}
+.wzp-boutique .wzp-public-store-cover img{object-fit:contain}
+.wzp-boutique .wzp-buyer-actions :is(.wzp-relation-icon button,.wzp-share-action>summary,.wzp-store-menu>summary){width:44px;height:44px;min-height:44px;border-radius:10px}
+.wzp-boutique .wzp-shop-navigation{border-top:0;border-bottom:1px solid var(--line);margin-bottom:12px}
+.wzp-boutique .wzp-shop-navigation nav{gap:16px;scrollbar-width:none}
+.wzp-boutique .wzp-shop-navigation nav::-webkit-scrollbar{display:none}
+.wzp-boutique .wzp-shop-navigation nav>a{padding:0 2px;text-decoration:none}
+.wzp-boutique .wzp-store-filter{gap:6px;text-decoration:none;font-size:.875rem}
+.wzp-boutique .wzp-store-filter svg{width:18px;height:18px}
+.wzp-boutique .wzp-about{border-top:0;margin-top:24px;padding-top:0;gap:20px}
+.wzp-boutique .wzp-about .marketplace-property-details{margin:12px 0 0}
+.wzp-boutique .wzp-about .marketplace-property-details>div{padding:8px 0;border-bottom:0}
+.wzp-boutique .wzp-about .marketplace-property-details>div+div{border-top:1px solid var(--line)}
+.wzp-boutique .wzp-about .wzp-shop-info{border:0;padding:0}
+.wzp-boutique .wzp-shop-info .wzp-payment-summary{margin-top:12px;padding-top:12px}
+@media(max-width:760px){.wzp-boutique .wzp-about .wzp-shop-info{border:0;padding:0}}

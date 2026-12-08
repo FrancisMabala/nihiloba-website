@@ -2,15 +2,15 @@ import type {OfferTerms} from "../../lib/service-catalog";
 import {catalogCopy} from "../../lib/service-catalog";
 import {scheduleCopy} from "../../lib/services-calendar-copy";
 import {workingDays, type WorkingInterval} from "../../lib/services-hours-model";
-import {ShopIcon} from "./wenze-shop-icons";
+import {CoverageDisclosure} from "./coverage-disclosure";
 import "./service-customer-presentation.css";
 
 type Locale="fr"|"en"|"ln"|"sw";
 const words={
- fr:{communes:(n:number,city?:string|null)=>`${n} commune${n>1?"s":""}${city?` à ${city}`:""}`,show:"Voir les communes",about:"À propos du service",price:"Prix",duration:"Durée"},
- en:{communes:(n:number,city?:string|null)=>`${n} commune${n===1?"":"s"}${city?` in ${city}`:""}`,show:"View communes",about:"About this service",price:"Price",duration:"Duration"},
- ln:{communes:(n:number,city?:string|null)=>`Bakomine ${n}${city?` na ${city}`:""}`,show:"Tala bakomine",about:"Na ntina ya mosala",price:"Ntalo",duration:"Ntango"},
- sw:{communes:(n:number,city?:string|null)=>`Maeneo ${n}${city?` huko ${city}`:""}`,show:"Angalia maeneo",about:"Kuhusu huduma",price:"Bei",duration:"Muda"}
+ fr:{communes:(city?:string|null)=>`communes${city?` à ${city}`:""}`,show:"Voir les communes",about:"À propos du service",price:"Prix",duration:"Durée"},
+ en:{communes:(city?:string|null)=>`communes${city?` in ${city}`:""}`,show:"View communes",about:"About this service",price:"Price",duration:"Duration"},
+ ln:{communes:(city?:string|null)=>`bakomine${city?` na ${city}`:""}`,show:"Tala bakomine",about:"Na ntina ya mosala",price:"Ntalo",duration:"Ntango"},
+ sw:{communes:(city?:string|null)=>`maeneo${city?` huko ${city}`:""}`,show:"Angalia maeneo",about:"Kuhusu huduma",price:"Bei",duration:"Muda"}
 } as const;
 
 export function ServicePriceDuration({locale,price,duration,estimated=false}:{locale:Locale;price?:string|null;duration?:string|null;estimated?:boolean}){
@@ -21,7 +21,7 @@ export function ServicePriceDuration({locale,price,duration,estimated=false}:{lo
 export function ServiceLocations({locale,delivery,city,legacyMode,legacyCommune}:{locale:Locale;delivery?:OfferTerms["delivery"];city?:string|null;legacyMode?:string|null;legacyCommune?:string|null}){
  const t=catalogCopy(locale),modes=delivery?.modes??[],communes=[...new Set((delivery?.communes??[]).filter(Boolean))];
  return <div className="svc-presentation-locations">{modes.length?modes.map(mode=><div className="svc-presentation-location" key={mode}><strong>{t[mode as "workplace"|"customer"|"remote"|"agreed"]??mode}</strong>{mode==="workplace"&&delivery?.workplace&&<span>{delivery.workplace}</span>}</div>):legacyMode&&<div className="svc-presentation-location"><strong>{legacyMode}</strong></div>}
- {communes.length>1?<details className="svc-presentation-communes"><summary><span>{words[locale].communes(communes.length,city)}</span><span className="svc-presentation-disclosure">{words[locale].show}<ShopIcon name="chevronDown"/></span></summary><ul>{communes.map(commune=><li key={commune}>{commune}</li>)}</ul></details>:communes.length===1?<p>{communes[0]}{city?`, ${city}`:""}</p>:legacyCommune&&<p>{legacyCommune}{city&&city!==legacyCommune?`, ${city}`:""}</p>}
+ {communes.length>1?<CoverageDisclosure items={communes} label={words[locale].communes(city)} showLabel={words[locale].show} locale={locale} collapsible/>:communes.length===1?<p>{communes[0]}{city?`, ${city}`:""}</p>:legacyCommune&&<p>{legacyCommune}{city&&city!==legacyCommune?`, ${city}`:""}</p>}
  </div>;
 }
 

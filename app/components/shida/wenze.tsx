@@ -33,15 +33,16 @@ import{WenzeVariantSelector}from"./wenze-variant-selector";
 import{WenzeDeliveryAreas,WenzeFulfillmentInfo}from"./wenze-fulfillment";
 import{WenzeCartActions}from"./wenze-cart-actions";
 import{MarketplaceBreadcrumb}from"./marketplace-primitives";
+import {SpaceIcon} from './account-space-icon';
 import {WenzeBuyerProvider,WenzeRelation,WenzeReviews,WenzeStoreRating} from "./wenze-buyer";
 import {WenzePublicProductShare} from "./wenze-public-product-share";
 import {WenzePaymentSummary} from "./wenze-public-payment-summary";
 import {WenzeStickyPurchase} from "./wenze-sticky-purchase";
 const categories={fashion_clothing:["Fashion & clothing","Mode & vêtements"],shoes_accessories:["Shoes & accessories","Chaussures & accessoires"],phones_electronics:["Phones & electronics","Téléphones & électronique"],beauty_cosmetics:["Beauty & cosmetics","Beauté & cosmétiques"],food_drinks:["Food & drinks","Alimentation & boissons"],home_equipment:["Home & equipment","Maison & équipement"],furniture_decor:["Furniture & decor","Meubles & décoration"],hardware_diy:["Hardware & DIY","Quincaillerie & bricolage"],auto_moto_parts:["Auto & motorbike parts","Pièces auto & moto"],baby_children:["Baby & children","Bébé & enfants"],books_school_office:["Books, school & office","Livres, école & bureau"],sports_leisure:["Sports & leisure","Sport & loisirs"],health_hygiene:["Health & hygiene","Santé & hygiène"],other:["Other","Autre"]}as const;
-const basePublicCopy={en:{discover:"Shops to discover",clear:"Clear filters",filters:"More filters",seller:"Seller area",browse:"Browse products",back:"Shops",unavailable:"This marketplace is temporarily unavailable.",shown:"shops shown",shownOne:"shop shown",shopInfo:"About this shop"},fr:{discover:"Boutiques à découvrir",clear:"Effacer les filtres",filters:"Plus de filtres",seller:"Espace vendeur",browse:"Voir les produits",back:"Boutiques",unavailable:"Ce marché est temporairement indisponible.",shown:"boutiques affichées",shownOne:"boutique affichée",shopInfo:"À propos de la boutique"}};
+const basePublicCopy={en:{discover:"Shops to discover",clear:"Clear filters",filters:"Filters",seller:"Seller area",browse:"Browse products",back:"Shops",unavailable:"This marketplace is temporarily unavailable.",shown:"shops shown",shownOne:"shop shown",shopInfo:"About this shop"},fr:{discover:"Boutiques à découvrir",clear:"Effacer les filtres",filters:"Filtres",seller:"Espace vendeur",browse:"Voir les produits",back:"Boutiques",unavailable:"Ce marché est temporairement indisponible.",shown:"boutiques affichées",shownOne:"boutique affichée",shopInfo:"À propos de la boutique"}};
 const publicCopy={...basePublicCopy,
- ln:{seller:"Esika ya motɛki",browse:"Tala biloko",shopInfo:"Na ntina na butiki",discover:"Baboutique ya kotala",clear:"Longola baponami",filters:"Baponami mosusu",back:"Baboutique",unavailable:"Wenze ezali kosala te. Meka lisusu.",shown:"baboutique elakisami",shownOne:"boutique elakisami"},
- sw:{seller:"Eneo la muuzaji",browse:"Tazama bidhaa",shopInfo:"Kuhusu duka hili",discover:"Gundua maduka",clear:"Ondoa vichujio",filters:"Vichujio zaidi",back:"Maduka",unavailable:"Wenze haipatikani. Jaribu tena.",shown:"maduka yameonyeshwa",shownOne:"duka limeonyeshwa"}
+ ln:{seller:"Esika ya motɛki",browse:"Tala biloko",shopInfo:"Na ntina na butiki",discover:"Baboutique ya kotala",clear:"Longola baponami",filters:"Baponami",back:"Baboutique",unavailable:"Wenze ezali kosala te. Meka lisusu.",shown:"baboutique elakisami",shownOne:"boutique elakisami"},
+ sw:{seller:"Eneo la muuzaji",browse:"Tazama bidhaa",shopInfo:"Kuhusu duka hili",discover:"Gundua maduka",clear:"Ondoa vichujio",filters:"Vichujio",back:"Maduka",unavailable:"Wenze haipatikani. Jaribu tena.",shown:"maduka yameonyeshwa",shownOne:"duka limeonyeshwa"}
 };
 
 export async function WenzeCollection({l,search}:{l:Locale;search:WenzeSearch & {view?:string}}) {
@@ -54,7 +55,7 @@ export async function WenzeCollection({l,search}:{l:Locale;search:WenzeSearch & 
 
   <WenzeDiscoveryHero locale={l}/>
   <WenzePublicTabs locale={l} shops/><form className="marketplace-filters wzp-filters mp-search"><input type="hidden" name="view" value="shops"/><div className="wzp-search mp-search-primary"><label><span>{t.search}</span><input type="search" name="query" placeholder={t.search} defaultValue={search.query}/></label><label><span>{t.city}</span><input name="city" placeholder={t.city} defaultValue={search.city}/></label><MarketplaceSearchSubmit label={t.apply}/></div>
-   <div className="wzp-filter-bottom"><details open={Boolean(search.area||search.category)||undefined}><summary>{u.filters}</summary><div className="marketplace-filter-grid"><label>{t.area}<input name="area" defaultValue={search.area}/></label><label>{t.category}<select name="category" defaultValue={search.category||""}><option value="">{t.all}</option>{Object.keys(categories).map(c=><option key={c} value={c}>{label(c,l)}</option>)}</select></label></div></details>{hasAppliedFilters?<Link className="wzp-clear-filters" href={marketplacePath(l,"/shida/wenze")+"?view=shops"}>{u.clear}</Link>:<button className="wzp-clear-filters" type="reset">{u.clear}</button>}</div>
+   <div className="wzp-filter-bottom"><details open={Boolean(search.area||search.category)||undefined}><summary><SpaceIcon name="filters"/>{u.filters}</summary><div className="marketplace-filter-grid"><label>{t.area}<input name="area" defaultValue={search.area}/></label><label>{t.category}<select name="category" defaultValue={search.category||""}><option value="">{t.all}</option>{Object.keys(categories).map(c=><option key={c} value={c}>{label(c,l)}</option>)}</select></label></div></details>{hasAppliedFilters&&<Link className="wzp-clear-filters" href={marketplacePath(l,"/shida/wenze")+"?view=shops"}>{u.clear}</Link>}</div>
   </form>
   <section className="wz-category-browser" aria-label={t.category}><nav className="mp-chips" aria-label={t.category}>{["","fashion_clothing","phones_electronics","home_equipment","beauty_cosmetics","food_drinks"].map(category=><Link key={category} href={categoryHref(category)} aria-current={(search.category||"")===category?"page":undefined}>{category?label(category,l):t.all}</Link>)}</nav><details><summary>{wenzeRefinementCopy[l].categories}</summary><div className="wz-all-categories">{Object.keys(categories).map(category=><Link key={category} href={categoryHref(category)}>{label(category,l)}</Link>)}</div></details></section>
   <section aria-labelledby="wenze-shops"><div className="wzp-section-title mp-results-heading"><h2 id="wenze-shops">{u.discover}</h2></div>{data&&data.items.length?<WenzeStoresLoadMore key={JSON.stringify(search)} initialItems={data.items} initialCursor={data.next_cursor} search={search} locale={l}/>:welcome?<MarketplaceWelcome market="shops" locale={l}><WenzeSellingInvitations compact locale={l}/></MarketplaceWelcome>:<div className="wz-results-state" role={data?undefined:"alert"}><p>{data?t.empty:u.unavailable}</p>{data?<Link className="button button-secondary" href={marketplacePath(l,"/shida/wenze")+"?view=shops"}>{u.clear}</Link>:<RestaurantRetry label={({en:"Try again",fr:"Réessayer",ln:"Meka lisusu",sw:"Jaribu tena"})[l]}/>}</div>}</section>
@@ -86,7 +87,7 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
   const where=cardLocation(s)||s.city;
   const category=label(s.category,l),type=wenzeStoreTypeLabel(s.store_type,l);
   const kinshasa=s.city?.trim().toLowerCase()==="kinshasa";
-  const hasLocation=hasPhysicalStore(s)&&Boolean(s.commune||s.quartier||s.area||s.address||s.landmark);
+  const hasLocation=hasPhysicalStore(s)&&Boolean((kinshasa?(s.commune||s.quartier):s.area)||s.address||s.landmark);
   const paymentMethods=s.fulfillment.accepted_payment_methods?.filter(method=>["cash","mobile_money","other"].includes(method))??[];
   const hasFulfillment=Boolean(s.fulfillment.methods.length||paymentMethods.length);
   const hours=!individual&&hasPhysicalStore(s)?s.opening_hours?.trim():null;
@@ -130,7 +131,7 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
       </nav>
     </div>
     <section id="products" aria-label={t.products} className="wzp-catalog">
-      <div className="wzp-section-title">{count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}{count>0&&<Link className="wzp-store-filter" href={catalog}>{detail.filter}</Link>}</div>
+      <div className="wzp-section-title">{count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}{count>1&&<Link className="wzp-store-filter" href={catalog}><SpaceIcon name="filters"/>{detail.filter}</Link>}</div>
       {count>0?<>
         <div className="marketplace-grid wenze-product-grid">{s.products.map(p=><ProductCard key={p.public_ref} p={p} l={l} store={s} ownStore/>)}</div>
       </>:<div className="wenze-empty-products"><p>{t.noProducts}</p></div>}
@@ -141,7 +142,7 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
         {s.description&&<p className="wzp-story-copy">{s.description}</p>}
         <dl className="marketplace-property-details">
           {category&&<div><dt>{detail.categoryLabel}</dt><dd>{category}</dd></div>}
-          {where&&<div><dt>{detail.locationLabel}</dt><dd>{where}</dd></div>}
+          {!hasLocation&&where&&<div><dt>{detail.locationLabel}</dt><dd>{where}</dd></div>}
           {type&&<div><dt>{detail.typeLabel}</dt><dd>{type}</dd></div>}
         </dl>
         {hours&&<><h3>{detail.openingHours}</h3><p className="wzp-story-copy">{hours}</p></>}

@@ -31,3 +31,15 @@
 .discovery-account-note{text-align:center;font-size:.78rem;color:#58665e;margin:18px auto;max-width:740px}.discovery-account-note a,.discovery-story-link a{display:inline-flex;align-items:center;gap:8px;min-height:44px}.discovery-story-link{text-align:center;font-size:.78rem;margin:4px 0 0}
 @media(max-width:1000px){.discovery-categories{grid-template-columns:repeat(4,minmax(0,1fr))}.discovery-entries article{grid-template-columns:1fr}.discovery-illustration{max-height:130px}.discovery-search{grid-template-columns:1fr 2fr}.discovery-results{gap:10px}}
 @media(max-width:600px){.discovery-hero{padding-top:20px}.discovery-hero h1{font-size:1.9rem}.discovery-hero>p{font-size:.85rem}.discovery-search{margin-top:16px;padding:10px;gap:10px;grid-template-columns:1fr 1fr}.discovery-query{grid-column:1/-1;grid-row:1}.discovery-search button{grid-column:1/-1}.discovery-categories{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.discovery-categories>a{padding:12px}.discovery-categories strong{font-size:.85rem}.discovery-categories small{font-size:.75rem}.discovery-icon{width:36px;height:36px}.discovery-results{grid-template-columns:1fr}.discovery .service-card{display:grid;grid-template-columns:100px minmax(0,1fr)}.discovery .service-card-image{height:100%;min-height:150px}.discovery .service-card .marketplace-card-body{padding:12px}.discovery-entries{grid-template-columns:1fr}.discovery-entries article{grid-template-columns:100px minmax(0,1fr);padding:12px;gap:10px}.discovery-listings{margin-top:22px}.discovery-job{padding:14px}.discovery-loading{min-height:600px}}
+/* Batch 02: compact search and public listing rows. */
+.discovery-search{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,1fr) auto;gap:10px;margin-top:18px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.discovery-search label{font-size:.82rem}
+.discovery-search button{padding-inline:18px}
+.discovery-categories>a{gap:6px}
+.discovery-categories small{padding-right:0}
+.discovery-job{position:relative;gap:4px;padding:14px}
+.discovery-job h4 a::after{content:'';position:absolute;inset:0}
+.discovery-job:focus-within{outline:2px solid #173e32;outline-offset:2px}
+.discovery-job-footer{border:0}
+.discovery-listings>p{display:none}
+@media(max-width:700px){.discovery-search{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:0}.discovery-query{grid-column:1/-1;grid-row:1}.discovery-search button{grid-column:1/-1;min-height:44px}.discovery-job{padding:12px}.discovery-loading{min-height:160px}}

@@ -7,7 +7,7 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,390,7
  await expect(page.locator('h1')).toHaveText('Oza koluka nini? Tala na SHIDA!');
  await expect(page.locator('h1')).toHaveAttribute('lang','ln');
  await expect(page.locator('.discovery-hero')).toContainText(discoveryCopy[locale].intro);
- await expect(page.locator('.discovery-categories>a')).toHaveCount(7);
+ await expect(page.locator('.discovery-categories>a')).toHaveCount(8);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await expect(page.locator('.discovery-search button')).toBeVisible();
  await page.screenshot({path:`test-results/brand-refinement/home-${locale}-${width}.png`});

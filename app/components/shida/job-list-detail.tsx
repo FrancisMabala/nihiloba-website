@@ -23,6 +23,14 @@ export function selectsJobPane(event:Pick<MouseEvent<HTMLAnchorElement>,"button"
   return desktop&&event.button===0&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey;
 }
 
+function localizedDeadline(item:PublicJobSummary,locale:ServiceLocale){
+ if(item.deadline_label)return item.deadline_label;
+ const match=item.application_deadline?.match(/^(\d{4})-(\d{2})-(\d{2})/);
+ if(!match)return item.deadline_label;
+ const date=new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00Z`);
+ return Number.isNaN(date.getTime())?item.deadline_label:`${copy[locale].deadline}: ${new Intl.DateTimeFormat(locale,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(date)}`;
+}
+
 function JobPreview({item,locale}:{item:PublicJobSummary;locale:ServiceLocale}){
   const t=copy[locale],location=jobLocation(item),salary=cardCompensation(item,locale),employer=employerPath(locale,item.employer);
   // Only the public preview fields belong in the anonymous pane. Full text and
@@ -39,7 +47,7 @@ function JobPreview({item,locale}:{item:PublicJobSummary;locale:ServiceLocale}){
       {(item.work_mode||item.work_mode_raw)&&<div><dt>{t.mode}</dt><dd>{jobFactText(item.work_mode||item.work_mode_raw||"",locale)}</dd></div>}
       {salary&&<div><dt>{t.compensation}</dt><dd>{salary}</dd></div>}
     </dl>
-    {item.deadline_label&&<p className="job-list-deadline">{item.deadline_label}</p>}
+    {localizedDeadline(item,locale)&&<p className="job-list-deadline">{localizedDeadline(item,locale)}</p>}
     {summary&&<p className="job-list-summary">{summary}</p>}
     <JobAccessLink href={jobPath(locale,item)} primary>{t.details}</JobAccessLink>
   </div>;
@@ -72,10 +80,9 @@ export function JobListDetail({items,locale}:{items:PublicJobSummary[];locale:Se
               {location&&<p className="job-list-location">{location}</p>}
               <div className="job-list-meta">{(item.contract_type||item.contract_type_raw)&&<span>{contractLabel(item.contract_type||item.contract_type_raw,locale)}</span>}{(item.work_mode||item.work_mode_raw)&&<span>{jobFactText(item.work_mode||item.work_mode_raw||"",locale)}</span>}{item.origin==="external"&&<span>{originLabel(item,locale)}</span>}{trust&&<span>{trust}</span>}</div>
               {salary&&<p className="job-list-salary">{salary}</p>}
-              {item.deadline_label&&<p className="job-list-deadline">{item.deadline_label}</p>}
+              {localizedDeadline(item,locale)&&<p className="job-list-deadline">{localizedDeadline(item,locale)}</p>}
               {["expired","closed","archived","source_invalid"].includes(item.lifecycle_state)&&<strong className="job-list-closed">{copy[locale].closed}</strong>}
             </div>
-            <span className="job-list-arrow" aria-hidden="true">→</span>
           </JobAccessLink>
         </li>;
       })}

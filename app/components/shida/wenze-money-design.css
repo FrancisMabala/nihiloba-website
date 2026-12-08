@@ -61,5 +61,120 @@
 .wm-period{display:grid;gap:1rem;min-width:0}.wm-period section,.wm-period>details{padding:clamp(.8rem,2vw,1.35rem);border:1px solid var(--line,#ddd8cb);border-radius:.8rem;background:#fffdf9;min-width:0}.wm-period header,.wm-report-pair p{display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap}.wm-report-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.wm-period summary{padding:.65rem 0;cursor:pointer}.wm-period .wm-kpis{margin:.8rem 0}.wm-period .wm-warning{padding:.7rem;background:#fff2d7}.wm-report-pair p{border-bottom:1px solid #e5e2db}.wm-report-pair b{margin-inline-start:auto}@media(max-width:760px){.wm-report-pair{grid-template-columns:1fr}}
 
 .wm-ticket-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.5rem}.wm-ticket-filters label,.wm-ticket-filters select,.wm-ticket-filters input{min-width:0;width:100%}.wm-cancelled-ticket{display:block;border:2px solid;padding:5px;font-weight:800}.wm-receipt-list[hidden]{display:none}.wm-receipt-preview .wz-receipt-paper{margin-inline:auto;overflow-wrap:anywhere}.wm-report-dates{display:flex;gap:1rem;flex-wrap:wrap}
+
+/* Compact finance overview; values, warning, and per-currency sections stay intact. */
+.wz-personal .wm-workspace .we-filters>summary strong{display:inline-flex;align-items:center;gap:6px;min-height:44px}
+.wm-workspace .wm-dashboard{display:grid;gap:20px}
+.wm-workspace .wm-currency>h3{margin:0 0 10px}
+.wm-workspace .wm-kpis{gap:8px}
+.seller-design .wz-personal .wz .wm-workspace .wm-kpis article{min-height:0;padding:12px;gap:5px;border-color:#e4e6df;background:var(--tone,#f7f8f3)}
+.wm-workspace .wm-kpi-icon{position:static;width:28px;height:28px;background:transparent}
+.wm-workspace .wm-kpi-icon svg{width:21px;height:21px}
+.wm-workspace .wm-kpis strong{font-size:clamp(1rem,2vw,1.35rem)}
+.wm-workspace .wm-warning{margin:10px 0;padding:10px 12px}
+.wm-workspace .wm-chart-grid{gap:16px;align-items:start}
+.seller-design .wz-personal .wz .wm-workspace .wm-chart-grid article{padding:0;background:transparent;border:0;border-radius:0}
+.wm-workspace .wm-chart-grid article:first-child{grid-row:auto}
+.wm-workspace .wm-chart-grid article:last-child{grid-column:auto;grid-row:auto}
+.wm-workspace .wm-chart-grid h3{margin:0 0 8px}
+.wm-workspace .wm-chart-grid article>small{display:block;color:#5d6b65;font-size:.75rem;line-height:1.45}
+.wm-workspace .wm-chart{min-height:0;max-height:210px}
+.wm-workspace .wm-ranking li{padding-block:8px;border-color:#e8e8e1}
+.wm-workspace .wm-ranking li:last-child{border-bottom:0}
+.wm-workspace .wm-distribution:has(>p){display:block}
+.wm-workspace .wm-secondary-link{padding:6px 0;border:0;border-radius:0;color:#173e32;font-weight:600}
+.wm-workspace .wm-chart-grid details>summary,.wm-workspace>.wz-report-group>summary{display:flex;align-items:center;gap:9px;min-height:44px;list-style:none;cursor:pointer}
+.wm-workspace .wm-chart-grid details>summary::-webkit-details-marker,.wm-workspace>.wz-report-group>summary::-webkit-details-marker{display:none}
+.wm-workspace .wm-chart-grid details>summary::before,.wm-workspace>.wz-report-group>summary::before{content:'+';display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;background:#e8efe7;color:#173e32;font:600 1rem/1 Arial,sans-serif}
+.wm-workspace .wm-chart-grid details[open]>summary::before,.wm-workspace>.wz-report-group[open]>summary::before{content:'−'}
+.wm-workspace>.wz-report-group{margin:6px 0;padding:0;border:0;background:transparent}
+@media(max-width:760px){.wm-workspace .wm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.seller-design .wz-personal .wz .wm-workspace .wm-kpis article{padding:10px;gap:4px}.wm-workspace .wm-chart-grid{grid-template-columns:minmax(0,1fr)}.wm-workspace .wm-chart-grid article{overflow:visible}}
+.wm-workspace .wz-report-group{margin:6px 0;padding:0;border:0;background:transparent}
+.wm-workspace .wz-report-group>summary{display:flex;align-items:center;gap:9px;min-height:44px;list-style:none;cursor:pointer}
+.wm-workspace .wz-report-group>summary::-webkit-details-marker{display:none}
+.wm-workspace .wz-report-group>summary::before{content:'+';display:inline-grid;place-items:center;width:22px;height:22px;border-radius:5px;background:#e8efe7;color:#173e32;font:600 1rem/1 Arial,sans-serif}
+.wm-workspace .wz-report-group[open]>summary::before{content:'−'}
+.wm-workspace>fieldset>.wz-report-group{margin:6px 0;padding:0;border:0;background:transparent}
+/* Purchase costs use the shared search and segmented controls, then flat rows. */
+.wm-workspace .wm-cost-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:0 0 12px}
+.wm-workspace .wm-cost-tools>.management-search-field{min-width:0;margin:0}
+.wm-workspace .wm-cost-tools>.shida-segmented-control{max-width:100%;margin:0}
+.wm-workspace .wm-cost-list{border:0;border-radius:0;background:transparent}
+.wm-workspace .wm-cost-list tr{border-color:#e4e6df}
+.seller-design .wz-personal .wz .wm-workspace .wm-cost-list article{padding:10px 0;background:transparent}
+@media(max-width:767px){.wm-workspace .wm-cost-tools{grid-template-columns:minmax(0,1fr)}.wm-workspace .finance-cost-mobile{gap:0;margin:4px 0}.wm-workspace .finance-cost-group{border:0;border-radius:0;border-bottom:1px solid #e1e4dc;padding:8px 0}.wm-workspace .finance-cost-group .finance-cost-identity{padding:4px 0 6px;margin:0}.wm-workspace .finance-cost-row{display:flex!important;gap:12px;padding:8px 0!important;border:0!important}.wm-workspace .finance-cost-row>span:first-child{min-width:0;flex:1 1 auto}.wm-workspace .finance-cost-row>span:nth-child(2){flex:none}.wm-workspace .finance-cost-count{padding:0}}
+.wm-workspace .wm-expense-empty{max-width:32rem;margin:10px auto 0;padding:16px 8px 20px;background:transparent;border:0}
+.wm-workspace .wm-expense-empty .shida-compact-empty-icon{background:#e8efe7;color:#173e32}
+.wm-workspace .wm-expense-empty h3{font-size:clamp(1.15rem,2vw,1.35rem)}
+.wm-workspace .wm-schedules{gap:0}
+.wm-workspace .wm-schedule-toolbar{justify-content:flex-end;margin:0 0 8px}
+.wm-workspace .wm-schedule-toolbar .seller-primary{min-height:44px;padding:8px 14px}
+.seller-design .wz-personal .wz .wm-schedules>.wm-schedule{display:block;margin:0;padding:14px 0;border:0;border-bottom:1px solid #e1e4dc;border-radius:0;background:transparent}
+.wm-schedule-head,.wm-schedule-head>div{display:flex;align-items:center;gap:8px;min-width:0}
+.wm-schedule-head{justify-content:space-between}
+.wm-schedule-head h3{margin:0;font:500 1.15rem/1.3 Georgia,serif}
+.wm-schedule-state{padding:3px 7px;border-radius:5px;background:#edf1ea;color:#52655d;font-size:.78rem;white-space:nowrap}
+.wm-schedule-state[data-active=true]{background:#e5f1e7;color:#175e43}
+.wm-schedule .wm-schedule-time,.wm-schedule .wm-schedule-formats{margin:6px 0;font-size:.875rem}
+.wm-schedule .wm-report-dates{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0}
+.wm-schedule .wm-report-dates>div{display:flex;flex-wrap:wrap;gap:4px 8px}
+.wm-schedule .wm-report-dates dt{color:#5d6b65;font-size:.8125rem}
+.wm-schedule .wm-report-dates dd{margin:0;font-size:.8125rem}
+.wm-schedule-last{display:inline-flex;align-items:center;min-height:44px;color:#173e32;font-weight:600;text-decoration:none}
+.wm-schedule .notice-menu{position:relative;flex:none}
+.wm-schedule .notice-menu>button{display:grid;place-items:center;width:44px;min-height:44px;padding:0;border:0;border-radius:6px;background:transparent;color:#173e32;font-size:1.45rem}
+.wm-schedule .notice-menu-items{position:absolute;inset:44px 0 auto auto;z-index:25;min-width:10rem;padding:4px;border:1px solid #d8d0c0;border-radius:8px;background:#fffefb;box-shadow:0 4px 14px #173c3220}
+.wm-schedule .notice-menu-items button{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;background:transparent;text-align:start;white-space:nowrap}
+.wm-schedule .notice-menu-items button:focus-visible,.wm-schedule .notice-menu>button:focus-visible{outline:2px solid #173e32;outline-offset:2px}
+@media(max-width:760px){.wm-schedule-head>div{flex-wrap:wrap}.wm-schedule .wm-report-dates{display:grid}}
+.seller-design .wz-personal .wz .wm-schedules>.wm-schedule-editor{padding:0 0 90px;margin:0;border:0;background:transparent}
+.wm-schedule-editor h2{margin:0 0 12px;font:500 1.4rem/1.3 Georgia,serif}
+.wm-schedule-form{display:grid;gap:12px;max-width:760px}
+.wm-schedule-fields{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.wm-schedule-fields label{display:grid;align-content:start;gap:5px;min-width:0;font-size:.875rem;font-weight:600}
+.wm-schedule-fields select,.wm-schedule-fields input{width:100%;min-width:0;max-width:100%;min-height:44px;box-sizing:border-box;padding:8px 10px;border:1px solid #cbd6cc;border-radius:7px;background:#fffefa;color:#173e32;font:inherit}
+.wm-schedule-fields select{appearance:none;-webkit-appearance:none}
+.wm-schedule-fields select:focus-visible,.wm-schedule-fields input:focus-visible,.wm-schedule-formats-field input:focus-visible,.wm-schedule-actions button:focus-visible{outline:2px solid #176247;outline-offset:2px}
+.wm-schedule-help{margin:0;color:#586b61;font-size:.8125rem;line-height:1.45}
+.wm-schedule-formats-field{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0;padding:0;border:0}
+.wm-schedule-formats-field legend{margin-bottom:5px;padding:0;font-size:.875rem;font-weight:600}
+.wm-schedule-formats-field label{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-size:.875rem}
+.wm-schedule-formats-field input{width:18px;height:18px;accent-color:#176247}
+.wm-schedule-form>.wm-report-dates{margin:0;padding:8px 0;border-top:1px solid #e1e4dc;font-size:.875rem}
+.wm-schedule-form .wm-report-dates dt{color:#586b61}.wm-schedule-form .wm-report-dates dd{margin:3px 0 0}
+.wm-schedule-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:3px}.wm-schedule-actions button{min-height:44px;padding:8px 14px}
+@media(max-width:600px){.wm-schedule-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.wm-schedule-fields label:last-child{grid-column:1/-1}}
+.seller-design .wz-personal .wz .wm-receipts .wm-receipt-list{padding:0;border:0;background:transparent}
+.wm-receipts .wm-receipt-list h3{margin:0 0 10px;font:500 1.25rem/1.3 Georgia,serif}
+.wm-receipt-filters{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.wm-receipt-filters .management-search-field{flex:1 1 190px;min-width:0}
+.wm-receipt-filters>details{position:relative;margin:0}
+.wm-receipt-filters>details>summary{display:flex;align-items:center;gap:6px;min-height:44px;padding:4px 8px;list-style:none;cursor:pointer;font-size:.8125rem}
+.wm-receipt-filters>details>summary::-webkit-details-marker{display:none}
+.wm-receipt-filters>details>summary svg{width:18px;height:18px;flex:none}
+.wm-receipt-filters>details[open] .wm-ticket-filters{position:absolute;z-index:20;right:0;top:44px;min-width:min(300px,calc(100vw - 32px));padding:12px;border:1px solid #d5dfd5;border-radius:8px;background:#fffefa;box-shadow:0 5px 15px #173e3220}
+.seller-design .wz-personal .wz .wm-receipts .wm-receipt-list .wz-receipt-history{position:relative;display:grid!important;grid-template-columns:36px minmax(0,1fr) auto!important;align-items:center;gap:10px;width:100%;min-height:60px;margin:0;padding:10px 0!important;border:0;border-bottom:1px solid #e1e4dc;border-radius:0;background:transparent;box-shadow:none;text-align:left;color:#173e35}
+.wm-receipts .wm-receipt-list .wz-receipt-history>*{position:static!important;grid-row:auto!important;grid-column:auto!important;min-width:0}
+.wm-receipts .wm-receipt-list .wz-receipt-history .wm-receipt-icon{display:grid!important;width:36px;height:40px}
+.wm-receipts .wm-receipt-list .finance-receipt-info{display:grid;gap:4px;min-width:0}
+.wm-receipts .wm-receipt-list .finance-receipt-info b{overflow-wrap:anywhere;word-break:normal;font-size:.875rem;line-height:1.3}
+.wm-receipts .wm-receipt-list .finance-receipt-info time{overflow-wrap:normal;word-break:normal;font-size:.75rem;color:#596b62}
+.wm-receipts .wm-receipt-list .finance-receipt-value{display:grid;gap:4px;max-width:100%;text-align:right}
+.wm-receipts .wm-receipt-list .finance-receipt-value strong{font-size:.875rem;white-space:nowrap;overflow-wrap:normal}
+.wm-receipts .wm-receipt-list .finance-receipt-value .wm-status{grid-column:auto!important;grid-row:auto!important;justify-self:end!important;margin:0;padding:2px 6px;font-size:.72rem}
+.wm-receipts .wm-receipt-list .wz-receipt-history[data-cancelled=true] .wm-status{background:#f7e8e4;color:#9a332b}
+.wm-receipts .wm-receipt-list .wz-receipt-history[aria-pressed=true]{border:0!important;border-bottom:1px solid #e1e4dc!important;background:#f2f6ef!important;box-shadow:none!important}
+.wm-receipts .wm-receipt-list .wz-receipt-history:focus-visible{outline:2px solid #176247;outline-offset:-2px}
+@media(max-width:480px){.wm-receipt-filters>details{width:100%}.seller-design .wz-personal .wz .wm-receipts .wm-receipt-list .wz-receipt-history{grid-template-columns:32px minmax(0,1fr)!important;gap:6px 9px}.wm-receipts .wm-receipt-list .wz-receipt-history .finance-receipt-value{grid-column:2!important;grid-row:2!important;display:flex;align-items:center;justify-content:space-between;text-align:left}.wm-receipts .wm-receipt-list .finance-receipt-value .wm-status{justify-self:auto!important}.wm-receipts .wm-receipt-list .wz-receipt-history .wm-receipt-icon{grid-row:1/3!important;width:32px;height:36px}}
+.wm-preview-panel .wm-receipt-toolbar{display:flex;align-items:end;gap:8px;flex-wrap:wrap;border:0;padding:0}
+.wm-preview-panel .wm-receipt-toolbar button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px}
+.wm-preview-panel .wm-receipt-toolbar button svg{width:18px;height:18px}
+.wm-preview-panel .wm-paper-size{display:grid;gap:3px;flex:0 1 105px;min-width:0;font-size:.75rem}
+.wm-preview-panel .wm-paper-size select{width:100%;min-width:0;min-height:44px}
+.wm-preview-panel .wm-cancelled-ticket{color:#a12722;border-color:#a12722;background:#fff2ef}
+.wm-preview-panel .receipt-link-invite{margin:12px 0;padding:0;border:0;background:transparent}
+.wm-preview-panel .receipt-link-invite>button{min-height:44px;padding:8px 12px}
+@media(max-width:760px){.seller-design .wz-personal .wz .wm-preview-panel .wm-receipt-toolbar{display:flex;align-items:end;flex-wrap:wrap}.wm-preview-panel .wm-receipt-toolbar>button:first-child{width:100%;justify-content:flex-start}.wm-preview-panel .wm-receipt-toolbar>button:not(:first-child){flex:1 1 110px}.wm-preview-panel .wm-paper-size{flex:1 1 100%;max-width:180px}.wm-preview-panel .wz-receipt-paper{margin-top:12px!important}}
+@media print{.wm-preview-panel .wm-cancelled-ticket{color:#000!important;border-color:#000!important;background:#fff!important}}
 @media(min-width:761px){.wm-preview-panel .wm-receipt-toolbar>button:first-child,.wm-ticket-filters+summary{display:none}}
 @media(max-width:760px){.wm-receipts .wm-receipts-layout{display:block}.wm-receipts .wm-receipt-preview{display:block}.wm-ticket-filters{grid-template-columns:1fr}}

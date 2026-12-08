@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import './wenze-finance-mobile.css';
+import './management-disclosure.css';
 import {useWenzeApi} from '../../lib/wenze-seller-api';
 import type {WenzeLocale} from '../../lib/wenze-copy';
 import {sellerText} from '../../lib/wenze-seller-copy';
@@ -13,7 +14,7 @@ import {PagedShopSales,ReportHistoryTable} from './wenze-period-tables';
 function ReportSection({title,children,initial=false}:{title:string;children:ReactNode;initial?:boolean}){
  const [open,setOpen]=useState(initial);
  useEffect(()=>{const media=matchMedia('(min-width:761px)'),update=()=>setOpen(media.matches||initial);update();media.addEventListener('change',update);return()=>media.removeEventListener('change',update);},[initial]);
- return <details className="finance-report-section" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>{title}</summary><div>{children}</div></details>;
+ return <details className="finance-report-section management-plus-minus" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>{title}</summary><div>{children}</div></details>;
 }
 type Row=Record<string,unknown>;
 const obj=(v:unknown)=>(v??{}) as Row;
@@ -42,7 +43,7 @@ export function PeriodReport({base,data,range,locale,zone}:{base:string;data:Row
  const span=obj(data.period),currencies=list(data.currency_summaries),money=(v:unknown,code:unknown)=>v==null?'—':moneyValue(v,locale)+' '+code;
  const date=(v:unknown)=>v?new Date(String(v).slice(0,10)+'T12:00Z').toLocaleDateString(locale,{timeZone:'UTC',dateStyle:'medium'}):'—';
  return <div className="wm-period">{error&&<p role="alert">{t('unavailable')} <button onClick={()=>refresh(v=>v+1)}>{t('retry')}</button></p>}
- <section><header><h2>{word('Rapport de la période','reports')}</h2><span>{date(span.date_from)} – {date(span.date_to)}</span><details className="finance-export"><summary>{m('exportReport')}</summary><div className="wz-actions">{['pdf','xlsx'].map(f=><button disabled={busy} key={f} onClick={()=>void action(()=>generate(f))}>{f==='pdf'?word('Télécharger le PDF','pdf'):word('Classeur Excel','xlsx')}</button>)}</div></details></header>
+ <section><header><h2>{word('Rapport de la période','reports')}</h2><span>{date(span.date_from)} – {date(span.date_to)}</span><details className="finance-export management-plus-minus"><summary>{m('exportReport')}</summary><div className="wz-actions">{['pdf','xlsx'].map(f=><button disabled={busy} key={f} onClick={()=>void action(()=>generate(f))}>{f==='pdf'?word('Télécharger le PDF','pdf'):word('Classeur Excel','xlsx')}</button>)}</div></details></header>
  {currencies.map(c=>{const s=obj(c.combined_sales),code=c.currency,partial=obj(c.completeness).profit_complete!==true;return <div key={String(code)}><div className="wm-kpis">{[[m('sales'),s.total_revenue],[m('expenses'),obj(c.recorded_operating_expenses).total],[word('Marge connue avant dépenses','gross_profit'),s.known_gross_profit],[word('Résultat opérationnel','operational_result'),c.operational_result]].map(([label,n],i)=><article key={i} data-negative={n!=null&&Number(n)<0}><span>{String(label)}</span><strong>{money(n,code)}</strong>{((partial&&i===2)||(i===3&&obj(c.completeness).operational_result_complete!==true))&&<small className="wm-partial">{m('partial')}</small>}</article>)}</div>
  {partial&&<div className="wm-warning">{locale==='fr'?`Coût d’achat connu pour ${money(s.revenue_with_known_cost,code)} sur ${money(s.total_revenue,code)} de ventes (${moneyValue(obj(c.completeness).revenue_cost_coverage_percent,locale)} %).`:m('warning')} <a href={'?store='+encodeURIComponent(String(data.store_ref??base.split('/').pop()))+'&view=costs'}>{m('viewCosts')}</a></div>}</div>;})}</section>
  {currencies.map(c=>{const code=String(c.currency);const items=list(list(obj(data.top_items).top_by_revenue).find(g=>g.currency===code)?.items);
@@ -51,6 +52,6 @@ export function PeriodReport({base,data,range,locale,zone}:{base:string;data:Row
  <PagedShopSales key={base+'?'+range} base={base} range={range} locale={locale} zone={zone}/></ReportSection>
  <ReportSection title={t('reportArchive')}>{historyError?<p>{t('unavailable')}</p>:history===null?<p role="status">{t('loading')}</p>:<ReportHistoryTable history={history} locale={locale} zone={zone} busy={busy} download={ref=>void action(()=>download(base+'/reports/artifacts/'+encodeURIComponent(ref)))}/>}</ReportSection>
  <ReportSection title={word('Stock actuel','inventory')}>{data.generated_at?date(data.generated_at):null}<WenzeReportFacts value={data.current_inventory} locale={locale} timeZone={zone}/><WenzeReportFacts value={data.low_stock} locale={locale} timeZone={zone}/></ReportSection>
- <details><summary>{m('moreReports')}</summary>{list(obj(data.comparison).currency_summaries).map(c=><ComparisonChart key={String(c.currency)} data={c} currency={String(c.currency)} locale={locale}/>)}{currencies.map(c=><WenzeReportFacts key={String(c.currency)} value={obj(c.recorded_operating_expenses).top_categories} locale={locale} timeZone={zone}/>)}<a href={'?store='+base.split('/').pop()+'&view=expenses&'+range}>{m('expenses')}</a></details>
+ <details className="management-plus-minus"><summary>{m('moreReports')}</summary>{list(obj(data.comparison).currency_summaries).map(c=><ComparisonChart key={String(c.currency)} data={c} currency={String(c.currency)} locale={locale}/>)}{currencies.map(c=><WenzeReportFacts key={String(c.currency)} value={obj(c.recorded_operating_expenses).top_categories} locale={locale} timeZone={zone}/>)}<a href={'?store='+base.split('/').pop()+'&view=expenses&'+range}>{m('expenses')}</a></details>
 </div>;
 }

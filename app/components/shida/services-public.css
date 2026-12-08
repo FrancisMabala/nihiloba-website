@@ -36,3 +36,51 @@
 @media(max-width:700px){.services-discovery-final .svc-discovery-hero{padding:1rem;gap:.7rem;align-items:flex-start}.svc-hero-icons{grid-template-columns:repeat(2,30px);gap:.4rem}.svc-hero-icons span{width:30px;height:30px;border-radius:9px}.svc-hero-icons svg{width:18px;height:18px}.svc-discovery-hero p{font-size:.78rem}.services-discovery-final .service-results-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}.services-discovery-final .marketplace-card-body{padding:.6rem}.services-discovery-final .service-card h2{font-size:.86rem}.services-discovery-final .svc-professional-grid{grid-template-columns:1fr}.services-discovery-final .svc-professional-photo{width:90px;min-height:115px}.services-discovery-final .svc-professional-card h2{font-size:1rem}.services-discovery-final .svc-professional-card p{font-size:.8rem}.svc-discovery-invitations{grid-template-columns:1fr}.svc-discovery-invitations article{padding:1rem}.svc-discovery-invitations h2{font-size:1.25rem}}
 
 body .services-discovery-final .service-card .marketplace-description{display:none}body .services-discovery-final .service-card .marketplace-card-body{padding:.75rem;gap:.35rem}body .market-surface .services-discovery-final .service-category{background:none;padding:0;font-size:.66rem;text-transform:none;font-weight:500;letter-spacing:0}body .services-discovery-final .service-card .button{align-self:stretch}body .services-discovery-final .svc-discovery-invitations .button{font-size:.85rem;padding:.65rem 1rem}
+
+/* Compact public discovery rows retain the existing search and booking routes. */
+body .market-surface .services-discovery-final .svc-public-filters{margin:10px 0 12px;padding:0;border:0;background:transparent;box-shadow:none}
+body .market-surface .services-discovery-final .marketplace-advanced-filters>summary{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;list-style:none;white-space:nowrap;cursor:pointer}
+body .market-surface .services-discovery-final .marketplace-advanced-filters>summary::-webkit-details-marker{display:none}
+body .market-surface .services-discovery-final .marketplace-advanced-filters>summary::after{content:none}
+body .market-surface .services-discovery-final .marketplace-advanced-filters>summary::after{display:none!important}
+body .market-surface .services-discovery-final .marketplace-advanced-filters>summary svg{width:18px;height:18px;flex:none}
+body .market-surface .services-discovery-final .svc-public-categories{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:10px 0 18px;padding:0 0 3px}
+body .market-surface .services-discovery-final .svc-public-categories::-webkit-scrollbar{display:none}
+body .market-surface .services-discovery-final .svc-public-categories>a{flex:none;min-height:40px;padding:7px 12px;white-space:nowrap;border-radius:20px;background:transparent}
+body .market-surface .services-discovery-final .svc-public-categories>a[aria-current=page]{background:#e4eedf;color:#173e32;border-color:#cbdcca}
+body .market-surface .services-discovery-final .svc-results-heading{display:flex;flex-wrap:nowrap;align-items:flex-start;justify-content:space-between;margin:20px 0 10px}
+body .market-surface .services-discovery-final .svc-results-heading h2{flex:1 1 auto;min-width:0}
+body .market-surface .services-discovery-final .svc-results-heading h2::before{display:none}
+body .market-surface .services-discovery-final .svc-results-heading>a{flex:0 1 36%;min-width:0;max-width:36%;font-size:.8125rem;text-decoration:none;text-align:right;white-space:normal;overflow-wrap:anywhere}
+body .market-surface .services-discovery-final .svc-results-heading>a:hover{text-decoration:underline;text-underline-offset:3px}
+body .market-surface .services-discovery-final .service-card-image{aspect-ratio:4/3}
+body .market-surface .services-discovery-final .svc-photo-placeholder{min-height:0}
+body .market-surface .services-discovery-final .svc-photo-placeholder svg{width:30px;height:30px}
+body .market-surface .services-discovery-final .service-card .marketplace-card-facts{display:flex;align-items:baseline;gap:3px 8px;flex-wrap:wrap;margin:3px 0}
+body .market-surface .services-discovery-final .service-card .marketplace-card-facts strong{font-size:.95rem;white-space:nowrap}
+body .market-surface .services-discovery-final .service-card .button{margin-top:auto;min-height:40px;border:0;padding:4px 0;justify-content:flex-start;font-size:.8rem;text-align:left}
+body .market-surface .services-discovery-final .svc-professional-card{position:relative;display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:10px;min-height:84px;padding:9px;border-radius:8px}
+body .market-surface .services-discovery-final .svc-professional-photo{width:64px;height:64px;min-height:0;border-radius:8px}
+body .market-surface .services-discovery-final .svc-professional-card>div{gap:1px}
+body .market-surface .services-discovery-final .svc-professional-card h2{font-size:.9rem}
+body .market-surface .services-discovery-final .svc-professional-card h2 a::after{content:"";position:absolute;inset:0}
+body .market-surface .services-discovery-final .svc-professional-card p{line-height:1.35}
+body .market-surface .services-discovery-final .svc-discovery-invitations{margin-top:22px;gap:12px}
+body .market-surface .services-discovery-final .svc-discovery-invitations article{min-height:0;padding:18px;border:1px solid #d5dacd;border-radius:12px}
+body .market-surface .services-discovery-final .svc-discovery-invitations article:first-child{background:#f8f2e7}
+body .market-surface .services-discovery-final .svc-discovery-invitations article:last-child{background:#e8f1e6}
+body .market-surface .services-discovery-final .svc-discovery-invitations article>svg{display:block;width:32px;height:32px}
+body .market-surface .services-discovery-final .svc-discovery-invitations :is(h2,p){display:block}
+body .market-surface .services-discovery-final .svc-discovery-invitations .button{width:auto;min-height:44px;padding:10px 14px;background:#173f34;color:white;border:1px solid #173f34}
+@media(max-width:700px){
+ body .market-surface .services-discovery-final .service-results-grid{grid-template-columns:1fr;gap:9px}
+ body .market-surface .services-discovery-final .service-card{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;align-items:center;padding:9px;border-radius:8px}
+ body .market-surface .services-discovery-final .service-card-image{width:76px;height:76px;max-height:76px;min-height:0;aspect-ratio:1;align-self:start;border-radius:8px;overflow:hidden}
+ body .market-surface .services-discovery-final .service-card .marketplace-card-body{padding:0;gap:2px}
+ body .market-surface .services-discovery-final .service-card .service-provider-line{margin:0}
+ body .market-surface .services-discovery-final .service-card .button{margin:0}
+ body .market-surface .services-discovery-final .svc-discovery-invitations{display:grid;grid-template-columns:1fr;gap:10px}
+ body .market-surface .services-discovery-final .svc-discovery-invitations article{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;margin:0;padding:14px}
+ body .market-surface .services-discovery-final .svc-discovery-invitations article>div{min-width:0}
+ body .market-surface .services-discovery-final .svc-discovery-invitations .button{max-width:100%;margin-top:8px}
+}

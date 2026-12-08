@@ -46,14 +46,13 @@ body .market-surface .marketplace-public {background:var(--discovery-cream)}
   opacity:.55;border-radius:0 0 24px 24px;
 }
 .market-surface .discovery-search {border-color:var(--mp-line);background:var(--mp-paper);box-shadow:0 4px 16px color-mix(in srgb,var(--forest) 4%,transparent)}
+.market-surface .discovery-search{border:0;background:transparent;box-shadow:none}
 .market-surface .discovery-categories {grid-auto-rows:1fr}
 .market-surface .discovery-categories>a {position:relative;color:var(--mp-ink);background:color-mix(in srgb,var(--accent-soft) 55%,var(--mp-paper));border-color:color-mix(in srgb,var(--accent-ink) 18%,var(--mp-paper));border-radius:12px;transition:background .15s,border-color .15s}
 .market-surface .discovery-categories>a:hover {background:var(--accent-soft);border-color:var(--accent-ink)}
 .market-surface .discovery-icon {background:var(--accent-soft);color:var(--accent-ink)}
 .market-surface .discovery-categories strong {font-size:.85rem;overflow-wrap:anywhere}
-.market-surface .discovery-categories small {color:var(--mp-muted);line-height:1.45;padding-right:24px}
-.market-surface .discovery-category-arrow {display:grid;place-items:center;position:absolute;right:8px;bottom:10px;width:26px;height:26px;border-radius:50%;color:var(--accent-ink);background:var(--mp-paper)}
-.market-surface .discovery-category-arrow svg {width:16px;height:16px}
+.market-surface .discovery-categories small {color:var(--mp-muted);line-height:1.45;padding-right:0}
 .market-surface .discovery-listings {padding:0;border:0;border-radius:0;background:transparent}
 .market-surface .discovery-job {display:flex;align-items:stretch;background:var(--mp-paper);border-color:var(--mp-line);gap:7px}
 .market-surface .discovery-job-icon {align-self:flex-start;background:var(--accent-gold);color:var(--accent-gold-ink)}
@@ -62,7 +61,7 @@ body .market-surface .marketplace-public {background:var(--discovery-cream)}
 .market-surface .discovery-job-heading {display:flex;align-items:flex-start;gap:12px;min-width:0}
 .market-surface .discovery-job-icon {flex:none;display:flex;padding:9px}
 .market-surface .discovery-job-info {display:grid;gap:5px;min-width:0}
-.market-surface .discovery-job-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;border-top:1px solid var(--mp-line);margin-top:auto}
+.market-surface .discovery-job-footer {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0 12px;border-top:0;margin-top:auto}
 .market-surface .discovery-detail {width:auto;margin:0 0 0 auto;padding:0;min-height:44px}
 .market-surface .discovery .service-card .marketplace-card-body {gap:6px}
 .market-surface .discovery .service-card .marketplace-card-body>p,.market-surface .discovery .service-card h2 {margin:0}

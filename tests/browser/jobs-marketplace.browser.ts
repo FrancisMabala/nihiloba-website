@@ -6,6 +6,32 @@ import {signInReader} from './job-reader-session';
 import {assertSearchLayout} from './shared-search-layout';
 import {test,expect} from '@playwright/test';
 import {JOBS_SLOGAN} from '../../app/lib/brand';
+for(const width of [360,1440])test(`compact external job detail ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});await signInReader(page);
+ await page.goto('/shida/emplois/report-external');
+ await expect(page.getByRole('heading',{name:'IP Network Engineer'})).toBeVisible();
+ await expect(page.locator('.job-detail-return a')).toHaveCount(1);
+ await expect(page.locator('.job-detail-primary-actions button svg')).toHaveCount(2);
+ await expect(page.getByText('No SHIDA jobseeker profile is required to apply.')).toBeVisible();
+ await expect(page.locator('.job-external-source')).toContainText('Originally published by the employer');
+ await expect(page.locator('.job-applicant-safety')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Apply on the official website'})).toHaveCount(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.screenshot({path:`test-results/jobs-detail-compact-${width}.png`,fullPage:true});
+});
+for(const locale of ['en','fr','ln','sw'] as const)test(`compact Jobs discovery ${locale}`,async({page})=>{
+ const width=locale==='fr'?320:390;
+ await page.setViewportSize({width,height:900});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/emplois`);
+ await expect(page.locator('.job-offer-tabs a')).toHaveCount(3);
+ await expect(page.locator('.jobs-search-secondary summary:visible svg').first()).toBeVisible();
+ await expect(page.locator('.job-list-row').first()).toBeVisible();
+ if(locale==='fr')await expect(page.locator('.job-list-deadline').first()).toContainText('31 décembre 2027');
+ await expect(page.locator('.job-list-arrow')).toHaveCount(0);
+ await expect(page.locator('.jobs-invitation')).toHaveCount(3);
+ await expect(page.locator('.jobs-invitation-candidate a').last()).not.toContainText('→');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ if(locale==='fr'){await page.getByRole('button',{name:'Tout refuser'}).click();await page.screenshot({path:'test-results/jobs-compact-fr-320.png',fullPage:true});}
+});
 for(const locale of ['en','fr','ln','sw'])for(const width of [390,1440])test(`final Jobs branding and invitations ${locale} ${width}`,async({page})=>{
  await page.setViewportSize({width,height:960});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/emplois`);
  await expect(page.locator('#main-content .jobs-brand-slogan')).toHaveCount(1);await expect(page.locator('#main-content .jobs-brand-slogan')).toHaveText(JOBS_SLOGAN);await expect(page.locator('#main-content .jobs-brand-slogan')).toHaveAttribute('lang','ln');

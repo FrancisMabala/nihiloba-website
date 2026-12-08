@@ -4,7 +4,13 @@ test.beforeEach(async({page})=>{await page.route('**/_next/image**',route=>route
 for(const kind of ['beauty','legal','repairs','education','mixed'])for(const width of [360,390,768,1024,1440])test(`${kind} professional storefront at ${width}`,async({page})=>{
  await page.setViewportSize({width,height:1000});await page.goto(`/fr/shida/services/providers/professional-${kind}`);
  await expect(page.locator('.professional-service-row')).toHaveCount(3);
- await expect(page.locator('.professional-identity:visible>.professional-art')).toHaveAttribute('data-category',({beauty:'beauty_wellness',legal:'professional_services',repairs:'repair_maintenance',education:'education_training',mixed:'general'})[kind]!);
+ await expect(page.locator('.professional-nav a')).toHaveCount(3);
+ await expect(page.locator('.professional-actions:visible .professional-share svg').first()).toBeVisible();
+ await expect(page.locator('.professional-service-action').first()).not.toContainText('→');
+ if(kind==='beauty'){
+  await expect(page.locator('.professional-avatar img:visible')).toBeVisible();
+  await expect(page.locator('.professional-identity:visible>.professional-art')).toHaveCount(0);
+ }else await expect(page.locator('.professional-identity:visible>.professional-art')).toHaveAttribute('data-category',({legal:'professional_services',repairs:'repair_maintenance',education:'education_training',mixed:'general'} as Record<string,string>)[kind]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  await expect(page.locator('.professional-base:visible')).not.toContainText('Limete, Lemba, Matete');
  await expect(page.getByRole('heading',{level:1})).not.toContainText('Verified');
@@ -28,5 +34,7 @@ for(const locale of ['en','fr','ln','sw'])test(`public sharing and navigation ${
 });
 
 test('genuine reviews remain anonymous and visible',async({page})=>{await page.goto('/shida/services/providers/professional-reviews');await expect(page.getByText('A clear and helpful consultation. Controlled review fixture.').filter({visible:true})).toBeVisible();await expect(page.locator('#professional-reviews:visible')).toContainText('Verified customer');await page.screenshot({path:'test-results/professional-reviews.png',fullPage:true});});
+
+test('empty review sources show one clear message',async({page})=>{await page.goto('/fr/shida/services/providers/professional-legal');await expect(page.locator('#professional-reviews:visible h2')).toHaveCount(1);await expect(page.locator('#professional-reviews:visible')).not.toContainText('Aucun avis public pour le moment.');});
 
 test('profile streams an accessible loading state',async({page})=>{await page.goto('/shida/services/providers/professional-loading',{waitUntil:'commit'});await expect(page.locator('.marketplace-loading[aria-busy=true]')).toBeVisible();await page.screenshot({path:'test-results/professional-loading.png',fullPage:true});await expect(page.locator('.professional-hero')).toBeVisible();});

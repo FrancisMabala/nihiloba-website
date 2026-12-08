@@ -508,6 +508,44 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
 .meda-gallery-dialog>img{display:block;max-width:100%;max-height:75dvh;width:auto;height:auto;margin:auto;object-fit:contain}
 .meda-gallery-dialog>div{display:flex;justify-content:space-between;gap:12px}
 .meda-detail-price{display:block;font:700 clamp(1.7rem,2.4vw,2.4rem) Georgia,serif;margin:12px 0}
+
+/* Discovery keeps the route visible and moves secondary choices into one filter panel. */
+.meda .meda-entry-actions{margin:8px 0 12px;gap:8px}
+.meda .meda-entry-actions a{min-height:56px;padding:8px 12px}
+.meda .meda-entry-actions strong{font:600 .96rem/1.2 Georgia,serif}
+.meda .meda-entry-actions small{font-size:.72rem}
+.meda .meda-route-search{border:0;background:transparent;padding:0;gap:8px}
+.meda .meda-filter-details{margin-top:8px}
+.meda .meda-filter-details summary{width:auto;border:0;background:transparent;padding:4px 8px}
+.meda .meda-filter-details>div.meda-filter-options{display:grid;gap:12px;margin:4px 0 0;padding:12px;border:1px solid var(--line);border-radius:8px;background:#fffefb}
+.meda .meda-filter-options .meda-categories{margin:0;display:flex;flex-wrap:wrap;gap:6px}
+.meda .meda-filter-options .meda-categories button{padding:7px 10px;font-size:.8rem}
+.meda .meda-filter-options .meda-sides{display:flex;flex-wrap:wrap;gap:6px}
+.meda .meda-filter-options .meda-sides button{padding:7px 10px;font-size:.8rem}
+.meda .meda-results-title{font-size:clamp(1.35rem,2.3vw,1.7rem);margin:14px 0 10px}
+.meda .meda-public-card{gap:5px;padding:12px}
+.meda .meda-public-card h2{margin:2px 0;font-size:1.04rem}
+.meda .meda-public-card .meda-public-media{min-height:90px;margin:-12px -12px 5px}
+.meda .meda-public-card .meda-public-media img{width:100%;height:90px;object-fit:contain}
+.meda .meda-public-card>button{width:fit-content;min-height:44px;border:0;background:transparent;padding:4px 0;font-size:.8rem;text-decoration:none}
+@media(max-width:600px){
+ .meda .meda-entry-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .meda .meda-entry-actions a{gap:6px;min-height:64px;padding:8px}
+ .meda .meda-entry-actions a>svg{width:20px;height:20px}
+ .meda .meda-entry-actions strong{font-size:.9rem}
+ .meda .meda-entry-actions small{font-size:.67rem}
+ .meda .meda-route-search{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .meda .meda-route-search>.button{grid-column:1/-1;min-height:44px}
+ .meda .meda-route-field{min-width:0;padding:6px!important}
+ .meda .meda-route-field>svg{display:none}
+ .meda .meda-filter-options .meda-categories{display:flex}
+ .meda .meda-filter-options .meda-sides{display:flex}
+ .meda .meda-public-card{display:grid;grid-template-columns:72px minmax(0,1fr);column-gap:12px;align-items:start}
+ .meda .meda-public-card .meda-public-media{grid-row:1/5;grid-column:1;width:72px;height:72px;min-height:0;margin:0;border-radius:8px}
+ .meda .meda-public-card .meda-public-media img{width:72px;height:72px}
+ .meda .meda-public-card>:not(.meda-public-media){grid-column:2;min-width:0}
+ .meda .meda-public-card>button{grid-column:2;justify-self:start}
+}
 @media(max-width:600px){.meda-detail-open .meda-gallery-main{min-height:200px}.meda-detail-open .meda-gallery-main img{height:240px}}
 .meda-detail-mobile-action{display:none}
 @media(max-width:600px){
@@ -525,4 +563,36 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
  .meda-detail-mobile-summary{display:flex;flex-wrap:wrap;gap:8px 18px;padding:12px 0;border-bottom:1px solid var(--line);font-size:.875rem}
  .meda-detail-mobile-publisher{display:block;margin:14px 0}
  #meda-detail-actions>.shared-profile-identity{display:none}
+}
+
+/* Public listing detail uses flat sections and one route summary. */
+.meda-list-detail.meda-detail-open>.meda-detail{gap:20px}
+.meda-detail-open .meda-detail>.meda-panel{border:0;border-radius:0;background:transparent;padding:0;min-width:0}
+.meda-detail-open .meda-detail>.meda-panel>button:first-child{min-height:44px;border:0;background:transparent;padding:4px 0;font-size:.82rem;text-decoration:none}
+.meda-detail-open .meda-detail>.meda-panel>h2:first-of-type{font-size:clamp(1.45rem,2.4vw,2rem);line-height:1.16;margin:6px 0}
+.meda-detail-open .meda-detail>.meda-panel>.meda-route{margin:8px 0;font-size:.9rem}
+.meda-detail-open #meda-detail-actions>.meda-route{display:none}
+.meda-detail-open .meda-detail>.meda-panel>dl{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);gap:8px 14px;margin:18px 0}
+.meda-detail-open .meda-detail>.meda-panel>dl dt,.meda-detail-open .meda-detail>.meda-panel>dl dd{min-width:0;margin:0;font-size:.85rem;line-height:1.4}
+.meda-detail-open .meda-detail>.meda-panel>dl dt{color:var(--muted)}
+.meda-detail-open .meda-detail>.meda-panel>dl dd{font-weight:550}
+.meda-detail-open .meda-detail>.meda-panel>.meda-description{margin:14px 0;line-height:1.5}
+.meda-detail-open .meda-detail>.meda-panel>.meda-carrier-message{margin:14px 0;padding:0;background:transparent;border:0}
+.meda .meda-report>summary{display:flex;align-items:center;gap:8px;min-height:44px;list-style:none;cursor:pointer}
+.meda .meda-report>summary::-webkit-details-marker{display:none}
+.meda .meda-report>summary::before{content:'+';display:inline-grid;place-items:center;width:20px;height:20px;font-size:1.2rem;font-weight:600}
+.meda .meda-report[open]>summary::before{content:'−'}
+.meda-detail-open #meda-detail-actions{padding:10px 0}
+.meda-detail-open #meda-detail-actions>.meda-detail-price{font-size:clamp(1.4rem,2vw,2rem);margin:4px 0 12px}
+.meda-detail-mobile-price{display:none}
+@media(max-width:600px){
+ .meda-detail-open .meda-detail>.meda-panel>h2:first-of-type{display:block;font-size:1.48rem}
+ .meda-detail-open .meda-detail-mobile-title{display:none}
+ .meda-detail-open .meda-detail-mobile-summary{padding:8px 0;border:0}
+ .meda-detail-open .meda-detail-mobile-price{display:grid;gap:2px;margin:4px 0}
+ .meda-detail-open .meda-detail-mobile-price small{font-size:.76rem;color:var(--muted)}
+ .meda-detail-open .meda-detail-mobile-price strong{font:700 1.35rem Georgia,serif}
+ .meda-detail-open #meda-detail-actions>span:first-of-type,.meda-detail-open #meda-detail-actions>.meda-detail-price{display:none}
+ .meda-detail-open .meda-detail-mobile-publisher{margin:10px 0}
+ .meda-detail-open .meda-detail>.meda-panel>dl{margin:14px 0}
 }

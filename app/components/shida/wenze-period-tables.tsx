@@ -90,7 +90,7 @@ function ShopSalesTable({sales,locale,zone}:{sales:Row[]}&Display){
           <div><dt>{t('unit_sale_price')}</dt><dd>{money(s.unit_sale_price)}</dd></div>
           <div><dt>{t('cost_basis')}</dt><dd>{s.cost_basis==null?t('saleMissing'):money(s.cost_basis)}</dd></div>
           <div><dt>{t('saleMargin')}</dt><dd>{money(s.gross_profit)}</dd></div>
-        </dl><details className="wr-extra"><summary>{t('saleDetails')}</summary><dl>
+        </dl><details className="wr-extra management-plus-minus"><summary>{t('saleDetails')}</summary><dl>
           <div><dt>{t('saleRef')}</dt><dd>{ref}</dd></div>
           <div><dt>{t('occurred_at')}</dt><dd>{stamp(s.occurred_at,{locale,zone})}</dd></div>
           <div><dt>{t('saleTotal')}</dt><dd>{qty} {unit} × {money(s.unit_sale_price)} · {money(s.revenue)}</dd></div>
@@ -109,7 +109,7 @@ export function ReportHistoryTable({history,locale,zone,busy,download}:{history:
     <tbody>{history.map(h=>{
       const reportZone=typeof h.timezone==='string'&&['UTC','Africa/Kinshasa','Africa/Lubumbashi'].includes(h.timezone)?h.timezone:zone;
       const covered=period(h,{locale,zone:reportZone}),files=(Array.isArray(h.artifacts)?h.artifacts:[]) as Row[];
-      return <tr key={String(h.run_ref)} id={String(h.run_ref)}><td>{covered.detail?<details><summary>{covered.label}</summary><small>{covered.detail} · {reportZone}</small></details>:covered.label}</td>
+      return <tr key={String(h.run_ref)} id={String(h.run_ref)}><td>{covered.detail?<details className="management-plus-minus"><summary>{covered.label}</summary><small>{covered.detail} · {reportZone}</small></details>:covered.label}</td>
         <td data-label={t('reportGenerated')}>{stamp(h.generated_at,{locale,zone:reportZone},true)}</td>
         <td><span className="wr-badge">{t(h.status==='generated'?'reportReady':String(h.status))}</span></td>
         <td className="wr-download">{files.map(f=><button key={String(f.artifact_ref)} disabled={f.status!=='active'||busy} onClick={()=>download(String(f.artifact_ref))}>{f.format==='xlsx'?'Excel':String(f.format).toUpperCase()}</button>)}</td></tr>;
