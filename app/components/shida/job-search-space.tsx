@@ -4,6 +4,7 @@ import {jobSearchCopy,jobSearchPath,jobSearchSections,type JobSearchSection} fro
 import {jobSearchRequest,JobSearchError,type JobSearchList,type JobSearchItem} from '../../lib/job-search-api';
 import {loadApplicationPage,EmploymentBrowserError} from '../../services/shida/employment-browser-client';
 import {EmployerAlerts} from './employer-alerts';
+import {CandidateRecommendations} from './candidate-recommendations';
 import {WorkspaceApplications,applicationsCopy} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
 import {CandidateDocumentWorkspace} from './candidate-document-workspace';
@@ -77,7 +78,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
   {notice&&<div className="workspace-toast" role="status"><span>{notice}</span>{undoItem&&<button type="button" disabled={busy} onClick={undoRemoval}>{savedCopy[locale].undo}</button>}</div>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}
-  {section==='overview'&&<JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/>}
+  {section==='overview'&&<><JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/><CandidateRecommendations revision={revision} locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
   {section==='profiles'&&<CandidateProfileSpace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/>}
   {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/>}
   {section==='applications'&&applications&&<WorkspaceApplications refresh={revision} locale={locale} binding={binding} applications={applications.applications} unauthorized={onUnauthorized}/>}

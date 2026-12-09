@@ -8,6 +8,7 @@ import {personalSpaceMobileCopy} from '../../app/lib/personal-space-mobile-copy'
 
 async function fixture(page:Page,{guest=false,directory=false,expired=false,initialSaved=false,initialFollowing=false}={}) {
   let signedIn=!guest,account='a',saved=initialSaved,following=initialFollowing,notifications=false,application:string|null=null;
+  let searches:Array<{reference:string;revision:number;name:string;criteria:Record<string,string|null>;frequency:string}>=[];
   const writes:{path:string;body:Record<string,unknown>|null}[]=[];
   await page.addInitScript(()=>{window.open=()=>null;});
   await page.route('**/api/**',async route=>{
@@ -30,7 +31,12 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     }
     if(path.endsWith('/notifications')){notifications=request.postDataJSON().enabled;return reply({enabled:notifications});}
     if(path.includes('/relations/')){if(path.endsWith('1'.repeat(64)))saved=false;else {following=false;notifications=false;}return reply({removed:true});}
-    if(path.endsWith('/delivery-channel'))return reply({channel:'whatsapp',email_state:'passkey',masked_email:null});
+    if(path.endsWith('/recommendations'))return reply({has_profile:false,recommendations:[]});
+    if(path.endsWith('/saved-searches')){
+      if(method==='POST'){const body=request.postDataJSON();searches.push({reference:'ESS_'+'a'.repeat(32),revision:1,...body});return reply({search:searches.at(-1)});}
+      return reply({searches,categories:[],contracts:[]});
+    }
+    if(path.includes('/saved-searches/')){const ref=path.split('/').at(-1)==='delete'?path.split('/').at(-2):path.split('/').at(-1);const index=searches.findIndex(item=>item.reference===ref);if(index<0)return reply({},404);if(path.endsWith('/delete')){searches.splice(index,1);return reply({deleted:true});}searches[index]={...searches[index],...request.postDataJSON(),revision:searches[index].revision+1};return reply({search:searches[index]});}
     if(path.endsWith('/alerts'))return reply({profile_count:0,enabled_count:0,external_application_tracking:false});
     const items=path.endsWith('/saved')&&saved?[{relation_ref:'REL_'+'1'.repeat(64),kind:'job',reference:'JOB_fixture',name:'Cash Sales Manager',employer_name:'SERVTEC',location:'Kinshasa',available:true,status:expired?'expired':'open',origin:'external'}]:path.endsWith('/following')&&following?[{relation_ref:'REL_'+'2'.repeat(64),...employer,available:true,notifications,management_status:'shida_created',open_job_count:1}]:[];
     return reply({items,total:items.length,page:1,has_more:false});
@@ -134,14 +140,19 @@ test('embedded WhatsApp sign-in completes the intended save and opens saved offe
 });
 
 test('alerts require an explicit choice and survive refresh',async({page})=>{
-  const data=await fixture(page,{initialFollowing:true}),t=jobSearchCopy.en;
+  const data=await fixture(page,{initialFollowing:true});
   await page.goto('/shida/space?view=job-search&section=alerts');
-  await expect(page.getByText(t.needProfile,{exact:true})).toBeHidden();
+  await expect(page.getByText('No automatic WhatsApp messages are sent.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'New alert'}).click();
+  await page.getByLabel('Search name').fill('Accounting');
+  await page.getByLabel('Role or keywords').fill('accountant');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByText('Accounting',{exact:true})).toBeVisible();
   await page.getByRole('switch',{name:/SERVTEC/}).click();
   await expect(page.getByRole('switch',{name:/SERVTEC/})).toBeChecked();
   await page.reload();
   await expect(page.getByRole('switch',{name:/SERVTEC/})).toBeChecked();
-  expect(data.writes.map(w=>w.body)).toEqual([{enabled:true}]);
+  expect(data.writes.map(w=>w.body)).toEqual([expect.objectContaining({name:'Accounting',frequency:'daily'}),{enabled:true}]);
 });
 
 test('failed lists show retry instead of a misleading empty state',async({page})=>{
@@ -377,7 +388,7 @@ for(const width of [390,1440])test('followed organizations stay in SHIDA and syn
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-for(const width of [390,1440])test('profile descriptions and exact alert setup destinations '+width,async({page},info)=>{
+for(const width of [320,390,1440])test('profile descriptions and Web alert controls '+width,async({page},info)=>{
  await page.setViewportSize({width,height:940});await fixture(page,{initialFollowing:true,directory:true});
  const profileUrl=overview.replace('section=overview','section=profiles'),alerts=overview.replace('section=overview','section=alerts');
  const started:string[]=[];
@@ -386,30 +397,20 @@ for(const width of [390,1440])test('profile descriptions and exact alert setup d
  const type=r.request().postDataJSON().profile_type;started.push(type);return r.fulfill({json:{public_ref:'DRAFT_example',profile_type:type,state:'active',revision:1,values:{},return_job_ref:null}});
  });
  for(const [type,help] of [['professional','Pour travailler dans une entreprise.'],['occasional_work','Pour travailler chez un particulier : ménage, garde d’enfants, conduite…']]){
- await page.goto(profileUrl);await expect(page.getByRole('link',{name:'Mes profils',exact:true})).toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'Mes profils',exact:true})).toHaveCount(0);
+ await page.goto(profileUrl);await expect(page.locator('.search-tabs [data-key="profiles"]')).toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'Mes profils',exact:true})).toHaveCount(0);
  const card=page.locator('.candidate-profile-panel').filter({hasText:help});await expect(card).toContainText(help);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(type==='professional')await page.screenshot({path:info.outputPath('profiles-'+width+'.png'),fullPage:true});
  await card.getByRole('button',{name:workspaceCopy.fr.start}).click();await expect(page.locator('.candidate-form')).toBeVisible();expect(started.at(-1)).toBe(type);
  }
- let state='passkey',channel='whatsapp',fail=false;
- await page.route('**/job-search/delivery-channel/?*',r=>{if(r.request().method()==='PUT'){if(fail)return r.fulfill({status:503,json:{}});channel=r.request().postDataJSON().channel;}return r.fulfill({json:{channel,email_state:state,masked_email:state==='ready'?'a***@example.test':null}});});
- await page.route('**/personal/security/**',r=>r.fulfill({json:r.request().url().includes('/phone/')?{changes:[]}:{passkeys:[],pending_login_email_reference:state==='verify_email'?'SEC_test':null}}));
- for(const [scenario,label,target] of [['passkey','Configurer ma clé d’accès','job-alert-passkey'],['add_email','Ajouter mon e-mail de connexion','job-alert-login-email'],['verify_email','Vérifier mon adresse e-mail','job-alert-login-email']]){
- state=scenario;await page.goto(alerts);await expect(page.getByRole('radio',{name:'E-mail',exact:true})).toBeDisabled();
- await page.getByRole('link',{name:label+' →'}).click();
- await expect(page.locator('#'+target)).toHaveAttribute('open','');
- if(scenario==='verify_email')await expect(page.locator('#'+target+' input[autocomplete="one-time-code"]')).toBeVisible();
- state='ready';await page.getByRole('link',{name:/Retour à Mes alertes/}).click();await expect(page.getByRole('radio',{name:'WhatsApp'})).toBeChecked();
- }
- fail=true;await page.getByRole('radio',{name:'E-mail',exact:true}).click();
- await expect(page.getByRole('radio',{name:'WhatsApp'})).toBeChecked();await expect(page.getByRole('switch')).not.toBeChecked();
- fail=false;await page.getByRole('button',{name:'Réessayer'}).click();await expect(page.getByRole('radio',{name:'E-mail',exact:true})).toBeChecked();
- await expect(page.getByText('Vos prochaines alertes d’emploi seront envoyées par e-mail.')).toBeVisible();
+ await page.goto(alerts);await expect(page.getByText('Les alertes d’offres apparaissent sur SHIDA.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:'Nouvelle alerte'}).click();
+ await page.getByLabel('Nom de la recherche').fill('Comptabilité');
+ await page.getByLabel('Métier ou mots clés').fill('comptable');
+ await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await expect(page.getByText('Comptabilité',{exact:true})).toBeVisible();
  await page.getByRole('switch').click();await expect(page.getByRole('switch')).toBeChecked();
  await page.reload();await expect(page.getByRole('switch')).toBeChecked();
  await page.screenshot({path:info.outputPath('alerts-'+width+'.png'),fullPage:true});
- state='add_email';await page.reload();await expect(page.getByText('Les alertes par e-mail sont en pause.')).toBeVisible();
- await expect(page.getByRole('radio',{name:'E-mail',exact:true})).toBeChecked();await page.getByRole('radio',{name:'WhatsApp'}).click();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

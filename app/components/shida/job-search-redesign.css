@@ -91,3 +91,14 @@
 .job-search-workspace .search-browse-action{border:0;background:transparent;padding:4px 8px}
 .job-search-workspace>.search-tabs{margin-bottom:2px}
 .job-search-workspace>.search-intro{margin:0 0 var(--shida-space-2,.5rem)}
+.candidate-recommendations{margin-top:20px;min-width:0}
+.candidate-recommendations-heading{display:flex;align-items:baseline;gap:8px 20px;flex-wrap:wrap}
+.candidate-recommendations h2{margin:0;font:500 clamp(1.25rem,2.4vw,1.55rem)/1.25 Georgia,serif;color:var(--shida-forest,#173e32)}
+.candidate-recommendations p{margin:6px 0 12px;color:#53625b}
+.candidate-recommendations button{min-height:44px;border:0;background:transparent;color:var(--shida-forest,#173e32);font:inherit;font-weight:600}
+.candidate-recommendation-rows{display:grid;gap:0}
+.candidate-recommendation-rows a{display:block;min-height:60px;padding:12px 0;border-bottom:1px solid var(--shida-border,#ded8cc);text-decoration:none;color:var(--shida-forest,#173e32)}
+.candidate-recommendation-rows a span{display:grid;gap:3px;min-width:0}
+.candidate-recommendation-rows strong{font:600 1rem/1.35 var(--shida-font-sans,inherit)}
+.candidate-recommendation-rows small{font:.83rem/1.35 var(--shida-font-sans,inherit);color:#53625b}
+.candidate-recommendation-rows a:focus-visible{outline:2px solid var(--shida-forest,#173e32);outline-offset:2px}

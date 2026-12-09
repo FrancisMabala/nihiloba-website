@@ -10,6 +10,21 @@ export const dynamic='force-dynamic';
 const fail=(status:number)=>Response.json({detail:'job_search_unavailable'},{status,headers:PRIVATE_HEADERS});
 const libraryRef=/^CLD_[a-f0-9]{32}$/;
 const draftRef=/^CAD_[a-f0-9]{32}$/;
+const searchRef=/^ESS_[a-f0-9]{32}$/;
+const searchFields=['query','city','area','commune','category','contract'] as const;
+const alertFrequencies=new Set(['instant','daily','weekly','off']);
+function searchCriteria(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const row=value as Record<string,unknown>;
+ return Object.keys(row).every(key=>searchFields.includes(key as typeof searchFields[number]))&&
+  searchFields.every(key=>row[key]==null||typeof row[key]==='string'&&(row[key] as string).length<=120);
+}
+function savedSearch(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const row=value as Record<string,unknown>;
+ return typeof row.reference==='string'&&searchRef.test(row.reference)&&Number.isSafeInteger(row.revision)&&
+  typeof row.name==='string'&&row.name.length<=80&&searchCriteria(row.criteria)&&alertFrequencies.has(String(row.frequency));
+}
 function validDocumentChoice(value:unknown){
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const choice=value as Record<string,unknown>,keys=Object.keys(choice);
@@ -47,8 +62,14 @@ async function enrich(list:JobSearchList,locale:'en'|'fr'|'ln'|'sw',preview:bool
 async function handle(request:Request,context:{params:Promise<{path?:string[]}>}){
  const path=(await context.params).path??[],query=new URL(request.url).searchParams,method=request.method;
  const draft=path.length===4&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&path[3]==='draft';
+ const savedSearchList=path.length===1&&path[0]==='saved-searches';
+ const savedSearchItem=path.length===2&&path[0]==='saved-searches'&&searchRef.test(path[1]);
+ const savedSearchDelete=path.length===3&&path[0]==='saved-searches'&&searchRef.test(path[1])&&path[2]==='delete';
+ const recommendations=path.length===1&&path[0]==='recommendations';
  const reference=/^[A-Za-z0-9_-]{1,100}$/;
  const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts'].includes(path[0]))
+  ||(recommendations&&method==='GET')||(savedSearchList&&['GET','POST'].includes(method))
+  ||(savedSearchItem&&method==='PUT')||(savedSearchDelete&&method==='POST')
   ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
   ||(draft&&['GET','PUT'].includes(method))
   ||(method==='POST'&&path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='recruitment-contact')
@@ -67,12 +88,19 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const token=(await cookies()).get(PERSONAL_SESSION_COOKIE)?.value;
  if(!token||!/^[A-Za-z0-9_-]{20,256}$/.test(token)||request.headers.get('X-Shida-Session')!==personalSessionBinding(token))return fail(401);
  let body:string|undefined;
- if(method==='PUT'||method==='POST'&&path[2]==='application'){
+ if(method==='PUT'||method==='POST'&&(path[2]==='application'||savedSearchList||savedSearchDelete)){
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(415);
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
   if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>2048){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
   body=Buffer.concat(chunks).toString();
-  try{const value=JSON.parse(body);if(path[2]==='application'){
+  try{const value=JSON.parse(body);if(savedSearchDelete){
+   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==1||!Number.isSafeInteger(value.expected_revision)||value.expected_revision<1)return fail(422);
+  }else if(savedSearchList||savedSearchItem){
+   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==(savedSearchItem?4:3)||
+      Object.keys(value).some(key=>!['name','criteria','frequency',...(savedSearchItem?['expected_revision']:[])].includes(key))||
+      typeof value.name!=='string'||!value.name.trim()||value.name.length>80||!searchCriteria(value.criteria)||
+      !alertFrequencies.has(String(value.frequency))||savedSearchItem&&(!Number.isSafeInteger(value.expected_revision)||value.expected_revision<1))return fail(422);
+  }else if(path[2]==='application'){
    const keys=Object.keys(value??{}),extended=keys.includes('document_selection')||keys.includes('expected_profile_revision'),sealed=keys.includes('draft_reference')||keys.includes('expected_draft_revision');
    if(draft){if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==5||keys.some(key=>!['expected_revision','expected_job_revision','profile_ref','expected_profile_revision','document_selection'].includes(key))||value.expected_revision!==null&&(!Number.isInteger(value.expected_revision)||value.expected_revision<1)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))return fail(422);}
    else if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==(extended?(sealed?8:6):4)||keys.some(key=>!['profile_ref','expected_job_revision','idempotency_key','confirmed',...(extended?['expected_profile_revision','document_selection']:[]),...(sealed?['draft_reference','expected_draft_revision']:[])].includes(key))||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.idempotency_key!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key)||value.confirmed!==true||extended&&(typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))||sealed&&(!extended||typeof value.draft_reference!=='string'||!draftRef.test(value.draft_reference)||!Number.isInteger(value.expected_draft_revision)||value.expected_draft_revision<1))return fail(422);
@@ -93,6 +121,27 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(method==='POST'&&path[2]==='application'){
    if(!result||typeof result!=='object'||!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'||typeof result.replayed!=='boolean')return fail(502);
    return Response.json({application:{reference:result.application.reference,status:result.application.status},replayed:result.replayed},{headers:PRIVATE_HEADERS});
+  }
+  if(recommendations){
+   if(!result||typeof result.has_profile!=='boolean'||!Array.isArray(result.recommendations)||result.recommendations.length>30||!result.recommendations.every((row:unknown)=>{
+    if(!row||typeof row!=='object'||Array.isArray(row))return false;
+    const item=row as Record<string,unknown>;
+    return typeof item.reference==='string'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(item.reference)&&typeof item.title==='string'&&item.title.length<=180&&
+      (item.location==null||typeof item.location==='string'&&item.location.length<=180)&&Array.isArray(item.reason_codes)&&item.reason_codes.every(code=>['desired_title','skills','experience','category','city','preferred_area'].includes(String(code)));
+   }))return fail(502);
+   return Response.json({has_profile:result.has_profile,recommendations:result.recommendations.map((row:{reference:string;title:string;location?:string|null;reason_codes:string[]})=>({reference:row.reference,title:row.title,location:row.location??null,reason_codes:row.reason_codes}))},{headers:PRIVATE_HEADERS});
+  }
+  if(savedSearchList||savedSearchItem||savedSearchDelete){
+   const project=(row:{reference:string;revision:number;name:string;criteria:Record<string,string|null>;frequency:string})=>({reference:row.reference,revision:row.revision,name:row.name,criteria:Object.fromEntries(searchFields.map(key=>[key,row.criteria[key]??null])),frequency:row.frequency});
+   if(savedSearchDelete){if(result?.deleted!==true)return fail(502);return Response.json({deleted:true},{headers:PRIVATE_HEADERS});}
+   if(method==='GET'){
+    if(!Array.isArray(result?.searches)||result.searches.length>20||!result.searches.every(savedSearch))return fail(502);
+    const options=(value:unknown)=>Array.isArray(value)&&value.length<=100&&value.every(row=>row&&typeof row==='object'&&typeof row.id==='string'&&row.id.length<=120&&typeof row.label==='string'&&row.label.length<=180);
+    if(!options(result.categories)||!options(result.contracts))return fail(502);
+    return Response.json({searches:result.searches.map(project),categories:result.categories,contracts:result.contracts},{headers:PRIVATE_HEADERS});
+   }
+   if(!savedSearch(result?.search))return fail(502);
+   return Response.json({search:project(result.search)},{headers:PRIVATE_HEADERS});
   }
   if(method==='POST')return Response.json({email:result.email,phone:result.phone},{headers:PRIVATE_HEADERS});
   if(path[2]==='application'){
