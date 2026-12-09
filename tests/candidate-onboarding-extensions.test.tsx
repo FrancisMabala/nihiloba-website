@@ -4,6 +4,7 @@ import {ProfessionalProfileForm} from '../app/components/shida/professional-prof
 import {candidateValues} from '../app/components/shida/candidate-profile-space';
 import {CandidateChips} from '../app/components/shida/candidate-chips';
 import {formText} from '../app/lib/professional-form-copy';
+import {candidateResumeStep} from '../app/lib/candidate-ux';
 
 const noop=vi.fn();
 const base={values:{},step:0,categories:[],editing:false,existingCV:false,busy:false,frozen:false,confirmed:false,setConfirmed:noop,setStep:noop,change:noop,save:noop,finish:noop,upload:async()=>{},uploadPhoto:async()=>{},removePhoto:async()=>{}};
@@ -34,5 +35,23 @@ describe('candidate onboarding extensions',()=>{
  it('review does not reveal an asset reference or provider URL',()=>{
   const html=renderToStaticMarkup(<ProfessionalProfileForm {...base} locale="en" step={2} photo={{asset_ref:'AST_private'}}/>);
   expect(html).not.toContain('AST_private');expect(html).not.toContain('cloudinary');expect(html).toContain('No alerts for this profile');
+ });
+ it('sends repeatable history as private structured values and supports no-experience drafts',()=>{
+  const entries=[{title:'Analyst',organization:'SODEICO',start_date:'2025-01',end_date:'',current:true,description:''}];
+  expect(candidateValues({experience_entries:JSON.stringify(entries),education_entries:'[]',no_experience:'false'})).toEqual({experience_entries:entries,education_entries:[],no_experience:false});
+  expect(candidateValues({no_experience:'true'})).toEqual({no_experience:true});
+ });
+ it('resumes a saved first-job draft at review without requiring a fabricated experience level',()=>{
+  const values={primary_category:'administration_office',desired_titles:['Assistant'],city:'Goma',work_types:['CDI'],availability:'Immediately',skills:['Writing'],description:'Completed training projects',no_experience:true};
+  const required=['primary_category','desired_titles','city','work_types','availability','skills','description','experience_level'];
+  expect(candidateResumeStep(values,required,'professional')).toBe(2);
+  expect(candidateResumeStep({...values,no_experience:false},required,'professional')).toBe(1);
+ });
+ it.each(['fr','en','ln','sw'] as const)('shows repeatable private history and a first-job path in %s',locale=>{
+  const html=renderToStaticMarkup(<ProfessionalProfileForm {...base} locale={locale} step={1} values={{no_experience:'true',experience_entries:'[]',education_entries:'[]'}}/>);
+  expect(html).toContain(formText(locale,'noExperience'));
+  expect(html).toContain(formText(locale,'historyExperience'));
+  expect(html).toContain(formText(locale,'historyEducation'));
+  expect(html).toContain('checked=""');
  });
 });

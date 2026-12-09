@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {jobSearchCopy,jobSearchPath,type JobSearchSection} from '../../lib/job-search-copy';
 import {candidateWorkspaceCopy} from '../../lib/candidate-workspace-copy';
-import {jobOverviewCopy} from '../../lib/job-overview-copy';
+import {jobOverviewCopy,jobOverviewExtraCopy} from '../../lib/job-overview-copy';
 import {JobSearchError,jobSearchRequest,JOB_PREVIEW_LIMIT,type JobSearchItem,type JobSearchList} from '../../lib/job-search-api';
 import {loadApplicationPage} from '../../services/shida/employment-browser-client';
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
@@ -12,6 +12,7 @@ import {candidateCopy} from '../../lib/candidate-profile-copy';
 
 type Locale=keyof typeof jobOverviewCopy;
 type Profiles={profiles:{type:string;archived:boolean;reference:string;visibility?:string}[];progress:{profile_type:string;state:string;public_ref:string}[]};
+type Summary={saved_offers:number;applications:number;followed_employers:number;interviews:number;unread_messages:number;drafts:number;to_do:{interview_confirmations:number;incomplete_applications:number}};
 
 function useSection<T>(read:(signal:AbortSignal)=>Promise<T>,unauthorized:()=>void,revision:number){
  const [data,setData]=useState<T|null>(null),[failed,setFailed]=useState(false),[version,setVersion]=useState(0);
@@ -31,7 +32,8 @@ function useSection<T>(read:(signal:AbortSignal)=>Promise<T>,unauthorized:()=>vo
 }
 
 export function JobOverview({locale,binding,destination,unauthorized,revision}:{locale:Locale;binding:string;destination:(item:JobSearchItem)=>string;unauthorized:()=>void;revision:number}){
- const t=jobSearchCopy[locale],u=jobOverviewCopy[locale];
+ const t=jobSearchCopy[locale],u=jobOverviewCopy[locale],x=jobOverviewExtraCopy[locale];
+ const summary=useSection(s=>jobSearchRequest<Summary>(binding,locale,'summary','GET',undefined,s),unauthorized,revision);
  const saved=useSection(s=>jobSearchRequest<JobSearchList>(binding,locale,'saved?preview=1','GET',undefined,s),unauthorized,revision);
  const follows=useSection(s=>jobSearchRequest<JobSearchList>(binding,locale,'following?preview=1','GET',undefined,s),unauthorized,revision);
  const apps=useSection(loadApplicationPage,unauthorized,revision);
@@ -47,8 +49,16 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
  }
  const plural=new Intl.PluralRules(locale),fmt=new Intl.NumberFormat(locale);
  return <>
-  <div className="activities-summary search-counts">{([['saved',saved.data?.total,'bookmark',''],['applications',apps.data?.total,'requests','summary-blue'],['following',follows.data?.total,'business','summary-amber']] as const).map(([key,n,icon,tint],i)=>
-   <a key={key} className={tint} href={path(key)}><SpaceIcon name={icon}/><strong>{n===undefined?'—':fmt.format(n)}</strong>{' '}<span>{u.counts[i][n!==undefined&&plural.select(n)==='one'?0:1].toLocaleLowerCase(locale)}</span></a>)}</div>
+  <div className="activities-summary search-counts">{([
+   {key:'saved',value:summary.data?.saved_offers??saved.data?.total,icon:'bookmark',label:(n:number)=>u.counts[0][plural.select(n)==='one'?0:1]},
+   {key:'applications',value:summary.data?.applications??apps.data?.total,icon:'requests',label:(n:number)=>u.counts[1][plural.select(n)==='one'?0:1]},
+   {key:'following',value:summary.data?.followed_employers??follows.data?.total,icon:'business',label:(n:number)=>u.counts[2][plural.select(n)==='one'?0:1]},
+   {key:'interviews',value:summary.data?.interviews,icon:'management',label:()=>x.interviews},
+   {key:'messages',value:summary.data?.unread_messages,icon:'messages',label:()=>x.unread},
+   {key:'cvs',value:summary.data?.drafts,icon:'edit',label:()=>x.drafts},
+  ] as const).map(item=><a key={item.key} href={item.key==='messages'?`${locale==='en'?'':`/${locale}`}/shida/space?view=messages`:path(item.key)}><SpaceIcon name={item.icon}/><strong>{item.value===undefined?'—':fmt.format(item.value)}</strong><span>{item.label(item.value??0).toLocaleLowerCase(locale)}</span></a>)}</div>
+  {summary.failed&&<p role="alert">{t.error} <button type="button" onClick={summary.retry}>{t.retry}</button></p>}
+  {summary.data?.to_do&&(summary.data.to_do.interview_confirmations+summary.data.to_do.incomplete_applications)>0&&<section className="job-search-todo"><h2>{x.todo}</h2>{summary.data.to_do.interview_confirmations>0&&<a href={path('interviews')}><strong>{fmt.format(summary.data.to_do.interview_confirmations)}</strong> {x.confirmations}</a>}{summary.data.to_do.incomplete_applications>0&&<a href={path('applications')}><strong>{fmt.format(summary.data.to_do.incomplete_applications)}</strong> {x.incomplete}</a>}</section>}
   <div className="search-panels">
    {panel(t.saved,saved,list=>list.items.length?list.items.slice(0,JOB_PREVIEW_LIMIT).map(item=>{
     if(!item.available||!item.reference)return <p key={item.relation_ref}>{t.unavailable}</p>;

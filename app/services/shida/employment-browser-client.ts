@@ -1,4 +1,5 @@
 import { parseCandidateApplication } from "./employment-client";
+import type {CandidateInterview} from "./employment-client";
 import { announcePersonalSessionChange } from "../../lib/personal-session-browser";
 import { announceLoginAttempt, authMutation, personalAuthBusy, loginUnconfirmed, markLoginUnconfirmed } from "../../lib/personal-login-browser";
 import type { CandidateApplication, EmploymentSession } from "../../types/shida-employment";
@@ -77,4 +78,34 @@ export async function loadCandidateApplications(signal?:AbortSignal): Promise<Ca
 
 export async function loadCandidateApplication(reference: string): Promise<CandidateApplication> {
   return parseCandidateApplication((await request(`/applications/${encodeURIComponent(reference)}`)).application);
+}
+
+let pendingCandidateAction:{intent:string;key:string}|null=null;
+export async function candidateApplicationAction(reference:string, action:'reply'|'withdraw'|'follow_up',
+  expectedRevision:number, body?:string):Promise<void>{
+  const intent=JSON.stringify([reference,action,expectedRevision,action==='reply'?body?.trim():null]);
+  if(pendingCandidateAction?.intent!==intent)pendingCandidateAction={intent,key:crypto.randomUUID()};
+  await request(`/applications/${encodeURIComponent(reference)}/actions`,{
+    method:'POST',body:JSON.stringify({action,expected_revision:expectedRevision,idempotency_key:pendingCandidateAction.key,
+      ...(action==='reply'?{body:body?.trim()}:{}),...(action==='withdraw'||action==='follow_up'?{confirmed:true}:{})}),
+  });
+  if(pendingCandidateAction?.intent===intent)pendingCandidateAction=null;
+}
+
+export async function loadCandidateInterview(reference: string): Promise<CandidateInterview> {
+  return await request(`/applications/${encodeURIComponent(reference)}/interview`) as CandidateInterview;
+}
+
+export async function loadCandidateInterviewPage(view:'upcoming'|'history',offset=0){
+  const result=await request(`/interviews?view=${view}&offset=${offset}`);
+  if(!Array.isArray(result.interviews)||result.interviews.length>20)throw new EmploymentBrowserError('malformed_response',502);
+  return {interviews:result.interviews as CandidateInterview[],has_more:result.has_more===true};
+}
+
+export async function respondToCandidateInterview(reference: string, interview: CandidateInterview,
+  action: "confirm" | "decline" | "request_reschedule", availability?: string): Promise<CandidateInterview> {
+  return await request(`/applications/${encodeURIComponent(reference)}/interview/commands`, {
+    method:"POST", body:JSON.stringify({action, expected_revision:interview.revision,
+      operation_key:crypto.randomUUID(), ...(availability ? {availability} : {})}),
+  }) as CandidateInterview;
 }

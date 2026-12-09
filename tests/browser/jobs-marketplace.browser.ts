@@ -19,11 +19,25 @@ for(const width of [360,1440])test(`compact external job detail ${width}`,async(
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:`test-results/jobs-detail-compact-${width}.png`,fullPage:true});
 });
+for(const width of [320,1440])test(`referenced organisation remains clearly unclaimed ${width}`,async({page})=>{
+ await page.setViewportSize({width,height:900});
+ await page.goto('/shida/emplois/employeurs/ORG_airtel');
+ await expect(page.getByRole('heading',{name:'Do you represent this organisation?'})).toBeVisible();
+ await expect(page.getByText('The organization does not yet manage this page.')).toBeVisible();
+ await expect(page.getByRole('link',{name:'Claim this page'})).toBeVisible();
+ await expect(page.locator('.employer-job-arrow,.employer-invitation')).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const reject=page.getByRole('button',{name:'Reject all'});if(await reject.isVisible())await reject.click();
+ await page.screenshot({path:`test-results/jobs-organisation-${width}.png`,fullPage:true});
+});
 for(const locale of ['en','fr','ln','sw'] as const)test(`compact Jobs discovery ${locale}`,async({page})=>{
  const width=locale==='fr'?320:390;
  await page.setViewportSize({width,height:900});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/emplois`);
  await expect(page.locator('.job-offer-tabs a')).toHaveCount(3);
  await expect(page.locator('.jobs-search-secondary summary:visible svg').first()).toBeVisible();
+ await expect(page.locator('.job-category-strip')).toBeVisible();
+ await expect(page.locator('.job-more-categories summary')).toBeVisible();
+ if(locale==='fr'){await page.locator('.job-more-categories summary').click();await expect(page.locator('.job-more-categories')).toHaveAttribute('open','');}
  await expect(page.locator('.job-list-row').first()).toBeVisible();
  if(locale==='fr')await expect(page.locator('.job-list-deadline').first()).toContainText('31 décembre 2027');
  await expect(page.locator('.job-list-arrow')).toHaveCount(0);

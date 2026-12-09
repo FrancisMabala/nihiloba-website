@@ -1,0 +1,20 @@
+'use client';
+import {useEffect,useState,type FormEvent} from 'react';
+import {restorePersonalSession} from '../../lib/personal-session-browser';
+import type {MarketplaceLocale} from './marketplace-account-copy';
+import {TrustBlockControl} from './trust-block-control';
+
+const copy={
+ fr:{title:'Sécurité du recrutement',report:'Signaler ce recrutement',reason:'Motif',message:'Précisions (facultatif)',send:'Envoyer à SHIDA',saved:'Signalement reçu',failed:'Le signalement n’a pas été confirmé. Vérifiez avant de réessayer.',fraud:'Fraude',payment_request:'Demande de paiement',misleading:'Information trompeuse',discrimination:'Discrimination',abusive_conduct:'Comportement abusif',other:'Autre'},
+ en:{title:'Recruitment safety',report:'Report this recruitment',reason:'Reason',message:'Details (optional)',send:'Send to SHIDA',saved:'Report received',failed:'Report was not confirmed. Check before retrying.',fraud:'Fraud',payment_request:'Payment request',misleading:'Misleading information',discrimination:'Discrimination',abusive_conduct:'Abusive conduct',other:'Other'},
+ ln:{title:'Bobateli ya recrutement',report:'Yebisa mokakatano ya recrutement',reason:'Mokakatano',message:'Makambo mosusu (soki olingi)',send:'Tinda na SHIDA',saved:'Signalement ezwami',failed:'Signalement endimami te. Tala liboso ya komeka lisusu.',fraud:'Kokosa',payment_request:'Kosenga mbongo',misleading:'Liyebisi ya lokuta',discrimination:'Bokeseni',abusive_conduct:'Etamboli ya mabe',other:'Mosusu'},
+ sw:{title:'Usalama wa ajira',report:'Ripoti ajira hii',reason:'Sababu',message:'Maelezo (si lazima)',send:'Tuma kwa SHIDA',saved:'Ripoti imepokelewa',failed:'Ripoti haijathibitishwa. Hakiki kabla ya kujaribu tena.',fraud:'Udanganyifu',payment_request:'Ombi la malipo',misleading:'Taarifa ya kupotosha',discrimination:'Ubaguzi',abusive_conduct:'Tabia mbaya',other:'Nyingine'},
+} as const;
+const reasons=['fraud','payment_request','misleading','discrimination','abusive_conduct','other'] as const;
+export function CandidateRecruitmentSafety({locale,applicationReference}:{locale:MarketplaceLocale;applicationReference:string}){
+ const t=copy[locale],[binding,setBinding]=useState<string|null>(null),[reason,setReason]=useState<typeof reasons[number]>('fraud'),[message,setMessage]=useState(''),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(false);
+ useEffect(()=>{const ctrl=new AbortController();void restorePersonalSession(ctrl.signal).then(session=>{if(!ctrl.signal.aborted)setBinding(session.binding)}).catch(()=>{});return()=>ctrl.abort()},[]);
+ async function submit(event:FormEvent<HTMLFormElement>){event.preventDefault();if(!binding||busy||status)return;setBusy(true);setError(false);try{const response=await fetch('/api/shida/personal/trust/reports',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-Shida-Session':binding,'Content-Type':'application/json'},body:JSON.stringify({marketplace:'employment',target_type:'conversation',target_ref:applicationReference,reason,message,channel:'web',language:locale})});const value=await response.json();if(!response.ok||!/^SCT_[A-Za-z0-9_-]{1,36}$/.test(String(value.reference)))throw Error();setStatus(`${t.saved} · ${value.reference}`)}catch{setError(true)}finally{setBusy(false)}}
+ if(!binding)return null;
+ return <section className="candidate-private-panel candidate-recruitment-safety"><h2>{t.title}</h2><TrustBlockControl locale={locale} binding={binding} marketplace="employment" contextRef={applicationReference}/><details><summary>{t.report}</summary><form onSubmit={event=>void submit(event)}><label>{t.reason}<select value={reason} onChange={event=>setReason(event.target.value as typeof reason)}>{reasons.map(key=><option key={key} value={key}>{t[key]}</option>)}</select></label><label>{t.message}<textarea value={message} maxLength={1000} onChange={event=>setMessage(event.target.value)}/></label><button type="submit" disabled={busy||!!status}>{t.send}</button>{status&&<p role="status">{status}</p>}{error&&<p role="alert">{t.failed}</p>}</form></details></section>;
+}

@@ -85,6 +85,33 @@ describe("Restaurant released public contract", () => {
     const html = renderToStaticMarkup(await RestaurantBusinessPage({ locale: "sw", id: "BUS-TEST1", search: { back: "city=Kinshasa&page=2" } }));
     expect(html).toContain('/sw/shida/restaurants/RST-TEST1?back=city%3DKinshasa%26page%3D2');
   });
+  it('shows a published Organization introduction without private contacts',async()=>{
+    const publicBusiness={...business,city:'Kinshasa',area:'Gombe',description:'We recruit locally.',verification_status:'verified',profile_image:null,employer_ref:'EMP_followable',private_email:'PRIVATE_RECRUITER_SENTINEL'};
+    mockApi({'/api/public/shida/businesses/BUS-TEST1':publicBusiness});
+    const html=renderToStaticMarkup(await RestaurantBusinessPage({locale:'fr',id:'BUS-TEST1'}));
+    expect(html).toContain('We recruit locally.');
+    expect(html).toContain('Organisation vérifiée');
+    expect(html).toContain('Suivre l’organisation');
+    expect(parseBusiness(publicBusiness).employer_ref).toBe('EMP_followable');
+    expect(parseBusiness({...publicBusiness,employer_ref:'https://example.invalid/unsafe'}).employer_ref).toBeNull();
+    expect(html).not.toContain('PRIVATE_RECRUITER_SENTINEL');
+    expect(JSON.stringify(parseBusiness(publicBusiness))).not.toContain('PRIVATE_RECRUITER_SENTINEL');
+  });
+  it('renders only explicitly published Organization contacts and safe links',async()=>{
+    const publicBusiness={...business,public_email:'contact@example.org',public_phone:'+243 812 345 678',
+      website_url:'https://example.org/',linkedin_url:'https://www.linkedin.com/company/example',
+      facebook_url:'https://evil.example/facebook.com',instagram_url:'javascript:alert(1)',
+      other_url:'https://example.org/about',private_email:'PRIVATE_RECRUITER_SENTINEL'};
+    mockApi({'/api/public/shida/businesses/BUS-TEST1':publicBusiness});
+    const html=renderToStaticMarkup(await RestaurantBusinessPage({locale:'fr',id:'BUS-TEST1'}));
+    expect(html).toContain('mailto:contact@example.org');
+    expect(html).toContain('tel:+243812345678');
+    expect(html).toContain('https://www.linkedin.com/company/example');
+    expect(html).not.toContain('evil.example');
+    expect(html).not.toContain('javascript:');
+    expect(html).not.toContain('PRIVATE_RECRUITER_SENTINEL');
+    expect(JSON.stringify(parseBusiness(publicBusiness))).not.toContain('PRIVATE_RECRUITER_SENTINEL');
+  });
   it("allowlists fields and honors public location consent", () => {
     expect(JSON.stringify(parseRestaurant(restaurant))).not.toContain("PRIVATE_");
     expect(parseRestaurant({ ...restaurant, location: { ...restaurant.location, address_visibility: "public", address: "Public venue", landmark: null } }).location).toContain("Public venue");

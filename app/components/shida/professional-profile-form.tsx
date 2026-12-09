@@ -7,6 +7,7 @@ import {candidateUX,candidateSearchFields,candidateOptionalFields} from '../../l
 import {formText} from '../../lib/professional-form-copy';
 import {CandidateChips} from './candidate-chips';
 import {CandidateSelector} from './candidate-selector';
+import {ProfessionalHistoryEditor} from './professional-history-editor';
 
 type Props={
  locale:keyof typeof candidateCopy; values:Record<string,string>; step:number; categories:{id:string;label:string}[];
@@ -19,10 +20,12 @@ type Props={
 };
 const experienceFields=['experience_level','skills','description'];
 const split=(value='')=>value.split(',').map(part=>part.trim()).filter(Boolean);
+type HistoryEntry={title?:string;organization?:string;institution?:string;qualification?:string;start_date?:string;end_date?:string;current?:boolean};
 export function ProfessionalProfileForm({locale,values,step,categories,editing,existingCV,busy,frozen,confirmed,setConfirmed,setStep,change,save,finish,upload,photo,uploadPhoto,removePhoto,loadPhoto,suggestTitles}:Props){
  const t=candidateCopy[locale],u=candidateUX[locale],c=(key:Parameters<typeof formText>[1])=>formText(locale,key);
  const form=useRef<HTMLFormElement>(null),fileInput=useRef<HTMLInputElement>(null);
  const [errors,setErrors]=useState<string[]>([]),[returning,setReturning]=useState(false),[optional,setOptional]=useState(false),[fileError,setFileError]=useState('');
+ const [historyError,setHistoryError]=useState(false);
  const [uploading,setUploading]=useState(false),uploadLock=useRef(false);
  const [titleQuery,setTitleQuery]=useState(''),[suggestionState,setSuggestionState]=useState<{category:string;query:string;items:string[];status:'ready'|'loading'|'error'}|null>(null);
  const [photoPreview,setPhotoPreview]=useState<{ref:string;url:string;loader:Props['loadPhoto']}|null>(null),[photoFailed,setPhotoFailed]=useState(false),[photoRetry,setPhotoRetry]=useState(0),[photoError,setPhotoError]=useState('');
@@ -48,26 +51,34 @@ export function ProfessionalProfileForm({locale,values,step,categories,editing,e
  const suggestions=suggestionState?.category===category&&suggestionState.query===titleQuery?suggestionState:null;
  const title=(field:string)=>t.fields[field as keyof typeof t.fields]||field;
  const missing=(keys:string[])=>keys.filter(key=>!values[key]?.trim());
- const invalid=missing([...candidateSearchFields,...experienceFields]);
  const choices=split(values.work_types);
  const schedules=Object.values(candidateUX).flatMap(copy=>copy.contracts.slice(0,2));
  const contracts=[...new Set([...u.contracts,...choices])];
  const attached=Boolean(values.cv_asset_ref||existingCV&&values.cv_choice!=='2');
+ const history=(key:'experience_entries'|'education_entries')=>{try{const result=JSON.parse(values[key]||'[]');return Array.isArray(result)?result:[];}catch{return [];}};
+ const experienceEntries=history('experience_entries');
+ const educationEntries=history('education_entries');
+ const requiredExperienceFields=values.no_experience==='true'||experienceEntries.length>0?['skills','description']:experienceFields;
+ const invalid=missing([...candidateSearchFields,...requiredExperienceFields]);
+ const invalidDates=(entry:{start_date?:string;end_date?:string;current?:boolean})=>[entry.start_date,entry.end_date].some(date=>date&&!/^\d{4}-\d{2}(?:-\d{2})?$/.test(date))||!!(entry.current&&entry.end_date);
+ const invalidHistory=experienceEntries.some((entry:HistoryEntry)=>!entry.title?.trim()||invalidDates(entry))||educationEntries.some((entry:HistoryEntry)=>!entry.institution?.trim()||!entry.qualification?.trim()||invalidDates(entry))||(values.no_experience==='true'&&experienceEntries.length>0);
+ const historySummary=(key:'experience_entries'|'education_entries')=>history(key).map((entry:{title?:string;organization?:string;qualification?:string;institution?:string;start_date?:string;end_date?:string;current?:boolean})=>[entry.title||entry.qualification,entry.organization||entry.institution,[entry.start_date,entry.current?'…':entry.end_date].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')).join('\n');
  const filename=values.cv_filename||t.uploaded;
  const unavailable=busy||uploading||frozen;
- function go(next:number){setErrors([]);setStep(next);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('h2')?.focus());}
+ function go(next:number){setErrors([]);setHistoryError(false);setStep(next);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('h2')?.focus());}
  function edit(next:number,target?:'details'|'cv'){
   setReturning(true);setOptional(target==='details');go(next);
   if(target)requestAnimationFrame(()=>target==='cv'?fileInput.current?.focus():form.current?.querySelector<HTMLElement>('details summary')?.focus());
  }
  function advance(){
-  if(step===2){if(!invalid.length&&(editing||confirmed))finish();return;}
-  const incomplete=missing(step===0?candidateSearchFields:experienceFields);
+  if(step===2){if(!invalid.length&&!invalidHistory&&(editing||confirmed))finish();return;}
+  if(step===1&&invalidHistory){setHistoryError(true);form.current?.querySelector<HTMLElement>('.professional-history-list')?.focus();return;}
+  const incomplete=missing(step===0?candidateSearchFields:requiredExperienceFields);
   if(incomplete.length){setErrors(incomplete);form.current?.querySelector<HTMLElement>('[data-field="'+incomplete[0]+'"] button,[data-field="'+incomplete[0]+'"] input,[data-field="'+incomplete[0]+'"] textarea')?.focus();return;}
   go(returning?2:step+1);setReturning(false);
  }
  function field(key:string){
-  const value=values[key]||'',required=[...candidateSearchFields,...experienceFields].includes(key),name=title(key);
+  const value=values[key]||'',required=[...candidateSearchFields,...requiredExperienceFields].includes(key),name=title(key);
   const error=errors.includes(key)&&!value.trim();
   let control;
   if(['primary_category','experience_level','availability'].includes(key)){
@@ -94,7 +105,7 @@ export function ProfessionalProfileForm({locale,values,step,categories,editing,e
    {step!==2&&<p className="mobile-step">{candidateWorkspaceCopy[locale].privacy}</p>}
    {step<2?<><div className="candidate-fields">{(step===0?candidateSearchFields:experienceFields).map(field)}</div>
     {step===0&&<div className="candidate-alert-choice"><label className="candidate-checkbox"><input type="checkbox" checked={values.job_alerts_enabled==='true'} onChange={e=>change('job_alerts_enabled',String(e.target.checked))}/>{c('alerts')}</label><p>{c('alertsHelp')}</p></div>}
-    {step===1&&<><details className="candidate-optional" open={optional} onToggle={e=>setOptional(e.currentTarget.open)}><summary>{c('optional')}</summary><div className="candidate-fields">{candidateOptionalFields.map(field)}</div></details>
+    {step===1&&<><div className="professional-history-list" tabIndex={-1}><label className="professional-history-no-experience"><input type="checkbox" checked={values.no_experience==='true'} disabled={unavailable||experienceEntries.length>0} onChange={event=>change('no_experience',String(event.target.checked))}/><span><strong>{c('noExperience')}</strong><small>{c('noExperienceHelp')}</small></span></label><ProfessionalHistoryEditor locale={locale} kind="experience" value={values.experience_entries||'[]'} disabled={unavailable} onChange={value=>{if(values.no_experience==='true')change('no_experience','false');change('experience_entries',value);}}/><ProfessionalHistoryEditor locale={locale} kind="education" value={values.education_entries||'[]'} disabled={unavailable} onChange={value=>change('education_entries',value)}/>{historyError&&<p role="alert">{c('historyIncomplete')}</p>}</div><details className="candidate-optional" open={optional} onToggle={e=>setOptional(e.currentTarget.open)}><summary>{c('optional')}</summary><div className="candidate-fields">{candidateOptionalFields.map(field)}</div></details>
      {uploadPhoto&&<fieldset className="candidate-photo"><legend>{c('photo')}</legend><p>{c('photoHelp')}</p>{shownPhoto&&<Image unoptimized src={shownPhoto} width={96} height={96} alt={c('photo')}/>}{photoRef&&photoFailed&&<p role="alert">{c('photoUnavailable')} <button type="button" disabled={unavailable} onClick={()=>{setPhotoFailed(false);setPhotoRetry(n=>n+1);}}>{t.reload}</button></p>}
       <label className="candidate-upload">{photoRef?c('replace'):c('addPhoto')}<input aria-label={photoRef?`${c('replace')} · ${c('photo')}`:c('addPhoto')} type="file" accept="image/jpeg,image/png,image/webp" disabled={unavailable} onChange={async e=>{
        const file=e.target.files?.[0];e.target.value='';if(!file||uploadLock.current)return;uploadLock.current=true;setUploading(true);setPhotoError('');
@@ -107,8 +118,8 @@ export function ProfessionalProfileForm({locale,values,step,categories,editing,e
        try{await upload(file);}catch(error){setFileError(error instanceof Error?error.message:t.error);}finally{uploadLock.current=false;setUploading(false);}
       }}/></label>{attached&&<button type="button" disabled={unavailable} onClick={()=>{change('cv_asset_ref','');change('cv_filename','');change('cv_choice','2');setFileError('');}}>{u.removeItem}</button>}{fileError&&<p role="alert">{fileError}</p>}</fieldset></>}
    </>:<>{groups.map((name,index)=><section className="candidate-review-group" key={name}><header><h3>{name}</h3><button type="button" disabled={unavailable} onClick={()=>edit(index===0?0:1,index===2?'details':undefined)}>{c((['editSearch','editExperience','editDetails'] as const)[index])}</button></header>
-   <dl className="candidate-review">{index===0?<>{reviewRow('primary_category',categories.find(cat=>cat.id===values.primary_category)?.label||values.primary_category)}{['desired_titles','city'].map(key=>reviewRow(key,values[key]))}{[true,false].map(schedule=>reviewRow(String(schedule),choices.filter(option=>schedules.includes(option)===schedule).join(', '),c(schedule?'schedule':'contract')))}{reviewRow('availability',values.availability)}{reviewRow('job_alerts_enabled',c(values.job_alerts_enabled==='true'?'alertsOn':'alertsOff'),c('alerts'))}</>:index===1?experienceFields.map(key=>reviewRow(key,values[key])):<>{candidateOptionalFields.map(key=>reviewRow(key,values[key]))}<div><dt>{c('photo')}</dt><dd>{shownPhoto?<Image unoptimized src={shownPhoto} width={80} height={80} alt={c('photo')}/>:photoRef?c('photo'):c('noPhoto')}</dd></div><div><dt>CV</dt><dd>{attached?filename:<>{c('noFile')} <button type="button" disabled={unavailable} onClick={()=>edit(1,'cv')}>{c('upload')}</button></>}</dd></div></>}</dl></section>)}
+   <dl className="candidate-review">{index===0?<>{reviewRow('primary_category',categories.find(cat=>cat.id===values.primary_category)?.label||values.primary_category)}{['desired_titles','city'].map(key=>reviewRow(key,values[key]))}{[true,false].map(schedule=>reviewRow(String(schedule),choices.filter(option=>schedules.includes(option)===schedule).join(', '),c(schedule?'schedule':'contract')))}{reviewRow('availability',values.availability)}{reviewRow('job_alerts_enabled',c(values.job_alerts_enabled==='true'?'alertsOn':'alertsOff'),c('alerts'))}</>:index===1?<>{experienceFields.map(key=>reviewRow(key,values[key]))}{values.no_experience==='true'&&reviewRow('no_experience',c('noExperience'))}{reviewRow('experience_entries',historySummary('experience_entries'),c('historyExperience'))}{reviewRow('education_entries',historySummary('education_entries'),c('historyEducation'))}</>:<>{candidateOptionalFields.map(key=>reviewRow(key,values[key]))}<div><dt>{c('photo')}</dt><dd>{shownPhoto?<Image unoptimized src={shownPhoto} width={80} height={80} alt={c('photo')}/>:photoRef?c('photo'):c('noPhoto')}</dd></div><div><dt>CV</dt><dd>{attached?filename:<>{c('noFile')} <button type="button" disabled={unavailable} onClick={()=>edit(1,'cv')}>{c('upload')}</button></>}</dd></div></>}</dl></section>)}
    <p className="candidate-notice">{t.privacy}</p>{!editing&&<label className="candidate-checkbox"><input type="checkbox" checked={confirmed} disabled={unavailable} onChange={e=>setConfirmed(e.target.checked)}/>{t.confirm}</label>}</>}
-   <div className="candidate-actions">{step>0&&<button type="button" disabled={unavailable} onClick={()=>{setReturning(false);go(step-1);}}>{t.back}</button>}<button type="button" disabled={unavailable} onClick={save}>{t.save}</button><button className="button-primary" disabled={busy||uploading||step===2&&(invalid.length>0||!editing&&!confirmed)}>{step===2?(editing?t.update:t.create):returning?c('backReview'):step===1?c('check'):t.next}</button></div>
+   <div className="candidate-actions">{step>0&&<button type="button" disabled={unavailable} onClick={()=>{setReturning(false);go(step-1);}}>{t.back}</button>}<button type="button" disabled={unavailable} onClick={save}>{t.save}</button><button className="button-primary" disabled={busy||uploading||step===2&&(invalid.length>0||invalidHistory||!editing&&!confirmed)}>{step===2?(editing?t.update:t.create):returning?c('backReview'):step===1?c('check'):t.next}</button></div>
   </form></div></div>;
 }

@@ -1,13 +1,15 @@
 import {candidateWorkspaceCopy as workspaceCopy} from '../../app/lib/candidate-workspace-copy';
 import {applicationsCopy} from '../../app/components/shida/workspace-applications';
 import {test,expect,type Page} from '@playwright/test';
-import {jobSearchCopy} from '../../app/lib/job-search-copy';
+import {jobSearchCopy,jobSearchSections} from '../../app/lib/job-search-copy';
 import {employerCopy} from '../../app/lib/employer-page-copy';
 import {candidateCopy} from '../../app/lib/candidate-profile-copy';
 import {personalSpaceMobileCopy} from '../../app/lib/personal-space-mobile-copy';
 
 async function fixture(page:Page,{guest=false,directory=false,expired=false,initialSaved=false,initialFollowing=false}={}) {
-  let signedIn=!guest,account='a',saved=initialSaved,following=initialFollowing,notifications=false;
+  let signedIn=!guest,account='a',saved=initialSaved,following=initialFollowing,notifications=false,application:string|null=null;
+  let availability=true,invitations=false,blockedOrganization=true;
+  const searches:Array<{reference:string;revision:number;name:string;criteria:Record<string,string|null>;frequency:string}>=[];
   const writes:{path:string;body:Record<string,unknown>|null}[]=[];
   await page.addInitScript(()=>{window.open=()=>null;});
   await page.route('**/api/**',async route=>{
@@ -22,19 +24,80 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     if(!path.includes('/job-search/'))return reply({},404);
     if(!signedIn)return reply({},401);
     if(method!=='GET')writes.push({path,body:method==='DELETE'?null:request.postDataJSON()});
+    if(path.endsWith('/privacy'))return reply({profiles:[{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:00:00Z',visibility:'open_to_work',discovery_enabled:true,show_availability:availability,allow_invitations:invitations,recruiter_preview:{name:'Synthetic candidate',desired_titles:['Accountant'],city:'Kinshasa',availability:availability?'Now':null}}],blocked_organizations:blockedOrganization?[{reference:'BUS_fixture',name:'Fixture employer'}]:[]});
+    if(path.includes('/privacy/profiles/')){const body=request.postDataJSON();availability=body.show_availability;invitations=body.allow_invitations;return reply({profile:{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:01:00Z',visibility:'open_to_work',discovery_enabled:true,show_availability:availability,allow_invitations:invitations,recruiter_preview:{name:'Synthetic candidate',desired_titles:['Accountant'],city:'Kinshasa',availability:availability?'Now':null}}});}
+    if(path.includes('/privacy/organizations/')){blockedOrganization=false;return reply({blocked:false});}
     const employer={kind:directory?'organization_directory':'company',reference:directory?'DIR_fixture':'BUS_fixture',name:'SERVTEC',following};
     if(path.includes('/jobs/')){
+      if(path.endsWith('/application')){if(method==='POST'){const body=request.postDataJSON();expect(body).toMatchObject({profile_ref:'CND_fixture',expected_job_revision:'revision-1',confirmed:true});application='APP_fixture';return reply({application:{reference:application,status:'received'},replayed:false});}return reply({job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open'},profiles:[{reference:'CND_fixture',name:'Candidate synthetic'}],application:application?{reference:application,status:'received'}:null});}
       if(method==='PUT'){const body=request.postDataJSON();if(body.action==='save')saved=body.enabled;else following=body.enabled;}
       return reply({saved:account==='a'&&saved,can_save:!expired,employer:{...employer,following:account==='a'&&following}});
     }
     if(path.endsWith('/notifications')){notifications=request.postDataJSON().enabled;return reply({enabled:notifications});}
     if(path.includes('/relations/')){if(path.endsWith('1'.repeat(64)))saved=false;else {following=false;notifications=false;}return reply({removed:true});}
-    if(path.endsWith('/delivery-channel'))return reply({channel:'whatsapp',email_state:'passkey',masked_email:null});
+    if(path.endsWith('/recommendations'))return reply({has_profile:false,recommendations:[]});
+    if(path.endsWith('/saved-searches')){
+      if(method==='POST'){const body=request.postDataJSON();searches.push({reference:'ESS_'+'a'.repeat(32),revision:1,...body});return reply({search:searches.at(-1)});}
+      return reply({searches,categories:[],contracts:[]});
+    }
+    if(path.includes('/saved-searches/')){const ref=path.split('/').at(-1)==='delete'?path.split('/').at(-2):path.split('/').at(-1);const index=searches.findIndex(item=>item.reference===ref);if(index<0)return reply({},404);if(path.endsWith('/delete')){searches.splice(index,1);return reply({deleted:true});}searches[index]={...searches[index],...request.postDataJSON(),revision:searches[index].revision+1};return reply({search:searches[index]});}
     if(path.endsWith('/alerts'))return reply({profile_count:0,enabled_count:0,external_application_tracking:false});
     const items=path.endsWith('/saved')&&saved?[{relation_ref:'REL_'+'1'.repeat(64),kind:'job',reference:'JOB_fixture',name:'Cash Sales Manager',employer_name:'SERVTEC',location:'Kinshasa',available:true,status:expired?'expired':'open',origin:'external'}]:path.endsWith('/following')&&following?[{relation_ref:'REL_'+'2'.repeat(64),...employer,available:true,notifications,management_status:'shida_created',open_job_count:1}]:[];
     return reply({items,total:items.length,page:1,has_more:false});
   });
   return {writes,switchAccount:()=>{account='b';},expireSession:()=>{signedIn=false;}};
+}
+
+for(const [locale,width] of [['fr',320],['fr',390],['fr',1440],['en',320],['ln',320],['sw',320]] as const){
+ test(`candidate privacy choices stay usable ${locale} ${width}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});const {writes}=await fixture(page);
+  await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=job-search&section=profiles`);
+  const settings=page.locator('.candidate-privacy-settings');
+  await expect(settings.locator('input[role="switch"]')).toHaveCount(2);
+  await expect(settings).toContainText('Synthetic candidate');
+  await settings.locator('input[role="switch"]').nth(1).check();
+  await expect(settings.locator('input[role="switch"]').nth(1)).toBeChecked();
+  expect(writes.some(item=>item.path.includes('/privacy/profiles/CND_fixture')&&item.body?.allow_invitations===true)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath(`candidate-privacy-${locale}-${width}.png`),fullPage:true});
+ });
+}
+
+for(const [locale,width] of [['fr',320],['fr',390],['fr',1440],['en',320],['ln',320],['sw',320]] as const){
+ test(`candidate workspace nine grouped destinations ${locale} ${width}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});await fixture(page);
+  await page.route('**/job-search/summary/?*',route=>route.fulfill({json:{saved_offers:1,applications:2,followed_employers:3,interviews:4,unread_messages:5,drafts:6,to_do:{interview_confirmations:1,incomplete_applications:2}}}));
+  const prefix=locale==='en'?'':`/${locale}`,base=`${prefix}/shida/space?view=job-search&section=`;
+  await page.goto(base+'overview');
+  await expect(page.locator('.search-tab-groups>.search-tabs')).toHaveCount(2);
+  for(const key of jobSearchSections)await expect(page.locator(`.search-tab-groups [data-key="${key}"]`)).toHaveCount(1);
+  await expect(page.locator('.search-counts a')).toHaveCount(6);
+  await expect(page.locator('.job-search-todo a')).toHaveCount(2);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath(`candidate-overview-${locale}-${width}.png`),fullPage:true});
+  await page.locator('[data-key="interviews"]').click();
+  await expect(page).toHaveURL(base+'interviews');
+  await expect(page.locator('.candidate-interview-list')).toBeVisible();
+  await page.goBack();await expect(page.locator('.search-counts a')).toHaveCount(6);
+  await page.goto(base+'cvs');await expect(page.locator('.candidate-document-workspace')).toBeVisible();
+  await page.goto(base+'documents');await expect(page.locator('.candidate-library')).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ });
+}
+
+for(const [locale,width] of [['fr',320],['en',1440]] as const){
+ test(`professional Web application submits one profile ${locale} ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:900});const data=await fixture(page);
+  const prefix=locale==='en'?'':`/${locale}`;
+  await page.goto(`${prefix}/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture`);
+  await expect(page.getByRole('heading',{name:locale==='fr'?'Postuler à cette offre':'Apply for this job'})).toBeVisible();
+  await expect(page.getByText('Accountant',{exact:true})).toBeVisible();
+  await page.getByRole('button',{name:locale==='fr'?'Envoyer ma candidature':'Submit my application'}).click();
+  await expect(page.getByRole('link',{name:locale==='fr'?'Voir ma candidature':'View my application'})).toHaveAttribute('href',`${prefix}/shida/${locale==='fr'?'mes-candidatures':'my-applications'}/APP_fixture`);
+  expect(data.writes.filter(item=>item.path.endsWith('/application'))).toHaveLength(1);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`test-results/job-search/professional-apply-${locale}-${width}.png`,fullPage:true});
+ });
 }
 
 for(const locale of ['fr','en','ln','sw'] as const){
@@ -117,16 +180,48 @@ test('embedded WhatsApp sign-in completes the intended save and opens saved offe
   expect(data.writes.map(w=>w.body)).toEqual([{action:'save',enabled:true}]);
 });
 
+test('cancelling while post-login session restores cannot save the job',async({page})=>{
+ const data=await fixture(page,{guest:true});
+ await page.goto('/shida/emplois/JOB_fixture');
+ await page.getByRole('button',{name:jobSearchCopy.en.save,exact:true}).click();
+ await page.getByRole('button',{name:/WhatsApp/}).first().click();
+ const code=page.locator('input[name="code"]');await expect(code).toBeVisible();
+ let release!:()=>void,observed!:()=>void;
+ const gate=new Promise<void>(resolve=>{release=resolve;}),seen=new Promise<void>(resolve=>{observed=resolve;});
+ await page.route('**/employment/session/',async route=>{observed();await gate;await route.fallback();});
+ await code.fill('123456');await code.locator('..').locator('..').getByRole('button',{name:/Verify|Continue|Confirm/i}).click();
+ await seen;
+ await page.locator('.job-action-login').getByRole('button',{name:jobSearchCopy.en.cancel,exact:true}).click();
+ release();
+ await expect(page.getByRole('button',{name:jobSearchCopy.en.save,exact:true})).toBeEnabled();
+ await expect(page).not.toHaveURL(/section=saved$/);
+ expect(data.writes).toHaveLength(0);
+});
+
 test('alerts require an explicit choice and survive refresh',async({page})=>{
-  const data=await fixture(page,{initialFollowing:true}),t=jobSearchCopy.en;
+  const data=await fixture(page,{initialFollowing:true});
   await page.goto('/shida/space?view=job-search&section=alerts');
-  await expect(page.getByText(t.needProfile,{exact:true})).toBeHidden();
+  await expect(page.getByText('No automatic WhatsApp messages are sent.',{exact:false})).toBeVisible();
+  await page.getByRole('button',{name:'New alert'}).click();
+  await page.getByLabel('Search name').fill('Accounting');
+  await page.getByLabel('Role or keywords').fill('accountant');
+  await page.getByRole('button',{name:'Save',exact:true}).click();
+  await expect(page.getByText('Accounting',{exact:true})).toBeVisible();
   await page.getByRole('switch',{name:/SERVTEC/}).click();
   await expect(page.getByRole('switch',{name:/SERVTEC/})).toBeChecked();
   await page.reload();
   await expect(page.getByRole('switch',{name:/SERVTEC/})).toBeChecked();
-  expect(data.writes.map(w=>w.body)).toEqual([{enabled:true}]);
+  expect(data.writes.map(w=>w.body)).toEqual([expect.objectContaining({name:'Accounting',frequency:'daily'}),{enabled:true}]);
 });
+
+for(const [locale,heading] of [['ln','Boluki ebombami'],['sw','Utafutaji uliohifadhiwa']] as const)
+ test(`Web alert labels and narrow layout ${locale}`,async({page})=>{
+  await page.setViewportSize({width:320,height:900});await fixture(page);
+  await page.goto(`/${locale}/shida/space?view=job-search&section=alerts`);
+  await expect(page.getByRole('heading',{name:heading})).toBeVisible();
+  await expect(page.getByText('WhatsApp',{exact:false}).first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ });
 
 test('failed lists show retry instead of a misleading empty state',async({page})=>{
   await fixture(page);
@@ -161,13 +256,15 @@ test('overview preserves loaded sections if follows fail on mobile',async({page}
  await expect(page.getByText('Cash Sales Manager')).toBeVisible();
  await expect(page.getByText('Existing application')).toBeVisible();
  await expect(page.getByRole('alert')).toContainText(jobSearchCopy.fr.error);
- await expect(page.locator('.search-counts strong')).toHaveText(['1','1','—']);
+ await expect(page.locator('.search-counts strong').nth(0)).toHaveText('1');
+ await expect(page.locator('.search-counts strong').nth(1)).toHaveText('1');
+ await expect(page.locator('.search-counts strong').nth(2)).toHaveText('—');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 for(const width of [320,390,1440])test(`job search action follows tabs at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});await fixture(page,{initialSaved:true});
  await page.goto('/fr/shida/space?view=job-search&section=overview');
- const tabs=await page.locator('.search-tabs').boundingBox(),action=await page.locator('.search-browse-action').boundingBox();
+ const tabs=await page.locator('.search-tab-groups').boundingBox(),action=await page.locator('.search-browse-action').boundingBox();
  expect(tabs&&action&&action.y>=tabs.y+tabs.height).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
@@ -186,7 +283,10 @@ test('empty account shows loaded zeros and both profile actions',async({page})=>
  await page.route('**/employment/applications/*',r=>r.fulfill({json:{applications:[]}}));
  await page.route('**/personal/candidate/?*',r=>r.fulfill({json:{profiles:[],progress:[]}}));
  await page.goto('/fr/shida/space?view=job-search&section=overview');
- await expect(page.locator('.search-counts strong')).toHaveText(['0','0','0']);
+ await expect(page.locator('.search-counts strong')).toHaveCount(6);
+ await expect(page.locator('.search-counts strong').nth(0)).toHaveText('0');
+ await expect(page.locator('.search-counts strong').nth(1)).toHaveText('0');
+ await expect(page.locator('.search-counts strong').nth(2)).toHaveText('0');
  await expect(page.getByText(jobSearchCopy.fr.emptySaved,{exact:true})).toBeVisible();
  await expect(page.getByText(jobSearchCopy.fr.emptyFollowing,{exact:true})).toBeVisible();
  await expect(page.getByText('Aucune candidature envoyée via SHIDA.')).toBeVisible();
@@ -208,12 +308,17 @@ for(const width of [390,1440])test('detail actions populate mockup and destinati
  await expect(page).toHaveURL(/section=following$/);
  await page.goto(overview);
  const counts=page.locator('.search-counts a');
- await expect(counts.locator('strong')).toHaveText(['1','0','1']);
- await expect(counts.locator('span')).toHaveText(['offre enregistrée','candidature','entreprise suivie']);
+ await expect(counts).toHaveCount(6);
+ await expect(counts.locator('strong').nth(0)).toHaveText('1');
+ await expect(counts.locator('strong').nth(1)).toHaveText('0');
+ await expect(counts.locator('strong').nth(2)).toHaveText('1');
+ await expect(counts.locator('span').nth(0)).toHaveText('offre enregistrée');
+ await expect(counts.locator('span').nth(1)).toHaveText('candidature');
+ await expect(counts.locator('span').nth(2)).toHaveText('entreprise suivie');
  await expect(page.getByText('SERVTEC · Kinshasa')).toBeVisible();
  await expect(page.locator('.search-badges span')).toHaveText(['Ouverte']);
  await expect(page.getByRole('link',{name:/Tout voir/})).toHaveCount(0);
- await expect(page.locator('.search-tabs button')).toHaveCount(6);
+ await expect(page.locator('.search-tabs button')).toHaveCount(9);
  await expect(page.locator('.search-tabs [aria-current]')).toHaveText('Aperçu');
  await page.screenshot({path:info.outputPath('signed-in-overview.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -243,7 +348,10 @@ for(const width of [320,1440])test('previews, draft and completed record targets
  await page.route('**/employment/applications/*',r=>r.fulfill({json:{applications}}));
  await page.route('**/personal/candidate/?*',r=>r.fulfill({json:{metadata:meta,profiles:[{reference:'CND_complete',type:'professional',archived:false,version:'1',visibility:'private',values:{city:'Ville du profil'}}],progress:[{public_ref:'DRAFT_same',profile_type:'occasional_work',state:'active',revision:1,values:{city:'Ville du brouillon'}}]}}));
  await page.goto(overview);
- await expect(page.locator('.search-counts strong')).toHaveText(['5','4','5']);
+ await expect(page.locator('.search-counts strong')).toHaveCount(6);
+ await expect(page.locator('.search-counts strong').nth(0)).toHaveText('5');
+ await expect(page.locator('.search-counts strong').nth(1)).toHaveText('4');
+ await expect(page.locator('.search-counts strong').nth(2)).toHaveText('5');
  await expect(page.locator('.search-panel header a')).toHaveCount(3);
  for(const panel of [0,2,3])await expect(page.locator('.search-panel').nth(panel).locator('.search-row')).toHaveCount(3);
  await expect(page.locator('.search-panel').nth(2).locator('article').first()).toContainText('Poste 3');
@@ -344,7 +452,7 @@ for(const width of [390,1440])test('followed organizations stay in SHIDA and syn
  await expect(page.getByRole('link',{name:'1 offre ouverte'})).toHaveAttribute('href',profile+'#vacancies');
  await expect(page.locator('.followed-companies .followed-company-link')).toHaveAttribute('href',profile);
  await page.screenshot({path:info.outputPath('following-'+width+'.png'),fullPage:true});
- await page.locator('.followed-companies .workspace-record-body h3').click();await expect(page).toHaveURL(new RegExp(profile+'$'));
+ await page.locator('.followed-companies .followed-company-link').click();await expect(page).toHaveURL(new RegExp(profile+'$'));
  await page.goto(url);await expect(page.locator('.followed-companies .workspace-record')).toBeVisible();
  let fail=true;await page.route('**/relations/REL_*/**',r=>fail?r.fulfill({status:503,json:{}}):r.fallback());
  await page.locator('.followed-companies .record-actions summary').click();await page.getByRole('button',{name:'Ne plus suivre'}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Ne plus suivre'}).click();
@@ -361,7 +469,7 @@ for(const width of [390,1440])test('followed organizations stay in SHIDA and syn
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
-for(const width of [390,1440])test('profile descriptions and exact alert setup destinations '+width,async({page},info)=>{
+for(const width of [320,390,1440])test('profile descriptions and Web alert controls '+width,async({page},info)=>{
  await page.setViewportSize({width,height:940});await fixture(page,{initialFollowing:true,directory:true});
  const profileUrl=overview.replace('section=overview','section=profiles'),alerts=overview.replace('section=overview','section=alerts');
  const started:string[]=[];
@@ -370,30 +478,20 @@ for(const width of [390,1440])test('profile descriptions and exact alert setup d
  const type=r.request().postDataJSON().profile_type;started.push(type);return r.fulfill({json:{public_ref:'DRAFT_example',profile_type:type,state:'active',revision:1,values:{},return_job_ref:null}});
  });
  for(const [type,help] of [['professional','Pour travailler dans une entreprise.'],['occasional_work','Pour travailler chez un particulier : ménage, garde d’enfants, conduite…']]){
- await page.goto(profileUrl);await expect(page.getByRole('link',{name:'Mes profils',exact:true})).toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'Mes profils',exact:true})).toHaveCount(0);
+ await page.goto(profileUrl);await expect(page.locator('.search-tabs [data-key="profiles"]')).toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'Mes profils',exact:true})).toHaveCount(0);
  const card=page.locator('.candidate-profile-panel').filter({hasText:help});await expect(card).toContainText(help);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(type==='professional')await page.screenshot({path:info.outputPath('profiles-'+width+'.png'),fullPage:true});
  await card.getByRole('button',{name:workspaceCopy.fr.start}).click();await expect(page.locator('.candidate-form')).toBeVisible();expect(started.at(-1)).toBe(type);
  }
- let state='passkey',channel='whatsapp',fail=false;
- await page.route('**/job-search/delivery-channel/?*',r=>{if(r.request().method()==='PUT'){if(fail)return r.fulfill({status:503,json:{}});channel=r.request().postDataJSON().channel;}return r.fulfill({json:{channel,email_state:state,masked_email:state==='ready'?'a***@example.test':null}});});
- await page.route('**/personal/security/**',r=>r.fulfill({json:r.request().url().includes('/phone/')?{changes:[]}:{passkeys:[],pending_login_email_reference:state==='verify_email'?'SEC_test':null}}));
- for(const [scenario,label,target] of [['passkey','Configurer ma clé d’accès','job-alert-passkey'],['add_email','Ajouter mon e-mail de connexion','job-alert-login-email'],['verify_email','Vérifier mon adresse e-mail','job-alert-login-email']]){
- state=scenario;await page.goto(alerts);await expect(page.getByRole('radio',{name:'E-mail',exact:true})).toBeDisabled();
- await page.getByRole('link',{name:label+' →'}).click();
- await expect(page.locator('#'+target)).toHaveAttribute('open','');
- if(scenario==='verify_email')await expect(page.locator('#'+target+' input[autocomplete="one-time-code"]')).toBeVisible();
- state='ready';await page.getByRole('link',{name:/Retour à Mes alertes/}).click();await expect(page.getByRole('radio',{name:'WhatsApp'})).toBeChecked();
- }
- fail=true;await page.getByRole('radio',{name:'E-mail',exact:true}).click();
- await expect(page.getByRole('radio',{name:'WhatsApp'})).toBeChecked();await expect(page.getByRole('switch')).not.toBeChecked();
- fail=false;await page.getByRole('button',{name:'Réessayer'}).click();await expect(page.getByRole('radio',{name:'E-mail',exact:true})).toBeChecked();
- await expect(page.getByText('Vos prochaines alertes d’emploi seront envoyées par e-mail.')).toBeVisible();
+ await page.goto(alerts);await expect(page.getByText('Les alertes d’offres apparaissent sur SHIDA.',{exact:false})).toBeVisible();
+ await page.getByRole('button',{name:'Nouvelle alerte'}).click();
+ await page.getByLabel('Nom de la recherche').fill('Comptabilité');
+ await page.getByLabel('Métier ou mots clés').fill('comptable');
+ await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ await expect(page.getByText('Comptabilité',{exact:true})).toBeVisible();
  await page.getByRole('switch').click();await expect(page.getByRole('switch')).toBeChecked();
  await page.reload();await expect(page.getByRole('switch')).toBeChecked();
  await page.screenshot({path:info.outputPath('alerts-'+width+'.png'),fullPage:true});
- state='add_email';await page.reload();await expect(page.getByText('Les alertes par e-mail sont en pause.')).toBeVisible();
- await expect(page.getByRole('radio',{name:'E-mail',exact:true})).toBeChecked();await page.getByRole('radio',{name:'WhatsApp'}).click();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

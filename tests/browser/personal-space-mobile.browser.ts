@@ -1,7 +1,8 @@
 import {quickSellCopy} from '../../app/lib/quick-sell-copy';
 import {test,expect,type Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
-import {jobSearchCopy,jobSearchSections} from '../../app/lib/job-search-copy';
+import {jobSearchSections} from '../../app/lib/job-search-copy';
+import {personalSpaceMobileCopy} from '../../app/lib/personal-space-mobile-copy';
 const longName='Délégation de l’Union européenne en République démocratique du Congo';
 const base='/fr/shida/space?view=';
 async function fixture(page:Page){
@@ -15,6 +16,7 @@ async function fixture(page:Page){
   if(p.endsWith('/employment/session'))return send({binding:'a'.repeat(64),user:{display_name:'Synthetic owner'}});
   if(p.endsWith('/employment/applications'))return send({applications:[],total:0,has_more:false});
   if(p.endsWith('/personal/candidate')){if(r.method()==='POST'&&r.postDataJSON().action==='cancel')state.draft=false;return send({profiles:[],progress:state.draft?[{public_ref:'DRF_one',revision:1,profile_type:'professional',state:'active',values:{}}]:[],metadata:{categories:[],required:{professional:[],occasional_work:[]}}});}
+  if(p.endsWith('/personal/candidate-documents'))return send({documents:[],has_more:false});
   if(p.endsWith('/following'))return send({items:companies,total:2,page:1,has_more:false});
   if(p.endsWith('/saved'))return send({items:[],total:0,page:1,has_more:false});
   if(p.endsWith('/notifications')){state.enabled=r.postDataJSON().enabled;return send({enabled:state.enabled});}
@@ -46,8 +48,8 @@ for(const width of [320,375,390,430,768,1280])test(`all job sections and article
  await fixture(page);await page.setViewportSize({width,height:844});
  for(const section of jobSearchSections){
   await page.goto(base+'job-search&section='+section);
-  const nav=page.locator('.search-tabs');await expect(nav).toBeVisible();
-  await expect(nav.locator('[aria-current=page]')).toHaveAttribute('href',new RegExp('section='+section+'$'));
+  const nav=page.locator('.search-tabs').filter({has:page.locator(`[data-key="${section}"]`)});await expect(nav).toBeVisible();
+  await expect(nav.locator('[aria-current=page]')).toHaveAttribute('data-key',section);
   await expect(page.getByText('Chargement…',{exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   if(width<=430){const active=await nav.locator('[aria-current]').boundingBox(),box=await nav.boundingBox();expect(active!.x).toBeGreaterThanOrEqual(box!.x-1);expect(active!.x+active!.width).toBeLessThanOrEqual(box!.x+box!.width+1);}
@@ -56,11 +58,11 @@ for(const width of [320,375,390,430,768,1280])test(`all job sections and article
  await expect(page.locator('.qs')).not.toContainText('Boutique indépendante');
  const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,elements:Array.from(document.querySelectorAll('.my-listings *')).filter(e=>e.getBoundingClientRect().right>innerWidth).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width}))}));expect(overflow.scroll,JSON.stringify(overflow)).toBeLessThanOrEqual(overflow.width+1);
 });
-test('all six tab destinations, back, forward and refresh render their content',async({page})=>{
+test('all nine tab destinations, back, forward and refresh render their content',async({page})=>{
  await fixture(page);await page.setViewportSize({width:390,height:844});await page.goto(base+'job-search');
- const content={overview:'.search-counts',saved:'.workspace-heading',applications:'.workspace-app-empty',following:'.followed-companies',profiles:'.job-profile-cards',alerts:'.employer-alerts'};
- for(const section of jobSearchSections){await page.locator('.search-tabs').getByRole('link',{name:jobSearchCopy.fr[section],exact:true}).click();await expect(page.locator(content[section])).toBeVisible();if(section==='following')await expect(page.locator(content[section])).toContainText(longName);}
- await page.goBack();await expect(page.locator('.job-profile-cards')).toBeVisible();await page.goForward();await expect(page.locator('.employer-alerts')).toBeVisible();await page.reload();await expect(page.locator('.employer-alerts')).toBeVisible();
+ const content={overview:'.search-counts',saved:'.workspace-heading',applications:'.shida-compact-empty',interviews:'.candidate-interview-list',following:'.followed-companies',profiles:'.job-profile-cards',cvs:'.candidate-document-workspace',documents:'.candidate-library',alerts:'.employer-alerts'};
+ for(const section of jobSearchSections){await page.locator('.search-tabs').getByRole('button',{name:personalSpaceMobileCopy.fr.tabs[section],exact:true}).click();await expect(page.locator(content[section])).toBeVisible();if(section==='following')await expect(page.locator(content[section])).toContainText(longName);}
+ await page.goBack();await expect(page.locator('.candidate-document-workspace')).toBeVisible();await page.goForward();await expect(page.locator('.employer-alerts')).toBeVisible();await page.reload();await expect(page.locator('.employer-alerts')).toBeVisible();
 });
 test('article category, all statuses, filtered empty, advice and history',async({page})=>{
  const state=await fixture(page);await page.goto(base+'listings');

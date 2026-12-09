@@ -18,6 +18,26 @@ it('fetches only the contact fields through a deliberate same-origin Personal re
  expect(await response.json()).toEqual({email:'apply@example.org',phone:null});
  expect(response.headers.get('cache-control')).toContain('no-store');
 });
+it('binds professional Web application preflight and submission to one Personal session',async()=>{
+ const path=context(['jobs','JOB_offer','application']);
+ const body={profile_ref:'CND_owned',expected_job_revision:'revision-1',idempotency_key:'fixed-intent-123',confirmed:true};
+ expect((await POST(request('POST',JSON.stringify(body),{Origin:'https://evil.invalid'}),path)).status).toBe(403);
+ expect((await POST(request('POST',JSON.stringify({...body,owner_ref:'USR_other'})),path)).status).toBe(422);
+ expect((await POST(request('POST',JSON.stringify({...body,confirmed:false})),path)).status).toBe(422);
+ expect((await POST(request('POST',JSON.stringify({...body,profile_ref:'CND_../other'})),path)).status).toBe(422);
+ expect(upstream).not.toHaveBeenCalled();
+ upstream.mockResolvedValueOnce(Response.json({job:{reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open'},profiles:[{reference:'CND_owned',name:'Candidate',private_phone:'hidden'}],application:null,secret:'hidden'}));
+ const preflight=await GET(request('GET',undefined,{},'?language=fr'),path);
+ expect(preflight.status).toBe(200);
+ expect(await preflight.json()).toEqual({job:{reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open',employer:null},profiles:[{reference:'CND_owned',name:'Candidate',revision:null,documents:{cv:false,cover_letter:false}}],application:null});
+ upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received',private_document:'hidden'},replayed:false,secret:'hidden'}));
+ const result=await POST(request('POST',JSON.stringify(body),{},'?language=fr'),path);
+ expect(result.status).toBe(200);
+ expect(await result.json()).toEqual({application:{reference:'APP_one',status:'received'},replayed:false});
+ expect(result.headers.get('Cache-Control')).toContain('no-store');
+ expect(String(upstream.mock.calls[1][0])).toBe('https://backend.test/api/dashboard/employment/job-search/jobs/JOB_offer/application?language=fr');
+ expect(upstream.mock.calls[1][1]).toMatchObject({method:'POST',redirect:'manual',cache:'no-store',body:JSON.stringify(body)});
+});
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 it('binds reads and writes to the current account and exact origin',async()=>{
  expect((await GET(request('GET',undefined,{'X-Shida-Session':'old-account'}),context(['saved']))).status).toBe(401);
@@ -49,6 +69,62 @@ it('bounds request bodies and keeps backend errors private',async()=>{
  upstream.mockResolvedValueOnce(Response.json({detail:'private history'},{status:409}));
  const response=await PUT(request('PUT','{"action":"save","enabled":true}'),context(['jobs','JOB_test']));
  expect(response.status).toBe(409);expect(await response.text()).not.toContain('private history');
+});
+it('binds candidate privacy choices and organisation unblock to an exact Personal session',async()=>{
+ const profile=context(['privacy','profiles','CND_owned']);
+ const choice={expected_version:'2026-12-09T10:00:00+00:00',show_availability:false,allow_invitations:true};
+ const saved={reference:'CND_owned',type:'professional',version:'2026-12-09T10:01:00+00:00',visibility:'open_to_work',discovery_enabled:true,show_availability:false,allow_invitations:true,recruiter_preview:{name:'Synthetic candidate',city:'Kinshasa',desired_titles:['Accountant'],private_phone:'hidden'}};
+ expect((await PUT(request('PUT',JSON.stringify({...choice,owner_ref:'USR_other'})),profile)).status).toBe(422);
+ expect((await PUT(request('PUT',JSON.stringify(choice),{'X-Shida-Session':'stale'}),profile)).status).toBe(401);
+ expect(upstream).not.toHaveBeenCalled();
+ upstream.mockResolvedValueOnce(Response.json({profiles:[saved],blocked_organizations:[{reference:'BUS_owned',name:'Employer',private_email:'hidden'}],owner_id:7}));
+ const overview=await GET(request('GET',undefined,{},'?language=sw'),context(['privacy']));
+ expect(overview.status).toBe(200);
+ expect(JSON.stringify(await overview.json())).not.toContain('private_');
+ upstream.mockResolvedValueOnce(Response.json({profile:saved,owner_id:7}));
+ expect((await PUT(request('PUT',JSON.stringify(choice),{},'?language=sw'),profile)).status).toBe(200);
+ expect(String(upstream.mock.calls[1][0])).toBe('https://backend.test/api/dashboard/employment/job-search/privacy/profiles/CND_owned?language=sw');
+ expect(JSON.parse(String(upstream.mock.calls[1][1]?.body))).toEqual(choice);
+ expect((await DELETE(request('DELETE'),context(['privacy','organizations','BUS_owned']))).status).toBe(200);
+ expect((await DELETE(request('DELETE'),context(['privacy','organizations','BUS_../other']))).status).toBe(404);
+});
+
+it('projects private recommendation and saved-search responses without leaking owner data',async()=>{
+ const ref='ESS_'+'a'.repeat(32);
+ upstream.mockResolvedValueOnce(Response.json({has_profile:true,recommendations:[{reference:'JOB_one',title:'Accountant',location:'Kinshasa',reason_codes:['skills'],private_score:98}],account_id:17}));
+ const recommended=await GET(request('GET',undefined,{},'?language=fr'),context(['recommendations']));
+ expect(await recommended.json()).toEqual({has_profile:true,recommendations:[{reference:'JOB_one',title:'Accountant',location:'Kinshasa',reason_codes:['skills']}]});
+ upstream.mockResolvedValueOnce(Response.json({searches:[{reference:ref,revision:1,name:'Finance',criteria:{query:'accountant',city:null,area:null,commune:null,category:null,contract:null},frequency:'daily',owner_account_id:17}],categories:[{id:'finance',label:'Finance',private_rank:7}],contracts:[{id:'full_time',label:'Full time',internal_flag:true}],owner_account_id:17}));
+ const searches=await GET(request('GET',undefined,{},'?language=fr'),context(['saved-searches']));
+ const data=await searches.json();expect(data.searches[0].owner_account_id).toBeUndefined();
+ expect(data.categories).toEqual([{id:'finance',label:'Finance'}]);
+ expect(data.contracts).toEqual([{id:'full_time',label:'Full time'}]);
+});
+it('projects only bounded owner summary counts',async()=>{
+ const summary={saved_offers:1,applications:2,followed_employers:3,interviews:4,unread_messages:5,drafts:6,to_do:{interview_confirmations:1,incomplete_applications:2}};
+ upstream.mockResolvedValueOnce(Response.json({...summary,account_id:17,to_do:{...summary.to_do,private_note:'hidden'}}));
+ const response=await GET(request('GET',undefined,{},'?language=fr'),context(['summary']));
+ expect(response.status).toBe(200);expect(await response.json()).toEqual(summary);
+ expect(response.headers.get('cache-control')).toContain('no-store');
+ expect(String(upstream.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/employment/job-search/summary?language=fr');
+ expect((await GET(request('GET',undefined,{'X-Shida-Session':'stale'}),context(['summary']))).status).toBe(401);
+ upstream.mockResolvedValueOnce(Response.json({...summary,unread_messages:-1}));
+ expect((await GET(request('GET'),context(['summary']))).status).toBe(502);
+});
+
+it('rejects saved-search command injection and stale or malformed responses',async()=>{
+ const ref='ESS_'+'a'.repeat(32),criteria={query:'accountant',city:null,area:null,commune:null,category:null,contract:null};
+ const path=context(['saved-searches']);
+ expect((await POST(request('POST',JSON.stringify({name:'Finance',criteria,frequency:'daily',owner_account_id:17})),path)).status).toBe(422);
+ expect((await POST(request('POST',JSON.stringify({name:'Finance',criteria,frequency:'whatsapp'})),path)).status).toBe(422);
+ expect((await POST(request('POST',JSON.stringify({name:'Finance',criteria,frequency:'daily'}),{Origin:'https://evil.invalid'}),path)).status).toBe(403);
+ expect(upstream).not.toHaveBeenCalled();
+ upstream.mockResolvedValueOnce(Response.json({search:{reference:ref,revision:1,name:'Finance',criteria,frequency:'daily',owner_account_id:17}}));
+ const saved=await POST(request('POST',JSON.stringify({name:'Finance',criteria,frequency:'daily'})),path);
+ expect((await saved.json()).search.owner_account_id).toBeUndefined();
+ expect((await POST(request('POST',JSON.stringify({expected_revision:1,owner_account_id:17})),context(['saved-searches',ref,'delete']))).status).toBe(422);
+ upstream.mockResolvedValueOnce(Response.json({deleted:false}));
+ expect((await POST(request('POST',JSON.stringify({expected_revision:1})),context(['saved-searches',ref,'delete']))).status).toBe(502);
 });
 
 it('uses account totals and enriches only visible preview records with public data',async()=>{

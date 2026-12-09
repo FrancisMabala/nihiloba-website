@@ -4,8 +4,10 @@ import { EmployerPageView } from "./employer-page-view";
 import {MarketplaceWelcome} from "./marketplace-welcome";
 import {SpaceIcon} from "./account-space-icon";
 import {JobRelationshipActions} from "./job-relationship-actions";
+import {JobSafetyReport} from "./job-public-actions";
 import {employerCopy, employerCandidateCopy} from "../../lib/employer-page-copy";
 import {jobSearchPath} from "../../lib/job-search-copy";
+import {candidateRecommendationsCopy} from "../../lib/candidate-recommendations-copy";
 import {JobCategories, JobCategoryIcon, jobDiscoveryCopy, type JobCategory} from "./job-discovery-ui";
 import {ActiveSearchFilters} from "./active-search-filters";
 import {marketplaceDiscoveryCopy} from "../../lib/marketplace-discovery-copy";
@@ -82,7 +84,7 @@ export async function JobCollectionPage({locale,search,initialOffer}:{locale:Loc
         <Link href={viewHref(locale,search,"professional")} className={search.view==="professional"?"job-offer-tab-active":undefined} aria-current={search.view==="professional"?"page":undefined}>{compactMarketplaceCopy[locale].professional}</Link>
         <Link href={viewHref(locale,search,"individual")} className={search.view==="individual"?"job-offer-tab-active":undefined} aria-current={search.view==="individual"?"page":undefined}>{compactMarketplaceCopy[locale].individual}</Link>
       </nav>
-      <div className="jobs-results-heading mp-results-heading"><h2 id="job-discovery-title">{compactMarketplaceCopy[locale].jobs}</h2>{collection&&<p className="marketplace-result-count" role="status">{collection.pagination.total_items} {collection.pagination.total_items===1?t.result:t.results}</p>}</div>
+      <div className="jobs-results-heading mp-results-heading"><h2 id="job-discovery-title">{compactMarketplaceCopy[locale].jobs}</h2><div className="jobs-results-tools"><Link href={jobSearchPath(locale,'overview')}>{candidateRecommendationsCopy[locale].title}</Link>{collection&&<p className="marketplace-result-count" role="status">{collection.pagination.total_items} {collection.pagination.total_items===1?t.result:t.results}</p>}</div></div>
       <div className="job-results" id="job-results">
         {collection?<>
           {activeItems.length?<JobListDetail key={jobSearchQuery(search)} items={activeItems} locale={locale}/>:welcome?<MarketplaceWelcome market="emplois" locale={locale}>{null}</MarketplaceWelcome>:<div className="job-view-empty"><JobCategoryIcon category={null}/><MarketplaceState>{emptyMessage}</MarketplaceState>{filtered&&<ButtonLink href={marketplacePath(locale,"/shida/emplois")} variant="secondary">{u.clear}</ButtonLink>}<ButtonLink href={marketplacePath(locale,"/shida")} variant="text">{t.exploreMarketplaces}</ButtonLink></div>}
@@ -121,14 +123,13 @@ export async function JobEmployerPage({locale,slug}:{locale:Locale;slug:string})
       {(invitation||managed)&&<p className="employer-provenance">{managed?c.managedProfile:c.created}</p>}
       {directory&&!managed&&<p className="employer-intro">{c.intro}</p>}
       {employer.description&&<p className="employer-description">{employer.description}</p>}{location&&<p>{location}</p>}
+      {employer.identity_type!=="individual"&&<JobSafetyReport locale={locale} reference={employer.public_ref} targetType="provider" fallback={null}/>}
     </header>
     <section id="vacancies" className="employer-vacancies"><h2>{employer.open_job_count?`${employer.open_job_count} ${employer.open_job_count===1?t.result:t.results}`:c.empty}</h2>
       {employer.jobs.length?<div className="job-result-list">{employer.jobs.map(item=><JobCard key={item.public_ref} item={item} locale={locale} forEmployer/>)}</div>:<Link href={jobsPath}>{c.back} →</Link>}
     </section>
-    {employer.identity_type!=="individual"&&<aside className="employer-invitation"><SpaceIcon name="people"/><div><h2>{employerCandidateCopy[locale].title}</h2><p>{employerCandidateCopy[locale].body}</p><div className="employer-entry-links"><ButtonLink href={jobSearchPath(locale,"profiles")} variant="secondary">{employerCandidateCopy[locale].profile}</ButtonLink><Link href={jobSearchPath(locale,"alerts")}>{employerCandidateCopy[locale].alerts} →</Link></div></div></aside>}
-    {invitation&&<aside className="employer-invitation"><SpaceIcon name="business"/><div><h2>{c.represent.replace("{name}",employer.name)}</h2><p>{c.body}</p><p>{c.review}</p>
-      <div className="employer-entry-links"><ButtonLink href={registration} variant="secondary">{c.create}</ButtonLink>
-      <a href={businessEntry}>{c.login} →</a></div></div></aside>}
+    {employer.identity_type!=="individual"&&<nav className="employer-candidate-links" aria-label={employerCandidateCopy[locale].title}><Link href={jobSearchPath(locale,"profiles")}>{employerCandidateCopy[locale].profile}</Link><Link href={jobSearchPath(locale,"alerts")}>{employerCandidateCopy[locale].alerts}</Link></nav>}
+    {invitation&&<aside className="employer-claim"><SpaceIcon name="business"/><div><h2>{c.represent}</h2><p>{c.body} {c.review}</p><div className="employer-entry-links"><ButtonLink href={registration} variant="secondary">{c.create}</ButtonLink><a href={businessEntry}>{c.login}</a></div></div></aside>}
   </div></JobAccess>;
 }
 

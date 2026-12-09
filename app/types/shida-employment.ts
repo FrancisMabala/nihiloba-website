@@ -27,6 +27,7 @@ export type EmploymentMessage = {
 
 export type CandidateApplication = {
   reference: string;
+  revision?: number;
   job_title: string;
   offer_removed?: boolean;
   job_location?: string | null;
@@ -45,6 +46,13 @@ export type CandidateApplication = {
   status_history: EmploymentStatusHistoryItem[];
   messages: EmploymentMessage[];
   email_handoff_contact: { recruiter_email: string } | null;
+  documents?: { cv: string | null; motivation_letter: string | null };
+  actions?: {
+    reply: boolean;
+    withdraw: boolean;
+    legacy_interview_accept: boolean;
+    follow_up: { can_request: boolean; eligible_at: string | null; outstanding: boolean; reason: string | null };
+  };
 };
 
 export type EmploymentSession = {
