@@ -1,5 +1,6 @@
 import {test,expect,type Page} from '@playwright/test';
 import {candidateDocumentCopy} from '../../app/lib/candidate-document-copy';
+import {candidateLibraryCopy} from '../../app/lib/candidate-library-copy';
 
 const now='2026-12-09T00:00:00Z';
 async function fixture(page:Page){
@@ -7,6 +8,10 @@ async function fixture(page:Page){
  const actions:string[]=[];
  await page.route('**/api/**',async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'');
+  if(path.endsWith('/personal/candidate-document-library')){
+   if(request.method()==='GET')return route.fulfill({json:{entries:[],has_more:false}});
+   return route.fulfill({json:{reference:'CLD_fixture',name:'CV SODEICO',category:'cv',revision:1,is_default:false,updated_at:now}});
+  }
   if(path.endsWith('/personal/candidate-documents')){
    if(request.method()==='GET')return route.fulfill({json:{documents:document?[{reference:document.reference,kind:document.kind,name:document.name,revision:document.revision,is_default:document.is_default,updated_at:document.updated_at}]:[],has_more:false}});
    const body=request.postDataJSON();actions.push(body.action);
@@ -37,7 +42,7 @@ for(const width of [320,390,1280])test(`candidate document editor and saved PDF 
  else await expect(page.locator('.candidate-document-paper')).toBeVisible();
  await expect(page.locator('.candidate-document-paper')).toContainText('Candidate Demo');
  await page.getByRole('button',{name:'Enregistrer une version',exact:true}).first().click();
- await expect(page.locator('.candidate-document-versions button')).toHaveCount(1);
+ await expect(page.locator('.candidate-document-versions button')).toHaveCount(2);
  await page.getByRole('button',{name:'Télécharger le PDF'}).click();
  expect(actions).toEqual(['create','save','snapshot']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -84,5 +89,50 @@ for(const locale of ['en','ln','sw'] as const)test(`document workspace fits ${lo
  await page.goto(`${locale==='en'?'':'/'+locale}/shida/space?view=job-search&section=documents`);
  await expect(page.getByRole('heading',{name:candidateDocumentCopy[locale].title})).toBeVisible();
  await expect(page.getByRole('button',{name:candidateDocumentCopy[locale].newCV})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+});
+
+for(const width of [320,1280])test(`private candidate library fits and saves a frozen CV ${width}px`,async({page})=>{
+ const actions=await fixture(page);await page.setViewportSize({width,height:844});
+ await page.goto('/fr/shida/space?view=job-search&section=documents');
+ await expect(page.getByRole('heading',{name:candidateLibraryCopy.fr.title})).toBeVisible();
+ await page.getByRole('button',{name:'Créer un CV'}).click();
+ await page.getByRole('button',{name:'Enregistrer une version',exact:true}).first().click();
+ await page.getByRole('button',{name:candidateLibraryCopy.fr.generated}).click();
+ expect(actions).toEqual(['create','snapshot']);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.screenshot({path:`test-results/candidate-documents/library-${width}.png`,fullPage:true});
+});
+
+test('private PDF library upload, preview, replacement and archive stay in the document workspace',async({page})=>{
+ await page.setViewportSize({width:320,height:844});
+ let entry:{reference:string;name:string;category:string;revision:number;is_default:boolean;updated_at:string}|null=null;
+ const calls:string[]=[];
+ await page.route('**/api/**',async route=>{
+  const request=route.request(),path=new URL(request.url()).pathname.replace(/\/$/,'');
+  if(path.endsWith('/personal/candidate-document-library')){
+   if(request.method()==='GET')return route.fulfill({json:{entries:entry?[entry]:[],has_more:false}});
+   const body=request.postDataJSON();calls.push(body.action);
+   if(body.action==='archive')entry=null;
+   return route.fulfill({json:entry??{}});
+  }
+  if(path.endsWith('/personal/candidate-document-library/upload')){calls.push('upload');entry={reference:'CLD_fixture',name:'Autre document',category:'other',revision:1,is_default:false,updated_at:now};return route.fulfill({json:entry});}
+  if(path.endsWith('/personal/candidate-document-library/CLD_fixture/replace')){calls.push('replace');entry={...entry!,revision:2};return route.fulfill({json:entry});}
+  if(path.endsWith('/personal/candidate-document-library/CLD_fixture/pdf')){calls.push('preview');return route.fulfill({body:'%PDF-1.4\n%%EOF',headers:{'content-type':'application/pdf'}});}
+  if(path.endsWith('/employment/session'))return route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic candidate'}}});
+  return route.fulfill({json:{}});
+ });
+ await page.goto('/fr/shida/space?view=job-search&section=documents');
+ const library=page.locator('.candidate-library');
+ await expect(library.getByText('Aucun fichier dans cette catégorie.')).toBeVisible();
+ await library.locator('.candidate-library-upload input').setInputFiles({name:'cv.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')});
+ await expect(library.getByText('Autre document')).toBeVisible();
+ await library.getByRole('button',{name:'Aperçu'}).click();
+ await expect(library.getByRole('link',{name:candidateLibraryCopy.fr.openPreview})).toBeVisible();
+ await library.locator('.candidate-library-row-actions input').setInputFiles({name:'new.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')});
+ await library.getByRole('button',{name:'Supprimer'}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Supprimer',exact:true}).click();
+ await expect(library.getByText('Aucun fichier dans cette catégorie.')).toBeVisible();
+ expect(calls).toEqual(['upload','preview','replace','archive']);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
 });

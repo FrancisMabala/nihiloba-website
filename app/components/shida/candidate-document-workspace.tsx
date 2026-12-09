@@ -2,7 +2,9 @@
 
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {candidateDocumentCopy} from '../../lib/candidate-document-copy';
+import {candidateLibraryCopy} from '../../lib/candidate-library-copy';
 import {ProfessionalHistoryEditor} from './professional-history-editor';
+import {CandidateDocumentLibrary} from './candidate-document-library';
 import {useConfirmation} from './confirmation-dialog';
 import './candidate-document-workspace.css';
 
@@ -23,6 +25,7 @@ export function CandidateDocumentWorkspace({locale,binding,onUnauthorized}:Props
  const t=candidateDocumentCopy[locale];
  const [documents,setDocuments]=useState<DocumentSummary[]|null>(null),[selected,setSelected]=useState<DocumentDetail|null>(null),[values,setValues]=useState<Values>({}),[mode,setMode]=useState<'edit'|'preview'>('edit');
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false),[importProfile,setImportProfile]=useState(false),[hasMore,setHasMore]=useState(false);
+ const [libraryRevision,setLibraryRevision]=useState(0);
  const alive=useRef(true),createKeys=useRef<Partial<Record<Kind,string>>>({});
  const {request:confirm,confirmation}=useConfirmation(locale);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
@@ -57,6 +60,12 @@ export function CandidateDocumentWorkspace({locale,binding,onUnauthorized}:Props
   const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=`${(text(values.name)||selected.name||'SHIDA').replace(/[^\p{L}\p{N}._-]+/gu,'-').slice(0,80)}.pdf`;
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  });}
+ async function keepVersion(version:string){if(!selected||dirty)return;await run(async()=>{
+  const response=await fetch(`/api/shida/personal/candidate-document-library?language=${locale}`,{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'X-Shida-Session':binding,'Content-Type':'application/json'},body:JSON.stringify({action:'save_generated',document_reference:selected.reference,version_reference:version,operation_key:crypto.randomUUID()})});
+  if(response.status===401){onUnauthorized();throw Error();}
+  if(!response.ok)throw Error();
+  setLibraryRevision(value=>value+1);setNotice(candidateLibraryCopy[locale].saved);
+ });}
  const kind=selected?.kind??'cv';
  const label=(key:typeof fields[number]|typeof listFields[number])=>({personal_name:t.personalName,email:t.email,phone:t.phone,city:t.city,skills:t.skills,languages:t.languages,certifications:t.certifications})[key];
  const field=(key:typeof fields[number])=><label key={key}>{label(key)}<input value={text(values[key])} maxLength={key==='personal_name'?160:200} disabled={busy} onChange={event=>change(key,event.target.value)}/></label>;
@@ -82,7 +91,8 @@ export function CandidateDocumentWorkspace({locale,binding,onUnauthorized}:Props
     <div className="candidate-document-preview"><article className="candidate-document-paper" style={{'--document-accent':/^#[0-9a-f]{6}$/i.test(text(values.color))?text(values.color):'#164536'} as React.CSSProperties} data-template={text(values.template)||'classic'}><h3>{text(values.personal_name)||selected.name}</h3><p>{[text(values.city),text(values.email),text(values.phone)].filter(Boolean).join(' · ')}</p>{kind==='cv'?<><h4>{t.summary}</h4><p>{text(values.summary)}</p>{previewEntries('experience_entries').length>0&&<><h4>{t.experience}</h4>{previewEntries('experience_entries')}</>}{previewEntries('education_entries').length>0&&<><h4>{t.education}</h4>{previewEntries('education_entries')}</>}{listFields.map(key=>items(values[key]).length>0&&<div key={key}><h4>{label(key)}</h4><p>{items(values[key]).join(' · ')}</p></div>)}</>:<><p>{text(values.employer)}</p><h4>{text(values.job_title)}</h4><p className="candidate-document-letter">{text(values.letter_body)}</p></>}</article></div>
    </div>
    <div className="candidate-document-secondary-actions"><button type="button" disabled={busy||dirty} onClick={()=>void command('snapshot')}>{t.freeze}</button><button type="button" disabled={busy||dirty} onClick={()=>void command('duplicate')}>{t.duplicate}</button>{kind==='cv'&&!selected.is_default&&<button type="button" disabled={busy||dirty} onClick={()=>void command('set_default')}>{t.makeDefault}</button>}<button type="button" disabled={busy||dirty} onClick={()=>confirm({title:t.archive,description:t.confirmArchive,confirmLabel:t.archive,onConfirm:()=>command('archive')})}>{t.archive}</button></div>
-   {selected.versions.length>0&&<div className="candidate-document-versions"><h3>{t.freeze}</h3>{selected.versions.map(version=><button type="button" key={version.reference} disabled={busy||dirty} onClick={()=>void download(version.reference)}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(version.created_at))} · {version.revision}</button>)}{selected.versions_has_more&&<button type="button" disabled={busy||dirty||selected.versions.length>=3000} onClick={()=>void moreVersions()}>{t.more}</button>}</div>}
+   {selected.versions.length>0&&<div className="candidate-document-versions"><h3>{t.freeze}</h3>{selected.versions.map(version=><span className="candidate-document-version" key={version.reference}><button type="button" disabled={busy||dirty} onClick={()=>void download(version.reference)}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(version.created_at))} · {version.revision}</button><button type="button" disabled={busy||dirty} onClick={()=>void keepVersion(version.reference)}>{candidateLibraryCopy[locale].generated}</button></span>)}{selected.versions_has_more&&<button type="button" disabled={busy||dirty||selected.versions.length>=3000} onClick={()=>void moreVersions()}>{t.more}</button>}</div>}
   </>}
+  <CandidateDocumentLibrary locale={locale} binding={binding} onUnauthorized={onUnauthorized} revision={libraryRevision}/>
  </section>;
 }
