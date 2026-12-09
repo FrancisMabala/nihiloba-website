@@ -155,6 +155,15 @@ test('alerts require an explicit choice and survive refresh',async({page})=>{
   expect(data.writes.map(w=>w.body)).toEqual([expect.objectContaining({name:'Accounting',frequency:'daily'}),{enabled:true}]);
 });
 
+for(const [locale,heading] of [['ln','Boluki ebombami'],['sw','Utafutaji uliohifadhiwa']] as const)
+ test(`Web alert labels and narrow layout ${locale}`,async({page})=>{
+  await page.setViewportSize({width:320,height:900});await fixture(page);
+  await page.goto(`/${locale}/shida/space?view=job-search&section=alerts`);
+  await expect(page.getByRole('heading',{name:heading})).toBeVisible();
+  await expect(page.getByText('WhatsApp',{exact:false}).first()).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ });
+
 test('failed lists show retry instead of a misleading empty state',async({page})=>{
   await fixture(page);
   let fail=true;
