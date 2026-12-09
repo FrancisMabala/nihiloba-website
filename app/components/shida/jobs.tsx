@@ -4,6 +4,7 @@ import { EmployerPageView } from "./employer-page-view";
 import {MarketplaceWelcome} from "./marketplace-welcome";
 import {SpaceIcon} from "./account-space-icon";
 import {JobRelationshipActions} from "./job-relationship-actions";
+import {JobSafetyReport} from "./job-public-actions";
 import {employerCopy, employerCandidateCopy} from "../../lib/employer-page-copy";
 import {jobSearchPath} from "../../lib/job-search-copy";
 import {JobCategories, JobCategoryIcon, jobDiscoveryCopy, type JobCategory} from "./job-discovery-ui";
@@ -121,6 +122,7 @@ export async function JobEmployerPage({locale,slug}:{locale:Locale;slug:string})
       {(invitation||managed)&&<p className="employer-provenance">{managed?c.managedProfile:c.created}</p>}
       {directory&&!managed&&<p className="employer-intro">{c.intro}</p>}
       {employer.description&&<p className="employer-description">{employer.description}</p>}{location&&<p>{location}</p>}
+      {employer.identity_type!=="individual"&&<JobSafetyReport locale={locale} reference={employer.public_ref} targetType="provider" fallback={null}/>}
     </header>
     <section id="vacancies" className="employer-vacancies"><h2>{employer.open_job_count?`${employer.open_job_count} ${employer.open_job_count===1?t.result:t.results}`:c.empty}</h2>
       {employer.jobs.length?<div className="job-result-list">{employer.jobs.map(item=><JobCard key={item.public_ref} item={item} locale={locale} forEmployer/>)}</div>:<Link href={jobsPath}>{c.back} →</Link>}

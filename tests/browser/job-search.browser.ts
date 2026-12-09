@@ -8,6 +8,7 @@ import {personalSpaceMobileCopy} from '../../app/lib/personal-space-mobile-copy'
 
 async function fixture(page:Page,{guest=false,directory=false,expired=false,initialSaved=false,initialFollowing=false}={}) {
   let signedIn=!guest,account='a',saved=initialSaved,following=initialFollowing,notifications=false,application:string|null=null;
+  let availability=true,invitations=false,blockedOrganization=true;
   const searches:Array<{reference:string;revision:number;name:string;criteria:Record<string,string|null>;frequency:string}>=[];
   const writes:{path:string;body:Record<string,unknown>|null}[]=[];
   await page.addInitScript(()=>{window.open=()=>null;});
@@ -23,6 +24,9 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     if(!path.includes('/job-search/'))return reply({},404);
     if(!signedIn)return reply({},401);
     if(method!=='GET')writes.push({path,body:method==='DELETE'?null:request.postDataJSON()});
+    if(path.endsWith('/privacy'))return reply({profiles:[{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:00:00Z',visibility:'open_to_work',discovery_enabled:true,show_availability:availability,allow_invitations:invitations,recruiter_preview:{name:'Synthetic candidate',desired_titles:['Accountant'],city:'Kinshasa',availability:availability?'Now':null}}],blocked_organizations:blockedOrganization?[{reference:'BUS_fixture',name:'Fixture employer'}]:[]});
+    if(path.includes('/privacy/profiles/')){const body=request.postDataJSON();availability=body.show_availability;invitations=body.allow_invitations;return reply({profile:{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:01:00Z',visibility:'open_to_work',discovery_enabled:true,show_availability:availability,allow_invitations:invitations,recruiter_preview:{name:'Synthetic candidate',desired_titles:['Accountant'],city:'Kinshasa',availability:availability?'Now':null}}});}
+    if(path.includes('/privacy/organizations/')){blockedOrganization=false;return reply({blocked:false});}
     const employer={kind:directory?'organization_directory':'company',reference:directory?'DIR_fixture':'BUS_fixture',name:'SERVTEC',following};
     if(path.includes('/jobs/')){
       if(path.endsWith('/application')){if(method==='POST'){const body=request.postDataJSON();expect(body).toMatchObject({profile_ref:'CND_fixture',expected_job_revision:'revision-1',confirmed:true});application='APP_fixture';return reply({application:{reference:application,status:'received'},replayed:false});}return reply({job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open'},profiles:[{reference:'CND_fixture',name:'Candidate synthetic'}],application:application?{reference:application,status:'received'}:null});}
@@ -42,6 +46,21 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     return reply({items,total:items.length,page:1,has_more:false});
   });
   return {writes,switchAccount:()=>{account='b';},expireSession:()=>{signedIn=false;}};
+}
+
+for(const [locale,width] of [['fr',320],['fr',390],['fr',1440],['en',320],['ln',320],['sw',320]] as const){
+ test(`candidate privacy choices stay usable ${locale} ${width}`,async({page},info)=>{
+  await page.setViewportSize({width,height:844});const {writes}=await fixture(page);
+  await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=job-search&section=profiles`);
+  const settings=page.locator('.candidate-privacy-settings');
+  await expect(settings.locator('input[role="switch"]')).toHaveCount(2);
+  await expect(settings).toContainText('Synthetic candidate');
+  await settings.locator('input[role="switch"]').nth(1).check();
+  await expect(settings.locator('input[role="switch"]').nth(1)).toBeChecked();
+  expect(writes.some(item=>item.path.includes('/privacy/profiles/CND_fixture')&&item.body?.allow_invitations===true)).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.screenshot({path:info.outputPath(`candidate-privacy-${locale}-${width}.png`),fullPage:true});
+ });
 }
 
 for(const [locale,width] of [['fr',320],['fr',390],['fr',1440],['en',320],['ln',320],['sw',320]] as const){

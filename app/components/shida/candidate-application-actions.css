@@ -22,3 +22,8 @@
 .candidate-interview-list button{justify-self:start;min-height:44px;background:transparent;border:0;color:#174536;font:inherit;cursor:pointer}
 .candidate-interview-rows a:focus-visible,.candidate-interview-list button:focus-visible{outline:2px solid #164d3d;outline-offset:2px}
 @media(max-width:540px){.candidate-interview-rows a{align-items:flex-start;flex-direction:column;gap:.25rem}.candidate-interview-rows time{text-align:left}}
+.candidate-recruitment-safety{display:grid;gap:12px}
+.candidate-recruitment-safety :is(summary,button){min-height:44px;cursor:pointer}
+.candidate-recruitment-safety form{display:grid;gap:10px;margin-top:8px}
+.candidate-recruitment-safety label{display:grid;gap:4px}
+.candidate-recruitment-safety :is(select,textarea){width:100%;max-width:100%;font:inherit}

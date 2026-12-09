@@ -36,6 +36,14 @@ function validDocumentSelection(value:unknown){
  const slots=value as Record<string,unknown>;
  return Object.keys(slots).length===2&&validDocumentChoice(slots.cv)&&validDocumentChoice(slots.cover_letter);
 }
+function privacyProfileView(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value))return null;
+ const row=value as Record<string,unknown>,preview=row.recruiter_preview;
+ if(typeof row.reference!=='string'||!/^CND_[A-Za-z0-9_-]{1,70}$/.test(row.reference)||typeof row.version!=='string'||typeof row.type!=='string'||typeof row.visibility!=='string'||typeof row.discovery_enabled!=='boolean'||typeof row.show_availability!=='boolean'||typeof row.allow_invitations!=='boolean')return null;
+ const card=preview&&typeof preview==='object'&&!Array.isArray(preview)?preview as Record<string,unknown>:null;
+ return {reference:row.reference,version:row.version,type:row.type,visibility:row.visibility,discovery_enabled:row.discovery_enabled,show_availability:row.show_availability,allow_invitations:row.allow_invitations,
+  recruiter_preview:card?{name:typeof card.name==='string'?card.name:'',city:typeof card.city==='string'?card.city:'',availability:typeof card.availability==='string'?card.availability:null,desired_titles:Array.isArray(card.desired_titles)?card.desired_titles.filter((item):item is string=>typeof item==='string').slice(0,3):[]}:null};
+}
 // The personal list owns the count and the references. Supplement only its visible
 // preview rows with display fields from the same public projections as their links.
 async function enrich(list:JobSearchList,locale:'en'|'fr'|'ln'|'sw',preview:boolean,token:string){
@@ -67,9 +75,12 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const savedSearchDelete=path.length===3&&path[0]==='saved-searches'&&searchRef.test(path[1])&&path[2]==='delete';
  const recommendations=path.length===1&&path[0]==='recommendations';
  const summary=path.length===1&&path[0]==='summary';
+ const privacy=path.length===1&&path[0]==='privacy';
+ const privacyProfile=path.length===3&&path[0]==='privacy'&&path[1]==='profiles'&&/^CND_[A-Za-z0-9_-]{1,70}$/.test(path[2]);
+ const privacyOrganization=path.length===3&&path[0]==='privacy'&&path[1]==='organizations'&&/^BUS_[A-Za-z0-9_-]{1,70}$/.test(path[2]);
  const reference=/^[A-Za-z0-9_-]{1,100}$/;
  const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts'].includes(path[0]))
-  ||((recommendations||summary)&&method==='GET')||(savedSearchList&&['GET','POST'].includes(method))
+  ||((recommendations||summary||privacy)&&method==='GET')||(privacyProfile&&method==='PUT')||(privacyOrganization&&method==='DELETE')||(savedSearchList&&['GET','POST'].includes(method))
   ||(savedSearchItem&&method==='PUT')||(savedSearchDelete&&method==='POST')
   ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
   ||(draft&&['GET','PUT'].includes(method))
@@ -94,7 +105,9 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
   if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>2048){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
   body=Buffer.concat(chunks).toString();
-  try{const value=JSON.parse(body);if(savedSearchDelete){
+  try{const value=JSON.parse(body);if(privacyProfile){
+   if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||Object.keys(value).some(key=>!['expected_version','show_availability','allow_invitations'].includes(key))||typeof value.expected_version!=='string'||value.expected_version.length<10||value.expected_version.length>64||typeof value.show_availability!=='boolean'||typeof value.allow_invitations!=='boolean')return fail(422);
+  }else if(savedSearchDelete){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==1||!Number.isSafeInteger(value.expected_revision)||value.expected_revision<1)return fail(422);
   }else if(savedSearchList||savedSearchItem){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==(savedSearchItem?4:3)||
@@ -115,6 +128,13 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(response.status===401)await clearEmploymentToken();
   if(!response.ok)return fail(response.status>=400&&response.status<600?response.status:502);
   const result=await response.json();
+  if(privacy){
+   if(!result||!Array.isArray(result.profiles)||!Array.isArray(result.blocked_organizations)||result.profiles.length>10||result.blocked_organizations.length>100)return fail(502);
+   const profiles=result.profiles.map(privacyProfileView);
+   if(profiles.some((item:unknown)=>item===null))return fail(502);
+   return Response.json({profiles,blocked_organizations:result.blocked_organizations.filter((item:unknown)=>item&&typeof item==='object'&&!Array.isArray(item)&&typeof (item as {reference?:unknown}).reference==='string'&&/^BUS_[A-Za-z0-9_-]{1,70}$/.test((item as {reference:string}).reference)&&typeof (item as {name?:unknown}).name==='string').map((item:{reference:string;name:string})=>({reference:item.reference,name:item.name}))},{headers:PRIVATE_HEADERS});
+  }
+  if(privacyProfile){const profile=privacyProfileView(result?.profile);return profile?Response.json({profile},{headers:PRIVATE_HEADERS}):fail(502)}
   if(draft){
    if(!result||typeof result!=='object'||!('draft' in result)||result.draft!==null&&(!result.draft||typeof result.draft.reference!=='string'||!draftRef.test(result.draft.reference)||!Number.isInteger(result.draft.revision)||typeof result.draft.job_revision!=='string'||typeof result.draft.profile_ref!=='string'||typeof result.draft.expected_profile_revision!=='string'||!validDocumentSelection(result.draft.document_selection)))return fail(502);
    return Response.json({draft:result.draft},{headers:PRIVATE_HEADERS});

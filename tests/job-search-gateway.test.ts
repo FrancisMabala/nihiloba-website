@@ -70,6 +70,24 @@ it('bounds request bodies and keeps backend errors private',async()=>{
  const response=await PUT(request('PUT','{"action":"save","enabled":true}'),context(['jobs','JOB_test']));
  expect(response.status).toBe(409);expect(await response.text()).not.toContain('private history');
 });
+it('binds candidate privacy choices and organisation unblock to an exact Personal session',async()=>{
+ const profile=context(['privacy','profiles','CND_owned']);
+ const choice={expected_version:'2026-12-09T10:00:00+00:00',show_availability:false,allow_invitations:true};
+ const saved={reference:'CND_owned',type:'professional',version:'2026-12-09T10:01:00+00:00',visibility:'open_to_work',discovery_enabled:true,show_availability:false,allow_invitations:true,recruiter_preview:{name:'Synthetic candidate',city:'Kinshasa',desired_titles:['Accountant'],private_phone:'hidden'}};
+ expect((await PUT(request('PUT',JSON.stringify({...choice,owner_ref:'USR_other'})),profile)).status).toBe(422);
+ expect((await PUT(request('PUT',JSON.stringify(choice),{'X-Shida-Session':'stale'}),profile)).status).toBe(401);
+ expect(upstream).not.toHaveBeenCalled();
+ upstream.mockResolvedValueOnce(Response.json({profiles:[saved],blocked_organizations:[{reference:'BUS_owned',name:'Employer',private_email:'hidden'}],owner_id:7}));
+ const overview=await GET(request('GET',undefined,{},'?language=sw'),context(['privacy']));
+ expect(overview.status).toBe(200);
+ expect(JSON.stringify(await overview.json())).not.toContain('private_');
+ upstream.mockResolvedValueOnce(Response.json({profile:saved,owner_id:7}));
+ expect((await PUT(request('PUT',JSON.stringify(choice),{},'?language=sw'),profile)).status).toBe(200);
+ expect(String(upstream.mock.calls[1][0])).toBe('https://backend.test/api/dashboard/employment/job-search/privacy/profiles/CND_owned?language=sw');
+ expect(JSON.parse(String(upstream.mock.calls[1][1]?.body))).toEqual(choice);
+ expect((await DELETE(request('DELETE'),context(['privacy','organizations','BUS_owned']))).status).toBe(200);
+ expect((await DELETE(request('DELETE'),context(['privacy','organizations','BUS_../other']))).status).toBe(404);
+});
 
 it('projects private recommendation and saved-search responses without leaking owner data',async()=>{
  const ref='ESS_'+'a'.repeat(32);

@@ -11,12 +11,14 @@ const response=/^reviews\/[A-Za-z0-9_-]{1,100}\/response$/;
 const report=/^reports(?:\/SCT_[A-Za-z0-9_-]{1,36})?$/;
 const reportInformation=/^reports\/SCT_[A-Za-z0-9_-]{1,36}\/information$/;
 const appeal=/^restrictions\/RST_[A-Za-z0-9_-]{1,36}\/appeal$/;
-const block=/^blocks\/(wenze|meda|services)\/[A-Za-z0-9_-]{1,100}$/;
-const marketplaces=['wenze','meda','services','restaurant'];
-const reasons=['no_show','payment_missing','abusive_cancellation','unwanted_messages','harassment','fraud','off_platform_pressure','inappropriate','spam','safety','other','prohibited','misleading','dangerous','impersonation','inaccurate','privacy','suspicious_payment','not_as_described','item_not_received','transport_not_completed','service_not_completed','order_not_received'];
+const block=/^blocks\/(wenze|meda|services|employment)\/[A-Za-z0-9_-]{1,100}$/;
+const marketplaces=['wenze','meda','services','restaurant','employment'];
+const reasons=['no_show','payment_missing','abusive_cancellation','unwanted_messages','harassment','fraud','payment_request','discrimination','abusive_conduct','off_platform_pressure','inappropriate','spam','safety','other','prohibited','misleading','dangerous','impersonation','inaccurate','privacy','suspicious_payment','not_as_described','item_not_received','transport_not_completed','service_not_completed','order_not_received'];
 const medaTransactionReasons=['parcel_mismatch','prohibited_items','undeclared_items','missing_parcel','damaged_parcel','transport_delay','payment_dispute','cancellation_dispute'];
 const validRef=(value:unknown)=>typeof value==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(value);
 function validReportReason(value:Record<string,unknown>){
+ if(value.marketplace==='employment')return ['publication','conversation','provider'].includes(String(value.target_type))&&
+  ['fraud','payment_request','misleading','discrimination','abusive_conduct','other'].includes(String(value.reason));
  if(value.reason==='content_substitution'){
   return value.marketplace==='meda'&&value.target_type==='conversation'&&
    typeof value.target_ref==='string'&&/^MEQ_[A-Za-z0-9_-]{1,60}$/.test(value.target_ref);

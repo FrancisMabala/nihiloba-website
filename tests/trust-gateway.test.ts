@@ -22,6 +22,17 @@ it('forwards only allowed private context and hides upstream private errors',asy
  const [url,init]=vi.mocked(fetch).mock.calls[0];expect(String(url)).toBe('https://api.nihiloba.com/api/dashboard/personal/trust/reports');expect((init?.headers as Record<string,string>).Cookie).toBe('shida_dashboard_session='+state.token);
  vi.mocked(fetch).mockResolvedValueOnce(Response.json({detail:'private user information'},{status:403}));const failure=await GET(request('reports'),context('reports'));expect(failure.status).toBe(403);expect(await failure.json()).toEqual({detail:'trust_unavailable'});
 });
+it('accepts Employment reports and blocks only through a bound Personal session',async()=>{
+ const report={marketplace:'employment',target_type:'conversation',target_ref:'APP_owned',reason:'payment_request',message:'Asked me to pay',channel:'web',language:'sw'};
+ expect((await POST(request('reports','POST',report),context('reports'))).status).toBe(200);
+ expect((await POST(request('reports','POST',{...report,target_type:'provider',target_ref:'BUS_owned',reason:'discrimination'}),context('reports'))).status).toBe(200);
+ const block='blocks/employment/APP_owned';
+ expect((await PUT(request(block,'PUT',{}),context(block))).status).toBe(200);
+ expect((await DELETE(request(block,'DELETE',{}),context(block))).status).toBe(200);
+ vi.mocked(fetch).mockClear();
+ expect((await POST(request('reports','POST',{...report,target_ref:'APP_../other'}),context('reports'))).status).toBe(422);
+ expect(fetch).not.toHaveBeenCalled();
+});
 const substitution={marketplace:'meda',target_type:'conversation',target_ref:'MEQ_test',reason:'content_substitution',message:'The contents differed from the listing',channel:'web',language:'en'};
 it('forwards a content substitution report for an exact Meda conversation through the bound session',async()=>{
  const response=await POST(request('reports','POST',substitution),context('reports'));

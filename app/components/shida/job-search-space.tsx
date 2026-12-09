@@ -7,6 +7,7 @@ import {EmployerAlerts} from './employer-alerts';
 import {CandidateRecommendations} from './candidate-recommendations';
 import {WorkspaceApplications,applicationsCopy} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
+import {CandidatePrivacySettings} from './candidate-privacy-settings';
 import {CandidateDocumentWorkspace} from './candidate-document-workspace';
 import {CandidateInterviewList} from './candidate-interview-list';
 import {leaveWork} from '../../lib/wenze-work';
@@ -80,7 +81,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}
   {section==='overview'&&<><JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/><CandidateRecommendations revision={revision} locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
-  {section==='profiles'&&<CandidateProfileSpace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/>}
+  {section==='profiles'&&<><CandidateProfileSpace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/><CandidatePrivacySettings locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
   {section==='cvs'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="builder"/>}
   {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="library"/>}
   {section==='interviews'&&<CandidateInterviewList locale={locale}/>}

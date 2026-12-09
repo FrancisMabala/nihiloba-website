@@ -111,3 +111,15 @@
 .candidate-recommendation-rows strong{font:600 1rem/1.35 var(--shida-font-sans,inherit)}
 .candidate-recommendation-rows small{font:.83rem/1.35 var(--shida-font-sans,inherit);color:#53625b}
 .candidate-recommendation-rows a:focus-visible{outline:2px solid var(--shida-forest,#173e32);outline-offset:2px}
+.candidate-privacy-settings{margin-top:24px;display:grid;gap:12px;min-width:0;max-width:760px}
+.candidate-privacy-settings h2{margin:0;font:500 clamp(1.25rem,2.4vw,1.55rem)/1.25 Georgia,serif;color:var(--shida-forest,#173e32)}
+.candidate-privacy-settings h3{margin:0;font:600 .98rem/1.35 var(--shida-font-sans,inherit)}
+.candidate-privacy-settings p{margin:2px 0;color:#46584f}
+.candidate-privacy-settings small{display:block;color:#53625b;line-height:1.4}
+.candidate-privacy-profile{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--shida-border,#ded8cc)}
+.candidate-privacy-toggle,.candidate-privacy-block{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
+.candidate-privacy-toggle>span,.candidate-privacy-block>span{min-width:0}
+.candidate-privacy-toggle input{width:24px;height:24px;accent-color:var(--shida-forest,#173e32);flex:none}
+.candidate-privacy-settings button{min-height:44px;color:var(--shida-forest,#173e32)}
+.candidate-privacy-preview{margin:8px 0;padding:12px;background:#edf2e8;border-radius:8px}
+.candidate-privacy-preview p{overflow-wrap:anywhere}
