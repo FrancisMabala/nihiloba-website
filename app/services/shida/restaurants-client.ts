@@ -173,8 +173,25 @@ export function parseBusiness(value: unknown) {
   const data = object(value);
   const image=data.profile_image==null?null:object(data.profile_image);
   const imageUrl=image?safePublicImageUrl(text(image.url)):null;
+  const publicEmail=text(data.public_email);
+  const publicPhone=text(data.public_phone);
+  const link=(value:unknown,host?:string)=>{
+    const raw=text(value);
+    if(!raw)return null;
+    try{
+      const url=new URL(raw);
+      if(url.protocol!=="https:"||url.username||url.password||url.port||url.search||url.hash)return null;
+      if(host&&url.hostname!==host&&!url.hostname.endsWith("."+host))return null;
+      return raw;
+    }catch{return null;}
+  };
   return { ...identity(data),city:text(data.city),area:text(data.area),description:text(data.description),
     profile_image:imageUrl?{url:imageUrl,alt:text(image?.alt)??text(data.name)??''}:null,
+    public_email:publicEmail&&/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(publicEmail)?publicEmail:null,
+    public_phone:publicPhone&&/^\+?[0-9 .()\-]{6,32}$/.test(publicPhone)&&/[0-9]{6}/.test(publicPhone.replace(/\D/g,""))?publicPhone:null,
+    website_url:link(data.website_url),linkedin_url:link(data.linkedin_url,"linkedin.com"),
+    facebook_url:link(data.facebook_url,"facebook.com"),instagram_url:link(data.instagram_url,"instagram.com"),
+    other_url:link(data.other_url),
     employer_ref:typeof data.employer_ref==='string'&&/^EMP_[A-Za-z0-9_-]+$/.test(data.employer_ref)?data.employer_ref:null,
     verification_status:data.verification_status==='verified'?'verified' as const:'unverified' as const,
     vacancies_only:data.vacancies_only===true, activities: envelope(data.activities, (value) => {
