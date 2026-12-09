@@ -13,7 +13,7 @@ type Kind='cv'|'cover_letter';
 type Values=Record<string,unknown>;
 type DocumentSummary={reference:string;kind:Kind;name:string;revision:number;is_default:boolean;updated_at:string};
 type DocumentDetail=DocumentSummary&{values:Values;versions:{reference:string;revision:number;created_at:string;asset_ref:string|null}[];versions_has_more?:boolean};
-type Props={locale:Locale;binding:string;onUnauthorized:()=>void};
+type Props={locale:Locale;binding:string;onUnauthorized:()=>void;surface?:'builder'|'library'|'all'};
 const templates=['classic','modern','elegant'] as const;
 const fields=['personal_name','email','phone','city'] as const;
 const listFields=['skills','languages','certifications'] as const;
@@ -21,7 +21,7 @@ const text=(value:unknown)=>typeof value==='string'?value:'';
 const items=(value:unknown)=>Array.isArray(value)?value.filter((item):item is string=>typeof item==='string'):[];
 const entries=(value:unknown)=>Array.isArray(value)?value.filter((item):item is Record<string,unknown>=>Boolean(item&&typeof item==='object')):[];
 
-export function CandidateDocumentWorkspace({locale,binding,onUnauthorized}:Props){
+export function CandidateDocumentWorkspace({locale,binding,onUnauthorized,surface='all'}:Props){
  const t=candidateDocumentCopy[locale];
  const [documents,setDocuments]=useState<DocumentSummary[]|null>(null),[selected,setSelected]=useState<DocumentDetail|null>(null),[values,setValues]=useState<Values>({}),[mode,setMode]=useState<'edit'|'preview'>('edit');
  const [busy,setBusy]=useState(false),[error,setError]=useState(false),[notice,setNotice]=useState(''),[dirty,setDirty]=useState(false),[importProfile,setImportProfile]=useState(false),[hasMore,setHasMore]=useState(false);
@@ -36,7 +36,7 @@ export function CandidateDocumentWorkspace({locale,binding,onUnauthorized}:Props
   return response.json();
  },[binding,locale,onUnauthorized]);
  const load=useCallback(async(offset=0)=>{try{const result=await api('',undefined,{offset:String(offset)}) as {documents:DocumentSummary[];has_more:boolean};if(alive.current){setDocuments(previous=>offset?[...(previous??[]),...result.documents]:result.documents);setHasMore(result.has_more);setError(false);}}catch{if(alive.current)setError(true);}},[api]);
- useEffect(()=>{let active=true;void api('',undefined,{offset:'0'}).then((result:{documents:DocumentSummary[];has_more:boolean})=>{if(active){setDocuments(result.documents);setHasMore(result.has_more);setError(false);}}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[api]);
+ useEffect(()=>{if(surface==='library')return;let active=true;void api('',undefined,{offset:'0'}).then((result:{documents:DocumentSummary[];has_more:boolean})=>{if(active){setDocuments(result.documents);setHasMore(result.has_more);setError(false);}}).catch(()=>{if(active)setError(true);});return()=>{active=false;};},[api,surface]);
  async function run(action:()=>Promise<void>){if(busy)return;setBusy(true);setError(false);setNotice('');try{await action();}catch{if(alive.current)setError(true);}finally{if(alive.current)setBusy(false);}}
  function open(document:DocumentDetail){setSelected(document);setValues(document.values);setDirty(false);setMode('edit');}
  async function openReference(reference:string){open(await api('/'+encodeURIComponent(reference)) as DocumentDetail);}
@@ -73,6 +73,7 @@ export function CandidateDocumentWorkspace({locale,binding,onUnauthorized}:Props
  const previewEntries=(key:'experience_entries'|'education_entries')=>entries(values[key]).map((entry,index)=><div key={index}><strong>{text(entry.title)||text(entry.qualification)}</strong><span>{text(entry.organization)||text(entry.institution)}</span><small>{[text(entry.start_date),text(entry.end_date)].filter(Boolean).join(' – ')}</small><p>{text(entry.description)}</p></div>);
  return <section className="candidate-document-workspace" aria-busy={busy}>
   {confirmation}
+  {surface!=='library'&&<>
   <header className="candidate-document-header"><h2>{t.title}</h2><div className="candidate-document-actions"><button type="button" onClick={()=>void create('cv')} disabled={busy}>+ {t.newCV}</button><button type="button" onClick={()=>void create('cover_letter')} disabled={busy}>+ {t.newLetter}</button></div></header>
   {!selected&&<label className="candidate-document-import"><input type="checkbox" checked={importProfile} onChange={event=>setImportProfile(event.target.checked)} disabled={busy}/>{t.importProfile}</label>}
   <p className="candidate-document-privacy">{t.private}</p>
@@ -93,6 +94,7 @@ export function CandidateDocumentWorkspace({locale,binding,onUnauthorized}:Props
    <div className="candidate-document-secondary-actions"><button type="button" disabled={busy||dirty} onClick={()=>void command('snapshot')}>{t.freeze}</button><button type="button" disabled={busy||dirty} onClick={()=>void command('duplicate')}>{t.duplicate}</button>{kind==='cv'&&!selected.is_default&&<button type="button" disabled={busy||dirty} onClick={()=>void command('set_default')}>{t.makeDefault}</button>}<button type="button" disabled={busy||dirty} onClick={()=>confirm({title:t.archive,description:t.confirmArchive,confirmLabel:t.archive,onConfirm:()=>command('archive')})}>{t.archive}</button></div>
    {selected.versions.length>0&&<div className="candidate-document-versions"><h3>{t.freeze}</h3>{selected.versions.map(version=><span className="candidate-document-version" key={version.reference}><button type="button" disabled={busy||dirty} onClick={()=>void download(version.reference)}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(version.created_at))} · {version.revision}</button><button type="button" disabled={busy||dirty} onClick={()=>void keepVersion(version.reference)}>{candidateLibraryCopy[locale].generated}</button></span>)}{selected.versions_has_more&&<button type="button" disabled={busy||dirty||selected.versions.length>=3000} onClick={()=>void moreVersions()}>{t.more}</button>}</div>}
   </>}
-  <CandidateDocumentLibrary locale={locale} binding={binding} onUnauthorized={onUnauthorized} revision={libraryRevision}/>
+  </>}
+  {surface!=='builder'&&<CandidateDocumentLibrary locale={locale} binding={binding} onUnauthorized={onUnauthorized} revision={libraryRevision}/>}
  </section>;
 }

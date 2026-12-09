@@ -48,7 +48,7 @@ for(const width of [320,375,390,430,768,1280])test(`all job sections and article
  await fixture(page);await page.setViewportSize({width,height:844});
  for(const section of jobSearchSections){
   await page.goto(base+'job-search&section='+section);
-  const nav=page.locator('.search-tabs');await expect(nav).toBeVisible();
+  const nav=page.locator('.search-tabs').filter({has:page.locator(`[data-key="${section}"]`)});await expect(nav).toBeVisible();
   await expect(nav.locator('[aria-current=page]')).toHaveAttribute('data-key',section);
   await expect(page.getByText('Chargement…',{exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -58,9 +58,9 @@ for(const width of [320,375,390,430,768,1280])test(`all job sections and article
  await expect(page.locator('.qs')).not.toContainText('Boutique indépendante');
  const overflow=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,elements:Array.from(document.querySelectorAll('.my-listings *')).filter(e=>e.getBoundingClientRect().right>innerWidth).slice(0,12).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width}))}));expect(overflow.scroll,JSON.stringify(overflow)).toBeLessThanOrEqual(overflow.width+1);
 });
-test('all seven tab destinations, back, forward and refresh render their content',async({page})=>{
+test('all nine tab destinations, back, forward and refresh render their content',async({page})=>{
  await fixture(page);await page.setViewportSize({width:390,height:844});await page.goto(base+'job-search');
- const content={overview:'.search-counts',saved:'.workspace-heading',applications:'.shida-compact-empty',following:'.followed-companies',profiles:'.job-profile-cards',documents:'.candidate-document-workspace',alerts:'.employer-alerts'};
+ const content={overview:'.search-counts',saved:'.workspace-heading',applications:'.shida-compact-empty',interviews:'.candidate-interview-list',following:'.followed-companies',profiles:'.job-profile-cards',cvs:'.candidate-document-workspace',documents:'.candidate-library',alerts:'.employer-alerts'};
  for(const section of jobSearchSections){await page.locator('.search-tabs').getByRole('button',{name:personalSpaceMobileCopy.fr.tabs[section],exact:true}).click();await expect(page.locator(content[section])).toBeVisible();if(section==='following')await expect(page.locator(content[section])).toContainText(longName);}
  await page.goBack();await expect(page.locator('.candidate-document-workspace')).toBeVisible();await page.goForward();await expect(page.locator('.employer-alerts')).toBeVisible();await page.reload();await expect(page.locator('.employer-alerts')).toBeVisible();
 });

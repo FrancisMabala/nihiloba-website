@@ -35,7 +35,7 @@ function upcoming(item:CandidateApplication){
  const date=new Date(d+'T'+t);
  return date.getDate()===Number(d.slice(-2))&&date.getTime()>Date.now()?date:null;
 }
-export function WorkspaceApplications({locale,binding,refresh,applications,unauthorized}:{refresh:number;locale:Locale;binding:string;applications:CandidateApplication[];unauthorized:()=>void}){
+export function WorkspaceApplications({locale,binding,refresh,applications,unauthorized,showInterviews=true}:{refresh:number;locale:Locale;binding:string;applications:CandidateApplication[];unauthorized:()=>void;showInterviews?:boolean}){
  const c=applicationsCopy[locale],dates=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
  return <>{applications.length?<div className="workspace-app-list">{[...applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).map(item=>{
   const interview=upcoming(item),created=item.created_at?new Date(item.created_at):null;
@@ -45,5 +45,5 @@ export function WorkspaceApplications({locale,binding,refresh,applications,unaut
    <div className="workspace-app-status"><span data-status={interview?'interview':item.status}>{interview?c.interview:candidateStatusLabel(locale,item.status)}</span>{interview&&<small>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(interview)}</small>}</div>
    <div className="workspace-record-actions"><a href={candidateApplicationPath(locale,item.reference)+(interview?'#interview':'')}>{interview?c.details:c.open}</a></div>
   </article>;})}</div>:<CompactEmptyState icon={<SpaceIcon name="send"/>} title={c.empty} description={c.scope} action={<SavedNextStep refresh={refresh} locale={locale} binding={binding} unauthorized={unauthorized}/>}/>}
-  {!!applications.length&&<><CandidateInterviewList locale={locale}/><p className="workspace-scope">{c.scope}</p></>}</>;
+  {!!applications.length&&<>{showInterviews&&<CandidateInterviewList locale={locale}/>}<p className="workspace-scope">{c.scope}</p></>}</>;
 }

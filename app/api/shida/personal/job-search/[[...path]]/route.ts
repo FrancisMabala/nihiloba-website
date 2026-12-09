@@ -66,9 +66,10 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const savedSearchItem=path.length===2&&path[0]==='saved-searches'&&searchRef.test(path[1]);
  const savedSearchDelete=path.length===3&&path[0]==='saved-searches'&&searchRef.test(path[1])&&path[2]==='delete';
  const recommendations=path.length===1&&path[0]==='recommendations';
+ const summary=path.length===1&&path[0]==='summary';
  const reference=/^[A-Za-z0-9_-]{1,100}$/;
  const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts'].includes(path[0]))
-  ||(recommendations&&method==='GET')||(savedSearchList&&['GET','POST'].includes(method))
+  ||((recommendations||summary)&&method==='GET')||(savedSearchList&&['GET','POST'].includes(method))
   ||(savedSearchItem&&method==='PUT')||(savedSearchDelete&&method==='POST')
   ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
   ||(draft&&['GET','PUT'].includes(method))
@@ -130,6 +131,16 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
       (item.location==null||typeof item.location==='string'&&item.location.length<=180)&&Array.isArray(item.reason_codes)&&item.reason_codes.every(code=>['desired_title','skills','experience','category','city','preferred_area'].includes(String(code)));
    }))return fail(502);
    return Response.json({has_profile:result.has_profile,recommendations:result.recommendations.map((row:{reference:string;title:string;location?:string|null;reason_codes:string[]})=>({reference:row.reference,title:row.title,location:row.location??null,reason_codes:row.reason_codes}))},{headers:PRIVATE_HEADERS});
+  }
+  if(summary){
+   const fields=['saved_offers','applications','followed_employers','interviews','unread_messages','drafts'] as const;
+   const actions=['interview_confirmations','incomplete_applications'] as const;
+   const count=(value:unknown)=>Number.isSafeInteger(value)&&Number(value)>=0;
+   if(!result||typeof result!=='object'||!fields.every(key=>count(result[key]))||!result.to_do||typeof result.to_do!=='object'||!actions.every(key=>count(result.to_do[key])))return fail(502);
+   return Response.json({
+    ...Object.fromEntries(fields.map(key=>[key,result[key]])),
+    to_do:Object.fromEntries(actions.map(key=>[key,result.to_do[key]])),
+   },{headers:PRIVATE_HEADERS});
   }
   if(savedSearchList||savedSearchItem||savedSearchDelete){
    const project=(row:{reference:string;revision:number;name:string;criteria:Record<string,string|null>;frequency:string})=>({reference:row.reference,revision:row.revision,name:row.name,criteria:Object.fromEntries(searchFields.map(key=>[key,row.criteria[key]??null])),frequency:row.frequency});

@@ -20,3 +20,9 @@ export const jobOverviewCopy = {
   professional:['Unda wasifu wangu wa kitaaluma','Endelea na wasifu wangu wa kitaaluma','Hariri wasifu wangu wa kitaaluma'],occasional_work:['Unda wasifu wangu wa kazi za muda','Endelea na wasifu wangu wa kazi za muda','Hariri wasifu wangu wa kazi za muda'],
  },
 } as const;
+export const jobOverviewExtraCopy={
+ fr:{interviews:'Entretiens',unread:'Messages non lus',drafts:'Brouillons',todo:'À faire',confirmations:'Entretiens à confirmer',incomplete:'Candidatures à terminer'},
+ en:{interviews:'Interviews',unread:'Unread messages',drafts:'Drafts',todo:'To do',confirmations:'Interviews to confirm',incomplete:'Applications to finish'},
+ ln:{interviews:'Ba entretien',unread:'Ba message otangi te',drafts:'Ba brouillon',todo:'Ya kosala',confirmations:'Ba entretien ya kondima',incomplete:'Ba candidature ya kosilisa'},
+ sw:{interviews:'Mahojiano',unread:'Ujumbe haujasomwa',drafts:'Rasimu',todo:'Cha kufanya',confirmations:'Thibitisha mahojiano',incomplete:'Malizia maombi'},
+} as const;

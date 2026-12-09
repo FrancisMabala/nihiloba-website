@@ -8,6 +8,7 @@ import {CandidateRecommendations} from './candidate-recommendations';
 import {WorkspaceApplications,applicationsCopy} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
 import {CandidateDocumentWorkspace} from './candidate-document-workspace';
+import {CandidateInterviewList} from './candidate-interview-list';
 import {leaveWork} from '../../lib/wenze-work';
 import {useConfirmation} from './confirmation-dialog';
 import {JobOverview} from './job-search-overview';
@@ -67,28 +68,30 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  function remove(item:JobSearchItem){confirm({title:section==='saved'?t.remove:t.unfollow,description:item.name||t.unavailable,confirmLabel:section==='saved'?t.remove:t.unfollow,cancelLabel:t.cancel,retryLabel:t.retry,onConfirm:async()=>{await mutate(`relations/${item.relation_ref}`,'DELETE',undefined,section==='saved'?savedCopy[locale].removed:item.name?followListCopy[locale].removed.replace('{name}',item.name):t.unfollowedAction);if(section==='saved'&&item.available&&item.reference&&alive.current)setUndoItem(item);}});}
  async function undoRemoval(){const reference=undoItem?.reference;if(!reference||busy)return;try{await mutate(`jobs/${encodeURIComponent(reference)}`,'PUT',{action:'save',enabled:true},savedCopy[locale].restored);if(alive.current)setUndoItem(null);}catch(e){if(alive.current&&!(e instanceof JobSearchError&&e.status===401))setNotice(savedCopy[locale].removed);}}
  const count=section==='applications'?applications?.total:list?.total;
- const countLabel=count===undefined?'':section==='saved'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?savedCopy[locale].one:savedCopy[locale].many}`:section==='following'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?followListCopy[locale].countOne:followListCopy[locale].countMany}`:`${new Intl.NumberFormat(locale).format(count)} ${count<=1?applicationsCopy[locale].countOne:applicationsCopy[locale].countMany}`;
+ const countLabel=count===undefined?'':section==='saved'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?savedCopy[locale].one:savedCopy[locale].many}`:section==='following'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?followListCopy[locale].countOne:followListCopy[locale].countMany}`:section==='applications'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?applicationsCopy[locale].countOne:applicationsCopy[locale].countMany}`:'';
  const destination=(item:JobSearchItem)=>`${prefix}/shida/${item.kind==='job'?'emplois':item.kind==='company'&&!item.employer_ref?'businesses':'emplois/employeurs'}/${encodeURIComponent((item.kind!=='job'&&item.employer_ref)||item.reference!)}`;
  const loading=['saved','following'].includes(section)?!list:section==='applications'?!applications:false;
  return <section className="candidate-workspace job-search-workspace" aria-busy={busy}>
   {confirmation}
-  <ManagementSecondaryTabs className="search-tabs" label={t.title} tabs={jobSearchSections.map(key=>({key,label:personalSpaceMobileCopy[locale].tabs[key]}))} active={section} onNavigate={key=>{void leaveWork().then(allowed=>{if(allowed)window.location.assign(jobSearchPath(locale,key));});}}/>
+  <div className="search-tab-groups">{([jobSearchSections.slice(0,4),jobSearchSections.slice(4)] as JobSearchSection[][]).map((group,index)=><ManagementSecondaryTabs key={index} className="search-tabs" label={`${t.title} · ${index===0?t.overview:t.profiles}`} tabs={group.map(key=>({key,label:personalSpaceMobileCopy[locale].tabs[key]}))} active={section} onNavigate={key=>{void leaveWork().then(allowed=>{if(allowed)window.location.assign(jobSearchPath(locale,key));});}}/>)}</div>
   {section!=='documents'&&<div className="search-intro"><a className="search-browse-action" href={`${prefix}/shida/emplois`}><SpaceIcon name="search"/>{t.browse}</a></div>}
-  {section!=='overview'&&section!=='profiles'&&section!=='documents'&&<h2 className="workspace-heading">{countLabel||t[section]}</h2>}
+  {(section==='saved'||section==='applications'||section==='following')&&<h2 className="workspace-heading">{countLabel||(section==='saved'?t.saved:section==='applications'?t.applications:t.following)}</h2>}
   {notice&&<div className="workspace-toast" role="status"><span>{notice}</span>{undoItem&&<button type="button" disabled={busy} onClick={undoRemoval}>{savedCopy[locale].undo}</button>}</div>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}
   {section==='overview'&&<><JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/><CandidateRecommendations revision={revision} locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
   {section==='profiles'&&<CandidateProfileSpace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/>}
-  {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/>}
-  {section==='applications'&&applications&&<WorkspaceApplications refresh={revision} locale={locale} binding={binding} applications={applications.applications} unauthorized={onUnauthorized}/>}
+  {section==='cvs'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="builder"/>}
+  {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="library"/>}
+  {section==='interviews'&&<CandidateInterviewList locale={locale}/>}
+  {section==='applications'&&applications&&<WorkspaceApplications refresh={revision} locale={locale} binding={binding} applications={applications.applications} unauthorized={onUnauthorized} showInterviews={false}/>}
   {section==='applications'&&applications&&(page>1||applications.has_more)&&<nav className="candidate-actions" aria-label={t.applications}>
     {page>1&&<button onClick={()=>{setApplications(null);setPage(page-1);}}>{t.previous}</button>}{applications.has_more&&<button onClick={()=>{setApplications(null);setPage(page+1);}}>{t.next}</button>}
    </nav>}
   {section==='alerts'&&<EmployerAlerts locale={locale} binding={binding} unauthorized={onUnauthorized} revision={revision}/>}
   {list&&<>
    {section==='saved'?<SavedOffers locale={locale} list={list} remove={remove} busy={busy} destination={destination}/>:<FollowedEmployers locale={locale} list={list} remove={remove} busy={busy} destination={destination} retry={reload}/>}
-   <nav className="candidate-actions" aria-label={t[section]}>{page>1&&<button disabled={busy} onClick={()=>{setList(null);setPage(p=>p-1);}}>{t.previous}</button>}{list.has_more&&<button disabled={busy} onClick={()=>{setList(null);setPage(p=>p+1);}}>{t.next}</button>}</nav>
+   <nav className="candidate-actions" aria-label={section==='saved'?t.saved:t.following}>{page>1&&<button disabled={busy} onClick={()=>{setList(null);setPage(p=>p-1);}}>{t.previous}</button>}{list.has_more&&<button disabled={busy} onClick={()=>{setList(null);setPage(p=>p+1);}}>{t.next}</button>}</nav>
   </>}
  </section>;
 }

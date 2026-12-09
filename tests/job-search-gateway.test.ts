@@ -82,6 +82,17 @@ it('projects private recommendation and saved-search responses without leaking o
  expect(data.categories).toEqual([{id:'finance',label:'Finance'}]);
  expect(data.contracts).toEqual([{id:'full_time',label:'Full time'}]);
 });
+it('projects only bounded owner summary counts',async()=>{
+ const summary={saved_offers:1,applications:2,followed_employers:3,interviews:4,unread_messages:5,drafts:6,to_do:{interview_confirmations:1,incomplete_applications:2}};
+ upstream.mockResolvedValueOnce(Response.json({...summary,account_id:17,to_do:{...summary.to_do,private_note:'hidden'}}));
+ const response=await GET(request('GET',undefined,{},'?language=fr'),context(['summary']));
+ expect(response.status).toBe(200);expect(await response.json()).toEqual(summary);
+ expect(response.headers.get('cache-control')).toContain('no-store');
+ expect(String(upstream.mock.calls[0][0])).toBe('https://backend.test/api/dashboard/employment/job-search/summary?language=fr');
+ expect((await GET(request('GET',undefined,{'X-Shida-Session':'stale'}),context(['summary']))).status).toBe(401);
+ upstream.mockResolvedValueOnce(Response.json({...summary,unread_messages:-1}));
+ expect((await GET(request('GET'),context(['summary']))).status).toBe(502);
+});
 
 it('rejects saved-search command injection and stale or malformed responses',async()=>{
  const ref='ESS_'+'a'.repeat(32),criteria={query:'accountant',city:null,area:null,commune:null,category:null,contract:null};
