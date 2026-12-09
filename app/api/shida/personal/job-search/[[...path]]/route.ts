@@ -8,6 +8,19 @@ import {personalRequestOrigin} from '../../../../../lib/personal-request-origin'
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding,clearEmploymentToken} from '../../../employment/route-utils';
 export const dynamic='force-dynamic';
 const fail=(status:number)=>Response.json({detail:'job_search_unavailable'},{status,headers:PRIVATE_HEADERS});
+const libraryRef=/^CLD_[a-f0-9]{32}$/;
+const draftRef=/^CAD_[a-f0-9]{32}$/;
+function validDocumentChoice(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const choice=value as Record<string,unknown>,keys=Object.keys(choice);
+ if(choice.kind==='library')return keys.length===3&&typeof choice.reference==='string'&&libraryRef.test(choice.reference)&&Number.isInteger(choice.revision)&&Number(choice.revision)>=1;
+ return (choice.kind==='none'||choice.kind==='profile')&&keys.length===1;
+}
+function validDocumentSelection(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const slots=value as Record<string,unknown>;
+ return Object.keys(slots).length===2&&validDocumentChoice(slots.cv)&&validDocumentChoice(slots.cover_letter);
+}
 // The personal list owns the count and the references. Supplement only its visible
 // preview rows with display fields from the same public projections as their links.
 async function enrich(list:JobSearchList,locale:'en'|'fr'|'ln'|'sw',preview:boolean,token:string){
@@ -33,9 +46,11 @@ async function enrich(list:JobSearchList,locale:'en'|'fr'|'ln'|'sw',preview:bool
 }
 async function handle(request:Request,context:{params:Promise<{path?:string[]}>}){
  const path=(await context.params).path??[],query=new URL(request.url).searchParams,method=request.method;
+ const draft=path.length===4&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&path[3]==='draft';
  const reference=/^[A-Za-z0-9_-]{1,100}$/;
  const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts'].includes(path[0]))
   ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
+  ||(draft&&['GET','PUT'].includes(method))
   ||(method==='POST'&&path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='recruitment-contact')
   ||(path.length===2&&['jobs','employers'].includes(path[0])&&reference.test(path[1])&&['GET','PUT'].includes(method))
   ||(path.length===2&&path[0]==='relations'&&/^REL_[a-f0-9]{64}$/.test(path[1])&&method==='DELETE')
@@ -57,7 +72,11 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
   if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>2048){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
   body=Buffer.concat(chunks).toString();
-  try{const value=JSON.parse(body);if(path[2]==='application'){if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==4||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.idempotency_key!=='string'||! /^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key)||value.confirmed!==true)return fail(422);}else if(path[0]==='delivery-channel'){if(!value||Object.keys(value).length!==1||!['whatsapp','email'].includes(value.channel))return fail(422);}else if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.enabled!=='boolean'||Object.keys(value).some(k=>!['enabled',...(path[0]==='jobs'?['action']:[])].includes(k))||path[0]==='jobs'&&!['save','follow'].includes(value.action))return fail(422);}catch{return fail(422);}
+  try{const value=JSON.parse(body);if(path[2]==='application'){
+   const keys=Object.keys(value??{}),extended=keys.includes('document_selection')||keys.includes('expected_profile_revision'),sealed=keys.includes('draft_reference')||keys.includes('expected_draft_revision');
+   if(draft){if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==5||keys.some(key=>!['expected_revision','expected_job_revision','profile_ref','expected_profile_revision','document_selection'].includes(key))||value.expected_revision!==null&&(!Number.isInteger(value.expected_revision)||value.expected_revision<1)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))return fail(422);}
+   else if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==(extended?(sealed?8:6):4)||keys.some(key=>!['profile_ref','expected_job_revision','idempotency_key','confirmed',...(extended?['expected_profile_revision','document_selection']:[]),...(sealed?['draft_reference','expected_draft_revision']:[])].includes(key))||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.idempotency_key!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key)||value.confirmed!==true||extended&&(typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))||sealed&&(!extended||typeof value.draft_reference!=='string'||!draftRef.test(value.draft_reference)||!Number.isInteger(value.expected_draft_revision)||value.expected_draft_revision<1))return fail(422);
+  }else if(path[0]==='delivery-channel'){if(!value||Object.keys(value).length!==1||!['whatsapp','email'].includes(value.channel))return fail(422);}else if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.enabled!=='boolean'||Object.keys(value).some(k=>!['enabled',...(path[0]==='jobs'?['action']:[])].includes(k))||path[0]==='jobs'&&!['save','follow'].includes(value.action))return fail(422);}catch{return fail(422);}
  }
  try{
   const base=new URL(process.env.SHIDA_API_BASE_URL??'https://api.nihiloba.com');
@@ -67,14 +86,18 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(response.status===401)await clearEmploymentToken();
   if(!response.ok)return fail(response.status>=400&&response.status<600?response.status:502);
   const result=await response.json();
+  if(draft){
+   if(!result||typeof result!=='object'||!('draft' in result)||result.draft!==null&&(!result.draft||typeof result.draft.reference!=='string'||!draftRef.test(result.draft.reference)||!Number.isInteger(result.draft.revision)||typeof result.draft.job_revision!=='string'||typeof result.draft.profile_ref!=='string'||typeof result.draft.expected_profile_revision!=='string'||!validDocumentSelection(result.draft.document_selection)))return fail(502);
+   return Response.json({draft:result.draft},{headers:PRIVATE_HEADERS});
+  }
   if(method==='POST'&&path[2]==='application'){
    if(!result||typeof result!=='object'||!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'||typeof result.replayed!=='boolean')return fail(502);
    return Response.json({application:{reference:result.application.reference,status:result.application.status},replayed:result.replayed},{headers:PRIVATE_HEADERS});
   }
   if(method==='POST')return Response.json({email:result.email,phone:result.phone},{headers:PRIVATE_HEADERS});
   if(path[2]==='application'){
-   if(!result||typeof result!=='object'||!result.job||result.job.reference!==path[1]||typeof result.job.title!=='string'||typeof result.job.revision!=='string'||!['open','closed'].includes(result.job.status)||!Array.isArray(result.profiles)||result.profiles.length>10||!result.profiles.every((p:unknown)=>typeof p==='object'&&p!==null&&typeof (p as {reference?:unknown}).reference==='string'&&/^CND_[A-Za-z0-9_-]{1,60}$/.test((p as {reference:string}).reference)&&typeof (p as {name?:unknown}).name==='string')||result.application!==null&&(!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'))return fail(502);
-   return Response.json({job:{reference:result.job.reference,title:result.job.title,revision:result.job.revision,status:result.job.status},profiles:result.profiles.map((p:{reference:string;name:string})=>({reference:p.reference,name:p.name})),application:result.application?{reference:result.application.reference,status:result.application.status}:null},{headers:PRIVATE_HEADERS});
+   if(!result||typeof result!=='object'||!result.job||result.job.reference!==path[1]||typeof result.job.title!=='string'||typeof result.job.revision!=='string'||!['open','closed'].includes(result.job.status)||!Array.isArray(result.profiles)||result.profiles.length>10||!result.profiles.every((p:unknown)=>typeof p==='object'&&p!==null&&typeof (p as {reference?:unknown}).reference==='string'&&/^CND_[A-Za-z0-9_-]{1,60}$/.test((p as {reference:string}).reference)&&typeof (p as {name?:unknown}).name==='string'&&((p as {revision?:unknown}).revision===undefined||typeof (p as {revision?:unknown}).revision==='string')&&((p as {documents?:unknown}).documents===undefined||typeof (p as {documents?:unknown}).documents==='object'))||result.application!==null&&(!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'))return fail(502);
+   return Response.json({job:{reference:result.job.reference,title:result.job.title,revision:result.job.revision,status:result.job.status,employer:typeof result.job.employer==='string'?result.job.employer:null},profiles:result.profiles.map((p:{reference:string;name:string;revision?:string;documents?:{cv:boolean;cover_letter:boolean}})=>({reference:p.reference,name:p.name,revision:p.revision??null,documents:p.documents??{cv:false,cover_letter:false}})),application:result.application?{reference:result.application.reference,status:result.application.status}:null},{headers:PRIVATE_HEADERS});
   }
   return Response.json(overview||cards||method==='GET'&&path[0]==='saved'?await enrich(result,(query.get('language')||'fr') as 'en'|'fr'|'ln'|'sw',overview,token):result,{headers:PRIVATE_HEADERS});
  }catch{return fail(503);}
