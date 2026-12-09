@@ -76,9 +76,11 @@ it('projects private recommendation and saved-search responses without leaking o
  upstream.mockResolvedValueOnce(Response.json({has_profile:true,recommendations:[{reference:'JOB_one',title:'Accountant',location:'Kinshasa',reason_codes:['skills'],private_score:98}],account_id:17}));
  const recommended=await GET(request('GET',undefined,{},'?language=fr'),context(['recommendations']));
  expect(await recommended.json()).toEqual({has_profile:true,recommendations:[{reference:'JOB_one',title:'Accountant',location:'Kinshasa',reason_codes:['skills']}]});
- upstream.mockResolvedValueOnce(Response.json({searches:[{reference:ref,revision:1,name:'Finance',criteria:{query:'accountant',city:null,area:null,commune:null,category:null,contract:null},frequency:'daily',owner_account_id:17}],categories:[],contracts:[],owner_account_id:17}));
+ upstream.mockResolvedValueOnce(Response.json({searches:[{reference:ref,revision:1,name:'Finance',criteria:{query:'accountant',city:null,area:null,commune:null,category:null,contract:null},frequency:'daily',owner_account_id:17}],categories:[{id:'finance',label:'Finance',private_rank:7}],contracts:[{id:'full_time',label:'Full time',internal_flag:true}],owner_account_id:17}));
  const searches=await GET(request('GET',undefined,{},'?language=fr'),context(['saved-searches']));
  const data=await searches.json();expect(data.searches[0].owner_account_id).toBeUndefined();
+ expect(data.categories).toEqual([{id:'finance',label:'Finance'}]);
+ expect(data.contracts).toEqual([{id:'full_time',label:'Full time'}]);
 });
 
 it('rejects saved-search command injection and stale or malformed responses',async()=>{

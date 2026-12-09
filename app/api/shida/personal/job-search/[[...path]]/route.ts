@@ -138,7 +138,8 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
     if(!Array.isArray(result?.searches)||result.searches.length>20||!result.searches.every(savedSearch))return fail(502);
     const options=(value:unknown)=>Array.isArray(value)&&value.length<=100&&value.every(row=>row&&typeof row==='object'&&typeof row.id==='string'&&row.id.length<=120&&typeof row.label==='string'&&row.label.length<=180);
     if(!options(result.categories)||!options(result.contracts))return fail(502);
-    return Response.json({searches:result.searches.map(project),categories:result.categories,contracts:result.contracts},{headers:PRIVATE_HEADERS});
+    const projectOption=(row:{id:string;label:string})=>({id:row.id,label:row.label});
+    return Response.json({searches:result.searches.map(project),categories:result.categories.map(projectOption),contracts:result.contracts.map(projectOption)},{headers:PRIVATE_HEADERS});
    }
    if(!savedSearch(result?.search))return fail(502);
    return Response.json({search:project(result.search)},{headers:PRIVATE_HEADERS});
