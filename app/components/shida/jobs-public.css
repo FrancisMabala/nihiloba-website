@@ -308,3 +308,32 @@ body .market-surface .jobs-public.marketplace-public .job-offer-tabs.shida-segme
 body .market-surface .jobs-public.marketplace-public .job-offer-tabs.shida-segmented-control>a[aria-current]{background:#fffdfa;box-shadow:0 1px 3px #173e3220;font-weight:600}
 @media(max-width:767px){body .market-surface .jobs-public.marketplace-public .jobs-invitation{display:grid;grid-template-columns:28px minmax(0,1fr);column-gap:10px;padding:12px;border:0;border-radius:8px;background:#edf4fb}body .market-surface .jobs-public.marketplace-public .jobs-invitation-personal{background:#fff3e8}body .market-surface .jobs-public.marketplace-public .jobs-invitation-business{background:#eff5e9}body .market-surface .jobs-public.marketplace-public .jobs-invitation>svg{display:block;grid-column:1;grid-row:1/3}body .market-surface .jobs-public.marketplace-public .jobs-invitation :is(h2,p){display:block;grid-column:2;margin:0}body .market-surface .jobs-public.marketplace-public .jobs-invitation :is(a,small){grid-column:2}body .market-surface .jobs-public.marketplace-public .jobs-invitation .button{justify-self:start}}
 .personal-employer-identity{display:inline-flex;align-items:center;gap:10px;max-width:100%;vertical-align:middle}.personal-employer-portrait{position:relative;display:inline-block;width:48px;height:48px;flex:0 0 48px;overflow:hidden;border-radius:50%;background:#eef1e8}.personal-employer-portrait img{object-fit:cover}.mission-publisher>.personal-employer-identity{margin-inline-start:4px}.job-list-row>.personal-employer-identity{align-self:flex-start}
+
+/* Public Emploi discovery keeps the existing split view and reduces control spacing. */
+body .market-surface .jobs-public.marketplace-public .job-categories{margin:8px 0 4px}
+body .market-surface .jobs-public.marketplace-public .job-category-strip{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-inline:contain}
+body .market-surface .jobs-public.marketplace-public .job-category-strip::-webkit-scrollbar{display:none}
+body .market-surface .jobs-public.marketplace-public .job-more-categories>summary{display:flex;align-items:center;gap:8px;min-height:44px;list-style:none;padding:4px 0}
+body .market-surface .jobs-public.marketplace-public .job-more-categories>summary::-webkit-details-marker{display:none}
+body .market-surface .jobs-public.marketplace-public .job-more-categories>summary::before{content:'+';font-size:1.2rem;line-height:1;width:20px;text-align:center}
+body .market-surface .jobs-public.marketplace-public .job-more-categories[open]>summary::before{content:'−'}
+body .market-surface .jobs-public.marketplace-public .job-offer-tabs.shida-segmented-control{margin:4px 0 8px}
+body .market-surface .jobs-public.marketplace-public .jobs-results-heading{margin:8px 0}
+.jobs-results-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.jobs-results-tools>a{display:inline-flex;align-items:center;min-height:44px;color:#174536;font-size:.86rem;font-weight:600;text-decoration:none}
+.jobs-results-tools>a:hover{text-decoration:underline;text-underline-offset:3px}
+.job-applicant-safety p span{font-weight:700;color:#81252a}
+.employer-page .employer-title-row h1{font-size:clamp(1.55rem,3vw,2.4rem);line-height:1.2}
+.employer-page .employer-vacancies{margin-top:20px}
+.employer-candidate-links{display:flex;gap:10px 20px;flex-wrap:wrap;margin-top:18px}
+.employer-candidate-links a{display:inline-flex;align-items:center;min-height:44px;color:#174536;font-size:.88rem;font-weight:600;text-decoration:none}
+.employer-candidate-links a:hover{text-decoration:underline;text-underline-offset:3px}
+.employer-claim{display:flex;gap:12px;align-items:flex-start;margin-top:18px;padding:14px 0;border-top:1px solid #dfe4da}
+.employer-claim>svg{width:24px;height:24px;flex:none;margin-top:2px}
+.employer-claim>div{min-width:0}
+.employer-claim h2{font-size:1.15rem;margin:0 0 4px}
+.employer-claim p{font-size:.85rem;line-height:1.5;margin:0 0 8px;max-width:70ch}
+.employer-claim .employer-entry-links{gap:8px 18px;margin:0}
+.employer-claim .employer-entry-links>a{display:inline-flex;align-items:center;min-height:44px;font-size:.85rem;text-decoration:none}
+@media(min-width:1024px){body .market-surface .job-list-pane .job-detail-sidebar{order:-1}}
+@media(max-width:600px){.jobs-results-tools{width:100%;justify-content:space-between}.employer-claim{padding-top:12px}.employer-claim .employer-entry-links{align-items:flex-start}}

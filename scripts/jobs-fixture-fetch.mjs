@@ -32,11 +32,15 @@ globalThis.fetch=async(input,init)=>{
   const q=url.searchParams.get('query')||'';
   if(q==='failure')return Response.json({detail:'unavailable'},{status:503});
   let selected=items.filter(item=>(!q||item.title.toLowerCase().includes(q.toLowerCase()))&&(!url.searchParams.get('category')||item.category===url.searchParams.get('category'))&&(!url.searchParams.get('view')||item.offer_type===(url.searchParams.get('view')==='individual'?'individual':'enterprise'))&&(!url.searchParams.get('city')||item.location.city===url.searchParams.get('city')));
+  const language=url.searchParams.get('language')||'en';
+  if(['fr','ln','sw'].includes(language))selected=selected.map(item=>item.application_deadline?{
+   ...item,deadline_label:`${{fr:'Date limite',ln:'Mokolo ya suka',sw:'Tarehe ya mwisho'}[language]} : ${new Intl.DateTimeFormat(language,{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${item.application_deadline}T12:00:00Z`))}`,
+  }:item);
   const page=Number(url.searchParams.get('page')||1),size=Number(url.searchParams.get('page_size')||12),total=selected.length;
   return Response.json({items:selected.slice((page-1)*size,page*size),pagination:{page,page_size:size,total_items:total,total_pages:Math.ceil(total/size)}});
  }
  if(path==='/api/public/shida/jobs/employers/ORG_airtel'){
-  return Response.json({...external.employer,open_job_count:2,jobs:[external,{...external,public_ref:'JOB_field',slug:'field-engineer',title:'Field Engineer'}]});
+  return Response.json({...external.employer,management_status:'shida_created',description:null,open_job_count:2,jobs:[external,{...external,public_ref:'JOB_field',slug:'field-engineer',title:'Field Engineer'}]});
  }
  if(path==='/api/public/shida/jobs/JOB_contact')return Response.json({...external,public_ref:'JOB_contact',slug:'JOB_contact',application:{mode:'recruitment_contact',available:true,capability:'candidate_contact',apply_url:null,external_action:null},application_mode:'recruitment_contact',apply_label:'Apply with the recruiter',external_application_action:null,contract_type:'Cdi',location:{...external.location,city:'Kinshasa, Beni, Goma',display:'Kinshasa, Beni, Goma'},external_source:{...external.external_source,application_mode:'recruitment_contact',application_instructions:'1. Préparez votre CV.\n2. **Indiquez le poste dans l’objet.**\n\nÉcrivez à jobs@example.org ou appelez le +243 810 123 456.'}});
  if(path==='/api/public/shida/jobs/JOB_recurring')return Response.json({...detail,...individual,public_ref:'JOB_recurring',slug:'JOB_recurring',title:'Assistance au magasin du quartier',origin:'direct',offer_type:'individual',salary:null,salary_visibility:'visible',compensation:'2500 CDF par heure',location:{city:'Kinshasa',commune:'Lemba',display:'Kinshasa, Lemba'},duration_frequency:'Régulièrement · Lundi, Mercredi',work_schedule:'Horaires à convenir',short_summary:'Ranger les produits dans le magasin.',optional_experience:'Débutant accepté'});

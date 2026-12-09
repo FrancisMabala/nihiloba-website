@@ -3,14 +3,8 @@
 import {useEffect,useRef,useState} from 'react';
 import {jobSearchRequest,type JobRecommendations} from '../../lib/job-search-api';
 import {jobSearchPath} from '../../lib/job-search-copy';
+import {candidateRecommendationsCopy as copy} from '../../lib/candidate-recommendations-copy';
 import type {MarketplaceLocale as Locale} from './marketplace-account-copy';
-
-const copy={
- fr:{title:'Offres pour moi',intro:'Offres actives liées à votre profil professionnel.',empty:'Aucune offre correspondante pour le moment.',profile:'Créez ou complétez votre profil pour voir des offres adaptées.',profiles:'Mes profils',error:'Impossible de charger ces offres.',retry:'Réessayer',reasons:{desired_title:'Métier recherché',skills:'Compétences',experience:'Expérience',category:'Catégorie',city:'Ville',preferred_area:'Zone souhaitée'}},
- en:{title:'Jobs for me',intro:'Active jobs related to your professional profile.',empty:'No matching jobs right now.',profile:'Create or complete your profile to see relevant jobs.',profiles:'My profiles',error:'Could not load these jobs.',retry:'Try again',reasons:{desired_title:'Desired role',skills:'Skills',experience:'Experience',category:'Category',city:'City',preferred_area:'Preferred area'}},
- ln:{title:'Misala mpo na ngai',intro:'Misala ya sikawa oyo etali profil na yo ya mosala.',empty:'Mosala oyo ekokani ezali naino te.',profile:'Salá to bongisá profil na yo mpo na komona misala oyo etali yo.',profiles:'Baprofils na ngai',error:'Tokoki kozwa misala oyo te.',retry:'Meka lisusu',reasons:{desired_title:'Mosala olingi',skills:'Makoki',experience:'Mayele ya mosala',category:'Etape',city:'Engumba',preferred_area:'Esika olingi'}},
- sw:{title:'Kazi kwa ajili yangu',intro:'Kazi zilizo wazi zinazohusiana na wasifu wako wa kitaaluma.',empty:'Hakuna kazi zinazolingana kwa sasa.',profile:'Unda au kamilisha wasifu wako ili kuona kazi zinazofaa.',profiles:'Wasifu wangu',error:'Imeshindikana kupakia kazi hizi.',retry:'Jaribu tena',reasons:{desired_title:'Kazi unayotafuta',skills:'Ujuzi',experience:'Uzoefu',category:'Aina',city:'Jiji',preferred_area:'Eneo unalopendelea'}},
-} as const;
 
 export function CandidateRecommendations({locale,binding,revision,onUnauthorized}:{locale:Locale;binding:string;revision:number;onUnauthorized:()=>void}){
  const t=copy[locale],prefix=locale==='en'?'':`/${locale}`;

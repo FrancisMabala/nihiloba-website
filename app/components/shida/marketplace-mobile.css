@@ -56,7 +56,6 @@
  body .market-surface .marketplace-public .rd-fields fieldset{min-width:0;max-width:100%;display:flex;flex-wrap:wrap;gap:8px;box-sizing:border-box}
  body .market-surface .marketplace-public .rd-fields .rd-chip{white-space:normal;max-width:100%}
  /* Jobs retain full titles and truthful employer/verification data. */
- body .market-surface .jobs-public.marketplace-public .job-categories{display:none}
  body .market-surface .jobs-public.marketplace-public .job-offer-tabs{gap:4px;margin:8px 0}
  body .market-surface .jobs-public.marketplace-public .job-offer-tabs>a{border-radius:8px;font-size:.875rem;padding:8px 10px}
  body .market-surface .jobs-public.marketplace-public .job-result-list{grid-template-columns:minmax(0,1fr);gap:8px}
