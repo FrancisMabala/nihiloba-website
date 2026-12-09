@@ -8,11 +8,15 @@ vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ get: () => stored
 import { CandidateApplicationDetailView, CandidateApplicationsView, candidateStatusLabel } from "../app/components/shida/candidate-employment";
 import { candidateEmploymentMetadata } from "../app/lib/employment-metadata";
 import { parseCandidateApplication } from "../app/services/shida/employment-client";
+import { candidateApplicationAction } from "../app/services/shida/employment-browser-client";
 import type { EmploymentApplicationStatus } from "../app/types/shida-employment";
 import { GET as listApplications } from "../app/api/shida/employment/applications/route";
 import { GET as getApplication } from "../app/api/shida/employment/applications/[application]/route";
 import { GET as getInterview } from "../app/api/shida/employment/applications/[application]/interview/route";
 import { POST as respondInterview } from "../app/api/shida/employment/applications/[application]/interview/commands/route";
+import { POST as candidateAction } from "../app/api/shida/employment/applications/[application]/actions/route";
+import { GET as candidateDocument } from "../app/api/shida/employment/applications/[application]/documents/[kind]/route";
+import { GET as interviewList } from "../app/api/shida/employment/interviews/route";
 import { POST as verifyCode } from "../app/api/shida/employment/auth/verify-code/route";
 
 const rawApplication = {
@@ -58,10 +62,23 @@ describe("authenticated candidate Employment UI", () => {
     expect(html).toContain("Status timeline");
     expect(html).toContain("We would like to meet you.");
     expect(html).toContain("Interview proposal");
-    expect(html).toContain("existing SHIDA recruitment conversation");
+    expect(html).not.toContain("existing SHIDA recruitment conversation");
     expect(html).not.toContain("Accept interview");
     expect(html).not.toContain("Withdraw application");
     expect(html).not.toContain("PRIVATE");
+  });
+
+  it('renders candidate Web actions and submitted documents only from the private projection',()=>{
+    const active=parseCandidateApplication({...rawApplication,revision:2,
+      documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null},
+      actions:{reply:true,withdraw:true,legacy_interview_accept:false,follow_up:{can_request:true,eligible_at:'2026-12-10T10:00:00Z',outstanding:false,reason:null}}});
+    const html=renderToStaticMarkup(<CandidateApplicationDetailView locale="fr" application={active}/>);
+    expect(html).toContain('Votre message');
+    expect(html).toContain('Demander des nouvelles');
+    expect(html).toContain('Retirer ma candidature');
+    expect(html).toContain('/documents/cv');
+    expect(html).not.toContain('AST_TEST123');
+    expect(html).not.toContain('PRIVATE');
   });
 
   it("renders a professional empty state without fabricating profiles", () => {
@@ -85,6 +102,92 @@ describe("authenticated candidate Employment UI", () => {
     expect(JSON.stringify(metadata)).not.toContain(application.reference);
     expect(JSON.stringify(metadata)).not.toContain(application.job_title);
   });
+});
+
+describe('candidate C04 private actions',()=>{
+ const params={params:Promise.resolve({application:'APP_candidate-safe'})};
+ const action=(origin:string,body:unknown)=>new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/actions',{
+  method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify(body),
+ });
+ it('requires session and same-origin action, and rejects an unconfirmed withdrawal',async()=>{
+  const body={action:'withdraw',expected_revision:2,idempotency_key:'safe-operation-key',confirmed:true};
+  expect((await candidateAction(action('https://nihiloba.com',body),params)).status).toBe(401);
+  storedToken='opaque_session_token_safe';
+  expect((await candidateAction(action('https://attacker.invalid',body),params)).status).toBe(403);
+  expect((await candidateAction(action('https://nihiloba.com',{...body,confirmed:false}),params)).status).toBe(422);
+ });
+ it('relays a Web reply and suppresses backend private fields in the response',async()=>{
+  storedToken='opaque_session_token_safe';
+  const fetcher=vi.fn(async(_input:RequestInfo|URL)=>new Response(JSON.stringify({created:true,private_phone:'PRIVATE'}),{status:200}));
+  vi.stubGlobal('fetch',fetcher);
+  const result=await candidateAction(action('https://nihiloba.com',{action:'reply',expected_revision:2,idempotency_key:'safe-operation-key',body:'Hello'}),params);
+  expect(result.status).toBe(200);
+  expect(await result.json()).toEqual({saved:true});
+  expect(fetcher.mock.calls.at(-1)?.[0]).toContain('/actions');
+ });
+ it('gates submitted PDFs behind the exact application and asset authorization',async()=>{
+  storedToken='opaque_session_token_safe';
+  const fetcher=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>String(input).includes('/api/assets/')
+   ? new Response(new Uint8Array([37,80,68,70]),{status:200,headers:{'content-type':'application/pdf'}})
+   : new Response(JSON.stringify({application:{...rawApplication,documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null}}}),{status:200}));
+  vi.stubGlobal('fetch',fetcher);
+  const result=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/cv'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'cv'})});
+  expect(result.status).toBe(200);
+  expect(result.headers.get('cache-control')).toContain('no-store');
+  expect(result.headers.get('x-content-type-options')).toBe('nosniff');
+  expect((await result.arrayBuffer()).byteLength).toBe(4);
+  expect(fetcher.mock.calls.at(1)?.[1]?.redirect).toBe('error');
+  const missing=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/motivation_letter'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'motivation_letter'})});
+  expect(missing.status).toBe(404);
+  expect(fetcher).toHaveBeenCalledTimes(3);
+ });
+ it('bounds actual PDF stream bytes without trusting Content-Length',async()=>{
+  storedToken='opaque_session_token_safe';
+  vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL)=>String(input).includes('/api/assets/')
+   ? new Response(new Uint8Array(10*1024*1024+1),{status:200,headers:{'content-type':'application/pdf'}})
+   : new Response(JSON.stringify({application:{...rawApplication,documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null}}}),{status:200})));
+  const result=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/cv'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'cv'})});
+  expect(result.status).toBe(404);
+ });
+ it('rejects an oversized action even without a declared Content-Length',async()=>{
+  storedToken='opaque_session_token_safe';
+  const result=await candidateAction(action('https://nihiloba.com',{action:'reply',expected_revision:2,idempotency_key:'safe-operation-key',body:'A'.repeat(5000)}),params);
+  expect(result.status).toBe(422);
+ });
+ it('accepts a valid multilingual reply above the old four-kilobyte JSON envelope',async()=>{
+  storedToken='opaque_session_token_safe';
+  const fetcher=vi.fn(async()=>new Response(JSON.stringify({saved:true}),{status:200}));vi.stubGlobal('fetch',fetcher);
+  const result=await candidateAction(action('https://nihiloba.com',{action:'reply',expected_revision:2,idempotency_key:'safe-operation-key',body:'é'.repeat(3000)}),params);
+  expect(result.status).toBe(200);expect(fetcher).toHaveBeenCalledOnce();
+ });
+ it('reuses the operation key after an ambiguous reply failure',async()=>{
+  const keys:string[]=[];let calls=0;
+  vi.stubGlobal('fetch',vi.fn(async(_input:RequestInfo|URL,init?:RequestInit)=>{
+   keys.push(JSON.parse(String(init?.body)).idempotency_key);
+   if(++calls===1)throw new TypeError('response lost');
+   return new Response(JSON.stringify({saved:true}),{status:200});
+  }));
+  await expect(candidateApplicationAction('APP_candidate-safe','reply',2,'Hello')).rejects.toThrow();
+  await candidateApplicationAction('APP_candidate-safe','reply',2,'Hello');
+  expect(keys).toHaveLength(2);expect(keys[1]).toBe(keys[0]);
+ });
+});
+
+describe('candidate interview list gateway',()=>{
+ it('requires a session and projects paginated candidate-safe interviews',async()=>{
+  const url='https://nihiloba.com/api/shida/employment/interviews?view=upcoming&offset=0';
+  expect((await interviewList(new Request(url))).status).toBe(401);
+  storedToken='opaque_session_token_safe';
+  const fetcher=vi.fn(async(_input:RequestInfo|URL)=>new Response(JSON.stringify({interviews:[{reference:'INT_safe',revision:1,state:'proposed',application_ref:'APP_candidate-safe',job_title:'Programme Officer',starts_at:'2026-12-10T10:00:00Z',ends_at:'2026-12-10T10:30:00Z',timezone_name:'Africa/Kinshasa',mode:'video',title:'Interview',location:null,meeting_link:null,instructions:null,candidate_availability:null,can_respond:true,allowed_actions:['confirm'],private_phone:'PRIVATE'}],has_more:false}),{status:200}));
+  vi.stubGlobal('fetch',fetcher);
+  const response=await interviewList(new Request(url));
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  const payload=await response.json();
+  expect(payload.interviews[0].application_ref).toBe('APP_candidate-safe');
+  expect(JSON.stringify(payload)).not.toContain('PRIVATE');
+  expect((await interviewList(new Request('https://nihiloba.com/api/shida/employment/interviews?view=bad'))).status).toBe(422);
+ });
 });
 
 describe("candidate interview gateway", () => {

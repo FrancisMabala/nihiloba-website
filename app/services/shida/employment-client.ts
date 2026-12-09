@@ -69,10 +69,14 @@ function message(value: unknown): EmploymentMessage {
 export function parseCandidateApplication(value: unknown): CandidateApplication {
   const item = record(value);
   const interview = record(item.interview ?? {});
+  const documents = item.documents == null ? null : record(item.documents);
+  const actions = item.actions == null ? null : record(item.actions);
+  const followUp = actions?.follow_up == null ? null : record(actions.follow_up);
   const contact = item.email_handoff_contact == null ? null : record(item.email_handoff_contact);
   const recruiterEmail = contact ? text(contact.recruiter_email) : null;
   return {
     reference: text(item.reference, true)!,
+    revision: Number.isSafeInteger(item.revision) && (item.revision as number) >= 1 ? item.revision as number : undefined,
     job_title: text(item.job_title, true)!, offer_removed:item.offer_removed===true,
     job_location: text(item.job_location),
     employer_name: text(item.employer_name, true)!,
@@ -87,6 +91,12 @@ export function parseCandidateApplication(value: unknown): CandidateApplication 
     status_history: Array.isArray(item.status_history) ? item.status_history.map(historyItem) : [],
     messages: Array.isArray(item.messages) ? item.messages.map(message) : [],
     email_handoff_contact: recruiterEmail ? { recruiter_email: recruiterEmail } : null,
+    documents: documents ? {cv: text(documents.cv), motivation_letter: text(documents.motivation_letter)} : undefined,
+    actions: actions && followUp ? {
+      reply: actions.reply === true, withdraw: actions.withdraw === true,
+      legacy_interview_accept: actions.legacy_interview_accept === true,
+      follow_up: {can_request: followUp.can_request === true, eligible_at: text(followUp.eligible_at), outstanding: followUp.outstanding === true, reason: text(followUp.reason)},
+    } : undefined,
   };
 }
 
@@ -144,7 +154,7 @@ export async function logoutEmploymentSession(token: string): Promise<void> {
 }
 
 export async function getCandidateApplicationPage(token:string,page=1){
-  const envelope = record((await backendRequest("/api/dashboard/employment/applications"+(page===1?"":"?page="+page), {}, token)).payload);
+  const envelope = record((await backendRequest("/api/dashboard/employment/applications"+(page===1?"":"?page="+page), {redirect:'error'}, token)).payload);
   if (!Array.isArray(envelope.applications)) throw new EmploymentApiError("malformed_response", 502);
   const applications=envelope.applications.map(parseCandidateApplication);
   return {applications,total:typeof envelope.total==='number'?envelope.total:applications.length,has_more:envelope.has_more===true};
@@ -154,12 +164,39 @@ export async function getCandidateApplications(token:string):Promise<CandidateAp
 }
 
 export async function getCandidateApplication(token: string, reference: string): Promise<CandidateApplication> {
-  const envelope = record((await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(reference)}`, {}, token)).payload);
+  const envelope = record((await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(reference)}`, {redirect:'error'}, token)).payload);
   return parseCandidateApplication(envelope.application);
 }
 
+export async function runCandidateApplicationAction(token:string, reference:string, origin:string,
+  action:{action:'reply'|'withdraw'|'follow_up'; expected_revision:number; idempotency_key:string; body?:string; confirmed?:true}) {
+  const {payload}=await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(reference)}/actions`,
+    {method:'POST',redirect:'error',headers:{Origin:origin},body:JSON.stringify(action)},token);
+  return record(payload);
+}
+
+export async function getCandidateApplicationDocument(token:string,reference:string,kind:'cv'|'motivation_letter'){
+  const application=await getCandidateApplication(token,reference);
+  const path=application.documents?.[kind];
+  if(!path||!/^\/api\/assets\/AST_[A-Za-z0-9_-]{1,32}$/.test(path))throw new EmploymentApiError('not_found',404);
+  let response:Response;
+  try{response=await fetch(`${apiOrigin()}${path}`,{cache:'no-store',redirect:'error',headers:{Cookie:`${SESSION_COOKIE}=${token}`},signal:AbortSignal.timeout(REQUEST_TIMEOUT_MS)});}
+  catch{throw new EmploymentApiError('api_unavailable',503)}
+  if(!response.ok)throw new EmploymentApiError(response.status===404?'not_found':'api_unavailable',response.status===404?404:503);
+  const size=Number(response.headers.get('content-length')??'0');
+  if(response.headers.get('content-type')?.split(';')[0]!=='application/pdf'||!Number.isFinite(size)||size>10*1024*1024){await response.body?.cancel();throw new EmploymentApiError('malformed_response',502)}
+  const reader=response.body?.getReader();
+  if(!reader)throw new EmploymentApiError('malformed_response',502);
+  const chunks:Uint8Array[]=[];let total=0;
+  try{for(;;){const part=await reader.read();if(part.done)break;total+=part.value.byteLength;if(total>10*1024*1024){await reader.cancel();throw new EmploymentApiError('malformed_response',502)}chunks.push(part.value)}}
+  catch(error){if(error instanceof EmploymentApiError)throw error;throw new EmploymentApiError('api_unavailable',503)}
+  const bytes=new Uint8Array(total);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength}
+  return bytes.buffer;
+}
+
 export type CandidateInterview = {
-  reference: string; revision: number; state: "proposed" | "confirmed" | "reschedule_requested" | "declined" | "cancelled" | "completed" | "no_show";
+  reference: string; application_ref?: string; job_title?: string; revision: number; state: "proposed" | "confirmed" | "reschedule_requested" | "declined" | "cancelled" | "completed" | "no_show";
   starts_at: string; ends_at: string; timezone_name: string; mode: "in_person" | "video" | "phone";
   title: string; location: string | null; meeting_link: string | null; instructions: string | null; candidate_availability: string | null;
   can_respond: boolean; allowed_actions: Array<"confirm" | "decline" | "request_reschedule">;
@@ -178,6 +215,8 @@ function parseCandidateInterview(value: unknown): CandidateInterview {
     throw new EmploymentApiError("malformed_response", 502);
   return {
     reference: text(row.reference, true)!, revision: row.revision as number, state: row.state as CandidateInterview["state"],
+    application_ref: row.application_ref==null?undefined:text(row.application_ref,true)!,
+    job_title: row.job_title==null?undefined:text(row.job_title,true)!,
     starts_at: starts, ends_at: ends, timezone_name: text(row.timezone_name, true)!, mode: row.mode as CandidateInterview["mode"],
     title: text(row.title, true)!, location: text(row.location), meeting_link: text(row.meeting_link),
     instructions: text(row.instructions), candidate_availability: text(row.candidate_availability),
@@ -186,13 +225,22 @@ function parseCandidateInterview(value: unknown): CandidateInterview {
 }
 
 export async function getCandidateInterview(token: string, applicationReference: string): Promise<CandidateInterview> {
-  const {payload} = await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(applicationReference)}/interview`, {}, token);
+  const {payload} = await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(applicationReference)}/interview`, {redirect:'error'}, token);
   return parseCandidateInterview(payload);
+}
+
+export async function getCandidateInterviewPage(token:string,view:'upcoming'|'history',offset:number){
+  const query=new URLSearchParams({[view]:'true',offset:String(offset)});
+  const envelope=record((await backendRequest(`/api/dashboard/employment/interviews?${query}`,{redirect:'error'},token)).payload);
+  if(!Array.isArray(envelope.interviews)||envelope.interviews.length>20)throw new EmploymentApiError('malformed_response',502);
+  const interviews=envelope.interviews.map(parseCandidateInterview);
+  if(interviews.some(row=>!row.application_ref||!row.job_title))throw new EmploymentApiError('malformed_response',502);
+  return {interviews,has_more:envelope.has_more===true};
 }
 
 export async function commandCandidateInterview(token: string, applicationReference: string, origin: string,
   command: {action: "confirm" | "decline" | "request_reschedule"; expected_revision: number; operation_key: string; availability?: string}): Promise<CandidateInterview> {
   const {payload} = await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(applicationReference)}/interview/commands`,
-    {method:"POST", headers:{Origin:origin}, body:JSON.stringify(command)}, token);
+    {method:"POST", redirect:'error',headers:{Origin:origin}, body:JSON.stringify(command)}, token);
   return parseCandidateInterview(payload);
 }

@@ -18,10 +18,10 @@
 }
 
 /* Private SHIDA Employment candidate workspace */
-.candidate-employment-hero { padding: 2rem 0 1.5rem; background: linear-gradient(145deg, #eef4ef 0%, #f7f2e9 100%); border-bottom: 1px solid rgba(8,49,39,.14); }
+.candidate-employment-hero { padding: 1.5rem 0 1.25rem; background: #fbfaf6; }
 .candidate-employment-hero h1 { max-width: 900px; margin: .65rem 0 .75rem; font-size: clamp(1.8rem, 3vw, 2.4rem); }
 .candidate-employment-hero p { max-width: 720px; }
-.candidate-employment-section { min-height: 55vh; background: #fbfaf6; }
+.section.candidate-employment-section { min-height: 0; padding: 1.5rem 0 3rem; border-bottom: 0; background: #fbfaf6; }
 .candidate-session { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.75rem; padding-top: 1rem; border-top: 1px solid rgba(8,49,39,.18); }
 .candidate-session button, .candidate-text-button { padding: 0; border: 0; background: transparent; color: var(--forest); font: inherit; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .candidate-private-panel { padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid rgba(8,49,39,.2); background: rgba(255,255,255,.8); box-shadow: 0 14px 40px rgba(8,49,39,.05); }
@@ -49,6 +49,8 @@
 .candidate-status-hired, .candidate-status-offered { background: #e6f5e8; color: #145a2c; }
 .candidate-status-interview_proposed, .candidate-status-interview_confirmed { background: #fff2ce; color: #6d4b00; }
 .candidate-detail-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(260px, .75fr); align-items: start; gap: 1.25rem; }
+.candidate-detail-grid .candidate-private-panel { padding: .8rem 0; border: 0; background: transparent; box-shadow: none; }
+.candidate-detail-grid .candidate-private-panel h2 { font-family: Georgia, "Times New Roman", serif; font-size: clamp(1.3rem, 2.5vw, 1.7rem); font-weight: 500; }
 .candidate-detail-main, .candidate-detail-aside { display: grid; gap: 1.25rem; }
 .candidate-detail-aside { position: sticky; top: 110px; }
 .candidate-timeline { display: grid; gap: 0; margin: 1rem 0 0; padding: 0; list-style: none; }
@@ -91,7 +93,7 @@
 }
 
 @media (max-width: 620px) {
-  .candidate-employment-hero { padding-top: 6.75rem; }
+  .candidate-employment-hero { padding-top: 1.25rem; }
   .candidate-session { align-items: flex-start; flex-direction: column; }
   .candidate-profile-overview { grid-template-columns: 1fr; }
   .candidate-profile-overview > div { grid-column: auto; }

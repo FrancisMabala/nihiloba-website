@@ -50,11 +50,25 @@ export function assertEmploymentSameOrigin(request: Request): Response | null {
   return personalRequestOrigin(request) ? null : privateEmploymentJson({ error: { code: "forbidden" } }, 403);
 }
 
-export async function employmentRequestBody(request: Request): Promise<Record<string, unknown> | null> {
+export async function employmentRequestBody(request: Request, maximum = 4096): Promise<Record<string, unknown> | null> {
   const length = Number(request.headers.get("content-length") ?? "0");
-  if (Number.isFinite(length) && length > 4096) return null;
+  if (!Number.isFinite(length) || length < 0 || length > maximum) return null;
   try {
-    const value: unknown = await request.json();
+    const reader = request.body?.getReader();
+    if (!reader) return null;
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const part = await reader.read();
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > maximum) { await reader.cancel(); return null; }
+      chunks.push(part.value);
+    }
+    const bytes = new Uint8Array(size);
+    let offset = 0;
+    for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+    const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
   } catch { return null; }
 }

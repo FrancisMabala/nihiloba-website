@@ -7,6 +7,7 @@ import {listingText} from '../../lib/personal-missions-copy';
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
 import {SpaceIcon} from './account-space-icon';
 import {CompactEmptyState} from './compact-empty-state';
+import {CandidateInterviewList} from './candidate-interview-list';
 
 export const applicationsCopy={
  fr:{empty:'Aucune candidature',scope:'Les candidatures externes ne sont pas ajoutées automatiquement.',many:'Voir mes offres enregistrées',open:'Voir ma candidature',sent:'Envoyée le',interview:'Entretien prévu',details:'Voir l’entretien',countOne:'candidature',countMany:'candidatures'},
@@ -44,5 +45,5 @@ export function WorkspaceApplications({locale,binding,refresh,applications,unaut
    <div className="workspace-app-status"><span data-status={interview?'interview':item.status}>{interview?c.interview:candidateStatusLabel(locale,item.status)}</span>{interview&&<small>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(interview)}</small>}</div>
    <div className="workspace-record-actions"><a href={candidateApplicationPath(locale,item.reference)+(interview?'#interview':'')}>{interview?c.details:c.open}</a></div>
   </article>;})}</div>:<CompactEmptyState icon={<SpaceIcon name="send"/>} title={c.empty} description={c.scope} action={<SavedNextStep refresh={refresh} locale={locale} binding={binding} unauthorized={unauthorized}/>}/>}
-  {!!applications.length&&<p className="workspace-scope">{c.scope}</p>}</>;
+  {!!applications.length&&<><CandidateInterviewList locale={locale}/><p className="workspace-scope">{c.scope}</p></>}</>;
 }
