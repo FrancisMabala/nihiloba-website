@@ -1,16 +1,11 @@
-import { RestaurantBusinessPage, restaurantMetadata } from "@/app/components/shida/restaurants";
-import type { RestaurantSearch } from "@/app/services/shida/restaurants-client";
-import { isRestaurantLocale } from "@/app/lib/restaurant-i18n";
-import { notFound } from "next/navigation";
-export const dynamic = "force-dynamic";
-type Props = { params: Promise<{ lang: string; business: string }>; searchParams: Promise<RestaurantSearch> };
-export async function generateMetadata({ params }: Props) {
- const p = await params;
- if (!isRestaurantLocale(p.lang)) notFound();
- return restaurantMetadata(p.lang, "", p.business);
-}
+import { notFound, permanentRedirect } from "next/navigation";
+import { organizationHref, type OrganizationSearch } from "@/app/lib/organization-profile-path";
+import { isServiceLocale } from "@/app/lib/services-i18n";
+
+type Props = { params: Promise<{ lang: string; business: string }>; searchParams: Promise<OrganizationSearch> };
+
 export default async function Page({ params, searchParams }: Props) {
- const p = await params;
- if (!isRestaurantLocale(p.lang)) notFound();
- return RestaurantBusinessPage({ locale: p.lang, search: await searchParams, id: p.business });
+  const { lang, business } = await params;
+  if (!isServiceLocale(lang)) notFound();
+  permanentRedirect(organizationHref(lang, business, await searchParams));
 }

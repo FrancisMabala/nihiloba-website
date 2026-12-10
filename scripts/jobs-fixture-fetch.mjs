@@ -39,6 +39,21 @@ globalThis.fetch=async(input,init)=>{
   const page=Number(url.searchParams.get('page')||1),size=Number(url.searchParams.get('page_size')||12),total=selected.length;
   return Response.json({items:selected.slice((page-1)*size,page*size),pagination:{page,page_size:size,total_items:total,total_pages:Math.ceil(total/size)}});
  }
+ if(path==='/api/public/shida/businesses/BUS_r03'){
+  return Response.json({
+   public_ref:'BUS_r03',name:'Registered fixture name',display_name:'SHIDA Public Test Organisation',
+   industry:'Education & training',city:'Kinshasa',area:'Gombe',
+   description:'### Our mission\n\nWe support **local teams** and _new candidates_.\n\n- Training\n- Mentoring\n\n1. Apply\n2. Meet us',
+   profile_image:employer.profile_image,cover_image:{url:'https://res.cloudinary.com/dbrxpvmzp/image/upload/shida/jobs/cover.png',alt:''},
+   verification_status:'verified',follower_count:12,employer_ref:'EMP_rawbank',
+   public_email:'public@example.org',public_phone:'+243 812 345 678',website_url:'https://example.org/',
+   linkedin_url:'https://www.linkedin.com/company/example',private_email:'PRIVATE_R03_SENTINEL',
+   activities:{items:[{marketplace:'services',public_ref:'SVC_r03',name:'Career workshops'}],total:1,page:1,page_size:20},
+  });
+ }
+ if(path==='/api/public/shida/jobs/employers/EMP_rawbank'||path==='/api/public/shida/jobs/employers/rawbank'){
+  return Response.json({...employer,business_ref:'BUS_r03',management_status:'managed',open_job_count:1,jobs:[professional,{...professional,public_ref:'JOB_expired',title:'Expired fixture vacancy',status:'expired',lifecycle_state:'expired'}]});
+ }
  if(path==='/api/public/shida/jobs/employers/ORG_airtel'){
   return Response.json({...external.employer,management_status:'shida_created',description:null,open_job_count:2,jobs:[external,{...external,public_ref:'JOB_field',slug:'field-engineer',title:'Field Engineer'}]});
  }

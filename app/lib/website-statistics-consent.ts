@@ -21,6 +21,7 @@ export function statisticsDimensions(pathname:string,language:string,userAgent:s
  const parts=pathname.split('/').filter(Boolean);if(['en','fr','ln','sw'].includes(parts[0]))parts.shift();
  const section=parts[0]==='shida'?parts[1]:parts[0];let page_group='other';
  if(!parts.length)page_group='nihiloba';else if(parts[0]==='shida'&&!section)page_group='shida';
+ else if(section==='organisations'&&parts[2]&&!/^BUS[-_]/.test(parts[2]))page_group='employer';
  else if(['emplois','jobs'].includes(section))page_group=parts.includes('employeurs')?'employer':'employment';
  else for(const [group,keys] of Object.entries({wenze:['wenze'],restaurants:['restaurants','restaurant'],services:['services'],apartments:['appartements','apartments'],hotels:['hotels','hotels-sejours'],transport:['wewa','transport','mobility'],meda:['meda'],account:['space','login','register','account'],help:['contact','faq','help','support']}))if(keys.includes(section)){page_group=group;break;}
  const ua=userAgent.toLowerCase();

@@ -1,3 +1,4 @@
+import type { OrganizationProfileFields } from "../lib/organization-profile-fields";
 import type {SharedPublicProfile} from "../lib/shared-public-profile";
 export type PublicCollection<T> = {
   items: T[];
@@ -213,8 +214,9 @@ export type PublicJob = PublicJobSummary & {
   };
 };
 
-export type PublicJobEmployer = PublicJobEmployerSummary & {
+export type PublicJobEmployer = PublicJobEmployerSummary & OrganizationProfileFields & {
   management_status?: "managed" | "shida_created";
+  business_ref: string | null;
   public_ref: string;
   description: string | null;
   open_job_count: number;

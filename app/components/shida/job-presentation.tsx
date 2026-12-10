@@ -1,3 +1,4 @@
+import { organizationHref } from "../../lib/organization-profile-path";
 import {JobMobileApplication} from './job-mobile-application';
 import {compactMarketplaceCopy} from '../../lib/compact-marketplace-copy';
 import {missionText} from '../../lib/mission-copy';
@@ -76,7 +77,7 @@ const detailCopy={...baseDetailCopy,
 };
 
 export function jobPath(locale:Locale,item:Pick<PublicJobSummary,"slug"|"public_ref">){return marketplacePath(locale,`/shida/emplois/${encodeURIComponent(item.slug||item.public_ref)}`);}
-export function employerPath(locale:Locale,item:PublicJobEmployerSummary){const key=publicJobEmployerKey(item);return key?marketplacePath(locale,`/shida/emplois/employeurs/${encodeURIComponent(key)}`):null;}
+export function employerPath(locale:Locale,item:PublicJobEmployerSummary){const key=publicJobEmployerKey(item);return key?organizationHref(locale,key,{},true):null;}
 export function employerLocation(item:PublicJobEmployerSummary){return publicLocation(item.area,item.city);}
 function initials(name:string){return name.split(/\s+/).filter(Boolean).slice(0,2).map((part)=>part[0]?.toUpperCase()).join("")||"SH";}
 function displayDate(value:string|null,locale:Locale){if(!value)return null;const date=new Date(value);return Number.isNaN(date.getTime())?null:new Intl.DateTimeFormat(locale,{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(date);}
@@ -127,7 +128,21 @@ function JobFacts({item,locale}:{item:PublicJobSummary;locale:Locale}){const t=c
 
 export function JobCard({item,locale,forEmployer=false}:{item:PublicJobSummary;locale:Locale;forEmployer?:boolean}) {
  const u=jobDiscoveryCopy[locale],href=jobPath(locale,item),location=jobLocation(item),salary=cardCompensation(item,locale),summary=plainOfferText(item.summary_preview||item.description_preview||""),category=item.professional_category||item.category,organization=organizationLabel(item,locale);
- if(forEmployer)return <article className="job-result employer-job-card"><JobAccessLink href={href} className="employer-job-link"><div>{item.origin==="external"&&<span className="job-origin-label job-origin-external">{originLabel(item,locale)}</span>}<h3>{item.title}</h3>{location&&<p className="job-result-location">{location}</p>}</div></JobAccessLink></article>;
+ if(forEmployer){
+  const t=copy[locale];
+  const contract=contractLabel(item.contract_type||item.contract_type_raw,locale);
+  const date=displayDate(item.application_deadline,locale);
+  const deadline=item.deadline_label||(date?t.deadline+" "+date:null);
+  return <article className="job-result employer-job-card">
+   <JobAccessLink href={href} className="employer-job-link">
+    <div><span className="job-origin-label">{originLabel(item,locale)}</span><h3>{item.title}</h3>
+     {location&&<p className="job-result-location">{location}</p>}
+     {(contract||deadline)&&<p className="job-result-location">{[contract,deadline].filter(Boolean).join(" · ")}</p>}
+    </div>
+   </JobAccessLink>
+   {item.relationship_capabilities.can_save&&<JobAccessLink href={href+"?job-action=save"} className="job-card-save" label={jobSearchCopy[locale].save+": "+item.title}><SpaceIcon name="bookmark"/></JobAccessLink>}
+  </article>;
+ }
  return <article className={`job-result job-result-${item.offer_type}${forEmployer?" employer-job-card":""}`}>
   <div className="job-card-identity"><JobCategoryIcon category={category} individual={item.offer_type==="individual"}/><div>{!forEmployer&&<span className={`job-type-label job-type-${item.offer_type}`}>{item.offer_type==="individual"?compactMarketplaceCopy[locale].individualOffer:compactMarketplaceCopy[locale].professionalOffer}</span>}<h3><JobAccessLink href={href}>{item.title}</JobAccessLink></h3>{location&&<p className="job-result-location">{location}</p>}</div></div>
   {!forEmployer&&item.relationship_capabilities.can_save&&<JobAccessLink href={`${href}?job-action=save`} className="job-card-save" label={`${jobSearchCopy[locale].save}: ${item.title}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4V3Z"/></svg></JobAccessLink>}

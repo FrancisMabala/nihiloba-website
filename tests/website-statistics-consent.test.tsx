@@ -34,6 +34,7 @@ describe('optional statistics privacy boundary',()=>{
  it('normalizes private paths, referrers and user agents locally to finite categories',()=>{
   expect(dimensions).toEqual({page_group:'employment',language:'fr',device:'phone',browser:'chrome',source:'search'});
   expect(JSON.stringify(dimensions)).not.toMatch(/secret|token|google|Mozilla/);
+  expect(statisticsDimensions('/ln/shida/organisations/ORGDIR_x','ln','Mozilla iPad Safari/1','https://nihiloba.com/private?token=x','https://nihiloba.com')).toMatchObject({page_group:'employer',device:'tablet',browser:'safari',source:'internal'});
   expect(statisticsDimensions('/ln/shida/emplois/employeurs/ORGDIR_x','ln','Mozilla iPad Safari/1','https://nihiloba.com/private?token=x','https://nihiloba.com')).toMatchObject({page_group:'employer',device:'tablet',browser:'safari',source:'internal'});
   expect(statisticsDimensions('/anything/private','unknown','unknown','javascript:bad','https://nihiloba.com')).toMatchObject({page_group:'other',language:'other',source:'other'});
  });

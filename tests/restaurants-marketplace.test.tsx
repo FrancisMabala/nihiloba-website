@@ -1,8 +1,9 @@
+import {OrganizationPage} from "../app/components/shida/organization-page";
 import { basicText } from "../app/lib/restaurant-basic-copy";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { getRestaurantActions, getRestaurantMenu, getRestaurantReviews, getRestaurants, parseBusiness, parseMenuItem, parseRestaurant, restaurantQuery } from "../app/services/shida/restaurants-client";
-import { RestaurantBusinessPage, RestaurantDetailPage, RestaurantHours, RestaurantListPage, RestaurantMenu, RestaurantPrice, restaurantMetadata } from "../app/components/shida/restaurants";
+import { RestaurantDetailPage, RestaurantHours, RestaurantListPage, RestaurantMenu, RestaurantPrice, restaurantMetadata } from "../app/components/shida/restaurants";
 import { restaurantReturn, restaurantLocales, restaurantCopy } from "../app/lib/restaurant-i18n";
 import { actions, business, category, collection, dated, hours, menu, monetary, restaurant, unit, unknown } from "./fixtures/restaurants.mjs";
 import { RestaurantRetry } from "../app/components/shida/restaurant-retry";
@@ -82,13 +83,13 @@ describe("Restaurant released public contract", () => {
   });
   it("preserves results context when following a Business Restaurant activity", async () => {
     mockApi();
-    const html = renderToStaticMarkup(await RestaurantBusinessPage({ locale: "sw", id: "BUS-TEST1", search: { back: "city=Kinshasa&page=2" } }));
+    const html = renderToStaticMarkup(await OrganizationPage({ locale: "sw", reference: "BUS-TEST1", search: { back: "city=Kinshasa&page=2" } }));
     expect(html).toContain('/sw/shida/restaurants/RST-TEST1?back=city%3DKinshasa%26page%3D2');
   });
   it('shows a published Organization introduction without private contacts',async()=>{
     const publicBusiness={...business,city:'Kinshasa',area:'Gombe',description:'We recruit locally.',verification_status:'verified',profile_image:null,employer_ref:'EMP_followable',private_email:'PRIVATE_RECRUITER_SENTINEL'};
     mockApi({'/api/public/shida/businesses/BUS-TEST1':publicBusiness});
-    const html=renderToStaticMarkup(await RestaurantBusinessPage({locale:'fr',id:'BUS-TEST1'}));
+    const html=renderToStaticMarkup(await OrganizationPage({locale:'fr',reference:'BUS-TEST1'}));
     expect(html).toContain('We recruit locally.');
     expect(html).toContain('Organisation vérifiée');
     expect(html).toContain('Suivre l’organisation');
@@ -103,7 +104,7 @@ describe("Restaurant released public contract", () => {
       facebook_url:'https://evil.example/facebook.com',instagram_url:'javascript:alert(1)',
       other_url:'https://example.org/about',private_email:'PRIVATE_RECRUITER_SENTINEL'};
     mockApi({'/api/public/shida/businesses/BUS-TEST1':publicBusiness});
-    const html=renderToStaticMarkup(await RestaurantBusinessPage({locale:'fr',id:'BUS-TEST1'}));
+    const html=renderToStaticMarkup(await OrganizationPage({locale:'fr',reference:'BUS-TEST1'}));
     expect(html).toContain('mailto:contact@example.org');
     expect(html).toContain('tel:+243812345678');
     expect(html).toContain('https://www.linkedin.com/company/example');
@@ -165,14 +166,14 @@ describe("Restaurant released public contract", () => {
   });
   it("preserves filtered result position and renders only supported actions", async () => {
     mockApi(); const html = renderToStaticMarkup(await RestaurantDetailPage({ locale: "en", id: "RST-TEST1", search: { back: "city=Kinshasa&page=2" } }));
-    expect(html).toContain("city=Kinshasa&amp;page=2#restaurant-RST-TEST1"); expect(html).toContain("/shida/businesses/BUS-TEST1");
+    expect(html).toContain("city=Kinshasa&amp;page=2#restaurant-RST-TEST1"); expect(html).toContain("/shida/organisations/BUS-TEST1");
     expect(html).toContain("select Report"); expect(html).toContain('rel="noopener noreferrer"'); expect(html).not.toContain("PRIVATE_");
   });
   it("uses generic failures and 404 for withdrawn detail/menu/Business", async () => {
     mockApi({ "/api/public/shida/restaurants/RST-TEST1/menu": new Response("private suspension reason", { status: 404 }) });
     await expect(RestaurantDetailPage({ locale: "en", id: "RST-TEST1" })).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     mockApi({ "/api/public/shida/businesses/BUS-TEST1": new Response("private reason", { status: 404 }) });
-    await expect(RestaurantBusinessPage({ locale: "en", id: "BUS-TEST1" })).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
+    await expect(OrganizationPage({ locale: "en", reference: "BUS-TEST1" })).rejects.toMatchObject({ digest: "NEXT_HTTP_ERROR_FALLBACK;404" });
     mockApi({ "/api/public/shida/restaurants": new Response("private failure", { status: 500 }) });
     const html = renderToStaticMarkup(await RestaurantListPage({ locale: "en" })); expect(html).toContain("temporarily unavailable"); expect(html).not.toContain("private failure");
   });
