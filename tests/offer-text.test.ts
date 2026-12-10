@@ -17,6 +17,12 @@ it('keeps HTML, links and images inert, and retains malformed markers as text',(
   for(const tag of ['<script','<img','<a ','onerror="']) expect(html).not.toContain(tag);
   expect(html).toContain('&lt;script&gt;'); expect(html).toContain('**incomplet');
 });
+it('renders whitespace-only heading markers literally and continues parsing',()=>{
+  const html=render('Avant\n### \n### \t\nAprès\n### Titre');
+  expect(html).toContain('<p>Avant<br/>### <br/>### \t<br/>Après</p>');
+  expect(html).toContain('<h3>Titre</h3>');
+});
+
 it('uses explicit markers for numbered and pasted bullet lists and preserves blank paragraphs',()=>{
   expect(render('• Première\n• Deuxième')).toContain('<ul><li>Première</li><li>Deuxième</li></ul>');
   expect(render('3. Trois\n4. Quatre')).toContain('<ol start="3">');
