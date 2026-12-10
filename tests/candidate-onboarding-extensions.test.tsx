@@ -1,7 +1,7 @@
 import {describe,expect,it,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {ProfessionalProfileForm} from '../app/components/shida/professional-profile-form';
-import {candidateValues} from '../app/components/shida/candidate-profile-space';
+import {ProfessionalProfileForm,invalidHistoryDates} from '../app/components/shida/professional-profile-form';
+import {candidateValues,professionalDraftValues} from '../app/components/shida/candidate-profile-space';
 import {CandidateChips} from '../app/components/shida/candidate-chips';
 import {formText} from '../app/lib/professional-form-copy';
 import {candidateResumeStep} from '../app/lib/candidate-ux';
@@ -40,6 +40,18 @@ describe('candidate onboarding extensions',()=>{
   const entries=[{title:'Analyst',organization:'SODEICO',start_date:'2025-01',end_date:'',current:true,description:''}];
   expect(candidateValues({experience_entries:JSON.stringify(entries),education_entries:'[]',no_experience:'false'})).toEqual({experience_entries:entries,education_entries:[],no_experience:false});
   expect(candidateValues({no_experience:'true'})).toEqual({no_experience:true});
+ });
+ it('does not send private edit metadata or document fields through an edit draft',()=>{
+  const values={_edit_version:'v4',city:'Kinshasa',cv_choice:'1',cv_asset_ref:'AST_private',cv_filename:'cv.pdf'};
+  expect(professionalDraftValues(values,true)).toEqual({city:'Kinshasa'});
+  expect(professionalDraftValues(values,false)).toEqual({city:'Kinshasa',cv_choice:'1',cv_asset_ref:'AST_private',cv_filename:'cv.pdf'});
+ });
+ it('rejects invalid calendar and reversed history dates before a save',()=>{
+  expect(invalidHistoryDates({start_date:'2024-11',end_date:'2026-11'})).toBe(false);
+  expect(invalidHistoryDates({start_date:'2024-13',end_date:'2026-11'})).toBe(true);
+  expect(invalidHistoryDates({start_date:'2025-02-30'})).toBe(true);
+  expect(invalidHistoryDates({start_date:'2026-11',end_date:'2024-11'})).toBe(true);
+  expect(invalidHistoryDates({start_date:'2024-11',end_date:'2026-11',current:true})).toBe(true);
  });
  it('resumes a saved first-job draft at review without requiring a fabricated experience level',()=>{
   const values={primary_category:'administration_office',desired_titles:['Assistant'],city:'Goma',work_types:['CDI'],availability:'Immediately',skills:['Writing'],description:'Completed training projects',no_experience:true};

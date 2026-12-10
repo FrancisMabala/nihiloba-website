@@ -29,6 +29,17 @@ it('retains stale revision errors without reflecting private backend details',as
  const response=await POST(request('POST','{"action":"save","revision":1}'),context());
  expect(response.status).toBe(409);expect(await response.text()).not.toContain('private candidate content');
 });
+it('relays only known field error codes, never private backend details',async()=>{
+ upstream.mockResolvedValueOnce(Response.json({detail:{code:'candidate_history_date_invalid',private:'candidate name'}},{status:422}));
+ const field=await POST(request('POST','{"action":"save","revision":1}'),context());
+ expect(field.status).toBe(422);expect(await field.json()).toEqual({code:'candidate_history_date_invalid'});
+ upstream.mockResolvedValueOnce(Response.json({detail:{code:'private_candidate_name'}},{status:422}));
+ const unknown=await POST(request('POST','{"action":"save","revision":1}'),context());
+ expect(unknown.status).toBe(422);expect(await unknown.text()).not.toContain('private_candidate_name');
+ upstream.mockResolvedValueOnce(Response.json({detail:{code:'candidate_category_invalid',private:'candidate name'}},{status:422}));
+ const profile=await POST(request('POST','{"action":"update"}'),context(['profile']));
+ expect(profile.status).toBe(422);expect(await profile.json()).toEqual({code:'candidate_category_invalid'});
+});
 it('forwards bounded title suggestions without permitting scope or duplicate query injection',async()=>{
  const response=await GET(request('GET',undefined,{},'?category=it_telecommunications&query=Engineer&language=en'),context(['title-suggestions']));
  expect(response.status).toBe(200);

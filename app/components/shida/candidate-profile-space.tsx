@@ -25,8 +25,20 @@ type Profile={reference:string;type:Kind;version:string;archived:boolean;visibil
 type Data={progress:Draft[];profiles:Profile[];metadata:{communes?:string[];categories:{id:string;label:string}[];required:Record<Kind,string[]>}};
 const lists=new Set(['desired_titles','skills','work_types','languages','preferred_areas']);
 const structured=new Set(['experience_entries','education_entries']);
+const saveIssue={
+ fr:{candidate_history_date_invalid:'Vérifiez les dates de vos expériences et formations : utilisez AAAA-MM et placez le début avant la fin.',candidate_history_invalid:'Terminez ou retirez les expériences et formations incomplètes.',candidate_experience_conflict:'Retirez les expériences ou décochez « Je débute ma carrière ».',candidate_document_unavailable:'Votre CV ne peut pas être utilisé. Téléversez-le à nouveau ou continuez sans CV.',candidate_document_invalid:'Le nom du CV est invalide. Renommez le fichier et réessayez.',candidate_document_edit_separate:'Enregistrez le profil, puis modifiez le CV depuis vos documents.',candidate_category_invalid:'Choisissez à nouveau un secteur d’activité.'},
+ en:{candidate_history_date_invalid:'Check your experience and education dates: use YYYY-MM and put the start before the end.',candidate_history_invalid:'Complete or remove unfinished experience and education entries.',candidate_experience_conflict:'Remove the experience entries or uncheck “I am starting my career”.',candidate_document_unavailable:'Your CV cannot be used. Upload it again or continue without one.',candidate_document_invalid:'The CV filename is invalid. Rename the file and try again.',candidate_document_edit_separate:'Save the profile, then change the CV in your documents.',candidate_category_invalid:'Choose your sector again.'},
+ ln:{candidate_history_date_invalid:'Tala badati ya misala mpe mateya: koma AAAA-MM, mpe ebandeli ezala liboso ya bosuka.',candidate_history_invalid:'Silisa to longola misala mpe mateya oyo etikali naino.',candidate_experience_conflict:'Longola misala to longola elembo ya kobanda mosala.',candidate_document_unavailable:'CV na yo ekoki kosalelama te. Tinda yango lisusu to koba kozanga CV.',candidate_document_invalid:'Nkombo ya CV ebongi te. Bongola nkombo mpe meka lisusu.',candidate_document_edit_separate:'Bomba profil, sima bongola CV na mikanda na yo.',candidate_category_invalid:'Pona lisusu lolenge ya mosala.'},
+ sw:{candidate_history_date_invalid:'Kagua tarehe za kazi na elimu: tumia YYYY-MM na uweke mwanzo kabla ya mwisho.',candidate_history_invalid:'Kamilisha au ondoa taarifa za kazi na elimu zisizokamilika.',candidate_experience_conflict:'Ondoa uzoefu wa kazi au acha kuchagua “Ninaanza kazi”.',candidate_document_unavailable:'CV yako haiwezi kutumika. Pakia tena au endelea bila CV.',candidate_document_invalid:'Jina la faili la CV si sahihi. Libadilishe na ujaribu tena.',candidate_document_edit_separate:'Hifadhi wasifu, kisha badilisha CV kwenye nyaraka zako.',candidate_category_invalid:'Chagua sekta yako tena.'}
+} as const;
 const inputValues=(values:Values):Record<string,string>=>Object.fromEntries(Object.entries(values).map(([key,value])=>[key,structured.has(key)?JSON.stringify(value??[]):Array.isArray(value)?value.join(', '):value==null?'':String(value)]));
-export function candidateValues(values:Record<string,string>):Values{return Object.fromEntries(Object.entries(values).map(([key,value])=>[key,key==='job_alerts_enabled'||key==='no_experience'?value==='true':structured.has(key)?JSON.parse(value||'[]'):lists.has(key)?value.split(',').map(v=>v.trim()).filter(Boolean):value]));}
+export function candidateValues(values:Record<string,string>):Values{return Object.fromEntries(Object.entries(values).filter(([key])=>key!=='_edit_version').map(([key,value])=>[key,key==='job_alerts_enabled'||key==='no_experience'?value==='true':structured.has(key)?JSON.parse(value||'[]'):lists.has(key)?value.split(',').map(v=>v.trim()).filter(Boolean):value]));}
+export function professionalDraftValues(values:Record<string,string>,editing:boolean):Values{
+ const payload=candidateValues(values);
+ if(editing){delete payload.cv_choice;delete payload.cv_asset_ref;delete payload.cv_filename;}
+ else payload.cv_choice=values.cv_choice||(values.cv_asset_ref?'1':'2');
+ return payload;
+}
 function SavedHouseholdProfile({profile,communes,locale,compact=false}:{profile:Profile;communes:string[];locale:Locale;compact?:boolean}){
  const values=inputValues(profile.values);
  const answers=initial(values,communes);
@@ -49,7 +61,7 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Lo
  const unauthorized=useRef(onUnauthorized);useEffect(()=>{unauthorized.current=onUnauthorized;},[onUnauthorized]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useWorkDraft(dirty,t.error);
- const api=useCallback(async(path='',body?:unknown,query:Record<string,string>={},method?:string,signal?:AbortSignal)=>{const file=body instanceof File;const response=await fetch(`/api/shida/personal/candidate${path}/?${new URLSearchParams({language:locale,...query})}`,{method:method??(body===undefined?'GET':'POST'),cache:'no-store',credentials:'same-origin',signal,headers:{'X-Shida-Session':binding,...(body!==undefined?{'Content-Type':file?body.type:'application/json'}:{})},body:body===undefined?undefined:file?body:JSON.stringify(body)});if(response.status===401){unauthorized.current();throw new Error('401');}if(!response.ok)throw new Error(String(response.status));return response.json();},[binding,locale]);
+ const api=useCallback(async(path='',body?:unknown,query:Record<string,string>={},method?:string,signal?:AbortSignal)=>{const file=body instanceof File;const response=await fetch(`/api/shida/personal/candidate${path}/?${new URLSearchParams({language:locale,...query})}`,{method:method??(body===undefined?'GET':'POST'),cache:'no-store',credentials:'same-origin',signal,headers:{'X-Shida-Session':binding,...(body!==undefined?{'Content-Type':file?body.type:'application/json'}:{})},body:body===undefined?undefined:file?body:JSON.stringify(body)});if(response.status===401){unauthorized.current();throw new Error('401');}if(!response.ok){if(response.status===422){const issue=await response.json().catch(()=>null);if(typeof issue?.code==='string'&&Object.hasOwn(saveIssue.fr,issue.code))throw new Error(issue.code);}throw new Error(String(response.status));}return response.json();},[binding,locale]);
  const suggestTitles=useCallback(async(category:string,query:string,signal:AbortSignal)=>{
   const result=await api('/title-suggestions',undefined,{category,query},undefined,signal);
   if(!Array.isArray(result.suggestions))throw Error();
@@ -84,7 +96,7 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Lo
   setStep(target?candidateResumeStep(entry.values,result.metadata.required[type],type):0);
  }),[api]);
  useEffect(()=>{void load().catch(()=>{if(alive.current)setMessage(t.error);});},[load,t.error]);
- async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');setConflict(false);try{await action();}catch(error){if(alive.current){setConflict(error instanceof Error&&error.message==='409');setMessage(error instanceof Error&&error.message==='409'?t.conflict:t.error);}}finally{lock.current=false;if(alive.current)setBusy(false);}}
+ async function run(action:()=>Promise<void>){if(lock.current)return;lock.current=true;setBusy(true);setMessage('');setConflict(false);try{await action();}catch(error){if(alive.current){const code=error instanceof Error?error.message:'';setConflict(code==='409');setMessage(code==='409'?t.conflict:code in saveIssue[locale]?saveIssue[locale][code as keyof typeof saveIssue.fr]:t.error);}}finally{lock.current=false;if(alive.current)setBusy(false);}}
  const begin=(d:Draft)=>{setRecoverRef(null);finalIntent.current=null;setFinalPending(false);setReturnJob(d.return_job_ref);setDraft(d);setProfile(null);setValues(inputValues(d.values));setStep(candidateResumeStep(d.values,data?.metadata.required[d.profile_type]??[],d.profile_type));setDirty(false);setConfirmed(false);setSuccess(null);};
  function editRecord(existing:Profile){
   const edit=data?.progress.find(d=>d.editing===existing.reference&&['active','expired'].includes(d.state));
@@ -101,13 +113,13 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Lo
   const result=await api('',{action:'save',public_ref:current!.public_ref,revision:current!.revision,values:payload});setDraft(result);setDirty(false);return result as Draft;
  }if(profile){await api('/profile',{action:'update',reference:profile.reference,version:profile.version,values:candidateValues(values)});setProfile(null);}else if(draft){let current=draft;
   if(!current.public_ref){keys.current[current.profile_type]??=crypto.randomUUID();current=await api('',{action:'start',profile_type:current.profile_type,operation_key:keys.current[current.profile_type],return_job_ref:returnRef});if(alive.current)setDraft(current);}
-  const result=await api('',{action:'save',public_ref:current.public_ref,revision:current.revision,values:current.profile_type==='professional'?{...candidateValues(values),cv_choice:values.cv_choice||(values.cv_asset_ref?'1':'2')}:candidateValues(values)});if(alive.current){setDraft(result);setDirty(false);}return result as Draft;}setDirty(false);}
+  const result=await api('',{action:'save',public_ref:current.public_ref,revision:current.revision,values:current.profile_type==='professional'?professionalDraftValues(values,Boolean(current.editing)):candidateValues(values)});if(alive.current){setDraft(result);setDirty(false);}return result as Draft;}setDirty(false);}
  async function exit(){await save();if(alive.current){setDraft(null);setProfile(null);setDirty(false);}await load();}
  const returnRef=returnJob??draft?.return_job_ref??(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('job'):null);
  const returnLink=returnRef&&/^[A-Za-z0-9_-]{1,64}$/.test(returnRef)?`${prefix}/shida/emplois/${encodeURIComponent(returnRef)}`:null;
  async function finishProfessional(){
   if(profile){await exit();return;}
-  if(!confirmed)return;
+  if(!draft?.editing&&!confirmed)return;
   if(!finalIntent.current){
    const saved=await save();
    if(!saved)return;
@@ -153,7 +165,7 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Lo
   {success&&<p role="status" className="candidate-notice">{success==='professional'?t.success:occText(locale,updated?'updated':'saved')}</p>}
   {!data&&!message&&<p role="status">{t.loading}</p>}
   {data&&(draft||profile)&&kind==='occasional_work'?<OccasionalWizard locale={locale} values={values} communes={data.metadata.communes??[]} editing={!!profile||!!draft?.editing} busy={busy||conflict} pending={finalPending} change={v=>change('occasional_answers',v)} onSave={()=>void run(exit)} onFinish={()=>void run(async()=>{if(!finalIntent.current){const s=await save();if(!s)return;finalIntent.current={action:'finalize',public_ref:s.public_ref,revision:s.revision,confirmed:true};}setFinalPending(true);await api('',finalIntent.current);setFinalPending(false);finalIntent.current=null;setDraft(null);setProfile(null);setDirty(false);setUpdated(Boolean(profile||draft?.editing));setSuccess('occasional_work');delete keys.current.occasional_work;if(returnRef&&new URLSearchParams(window.location.search).get("from")==="mission"){window.location.assign(prefix+"/shida/space?"+new URLSearchParams({view:"job-offer",kind:"apply",offer:returnRef}));return}await load();})}/>:data&&(draft||profile)?<ProfessionalProfileForm key={draft?.profile_type??profile?.reference} locale={locale} values={values} step={step}
-    categories={data.metadata.categories} editing={Boolean(profile)} existingCV={Boolean(profile?.has_cv)}
+    categories={data.metadata.categories} editing={Boolean(profile||draft?.editing)} documentEditSeparate={Boolean(draft?.editing)} existingCV={Boolean(profile?.has_cv||draft?.editing&&data.profiles.find(p=>p.reference===draft.editing)?.has_cv)}
     busy={busy||conflict} frozen={finalPending} confirmed={confirmed} setConfirmed={setConfirmed}
     setStep={setStep} change={change} save={()=>void run(exit)} finish={()=>void run(finishProfessional)}
     photo={profile?.photo??draft?.photo} uploadPhoto={file=>changePhoto(file)} removePhoto={()=>changePhoto()} loadPhoto={loadPhoto} suggestTitles={suggestTitles}

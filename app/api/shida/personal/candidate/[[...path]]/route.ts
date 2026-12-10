@@ -47,7 +47,15 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(!photoRead)url.search=query.toString();
   const response=await fetch(url,{method,body:body?new Uint8Array(body).buffer:undefined,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(pdf||photoUpload||photoRead?30000:12000),headers:{Cookie:`shida_dashboard_session=${token}`,Accept:photoRead?'image/jpeg':'application/json',...(origin?{Origin:origin}:{}),...(body?{'Content-Type':contentType!}:{})}});
   if(response.status===401)await clearEmploymentToken();
-  if(!response.ok)return fail(response.status>=400&&response.status<600?response.status:502);
+  if(!response.ok){
+   if((name===''||name==='profile')&&method==='POST'&&response.status===422){
+    const body=await response.json().catch(()=>null);
+    const code=body?.detail?.code;
+    const allowedCodes=new Set(['candidate_history_date_invalid','candidate_history_invalid','candidate_experience_conflict','candidate_document_unavailable','candidate_document_invalid','candidate_document_edit_separate','candidate_category_invalid']);
+    if(typeof code==='string'&&allowedCodes.has(code))return Response.json({code},{status:422,headers:PRIVATE_HEADERS});
+   }
+   return fail(response.status>=400&&response.status<600?response.status:502);
+  }
   if(photoRead){
    if(response.headers.get('content-type')?.split(';')[0]!=='image/jpeg')return fail(502);
    if(Number(response.headers.get('content-length'))>photoLimit){await response.body?.cancel();return fail(502);}

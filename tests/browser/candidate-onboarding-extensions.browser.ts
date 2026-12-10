@@ -3,9 +3,9 @@ import {candidateCopy} from '../../app/lib/candidate-profile-copy';
 import {candidateUX} from '../../app/lib/candidate-ux';
 import {formText} from '../../app/lib/professional-form-copy';
 
-async function fixture(page:Page,locale:'fr'|'en'|'ln'|'sw',options:{existing?:boolean;conflict?:boolean}={}){
+async function fixture(page:Page,locale:'fr'|'en'|'ln'|'sw',options:{existing?:boolean;conflict?:boolean;editingDraft?:boolean}={}){
  const values:Record<string,unknown>={primary_category:'administration_office',desired_titles:['Custom role'],city:'Goma',work_types:['CDI'],availability:candidateUX[locale].availability[0],cv_choice:'2',...(options.existing?{job_alerts_enabled:true}:{})};
- let draft={public_ref:'COP_fixture',profile_type:'professional',state:'active',revision:1,values,return_job_ref:null,photo:null as null|{asset_ref:string;url:string}};
+ let draft={public_ref:'COP_fixture',profile_type:'professional',state:'active',revision:1,values:options.editingDraft?{...values,experience_level:'1 to 3 years',skills:['Organization'],description:'Office assistance',_edit_version:'2026-11-20T10:00:00Z',cv_choice:'1',cv_asset_ref:'AST_private'}:values,return_job_ref:null,editing:options.editingDraft?'CND_fixture':null,photo:null as null|{asset_ref:string;url:string}};
  let profile={reference:'CND_fixture',type:'professional',version:'2026-11-20T10:00:00Z',archived:false,visibility:'private',has_cv:false,values,photo:null as null|{asset_ref:string;url:string}};
  const writes:{path:string;body:Record<string,unknown>}[]=[];let uploads=0;
  await page.route('**/api/**',async route=>{
@@ -24,13 +24,54 @@ async function fixture(page:Page,locale:'fr'|'en'|'ln'|'sw',options:{existing?:b
   }
   if(path.endsWith('/candidate/profile')){const body=request.postDataJSON();writes.push({path,body});profile={...profile,values:body.values,version:'2026-11-20T10:00:01Z'};return reply(profile);}
   if(path.endsWith('/personal/candidate')){
-   if(request.method()==='GET')return reply({profiles:options.existing?[profile]:[],progress:options.existing?[]:[draft],metadata:{required:{professional:['primary_category','desired_titles','city','work_types','availability','skills','experience_level','description'],occasional_work:[]},categories:[{id:'administration_office',label:'Administration'},{id:'construction',label:'Construction'}]}});
-   const body=request.postDataJSON();writes.push({path,body});if(body.action==='save'){draft={...draft,values:body.values,revision:draft.revision+1};return reply(draft);}return reply({},400);
+   if(request.method()==='GET')return reply({profiles:options.existing||options.editingDraft?[profile]:[],progress:options.existing&&!options.editingDraft?[]:[draft],metadata:{required:{professional:['primary_category','desired_titles','city','work_types','availability','skills','experience_level','description'],occasional_work:[]},categories:[{id:'administration_office',label:'Administration'},{id:'construction',label:'Construction'}]}});
+   const body=request.postDataJSON();writes.push({path,body});if(body.action==='save'){
+    const next=options.editingDraft?{...body.values,_edit_version:'2026-11-20T10:00:00Z'}:body.values;
+    draft={...draft,values:next,revision:draft.revision+(JSON.stringify(next)===JSON.stringify(draft.values)?0:1)};
+    return reply(draft);
+   }if(body.action==='finalize')return reply({});return reply({},400);
   }
   return reply({},404);
  });
  return {writes};
 }
+
+test('saving an edit draft excludes backend-only version and document fields',async({page})=>{
+ const {writes}=await fixture(page,'fr',{editingDraft:true});
+ await page.goto('/fr/shida/space/?view=job-search&section=profiles&profile=professional');
+ const wizard=page.locator('.professional-wizard');
+ await wizard.getByRole('button',{name:candidateCopy.fr.save,exact:true}).click();
+ await expect.poll(()=>writes.filter(w=>w.body.action==='save').length).toBe(1);
+ const values=writes.find(w=>w.body.action==='save')?.body.values as Record<string,unknown>;
+ expect(values).not.toHaveProperty('_edit_version');
+ expect(values).not.toHaveProperty('cv_choice');
+ expect(values).not.toHaveProperty('cv_asset_ref');
+ expect(values).not.toHaveProperty('cv_filename');
+ await page.goto('/fr/shida/space/?view=job-search&section=profiles&profile=professional');
+ const editing=page.locator('.professional-wizard');
+ await editing.getByRole('button',{name:candidateCopy.fr.next,exact:true}).click();
+ await editing.getByRole('button',{name:formText('fr','check'),exact:true}).click();
+ await editing.getByRole('button',{name:candidateCopy.fr.update,exact:true}).click();
+ await expect.poll(()=>writes.filter(w=>w.body.action==='finalize').length).toBe(1);
+ expect(writes.find(w=>w.body.action==='finalize')?.body.revision).toBe(2);
+});
+
+test('saving invalid history shows a field error and submits after correction',async({page})=>{
+ const {writes}=await fixture(page,'fr');
+ await page.goto('/fr/shida/space/?view=job-search&section=profiles&profile=professional');
+ const wizard=page.locator('.professional-wizard');
+ const experience=wizard.getByRole('region',{name:'Expériences professionnelles'});
+ await experience.getByRole('button',{name:'Ajouter · Expériences professionnelles'}).click();
+ await experience.getByRole('textbox',{name:'Fonction'}).fill('Assistant administratif');
+ await experience.getByRole('textbox',{name:'Début'}).fill('2025-02-30');
+ await wizard.getByRole('button',{name:candidateCopy.fr.save,exact:true}).click();
+ await expect(wizard.getByRole('alert')).toContainText(formText('fr','historyDateInvalid'));
+ expect(writes.filter(w=>w.body.action==='save')).toHaveLength(0);
+ await experience.getByRole('textbox',{name:'Début'}).fill('2024-11');
+ await experience.getByRole('textbox',{name:'Fonction'}).fill(''); // Partial drafts remain savable.
+ await wizard.getByRole('button',{name:candidateCopy.fr.save,exact:true}).click();
+ await expect.poll(()=>writes.filter(w=>w.body.action==='save').length).toBe(1);
+});
 
 for(const locale of ['fr','en','ln','sw'] as const)for(const width of [390,1440])test(`professional alert choice and optional photo retry ${locale} ${width}`,async({page},info)=>{
  const {writes}=await fixture(page,locale),t=candidateCopy[locale];await page.setViewportSize({width,height:900});
