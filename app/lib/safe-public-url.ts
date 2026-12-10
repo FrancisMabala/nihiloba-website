@@ -3,6 +3,16 @@ const CLOUDINARY_PREFIX = "/dbrxpvmzp/image/upload/";
 const PUBLIC_GO_PATH = /^\/go\/[A-Za-z0-9_-]+\/?$/;
 const WHATSAPP_PATH = /^\/[A-Za-z0-9_-]+\/?$/;
 const WEBSITE_ORIGIN = "https://nihiloba.com";
+const ORGANIZATION_MEDIA_PATH = /^\/api\/public\/shida\/businesses\/BUS_[A-Za-z0-9_-]+\/media\/(?:logo|cover)\/OPM_[a-f0-9]{32}$/;
+
+export function safeOrganizationProfileMediaUrl(value:string|null|undefined):string|null{
+  if(!value)return null;
+  try{
+    const url=new URL(value);
+    return url.origin==='https://api.nihiloba.com'&&!url.username&&!url.password&&!url.search&&!url.hash&&
+      ORGANIZATION_MEDIA_PATH.test(url.pathname)?value:null;
+  }catch{return null;}
+}
 
 export function safeWenzeBusinessContact(value: string | null | undefined): string | null {
   return value && /^https:\/\/wa\.me\/[1-9][0-9]{7,14}(?:\?text=[A-Za-z0-9_-]{1,80})?$/.test(value) ? value : null;
@@ -27,6 +37,7 @@ export function safePublicActionUrl(value: string | null | undefined): string | 
 export function safePublicImageUrl(value: string | null | undefined): string | null {
   if (!value) return null;
   const employerPhoto=safePersonalEmployerPhotoUrl(value);if(employerPhoto)return employerPhoto;
+  const organizationMedia=safeOrganizationProfileMediaUrl(value);if(organizationMedia)return organizationMedia;
   try {
     const url = new URL(value);
     if(url.origin === 'https://api.nihiloba.com' && !url.username && !url.password && !url.search && !url.hash && /^\/api\/apartments\/photos\/APF_[a-f0-9]{32}$/.test(url.pathname)) return value;

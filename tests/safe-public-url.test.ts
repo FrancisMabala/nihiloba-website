@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { safePublicActionUrl, safePublicExternalUrl, safePublicImageUrl, safePublicWebsiteUrl } from "../app/lib/safe-public-url";
+import { safeOrganizationProfileMediaUrl, safePublicActionUrl, safePublicExternalUrl, safePublicImageUrl, safePublicWebsiteUrl } from "../app/lib/safe-public-url";
+import {organizationProfileFields} from "../app/lib/organization-profile-fields";
 
 describe("public URL allowlists", () => {
   it("preserves approved action URLs exactly", () => {
@@ -25,6 +26,20 @@ describe("public URL allowlists", () => {
     expect(safePublicImageUrl("https://example.com/a.jpg")).toBeNull();
     expect(safePublicImageUrl("https://user:pass@res.cloudinary.com/dbrxpvmzp/image/upload/a.jpg")).toBeNull();
     expect(safePublicImageUrl("https://res.cloudinary.com/dbrxpvmzp/image/upload/a.jpg#fragment")).toBeNull();
+  });
+
+  it("keeps canonical published Organization photos while rejecting private and forged media paths",()=>{
+    const logo="https://api.nihiloba.com/api/public/shida/businesses/BUS_example/media/logo/OPM_0123456789abcdef0123456789abcdef";
+    const cover=logo.replace("/logo/","/cover/");
+    expect(safeOrganizationProfileMediaUrl(logo)).toBe(logo);
+    expect(safePublicImageUrl(cover)).toBe(cover);
+    expect(organizationProfileFields({profile_image:{url:logo,alt:"Example"},cover_image:{url:cover,alt:"Example"}})).toMatchObject({
+      profile_image:{url:logo},cover_image:{url:cover},
+    });
+    for(const unsafe of [logo.replace("/api/public/","/api/dashboard/"),logo+"?token=private",
+      logo.replace("api.nihiloba.com","api.nihiloba.com.evil.example"),logo.replace("BUS_example","BUS_example/other")]){
+      expect(safePublicImageUrl(unsafe)).toBeNull();
+    }
   });
 
   it("allows only credential-free HTTPS provider links", () => {
