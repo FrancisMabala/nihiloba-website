@@ -102,8 +102,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       dynamicRoutes.add(`/shida/emplois/${jobKey}`);
       dynamicRoutes.add(`/fr/shida/emplois/${jobKey}`);
       if(employerKey){
-        dynamicRoutes.add(`/shida/emplois/employeurs/${encodeURIComponent(employerKey)}`);
-        dynamicRoutes.add(`/fr/shida/emplois/employeurs/${encodeURIComponent(employerKey)}`);
+        dynamicRoutes.add(`/shida/organisations/${encodeURIComponent(employerKey)}`);
+        dynamicRoutes.add(`/fr/shida/organisations/${encodeURIComponent(employerKey)}`);
       }
     }
   } catch {

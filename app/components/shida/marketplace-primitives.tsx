@@ -25,7 +25,7 @@ export function MarketplaceBreadcrumb({ label, items, context='detail' }: { labe
   if(context==='landing')return null;
   return <nav className="marketplace-breadcrumb" aria-label={label}>
     <ol>{items.map((item, index) => <li key={`${item.label}-${index}`}>
-      {item.href ? <Link href={item.href}>{item.label}</Link> : <span aria-current="page">{item.label}</span>}
+      {item.href ? <Link href={item.href}>{item.label}</Link> : <span aria-current={index === items.length - 1 ? "page" : undefined}>{item.label}</span>}
     </li>)}</ol>
   </nav>;
 }

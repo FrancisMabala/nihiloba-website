@@ -95,7 +95,7 @@ test('Jobs real QA member selected detail and company Follow alignment',async({p
  await page.goto('/fr/shida/emplois/');await expect(page.locator('.job-list-pane .job-detail-content')).toBeVisible();expect(new Set(full).size).toBe(1);
  await page.locator('.job-list-row').nth(1).click();await expect(page.locator('.job-list-pane .job-detail-content')).toBeVisible();await expect.poll(()=>new Set(full).size).toBe(2);
  const fixture=JSON.parse(readFileSync('C:/NIHILOBA/release-evidence/emploi-meda-mobile-20261119/environment/marketplace-fixtures.json','utf8'));
- await page.goto('/fr/shida/emplois/employeurs/'+fixture.jobs[0].employer+'/');const heading=page.locator('.employer-title-row');await expect(heading).toBeVisible();
+ await page.goto('/fr/shida/emplois/employeurs/'+fixture.jobs[0].employer+'/');const heading=page.locator('.business-public-title');await expect(heading).toBeVisible();
  const title=await heading.locator('h1').boundingBox(),follow=await heading.locator('button').first().boundingBox();expect(follow!.x).toBeGreaterThan(title!.x);await capture(page,'company-follow-desktop-real');
 });
 test('Meda real QA member filters and synthetic draft publication',async({page})=>{

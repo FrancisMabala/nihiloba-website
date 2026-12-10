@@ -26,7 +26,7 @@ export function TestMarketplaceControl({locale, eligible, binding, checked}: {lo
       .then(response=>{if(!response.ok)throw Error();window.location.replace(window.location.href);})
       .catch(()=>{exiting.current=false;setFailed(true);});
   },[enabled,checked,eligible]);
-  if ((!eligible && !enabled)||!/^\/(?:en\/|fr\/|ln\/|sw\/)?shida\/(?:wenze|hotels|restaurants|services|businesses)(?:\/|$)/.test(pathname)) return null;
+  if ((!eligible && !enabled)||!/^\/(?:en\/|fr\/|ln\/|sw\/)?shida\/(?:wenze|hotels|restaurants|services|businesses|organisations\/BUS[-_][A-Za-z0-9_-]+)(?:\/|$)/.test(pathname)) return null;
   async function change() {
     if (busy || !(await leaveWork())) return;
     setBusy(true); setFailed(false);

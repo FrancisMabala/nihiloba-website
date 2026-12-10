@@ -1,5 +1,11 @@
-import { JobEmployerPage, jobEmployerMetadata } from "../../../../../../components/shida/jobs";
-import { isServiceLocale } from "../../../../../../lib/services-i18n";
+import { notFound, permanentRedirect } from "next/navigation";
+import { organizationHref, type OrganizationSearch } from "@/app/lib/organization-profile-path";
+import { isServiceLocale } from "@/app/lib/services-i18n";
 
-export async function generateMetadata({params}:{params:Promise<{lang:string;employer:string}>}){const {lang,employer}=await params;return jobEmployerMetadata(isServiceLocale(lang)?lang:"en",employer);}
-export default async function Page({params}:{params:Promise<{lang:string;employer:string}>}){const {lang,employer}=await params;return <JobEmployerPage locale={isServiceLocale(lang)?lang:"en"} slug={employer}/>;}
+type Props = { params: Promise<{ lang: string; employer: string }>; searchParams: Promise<OrganizationSearch> };
+
+export default async function Page({ params, searchParams }: Props) {
+  const { lang, employer } = await params;
+  if (!isServiceLocale(lang)) notFound();
+  permanentRedirect(organizationHref(lang, employer, await searchParams, true));
+}

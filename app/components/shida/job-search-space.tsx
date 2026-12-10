@@ -1,4 +1,5 @@
 'use client';
+import {organizationHref} from '../../lib/organization-profile-path';
 import {useEffect,useRef,useState} from 'react';
 import {jobSearchCopy,jobSearchPath,jobSearchSections,type JobSearchSection} from '../../lib/job-search-copy';
 import {jobSearchRequest,JobSearchError,type JobSearchList,type JobSearchItem} from '../../lib/job-search-api';
@@ -70,7 +71,9 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  async function undoRemoval(){const reference=undoItem?.reference;if(!reference||busy)return;try{await mutate(`jobs/${encodeURIComponent(reference)}`,'PUT',{action:'save',enabled:true},savedCopy[locale].restored);if(alive.current)setUndoItem(null);}catch(e){if(alive.current&&!(e instanceof JobSearchError&&e.status===401))setNotice(savedCopy[locale].removed);}}
  const count=section==='applications'?applications?.total:list?.total;
  const countLabel=count===undefined?'':section==='saved'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?savedCopy[locale].one:savedCopy[locale].many}`:section==='following'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?followListCopy[locale].countOne:followListCopy[locale].countMany}`:section==='applications'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?applicationsCopy[locale].countOne:applicationsCopy[locale].countMany}`:'';
- const destination=(item:JobSearchItem)=>`${prefix}/shida/${item.kind==='job'?'emplois':item.kind==='company'&&!item.employer_ref?'businesses':'emplois/employeurs'}/${encodeURIComponent((item.kind!=='job'&&item.employer_ref)||item.reference!)}`;
+ const destination=(item:JobSearchItem)=>item.kind==='job'
+  ? prefix+'/shida/emplois/'+encodeURIComponent(item.reference!)
+  : organizationHref(locale,(item.employer_ref||item.reference)!,{},true);
  const loading=['saved','following'].includes(section)?!list:section==='applications'?!applications:false;
  return <section className="candidate-workspace job-search-workspace" aria-busy={busy}>
   {confirmation}

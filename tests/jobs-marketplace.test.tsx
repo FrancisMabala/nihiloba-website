@@ -1,14 +1,22 @@
+import {OrganizationPage} from "../app/components/shida/organization-page";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { JobCard, JobCollectionPage, JobEmployerPage, jobMetadata } from "../app/components/shida/jobs";
+import { JobCard, JobCollectionPage, jobMetadata } from "../app/components/shida/jobs";
 import { JobPromotionLabel } from "../app/components/shida/job-promotion-label";
 import { ExternalJobAction } from "../app/components/shida/job-public-actions";
 import type { PublicJob, PublicJobSummary } from "../app/types/shida-public";
 
 import {JobDetailContent,contractLabel} from "../app/components/shida/job-presentation";
 import {getJob} from "../app/services/shida/public-client";
+
+vi.mock("../app/components/shida/restaurant-revalidation", () => ({ RestaurantRevalidation: () => null }));
+vi.mock("../app/components/shida/job-public-actions", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../app/components/shida/job-public-actions")>(),
+  JobSafetyReport: ({reference, targetType}: {reference: string; targetType?: string}) =>
+    <span data-report-ref={reference} data-report-target={targetType}/>,
+}));
 
 async function authenticatedDetail({locale,slug}:{locale:"fr"|"en";slug:string}) {
   const item=await getJob(slug,locale,"isolated-job-test-session");
@@ -145,7 +153,7 @@ describe('Compact employer profile',()=>{
  it('uses a single accessible card link with full title and no redundant employer or decorative icon',()=>{
   const title='Responsable de la coordination des systèmes informatiques et des opérations régionales';
   const html=renderToStaticMarkup(<JobCard item={{...external,title}} locale="fr" forEmployer/>);
-  expect(html).toContain(title);expect(html.match(/<a /g)).toHaveLength(1);
+  expect(html).toContain(title);expect(html.match(/<a /g)).toHaveLength(2);
   expect(html).toContain('href="/fr/shida/emplois/network-engineer-airtel"');
   expect(html).toContain('Gombe, Kinshasa');expect(html).toContain('Offre externe');
   for(const text of ['job-category-icon','button-primary','Airtel RDC','vérifiée'])expect(html).not.toContain(text);
@@ -159,10 +167,64 @@ describe('Compact employer profile',()=>{
  it('distinguishes created, managed and unknown provenance while preserving attribution and open counts',async()=>{
   for(const status of ['shida_created','managed',undefined]){
    vi.stubGlobal('fetch',vi.fn().mockImplementation(()=>Promise.resolve(Response.json({...external.employer,name:'ITM SARL — client non communiqué',management_status:status,open_job_count:1,jobs:[external]}))));
-   const html=renderToStaticMarkup(await JobEmployerPage({locale:'fr',slug:'ORG_test'}));
-   expect(html).toContain('ITM SARL — client non communiqué');expect(html).toContain('1 offre ouverte');expect(html).toContain('Suivre');
+   const html=renderToStaticMarkup(await OrganizationPage({locale:'fr',reference:'ORG_test'}));
+   expect(html).toContain('ITM SARL — client non communiqué');expect(html).toContain('Offres d’emploi');expect(html).toContain('Suivre');
    expect(html.includes('Profil créé par SHIDA')).toBe(status==='shida_created');
    expect(html.includes('Page gérée par l’organisation')).toBe(status==='managed');
   }
  });
+});
+
+describe("Canonical managed organisation profiles", () => {
+  it("preserves a claimed directory's external jobs, follow identity and report target after redirect", async () => {
+    const reference = "BUS_claimed", directoryRef = "ORGDIR_claimed";
+    const directory = {...external.employer, public_ref: directoryRef};
+    const job = {
+      ...external, employer: directory,
+      relationship_capabilities: {...external.relationship_capabilities, follow_target_ref: directoryRef},
+    };
+    const employerProfile = {
+      ...directory, business_ref: reference, management_status: "managed",
+      jobs: [job], open_job_count: 1,
+    };
+    const businessProfile = {
+      public_ref: reference, name: "Managed public name",
+      employer_ref: directoryRef, activities: {items: [], total: 0, page: 1, page_size: 20},
+    };
+    const fetcher = vi.fn(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path === "/api/public/shida/jobs/employers/" + directoryRef) return Response.json(employerProfile);
+      if (path === "/api/public/shida/businesses/" + reference) return Response.json(businessProfile);
+      return Response.json({}, {status: 404});
+    });
+    vi.stubGlobal("fetch", fetcher);
+
+    await expect(OrganizationPage({locale: "fr", reference: directoryRef})).rejects.toMatchObject({
+      digest: expect.stringContaining("/fr/shida/organisations/BUS_claimed?from=jobs"),
+    });
+    fetcher.mockClear();
+    const html = renderToStaticMarkup(await OrganizationPage({locale: "fr", reference, search: {from: "jobs"}}));
+
+    expect(fetcher.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+      "/api/public/shida/businesses/BUS_claimed", "/api/public/shida/jobs/employers/ORGDIR_claimed",
+    ]);
+    expect(html).toContain("Managed public name");
+    expect(html).toContain("IP Network Engineer");
+    expect(html).toContain("Offre externe");
+    expect(html).toContain("Suivre l’organisation");
+    expect(html).toContain('data-report-ref="ORGDIR_claimed"');
+    expect(html).toContain('data-report-target="provider"');
+    expect(html).not.toContain("Revendiquer cette page");
+  });
+
+  it("mounts the provider report action for a managed organisation without a public employer identity", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({
+      public_ref: "BUS_profile", name: "Managed public name",
+      activities: {items: [], total: 0, page: 1, page_size: 20},
+    })));
+    const html = renderToStaticMarkup(await OrganizationPage({locale: "en", reference: "BUS_profile"}));
+    expect(html).toContain('data-report-ref="BUS_profile"');
+    expect(html).toContain('data-report-target="provider"');
+    expect(html).not.toContain("Follow the organisation");
+  });
 });

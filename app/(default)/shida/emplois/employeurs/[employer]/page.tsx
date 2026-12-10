@@ -1,4 +1,8 @@
-import { JobEmployerPage, jobEmployerMetadata } from "../../../../../components/shida/jobs";
+import { permanentRedirect } from "next/navigation";
+import { organizationHref, type OrganizationSearch } from "@/app/lib/organization-profile-path";
 
-export async function generateMetadata({params}:{params:Promise<{employer:string}>}){return jobEmployerMetadata("en",(await params).employer);}
-export default async function Page({params}:{params:Promise<{employer:string}>}){return <JobEmployerPage locale="en" slug={(await params).employer}/>;}
+type Props = { params: Promise<{ employer: string }>; searchParams: Promise<OrganizationSearch> };
+
+export default async function Page({ params, searchParams }: Props) {
+  permanentRedirect(organizationHref("en", (await params).employer, await searchParams, true));
+}

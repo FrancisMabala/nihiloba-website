@@ -1,21 +1,18 @@
+import { organizationHref } from "../../lib/organization-profile-path";
 import {soloCopy} from '../../lib/restaurant-solo-copy';
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ShidaApiError } from "../../services/shida/public-client";
-import { getRestaurantMenuItem, getRestaurant, getRestaurantActions, getRestaurantBusiness, getRestaurantMenu, getRestaurantReviews, restaurantQuery, type Restaurant, type RestaurantLocale, type RestaurantMenuItem, type RestaurantSearch } from "../../services/shida/restaurants-client";
+import { getRestaurantMenuItem, getRestaurant, getRestaurantActions, getRestaurantMenu, getRestaurantReviews, restaurantQuery, type Restaurant, type RestaurantLocale, type RestaurantMenuItem, type RestaurantSearch } from "../../services/shida/restaurants-client";
 import { checkoutCopy } from "../../lib/restaurant-checkout-copy";
 import { reservationCopy } from "../../lib/restaurant-reservation-copy";
 import { reservationAvailability } from "../../services/shida/restaurant-reservations";
 import { RestaurantGuest } from "./restaurant-guest";
-import { businessPath, restaurantCopy, restaurantLocales, restaurantPath, restaurantReturn } from "../../lib/restaurant-i18n";
+import { restaurantCopy, restaurantLocales, restaurantPath, restaurantReturn } from "../../lib/restaurant-i18n";
 import { MarketplaceBreadcrumb } from "./marketplace-primitives";
 import { RestaurantInterest } from './restaurant-interest';
 import { RestaurantPhoto } from "./restaurant-photo";
 import { RestaurantPrice } from "./restaurant-menu-price";
-import Image from 'next/image';
-import {ProfessionalShare} from './professional-share';
-import {businessPublicCopy} from '../../lib/business-public-copy';
-import {JobRelationshipActions} from './job-relationship-actions';
 export { RestaurantPrice } from "./restaurant-menu-price";
 import { RestaurantRevalidation } from "./restaurant-revalidation";
 import { RestaurantRetry } from "./restaurant-retry";
@@ -25,25 +22,24 @@ import { RestaurantReviewForm, RestaurantReviewReport } from "./restaurant-revie
 import {WeeklyHoursPresentation} from "./service-customer-presentation";
 import "./restaurant-detail.css";
 import "./restaurant-storefront-refinement.css";
-import './business-public-profile.css';
 
 // Native document navigation deliberately re-reads eligibility rather than prefetching public projections.
 function Internal({ href, children }: { href: string; children: React.ReactNode }) { return <a className="restaurant-link" href={href}>{children}</a>; }
-function Languages({ locale, suffix = "", search = "", business }: { locale: RestaurantLocale; suffix?: string; search?: string; business?: string }) {
-  return <nav className="restaurant-languages" aria-label={restaurantCopy[locale].language}>{restaurantLocales.map((lang) => <a key={lang} href={`${business ? businessPath(lang, business) : restaurantPath(lang, suffix)}${search ? `?${search}` : ""}`} hrefLang={lang} lang={lang} aria-current={locale === lang ? "page" : undefined}>{restaurantLanguageNames[lang]}</a>)}</nav>;
+function Languages({ locale, suffix = "", search = "" }: { locale: RestaurantLocale; suffix?: string; search?: string }) {
+  return <nav className="restaurant-languages" aria-label={restaurantCopy[locale].language}>{restaurantLocales.map((lang) => <a key={lang} href={`${restaurantPath(lang, suffix)}${search ? `?${search}` : ""}`} hrefLang={lang} lang={lang} aria-current={locale === lang ? "page" : undefined}>{restaurantLanguageNames[lang]}</a>)}</nav>;
 }
-function Shell({ locale, title, children, suffix, search, business }: { locale: RestaurantLocale; title: string; children: React.ReactNode; suffix?: string; search?: string; business?: string }) {
+function Shell({ locale, title, children, suffix, search }: { locale: RestaurantLocale; title: string; children: React.ReactNode; suffix?: string; search?: string }) {
   const t = restaurantCopy[locale];
   return <section className="section restaurant-public" lang={locale}><div className="container">
     <RestaurantRevalidation/>
-    {(suffix || business) && <MarketplaceBreadcrumb label={t.breadcrumb} items={[{ label: "SHIDA", href: locale === "en" ? "/shida" : "/fr/shida" }, { label: t.title, ...(suffix || business ? { href: restaurantPath(locale) } : {}) }, ...(suffix || business ? [{ label: title }] : [])]}/>}
-    <Languages locale={locale} suffix={suffix} search={search} business={business}/><h1>{title}</h1>{children}
+    {suffix && <MarketplaceBreadcrumb label={t.breadcrumb} items={[{ label: "SHIDA", href: locale === "en" ? "/shida" : "/fr/shida" }, { label: t.title, ...(suffix ? { href: restaurantPath(locale) } : {}) }, ...(suffix ? [{ label: title }] : [])]}/>}
+    <Languages locale={locale} suffix={suffix} search={search}/><h1>{title}</h1>{children}
   </div></section>;
 }
-export function restaurantMetadata(locale: RestaurantLocale, suffix = "", business?: string): Metadata {
-  const path = business ? businessPath(locale, business) : restaurantPath(locale, suffix);
+export function restaurantMetadata(locale: RestaurantLocale, suffix = ""): Metadata {
+  const path = restaurantPath(locale, suffix);
   // Static metadata contains neither private fields nor stale establishment previews.
-  return { title: business ? restaurantCopy[locale].business : restaurantCopy[locale].title, description: restaurantCopy[locale].intro, alternates: { canonical: path, languages: Object.fromEntries(restaurantLocales.map((lang) => [lang, business ? businessPath(lang, business) : restaurantPath(lang, suffix)])) }, openGraph: { url: path, title: restaurantCopy[locale].title }, robots: suffix || business ? { index: false, follow: true } : { index: true, follow: true } };
+  return { title: restaurantCopy[locale].title, description: restaurantCopy[locale].intro, alternates: { canonical: path, languages: Object.fromEntries(restaurantLocales.map((lang) => [lang, restaurantPath(lang, suffix)])) }, openGraph: { url: path, title: restaurantCopy[locale].title }, robots: suffix ? { index: false, follow: true } : { index: true, follow: true } };
 }
 export async function restaurantDetailMetadata(locale: RestaurantLocale, id: string, menuOnly = false): Promise<Metadata> {
   try {
@@ -130,7 +126,7 @@ export async function RestaurantDetailPage({ locale, id, search = {}, menuOnly =
       {establishment.description && <p>{establishment.description}</p>}
       {establishment.service_modes.length > 0 && <p>{t.mode}: {establishment.service_modes.join(" · ")}</p>}
       {establishment.opening_information && <p>{establishment.opening_information}</p>}
-      {establishment.owning_business && <section><h2>{t.owner}</h2><Internal href={`${businessPath(locale, establishment.owning_business.public_ref)}?${new URLSearchParams({ establishment: establishment.public_ref, back })}`}>{establishment.owning_business.name || t.business}</Internal></section>}
+      {establishment.owning_business && <section><h2>{t.owner}</h2><Internal href={organizationHref(locale, establishment.owning_business.public_ref, { establishment: establishment.public_ref, back })}>{establishment.owning_business.name || t.business}</Internal></section>}
       <section id="reviews" className="restaurant-public-reviews"><h2>{restaurantReviewCopy[locale].reviews}</h2>
        {reviewsResult.status === "fulfilled" && reviewsResult.value ? <>
         {!reviewsResult.value.total&&<p>{restaurantReviewCopy[locale].noReviews}</p>}
@@ -145,36 +141,4 @@ export async function RestaurantDetailPage({ locale, id, search = {}, menuOnly =
     <p className="restaurant-note">{actions?.share ? t.report : t.actionsUnavailable}</p>
     </aside></div>
   </div></section>;
-}
-export async function RestaurantBusinessPage({ locale, id, search = {} }: { locale: RestaurantLocale; id: string; search?: RestaurantSearch }) {
-  const t = restaurantCopy[locale], page = restaurantQuery(search).get("page") ?? "1", back = restaurantReturn(search);
-  const establishment = typeof search.establishment === "string" && /^[A-Za-z0-9_-]+$/.test(search.establishment) ? search.establishment : null;
-  const vacanciesOnly=search.view==='jobs';
-  const context = new URLSearchParams({ back, ...(vacanciesOnly?{view:'jobs'}:{}), ...(establishment ? { establishment } : {}) });
-  let business;
-  try { business = await getRestaurantBusiness(locale, id, page,vacanciesOnly); } catch (error) { if (error instanceof ShidaApiError && error.kind === "not-found") notFound(); return <Shell locale={locale} title={t.business} business={id}><Failure locale={locale} href={`${businessPath(locale, id)}?${context}&page=${page}`}/></Shell>; }
-  const publicCopy=businessPublicCopy[locale];
-  const links=[
-    [publicCopy.website,business.website_url],["LinkedIn",business.linkedin_url],["Facebook",business.facebook_url],
-    ["Instagram",business.instagram_url],[publicCopy.other,business.other_url],
-  ] as const;
-  const hasPublicContact=!!(business.public_email||business.public_phone||links.some(([,url])=>url));
-  return <Shell locale={locale} title={business.name || t.business} business={id} search={`${context}&page=${page}`}>
-    {establishment && <Internal href={`${restaurantPath(locale, `/${establishment}`)}?${new URLSearchParams({ back })}`}>{t.details}</Internal>}
-    <div className="business-public-identity"><div className="business-public-identity-main">{business.profile_image&&<Image unoptimized src={business.profile_image.url} alt={business.profile_image.alt} width={88} height={88}/>}
-      <div>{business.verification_status==='verified'&&<p className="business-public-verified">{businessPublicCopy[locale].verified}</p>}{(business.city||business.area)&&<p>{[business.city,business.area].filter(Boolean).join(' · ')}</p>}</div></div>
-      <div className="business-public-actions">{business.employer_ref&&<JobRelationshipActions locale={locale} employerReference={business.employer_ref} canSave={false} canFollow={true}/>}<ProfessionalShare locale={locale} path={businessPath(locale,id)} name={business.name||t.business}/></div></div>
-    {business.description&&<section className="business-public-about"><h2>{businessPublicCopy[locale].about}</h2><p>{business.description}</p></section>}
-    {hasPublicContact&&<section className="business-public-contact"><h2>{publicCopy.contact}</h2><dl>
-      {business.public_email&&<div><dt>{publicCopy.email}</dt><dd><a href={`mailto:${business.public_email}`}>{business.public_email}</a></dd></div>}
-      {business.public_phone&&<div><dt>{publicCopy.phone}</dt><dd><a href={`tel:${business.public_phone.replace(/[^+0-9]/g,"")}`}>{business.public_phone}</a></dd></div>}
-      {links.map(([label,url])=>url?<div key={label}><dt>{label}</dt><dd><a href={url} target="_blank" rel="noopener noreferrer">{url.replace(/^https:\/\//,"").replace(/\/$/,"")}</a></dd></div>:null)}
-    </dl></section>}
-    <h2 id={vacanciesOnly?'vacancies':undefined}>{vacanciesOnly?t.jobs:t.activities}</h2>{!business.activities.items.length && <p>{t.noActivities}</p>}
-    <ul className="restaurant-activities">{business.activities.items.map((activity) => {
-      // These are the four reviewed backend adapters, not all Business modules.
-      const path = activity.marketplace === "restaurants" ? `${restaurantPath(locale, `/${encodeURIComponent(activity.public_ref)}`)}?${new URLSearchParams({ back })}` : `${locale === "en" ? "" : "/"+locale}/shida/${activity.marketplace === "jobs" ? "emplois" : activity.marketplace}/${encodeURIComponent(activity.public_ref)}`;
-      return <li key={`${activity.marketplace}-${activity.public_ref}`}><Internal href={path}>{activity.name || activity.public_ref}</Internal> <span>{activity.marketplace === "restaurants" ? t.title : t[activity.marketplace]}</span></li>;
-    })}</ul><Pagination locale={locale} {...business.activities} href={(next) => `${businessPath(locale, id)}?${context}&page=${next}`}/>
-  </Shell>;
 }

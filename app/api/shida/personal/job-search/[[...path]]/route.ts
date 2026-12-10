@@ -1,4 +1,4 @@
-import {getRestaurantBusiness} from '../../../../../services/shida/restaurants-client';
+import {getOrganizationBusiness} from '../../../../../services/shida/restaurants-client';
 import {jobLocation} from '../../../../../lib/job-location';
 import {getJob,getJobEmployer,ShidaApiError} from '../../../../../services/shida/public-client';
 import {JOB_PREVIEW_LIMIT,type JobSearchItem,type JobSearchList} from '../../../../../lib/job-search-api';
@@ -59,7 +59,7 @@ async function enrich(list:JobSearchList,locale:'en'|'fr'|'ln'|'sw',preview:bool
     const profile=await getJobEmployer(employer,locale);
     return {...item,logo:safePublicImageUrl(profile.profile_image?.url),open_job_count:profile.open_job_count,management_status:profile.management_status,name:profile.name||item.name};
    }else if(!preview&&item.kind==='company'){
-    const business=await getRestaurantBusiness(locale,item.reference,'1',true);
+    const business=await getOrganizationBusiness(locale,item.reference,'1',true);
     return {...item,open_job_count:business.activities.total,management_status:'managed'};
    }
   }catch(error){if(error instanceof ShidaApiError&&error.kind==='not-found')return {...item,available:false,reference:null};if(!preview&&item.kind!=='job')return {...item,metadata_error:true};}

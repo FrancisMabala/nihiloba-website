@@ -4,7 +4,6 @@ import { restaurantQuery } from "./marketplace-query";
 export const restaurantLocales = ["en", "fr", "ln", "sw"] as const;
 export function isRestaurantLocale(value: string): value is RestaurantLocale { return restaurantLocales.includes(value as RestaurantLocale); }
 export function restaurantPath(locale: RestaurantLocale, suffix = "") { return `${locale === "en" ? "" : `/${locale}`}/shida/restaurants${suffix}`; }
-export function businessPath(locale: RestaurantLocale, id: string) { return `${locale === "en" ? "" : `/${locale}`}/shida/businesses/${encodeURIComponent(id)}`; }
 export function restaurantReturn(raw: RestaurantSearch) {
   const candidate = Array.isArray(raw.back) ? raw.back[0] : raw.back;
   return restaurantQuery(Object.fromEntries(new URLSearchParams(candidate?.slice(0, 2000) ?? ""))).toString();

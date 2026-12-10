@@ -23,7 +23,7 @@ test('an employer page observes visible visits with separate receipts and compan
   if(path==='/api/shida/statistics/')return route.fulfill({status:204});
   return route.fulfill({status:404,json:{}});
  });
- const open=async(ref:string)=>{const response=await page.goto('/fr/shida/emplois/employeurs/'+encodeURIComponent(ref));expect(response?.ok()).toBe(true);await expect(page.locator('.employer-page header h1')).toBeVisible();};
+ const open=async(ref:string)=>{const response=await page.goto('/fr/shida/emplois/employeurs/'+encodeURIComponent(ref));expect(response?.ok()).toBe(true);await expect(page.locator('.organization-page header h1')).toBeVisible();};
  const notice=page.locator('.website-statistics-notice'),dialog=page.getByRole('dialog',{name:t.preferences});
  await open(refs[0]);await expect(notice).toBeHidden();expect(events).toHaveLength(0);
  const preferences=page.getByRole('button',{name:t.settings,exact:true});await preferences.click();await expect(dialog.getByRole('checkbox',{name:t.analytics})).not.toBeChecked();
