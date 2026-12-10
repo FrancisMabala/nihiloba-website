@@ -26,10 +26,11 @@ export function OfferText({value}: {value: string}) {
   // Preserve the established separator used by older imported job sections.
   const lines = value.replace(/\s*;{2,}\s*/g, '\n\n').replace(/\r\n?/g, '\n').split('\n');
   const blocks: React.ReactNode[] = [];
+  const headingLine = /^\s*###\s+(\S.*)$/;
   const listItem = (line: string) => /^\s*(?:([-*•])|(\d+)[.)])\s+(.+)$/.exec(line);
   for (let index = 0; index < lines.length;) {
     if (!lines[index].trim()) {index++; continue;}
-    const start = index, heading = /^\s*###\s+(.+)$/.exec(lines[index]);
+    const start = index, heading = headingLine.exec(lines[index]);
     if (heading) {blocks.push(<h3 key={start}>{inline(heading[1])}</h3>); index++; continue;}
     const first = listItem(lines[index]);
     if (first) {
@@ -43,7 +44,7 @@ export function OfferText({value}: {value: string}) {
       continue;
     }
     const paragraph: React.ReactNode[] = [];
-    while (index < lines.length && lines[index].trim() && !listItem(lines[index]) && !/^\s*###\s+/.test(lines[index])) {
+    while (index < lines.length && lines[index].trim() && !listItem(lines[index]) && !headingLine.test(lines[index])) {
       if (paragraph.length) paragraph.push(<br key={`break-${index}`}/>);
       paragraph.push(<React.Fragment key={index}>{inline(lines[index])}</React.Fragment>); index++;
     }
