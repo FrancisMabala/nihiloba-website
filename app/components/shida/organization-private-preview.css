@@ -1,0 +1,4 @@
+.organization-private-preview{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--paper,#fffdf8);padding:16px;box-sizing:border-box}
+.organization-private-preview .business-public-profile{max-width:960px;margin-inline:auto}
+.organization-private-preview .business-public-profile a{pointer-events:none;cursor:default}
+@media(max-width:600px){.organization-private-preview{padding:12px}}

@@ -69,6 +69,13 @@ const nextConfig: NextConfig = {
       { source: "/en/shida/my-applications/:path*", headers: privatePageHeaders },
       { source: "/fr/shida/mes-candidatures/:path*", headers: privatePageHeaders },
       { source: "/:path*", headers: securityHeaders },
+      ...["/shida/organisations/preview", "/:lang(en|fr|ln|sw)/shida/organisations/preview"].map(source => ({
+        source,
+        headers: [...privatePageHeaders,
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Content-Security-Policy", value: contentSecurityPolicy.replace("frame-ancestors 'none'", "frame-ancestors https://business.nihiloba.com") },
+        ],
+      })),
       ...["/shida/wenze/transaction", "/:lang(en|fr|ln|sw)/shida/wenze/transaction"].map(source => ({
         source,
         headers: [...privatePageHeaders, {key: "Referrer-Policy", value: "no-referrer"}],

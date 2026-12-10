@@ -33,5 +33,11 @@ describe('image optimizer resource settings', () => {
     expect(publicHeaders).toContainEqual({key:'X-Content-Type-Options', value:'nosniff'});
     expect(publicHeaders.find(item => item.key === 'Content-Security-Policy')?.value).toContain("connect-src 'self'");
     expect(publicHeaders.find(item => item.key === 'Content-Security-Policy')?.value).toContain("frame-ancestors 'none'");
+    for (const source of ['/shida/organisations/preview', '/:lang(en|fr|ln|sw)/shida/organisations/preview']) {
+      const route = headers.find(item => item.source === source);
+      expect(route?.headers).toContainEqual({key:'X-Robots-Tag',value:'noindex, nofollow, noarchive'});
+      expect(route?.headers.find(item => item.key === 'Content-Security-Policy')?.value).toContain('frame-ancestors https://business.nihiloba.com');
+      expect(route?.headers.find(item => item.key === 'Content-Security-Policy')?.value).toContain("connect-src 'self'");
+    }
   });
 });
