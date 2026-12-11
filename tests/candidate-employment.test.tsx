@@ -8,7 +8,8 @@ vi.mock("next/headers", () => ({ cookies: vi.fn(async () => ({ get: () => stored
 import { CandidateApplicationDetailView, CandidateApplicationsView, candidateStatusLabel } from "../app/components/shida/candidate-employment";
 import { candidateEmploymentMetadata } from "../app/lib/employment-metadata";
 import { parseCandidateApplication } from "../app/services/shida/employment-client";
-import { candidateApplicationAction } from "../app/services/shida/employment-browser-client";
+import { candidateApplicationAction, respondToCandidateInterview } from "../app/services/shida/employment-browser-client";
+import type { CandidateInterview } from "../app/services/shida/employment-client";
 import type { EmploymentApplicationStatus } from "../app/types/shida-employment";
 import { GET as listApplications } from "../app/api/shida/employment/applications/route";
 import { GET as getApplication } from "../app/api/shida/employment/applications/[application]/route";
@@ -214,6 +215,42 @@ describe("candidate interview gateway", () => {
     expect(result.status).toBe(200);
     expect(fetcher.mock.calls.at(-1)?.[0]).toContain("/interview/commands");
   });
+});
+
+it('reuses the interview operation key after an uncertain response and changes it for a new action',async()=>{
+  const keys:string[]=[];let calls=0;
+  vi.stubGlobal('fetch',vi.fn(async(_input:RequestInfo|URL,init?:RequestInit)=>{
+    keys.push(JSON.parse(String(init?.body)).operation_key);
+    if(++calls===1)throw new TypeError('response lost');
+    return new Response(JSON.stringify({reference:'INT_safe',revision:2,state:'confirmed'}),{status:200});
+  }));
+  const interview={reference:'INT_safe',revision:1} as CandidateInterview;
+  await expect(respondToCandidateInterview('APP_candidate-safe',interview,'confirm')).rejects.toThrow();
+  await respondToCandidateInterview('APP_candidate-safe',interview,'confirm');
+  await respondToCandidateInterview('APP_candidate-safe',interview,'decline');
+  expect(keys).toHaveLength(3);
+  expect(keys[1]).toBe(keys[0]);
+  expect(keys[2]).not.toBe(keys[1]);
+});
+
+it('retains an uncertain interview key across another intent and replaces a definitive conflict',async()=>{
+  const keys:string[]=[];let calls=0;
+  vi.stubGlobal('fetch',vi.fn(async(_input:RequestInfo|URL,init?:RequestInit)=>{
+    keys.push(JSON.parse(String(init?.body)).operation_key);
+    calls++;
+    if(calls===1)throw new TypeError('response lost');
+    if(calls===4)return new Response(JSON.stringify({error:{code:'conflict'}}),{status:409});
+    return new Response(JSON.stringify({reference:'INT_safe',revision:2,state:'confirmed'}),{status:200});
+  }));
+  const interview={reference:'INT_safe',revision:1} as CandidateInterview;
+  await expect(respondToCandidateInterview('APP_candidate-safe',interview,'confirm')).rejects.toThrow();
+  await respondToCandidateInterview('APP_other-safe',{reference:'INT_other',revision:1} as CandidateInterview,'decline');
+  await respondToCandidateInterview('APP_candidate-safe',interview,'confirm');
+  await expect(respondToCandidateInterview('APP_candidate-safe',interview,'confirm')).rejects.toThrow();
+  await respondToCandidateInterview('APP_candidate-safe',interview,'confirm');
+  expect(keys[2]).toBe(keys[0]);
+  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[4]).not.toBe(keys[3]);
 });
 
 describe("candidate Employment BFF authorization", () => {

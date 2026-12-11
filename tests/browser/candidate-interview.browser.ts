@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 
 const application={reference:'APP_candidate-safe',job_title:'Programme Officer',employer_name:'Community Foundation',status:'interview_proposed',created_at:'2026-12-01T10:00:00Z',interview:{date:null,time:null,location:null,notes:null,meeting_link:null},status_history:[],messages:[]};
-const proposed={reference:'INT_safe',revision:1,state:'proposed',application_ref:application.reference,starts_at:'2026-12-10T10:00:00Z',ends_at:'2026-12-10T10:30:00Z',timezone_name:'Africa/Kinshasa',mode:'video',title:'Programme interview',location:null,meeting_link:'https://meet.google.com/abc-defg-hij',instructions:'Bring your portfolio',candidate_availability:null,can_respond:true,allowed_actions:['confirm','decline','request_reschedule']};
+const proposed={reference:'INT_safe',revision:1,state:'proposed',application_ref:application.reference,starts_at:'2099-12-10T10:00:00Z',ends_at:'2099-12-10T10:30:00Z',timezone_name:'Africa/Kinshasa',mode:'video',title:'Programme interview',location:null,meeting_link:'https://meet.google.com/abc-defg-hij',instructions:'Bring your portfolio',candidate_availability:null,can_respond:true,allowed_actions:['confirm','decline','request_reschedule']};
 
 for(const [locale,width] of (['fr','en','ln','sw'] as const).flatMap(locale=>[320,1440].map(width=>[locale,width] as const))){
   test(`candidate interview ${locale} ${width}`,async({page})=>{

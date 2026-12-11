@@ -56,12 +56,14 @@ export async function beginEmploymentLogin(phone: string): Promise<string> {
 
 export async function completeEmploymentLogin(challengeRef: string, code: string): Promise<EmploymentSession> {
   const result = session((await request("/auth/verify-code", { method: "POST", body: JSON.stringify({ challenge_ref: challengeRef, code }) })).user);
+  pendingInterviewResponses.clear();
   announcePersonalSessionChange();
   return result;
 }
 
 export async function endEmploymentSession(): Promise<void> {
   announceLoginAttempt();
+  pendingInterviewResponses.clear();
   try { await authMutation(async () => { markLoginUnconfirmed(true); await request("/logout/", { method: "POST", body: "{}" }); markLoginUnconfirmed(false); }); }
   finally { announcePersonalSessionChange(); }
 }
@@ -104,8 +106,26 @@ export async function loadCandidateInterviewPage(view:'upcoming'|'history',offse
 
 export async function respondToCandidateInterview(reference: string, interview: CandidateInterview,
   action: "confirm" | "decline" | "request_reschedule", availability?: string): Promise<CandidateInterview> {
-  return await request(`/applications/${encodeURIComponent(reference)}/interview/commands`, {
-    method:"POST", body:JSON.stringify({action, expected_revision:interview.revision,
-      operation_key:crypto.randomUUID(), ...(availability ? {availability} : {})}),
-  }) as CandidateInterview;
+  const intent=JSON.stringify([reference,interview.reference,interview.revision,action,availability?.trim()??null]);
+  let key=pendingInterviewResponses.get(intent);
+  if(!key){
+    if(pendingInterviewResponses.size>=8)pendingInterviewResponses.delete(pendingInterviewResponses.keys().next().value!);
+    key=crypto.randomUUID();pendingInterviewResponses.set(intent,key);
+  }
+  try {
+    const result=await request(`/applications/${encodeURIComponent(reference)}/interview/commands`, {
+      method:"POST", body:JSON.stringify({action, expected_revision:interview.revision,
+        operation_key:key, ...(availability ? {availability:availability.trim()} : {})}),
+    }) as CandidateInterview;
+    if(pendingInterviewResponses.get(intent)===key)pendingInterviewResponses.delete(intent);
+    return result;
+  } catch(error) {
+    if(error instanceof EmploymentBrowserError&&error.status===409&&pendingInterviewResponses.get(intent)===key)pendingInterviewResponses.delete(intent);
+    throw error;
+  }
+}
+const pendingInterviewResponses=new Map<string,string>();
+if(typeof window!=="undefined"){
+  window.addEventListener("shida-personal-session-changed",()=>pendingInterviewResponses.clear());
+  window.addEventListener("storage",event=>{if(event.key==="shida-personal-session-changed")pendingInterviewResponses.clear();});
 }
