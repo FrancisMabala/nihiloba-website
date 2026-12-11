@@ -38,6 +38,30 @@ it('binds professional Web application preflight and submission to one Personal 
  expect(String(upstream.mock.calls[1][0])).toBe('https://backend.test/api/dashboard/employment/job-search/jobs/JOB_offer/application?language=fr');
  expect(upstream.mock.calls[1][1]).toMatchObject({method:'POST',redirect:'manual',cache:'no-store',body:JSON.stringify(body)});
 });
+it('forwards a pinned optional diploma through the real private draft and application gateway',async()=>{
+ const draftPath=context(['jobs','JOB_offer','application','draft']),applyPath=context(['jobs','JOB_offer','application']);
+ const selection={cv:{kind:'none'},cover_letter:{kind:'none'},diploma:{kind:'library',reference:'CLD_'+'a'.repeat(32),revision:4}};
+ const base={expected_job_revision:'revision-1',profile_ref:'CND_owned',expected_profile_revision:'2026-12-09T00:00:00Z',document_selection:selection};
+ const draftBody={expected_revision:null,...base};
+ const saved={reference:'CAD_'+'b'.repeat(32),revision:1,job_revision:'revision-1',profile_ref:'CND_owned',expected_profile_revision:base.expected_profile_revision,document_selection:selection};
+ upstream.mockResolvedValueOnce(Response.json({draft:saved}));
+ const draft=await PUT(request('PUT',JSON.stringify(draftBody)),draftPath);
+ expect(draft.status).toBe(200);expect(await draft.json()).toEqual({draft:saved});
+ expect(upstream.mock.calls[0][1]).toMatchObject({method:'PUT',body:JSON.stringify(draftBody)});
+ const applyBody={...base,idempotency_key:crypto.randomUUID(),confirmed:true,draft_reference:saved.reference,expected_draft_revision:1};
+ upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received'},replayed:false}));
+ expect((await POST(request('POST',JSON.stringify(applyBody)),applyPath)).status).toBe(200);
+ expect(upstream.mock.calls[1][1]).toMatchObject({method:'POST',body:JSON.stringify(applyBody)});
+ upstream.mockResolvedValueOnce(Response.json({draft:saved}));
+ expect((await GET(request(),draftPath)).status).toBe(200);
+ const legacySelection={cv:{kind:'none'},cover_letter:{kind:'none'}};
+ const legacyDraft={...draftBody,document_selection:legacySelection};
+ upstream.mockResolvedValueOnce(Response.json({draft:{...saved,document_selection:legacySelection}}));
+ expect((await PUT(request('PUT',JSON.stringify(legacyDraft)),draftPath)).status).toBe(200);
+ expect((await PUT(request('PUT',JSON.stringify({...draftBody,document_selection:{...selection,diploma:{kind:'profile'}}})),draftPath)).status).toBe(422);
+ expect((await PUT(request('PUT',JSON.stringify({...draftBody,document_selection:{...selection,other:{kind:'none'}}})),draftPath)).status).toBe(422);
+ expect(upstream).toHaveBeenCalledTimes(4);
+});
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 it('binds reads and writes to the current account and exact origin',async()=>{
  expect((await GET(request('GET',undefined,{'X-Shida-Session':'old-account'}),context(['saved']))).status).toBe(401);

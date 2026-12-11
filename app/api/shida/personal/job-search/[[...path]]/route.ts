@@ -34,7 +34,10 @@ function validDocumentChoice(value:unknown){
 function validDocumentSelection(value:unknown){
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const slots=value as Record<string,unknown>;
- return Object.keys(slots).length===2&&validDocumentChoice(slots.cv)&&validDocumentChoice(slots.cover_letter);
+ const keys=Object.keys(slots);
+ return (keys.length===2||keys.length===3)&&keys.every(key=>['cv','cover_letter','diploma'].includes(key))&&
+  validDocumentChoice(slots.cv)&&validDocumentChoice(slots.cover_letter)&&
+  (!keys.includes('diploma')||validDocumentChoice(slots.diploma)&&(slots.diploma as {kind:string}).kind!=='profile');
 }
 function privacyProfileView(value:unknown){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
