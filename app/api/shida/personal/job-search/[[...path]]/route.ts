@@ -39,6 +39,34 @@ function validDocumentSelection(value:unknown){
   validDocumentChoice(slots.cv)&&validDocumentChoice(slots.cover_letter)&&
   (!keys.includes('diploma')||validDocumentChoice(slots.diploma)&&(slots.diploma as {kind:string}).kind!=='profile');
 }
+const screeningTypes=new Set(['yes_no','single_choice','multiple_choice','number','date','short_text','long_text']);
+const screeningKey=/^[A-Za-z0-9_-]{1,48}$/;
+function validScreeningAnswers(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const answers=value as Record<string,unknown>,keys=Object.keys(answers);
+ return keys.length<=8&&keys.every(key=>{
+  const answer=answers[key];
+  return screeningKey.test(key)&&(typeof answer==='boolean'||typeof answer==='number'&&Number.isFinite(answer)&&Math.abs(answer)<=1e9||typeof answer==='string'&&answer.length<=1200||Array.isArray(answer)&&answer.length<=6&&answer.every(item=>typeof item==='string'&&screeningKey.test(item)));
+ });
+}
+function validScreeningQuestions(value:unknown){
+ if(!Array.isArray(value)||value.length>8)return false;
+ const keys=new Set<string>();
+ return value.every(row=>{
+  if(!row||typeof row!=='object'||Array.isArray(row))return false;
+  const question=row as Record<string,unknown>,fields=Object.keys(question);
+  if(fields.some(key=>!['key','type','prompt','required','options'].includes(key))||typeof question.key!=='string'||!screeningKey.test(question.key)||keys.has(question.key)||typeof question.type!=='string'||!screeningTypes.has(question.type)||typeof question.prompt!=='string'||!question.prompt.trim()||question.prompt.length>160||typeof question.required!=='boolean')return false;
+  keys.add(question.key);
+  const choice=question.type==='single_choice'||question.type==='multiple_choice';
+  if(!choice)return !fields.includes('options');
+  const options=question.options;
+  return Array.isArray(options)&&options.length>=2&&options.length<=6&&new Set(options.map((option:unknown)=>option&&typeof option==='object'?(option as {key?:unknown}).key:null)).size===options.length&&options.every((option:unknown)=>{
+   if(!option||typeof option!=='object'||Array.isArray(option))return false;
+   const item=option as Record<string,unknown>;
+   return Object.keys(item).length===2&&typeof item.key==='string'&&screeningKey.test(item.key)&&typeof item.label==='string'&&!!item.label.trim()&&item.label.length<=60;
+  });
+ });
+}
 function privacyProfileView(value:unknown){
  if(!value||typeof value!=='object'||Array.isArray(value))return null;
  const row=value as Record<string,unknown>,preview=row.recruiter_preview;
@@ -106,7 +134,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  if(method==='PUT'||method==='POST'&&(path[2]==='application'||savedSearchList||savedSearchDelete)){
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(415);
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
-  if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>2048){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
+  if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>(path[2]==='application'?49152:2048)){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
   body=Buffer.concat(chunks).toString();
   try{const value=JSON.parse(body);if(privacyProfile){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||Object.keys(value).some(key=>!['expected_version','show_availability','allow_invitations'].includes(key))||typeof value.expected_version!=='string'||value.expected_version.length<10||value.expected_version.length>64||typeof value.show_availability!=='boolean'||typeof value.allow_invitations!=='boolean')return fail(422);
@@ -118,9 +146,9 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
       typeof value.name!=='string'||!value.name.trim()||value.name.length>80||!searchCriteria(value.criteria)||
       !alertFrequencies.has(String(value.frequency))||savedSearchItem&&(!Number.isSafeInteger(value.expected_revision)||value.expected_revision<1))return fail(422);
   }else if(path[2]==='application'){
-   const keys=Object.keys(value??{}),extended=keys.includes('document_selection')||keys.includes('expected_profile_revision'),sealed=keys.includes('draft_reference')||keys.includes('expected_draft_revision');
-   if(draft){if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==5||keys.some(key=>!['expected_revision','expected_job_revision','profile_ref','expected_profile_revision','document_selection'].includes(key))||value.expected_revision!==null&&(!Number.isInteger(value.expected_revision)||value.expected_revision<1)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))return fail(422);}
-   else if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==(extended?(sealed?8:6):4)||keys.some(key=>!['profile_ref','expected_job_revision','idempotency_key','confirmed',...(extended?['expected_profile_revision','document_selection']:[]),...(sealed?['draft_reference','expected_draft_revision']:[])].includes(key))||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.idempotency_key!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key)||value.confirmed!==true||extended&&(typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))||sealed&&(!extended||typeof value.draft_reference!=='string'||!draftRef.test(value.draft_reference)||!Number.isInteger(value.expected_draft_revision)||value.expected_draft_revision<1))return fail(422);
+   const keys=Object.keys(value??{}),extended=keys.includes('document_selection')||keys.includes('expected_profile_revision'),sealed=keys.includes('draft_reference')||keys.includes('expected_draft_revision'),screening=keys.includes('screening_answers');
+   if(draft){if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==(screening?6:5)||keys.some(key=>!['expected_revision','expected_job_revision','profile_ref','expected_profile_revision','document_selection','screening_answers'].includes(key))||value.expected_revision!==null&&(!Number.isInteger(value.expected_revision)||value.expected_revision<1)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection)||screening&&!validScreeningAnswers(value.screening_answers))return fail(422);}
+   else if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==(extended?(sealed?8:6):4)+(screening?1:0)||keys.some(key=>!['profile_ref','expected_job_revision','idempotency_key','confirmed',...(extended?['expected_profile_revision','document_selection']:[]),...(sealed?['draft_reference','expected_draft_revision']:[]),'screening_answers'].includes(key))||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.idempotency_key!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key)||value.confirmed!==true||extended&&(typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))||sealed&&(!extended||typeof value.draft_reference!=='string'||!draftRef.test(value.draft_reference)||!Number.isInteger(value.expected_draft_revision)||value.expected_draft_revision<1)||screening&&!validScreeningAnswers(value.screening_answers))return fail(422);
   }else if(path[0]==='delivery-channel'){if(!value||Object.keys(value).length!==1||!['whatsapp','email'].includes(value.channel))return fail(422);}else if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.enabled!=='boolean'||Object.keys(value).some(k=>!['enabled',...(path[0]==='jobs'?['action']:[])].includes(k))||path[0]==='jobs'&&!['save','follow'].includes(value.action))return fail(422);}catch{return fail(422);}
  }
  try{
@@ -139,8 +167,9 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   }
   if(privacyProfile){const profile=privacyProfileView(result?.profile);return profile?Response.json({profile},{headers:PRIVATE_HEADERS}):fail(502)}
   if(draft){
-   if(!result||typeof result!=='object'||!('draft' in result)||result.draft!==null&&(!result.draft||typeof result.draft.reference!=='string'||!draftRef.test(result.draft.reference)||!Number.isInteger(result.draft.revision)||typeof result.draft.job_revision!=='string'||typeof result.draft.profile_ref!=='string'||typeof result.draft.expected_profile_revision!=='string'||!validDocumentSelection(result.draft.document_selection)))return fail(502);
-   return Response.json({draft:result.draft},{headers:PRIVATE_HEADERS});
+   if(!result||typeof result!=='object'||!('draft' in result)||result.draft!==null&&(!result.draft||typeof result.draft.reference!=='string'||!draftRef.test(result.draft.reference)||!Number.isInteger(result.draft.revision)||typeof result.draft.job_revision!=='string'||typeof result.draft.profile_ref!=='string'||typeof result.draft.expected_profile_revision!=='string'||!validDocumentSelection(result.draft.document_selection)||result.draft.screening_answers!==undefined&&!validScreeningAnswers(result.draft.screening_answers)))return fail(502);
+   const saved=result.draft;
+   return Response.json({draft:saved?{reference:saved.reference,revision:saved.revision,job_revision:saved.job_revision,profile_ref:saved.profile_ref,expected_profile_revision:saved.expected_profile_revision,document_selection:saved.document_selection,screening_answers:saved.screening_answers??{},...(typeof saved.updated_at==='string'?{updated_at:saved.updated_at}:{})}:null},{headers:PRIVATE_HEADERS});
   }
   if(method==='POST'&&path[2]==='application'){
    if(!result||typeof result!=='object'||!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'||typeof result.replayed!=='boolean')return fail(502);
@@ -180,8 +209,8 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   }
   if(method==='POST')return Response.json({email:result.email,phone:result.phone},{headers:PRIVATE_HEADERS});
   if(path[2]==='application'){
-   if(!result||typeof result!=='object'||!result.job||result.job.reference!==path[1]||typeof result.job.title!=='string'||typeof result.job.revision!=='string'||!['open','closed'].includes(result.job.status)||!Array.isArray(result.profiles)||result.profiles.length>10||!result.profiles.every((p:unknown)=>typeof p==='object'&&p!==null&&typeof (p as {reference?:unknown}).reference==='string'&&/^CND_[A-Za-z0-9_-]{1,60}$/.test((p as {reference:string}).reference)&&typeof (p as {name?:unknown}).name==='string'&&((p as {revision?:unknown}).revision===undefined||typeof (p as {revision?:unknown}).revision==='string')&&((p as {documents?:unknown}).documents===undefined||typeof (p as {documents?:unknown}).documents==='object'))||result.application!==null&&(!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'))return fail(502);
-   return Response.json({job:{reference:result.job.reference,title:result.job.title,revision:result.job.revision,status:result.job.status,employer:typeof result.job.employer==='string'?result.job.employer:null},profiles:result.profiles.map((p:{reference:string;name:string;revision?:string;documents?:{cv:boolean;cover_letter:boolean}})=>({reference:p.reference,name:p.name,revision:p.revision??null,documents:p.documents??{cv:false,cover_letter:false}})),application:result.application?{reference:result.application.reference,status:result.application.status}:null},{headers:PRIVATE_HEADERS});
+   if(!result||typeof result!=='object'||!result.job||result.job.reference!==path[1]||typeof result.job.title!=='string'||typeof result.job.revision!=='string'||!['open','closed'].includes(result.job.status)||!validScreeningQuestions(result.job.screening_questions??[])||!Array.isArray(result.profiles)||result.profiles.length>10||!result.profiles.every((p:unknown)=>typeof p==='object'&&p!==null&&typeof (p as {reference?:unknown}).reference==='string'&&/^CND_[A-Za-z0-9_-]{1,60}$/.test((p as {reference:string}).reference)&&typeof (p as {name?:unknown}).name==='string'&&((p as {revision?:unknown}).revision===undefined||typeof (p as {revision?:unknown}).revision==='string')&&((p as {documents?:unknown}).documents===undefined||typeof (p as {documents?:unknown}).documents==='object'))||result.application!==null&&(!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'))return fail(502);
+   return Response.json({job:{reference:result.job.reference,title:result.job.title,revision:result.job.revision,status:result.job.status,employer:typeof result.job.employer==='string'?result.job.employer:null,screening_questions:result.job.screening_questions??[]},profiles:result.profiles.map((p:{reference:string;name:string;revision?:string;documents?:{cv:boolean;cover_letter:boolean}})=>({reference:p.reference,name:p.name,revision:p.revision??null,documents:p.documents??{cv:false,cover_letter:false}})),application:result.application?{reference:result.application.reference,status:result.application.status}:null},{headers:PRIVATE_HEADERS});
   }
   return Response.json(overview||cards||method==='GET'&&path[0]==='saved'?await enrich(result,(query.get('language')||'fr') as 'en'|'fr'|'ln'|'sw',overview,token):result,{headers:PRIVATE_HEADERS});
  }catch{return fail(503);}

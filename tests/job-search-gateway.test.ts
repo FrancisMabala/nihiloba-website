@@ -29,7 +29,7 @@ it('binds professional Web application preflight and submission to one Personal 
  upstream.mockResolvedValueOnce(Response.json({job:{reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open'},profiles:[{reference:'CND_owned',name:'Candidate',private_phone:'hidden'}],application:null,secret:'hidden'}));
  const preflight=await GET(request('GET',undefined,{},'?language=fr'),path);
  expect(preflight.status).toBe(200);
- expect(await preflight.json()).toEqual({job:{reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open',employer:null},profiles:[{reference:'CND_owned',name:'Candidate',revision:null,documents:{cv:false,cover_letter:false}}],application:null});
+ expect(await preflight.json()).toEqual({job:{reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open',employer:null,screening_questions:[]},profiles:[{reference:'CND_owned',name:'Candidate',revision:null,documents:{cv:false,cover_letter:false}}],application:null});
  upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received',private_document:'hidden'},replayed:false,secret:'hidden'}));
  const result=await POST(request('POST',JSON.stringify(body),{},'?language=fr'),path);
  expect(result.status).toBe(200);
@@ -44,9 +44,9 @@ it('forwards a pinned optional diploma through the real private draft and applic
  const base={expected_job_revision:'revision-1',profile_ref:'CND_owned',expected_profile_revision:'2026-12-09T00:00:00Z',document_selection:selection};
  const draftBody={expected_revision:null,...base};
  const saved={reference:'CAD_'+'b'.repeat(32),revision:1,job_revision:'revision-1',profile_ref:'CND_owned',expected_profile_revision:base.expected_profile_revision,document_selection:selection};
- upstream.mockResolvedValueOnce(Response.json({draft:saved}));
+ upstream.mockResolvedValueOnce(Response.json({draft:{...saved,secret:'hidden'}}));
  const draft=await PUT(request('PUT',JSON.stringify(draftBody)),draftPath);
- expect(draft.status).toBe(200);expect(await draft.json()).toEqual({draft:saved});
+ expect(draft.status).toBe(200);expect(await draft.json()).toEqual({draft:{...saved,screening_answers:{}}});
  expect(upstream.mock.calls[0][1]).toMatchObject({method:'PUT',body:JSON.stringify(draftBody)});
  const applyBody={...base,idempotency_key:crypto.randomUUID(),confirmed:true,draft_reference:saved.reference,expected_draft_revision:1};
  upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received'},replayed:false}));
@@ -61,6 +61,34 @@ it('forwards a pinned optional diploma through the real private draft and applic
  expect((await PUT(request('PUT',JSON.stringify({...draftBody,document_selection:{...selection,diploma:{kind:'profile'}}})),draftPath)).status).toBe(422);
  expect((await PUT(request('PUT',JSON.stringify({...draftBody,document_selection:{...selection,other:{kind:'none'}}})),draftPath)).status).toBe(422);
  expect(upstream).toHaveBeenCalledTimes(4);
+});
+it('projects bounded screening questions and forwards typed answers through the private gateway',async()=>{
+ const draftPath=context(['jobs','JOB_offer','application','draft']),applyPath=context(['jobs','JOB_offer','application']);
+ const questions=[{key:'available',type:'yes_no',prompt:'Available?',required:true},{key:'languages',type:'multiple_choice',prompt:'Languages',required:false,options:[{key:'fr',label:'French'},{key:'en',label:'English'}]}];
+ upstream.mockResolvedValueOnce(Response.json({job:{reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open',screening_questions:questions,private_key:'hidden'},profiles:[],application:null}));
+ const preflight=await GET(request(),applyPath);
+ expect(preflight.status).toBe(200);
+ expect((await preflight.json()).job).toEqual({reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open',employer:null,screening_questions:questions});
+ const selection={cv:{kind:'none'},cover_letter:{kind:'none'}};
+ const base={expected_job_revision:'revision-1',profile_ref:'CND_owned',expected_profile_revision:'2026-12-09T00:00:00Z',document_selection:selection,screening_answers:{available:false,languages:['fr','en']}};
+ const saved={reference:'CAD_'+'b'.repeat(32),revision:1,job_revision:'revision-1',profile_ref:'CND_owned',expected_profile_revision:base.expected_profile_revision,document_selection:selection,screening_answers:base.screening_answers};
+ upstream.mockResolvedValueOnce(Response.json({draft:saved}));
+ expect((await PUT(request('PUT',JSON.stringify({expected_revision:null,...base})),draftPath)).status).toBe(200);
+ upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received'},replayed:false}));
+ const submission={...base,idempotency_key:crypto.randomUUID(),confirmed:true,draft_reference:saved.reference,expected_draft_revision:1};
+ expect((await POST(request('POST',JSON.stringify(submission)),applyPath)).status).toBe(200);
+ expect(JSON.parse(String(upstream.mock.calls[2][1]?.body)).screening_answers).toEqual(base.screening_answers);
+ expect((await POST(request('POST',JSON.stringify({...submission,screening_answers:{other:{secret:true}}})),applyPath)).status).toBe(422);
+ expect((await POST(request('POST',JSON.stringify({...submission,screening_answers:{other:'x'.repeat(1201)}})),applyPath)).status).toBe(422);
+ expect(upstream).toHaveBeenCalledTimes(3);
+});
+it('allows the bounded UTF-8 size of eight maximal multilingual screening answers',async()=>{
+ const answers=Object.fromEntries(Array.from({length:8},(_,index)=>[`answer_${index}`,'漢'.repeat(1200)]));
+ const body=JSON.stringify({profile_ref:'CND_owned',expected_job_revision:'revision-1',idempotency_key:crypto.randomUUID(),confirmed:true,screening_answers:answers});
+ expect(Buffer.byteLength(body)).toBeGreaterThan(16384);
+ upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received'},replayed:false}));
+ expect((await POST(request('POST',body),context(['jobs','JOB_offer','application']))).status).toBe(200);
+ expect(upstream.mock.calls[0][1]?.body).toBe(body);
 });
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 it('binds reads and writes to the current account and exact origin',async()=>{
