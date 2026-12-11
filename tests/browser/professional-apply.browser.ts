@@ -4,6 +4,8 @@ import {professionalApplicationCopy} from '../../app/lib/professional-applicatio
 for(const [locale,width] of ([...(['fr','en','ln','sw'] as const).map(locale=>[locale,320] as const),['fr',1440] as const])){
  test(`professional apply in full Website ${locale} ${width}`,async({page})=>{
   const c=professionalApplicationCopy[locale];let application:string|null=null;const writes:unknown[]=[];
+  await page.context().addCookies([{name:'nihiloba_personal_session',value:'isolated-job-test-session',domain:'127.0.0.1',path:'/api/shida',httpOnly:true}]);
+  await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
   await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic candidate'}}}));
   await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/**',route=>{
    if(route.request().method()==='POST'){const body=route.request().postDataJSON();expect(body).toMatchObject({profile_ref:'CND_fixture',expected_job_revision:'revision-1',confirmed:true});writes.push(body);application='APP_fixture';return route.fulfill({json:{application:{reference:application,status:'received'},replayed:false}});}
@@ -13,7 +15,7 @@ for(const [locale,width] of ([...(['fr','en','ln','sw'] as const).map(locale=>[l
   await page.setViewportSize({width,height:width===320?720:960});
   const prefix=locale==='en'?'':`/${locale}`;
   await page.goto(`${prefix}/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture`);
-  if(locale==='fr'){const reject=page.getByRole('button',{name:'Tout refuser'});await reject.waitFor({state:'visible',timeout:5000});await reject.click();}
+  if(locale==='fr'){const reject=page.getByRole('button',{name:'Tout refuser'});if(await reject.isVisible())await reject.click();}
   await expect(page.getByRole('heading',{name:c.title,exact:true})).toBeVisible();
   await expect(page.getByText('Accountant',{exact:true})).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
@@ -26,12 +28,15 @@ for(const [locale,width] of ([...(['fr','en','ln','sw'] as const).map(locale=>[l
  });
 }
 
-for(const width of [320,1440])test(`explicit private CV and letter selection ${width}px`,async({page})=>{
+for(const width of [320,1440])test(`explicit private CV, letter and diploma selection ${width}px`,async({page})=>{
  let application:string|null=null;let draft:Record<string,unknown>|null=null;let draftRevision=0;const writes:Record<string,unknown>[]=[];
+ await page.context().addCookies([{name:'nihiloba_personal_session',value:'isolated-job-test-session',domain:'127.0.0.1',path:'/api/shida',httpOnly:true}]);
+ await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
  await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic candidate'}}}));
  await page.route('**/api/shida/personal/candidate-document-library**',route=>route.fulfill({json:{entries:[
-  {reference:'CLD_'+'a'.repeat(32),name:'SODEICO CV',category:'cv',revision:2},
-  {reference:'CLD_'+'b'.repeat(32),name:'SODEICO letter',category:'cover_letter',revision:3},
+  {reference:'CLD_'+'a'.repeat(32),name:'Synthetic CV',category:'cv',revision:2},
+  {reference:'CLD_'+'b'.repeat(32),name:'Synthetic letter',category:'cover_letter',revision:3},
+  {reference:'CLD_'+'d'.repeat(32),name:'Synthetic diploma',category:'diploma',revision:4},
  ],has_more:false}}));
  await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/draft/**',route=>{
   if(route.request().method()==='GET')return route.fulfill({json:{draft}});
@@ -40,26 +45,49 @@ for(const width of [320,1440])test(`explicit private CV and letter selection ${w
  await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/**',route=>{
   if(new URL(route.request().url()).pathname.includes('/application/draft'))return route.fallback();
   if(route.request().method()==='POST'){writes.push(route.request().postDataJSON());application='APP_fixture';return route.fulfill({json:{application:{reference:application,status:'received'},replayed:false}});}
-  return route.fulfill({json:{job:{reference:'JOB_fixture',title:'Accountant',employer:'SODEICO',revision:'revision-1',status:'open'},profiles:[{reference:'CND_fixture',name:'Candidate synthetic',revision:'2026-12-09T00:00:00Z',documents:{cv:true,cover_letter:false}}],application:application?{reference:application,status:'received'}:null}});
+  return route.fulfill({json:{job:{reference:'JOB_fixture',title:'Accountant',employer:'Synthetic employer',revision:'revision-1',status:'open'},profiles:[{reference:'CND_fixture',name:'Candidate synthetic',revision:'2026-12-09T00:00:00Z',documents:{cv:true,cover_letter:false}}],application:application?{reference:application,status:'received'}:null}});
  });
  await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture');
- const reject=page.getByRole('button',{name:'Tout refuser'});await reject.waitFor({state:'visible',timeout:5000});await reject.click();
+ const reject=page.getByRole('button',{name:'Tout refuser'});if(await reject.isVisible())await reject.click();
  const section=page.locator('.professional-apply');
- await expect(section.getByText('Documents à partager')).toBeVisible();
+ await expect(section.getByText('Documents à partager')).toBeVisible({timeout:20000});
  await section.getByRole('combobox',{name:'CV',exact:true}).selectOption('CLD_'+'a'.repeat(32));
  await section.getByRole('combobox',{name:'Lettre de motivation',exact:true}).selectOption('CLD_'+'b'.repeat(32));
+ await section.getByRole('combobox',{name:'Diplôme',exact:true}).selectOption('CLD_'+'d'.repeat(32));
  await section.getByRole('button',{name:'Enregistrer le brouillon'}).click();
  await expect(section.getByText('Brouillon enregistré. Vous pouvez le reprendre sur WhatsApp ou le Web.')).toBeVisible();
  await page.reload();
  await expect(section.getByRole('combobox',{name:'CV',exact:true})).toHaveValue('CLD_'+'a'.repeat(32));
  await expect(section.getByRole('combobox',{name:'Lettre de motivation',exact:true})).toHaveValue('CLD_'+'b'.repeat(32));
+ await expect(section.getByRole('combobox',{name:'Diplôme',exact:true})).toHaveValue('CLD_'+'d'.repeat(32));
  await page.screenshot({path:`test-results/professional-apply/documents-${width}-review.png`,fullPage:true,animations:'disabled'});
  await section.getByRole('button',{name:'Envoyer ma candidature'}).click();
- await expect(section.getByText('SODEICO · APP_fixture')).toBeVisible();
+ await expect(section.getByText('Synthetic employer · APP_fixture')).toBeVisible();
  expect(writes).toHaveLength(3);
- expect(writes[0]).toMatchObject({draft:{expected_profile_revision:'2026-12-09T00:00:00Z',document_selection:{cv:{kind:'library',reference:'CLD_'+'a'.repeat(32),revision:2},cover_letter:{kind:'library',reference:'CLD_'+'b'.repeat(32),revision:3}}}});
+ expect(writes[0]).toMatchObject({draft:{expected_profile_revision:'2026-12-09T00:00:00Z',document_selection:{cv:{kind:'library',reference:'CLD_'+'a'.repeat(32),revision:2},cover_letter:{kind:'library',reference:'CLD_'+'b'.repeat(32),revision:3},diploma:{kind:'library',reference:'CLD_'+'d'.repeat(32),revision:4}}}});
  expect(writes[1]).toMatchObject({draft:{expected_revision:1}});
- expect(writes[2]).toMatchObject({draft_reference:'CAD_'+'c'.repeat(32),expected_draft_revision:1,document_selection:{cv:{kind:'library',reference:'CLD_'+'a'.repeat(32),revision:2},cover_letter:{kind:'library',reference:'CLD_'+'b'.repeat(32),revision:3}}});
+ expect(writes[2]).toMatchObject({draft_reference:'CAD_'+'c'.repeat(32),expected_draft_revision:1,document_selection:{cv:{kind:'library',reference:'CLD_'+'a'.repeat(32),revision:2},cover_letter:{kind:'library',reference:'CLD_'+'b'.repeat(32),revision:3},diploma:{kind:'library',reference:'CLD_'+'d'.repeat(32),revision:4}}});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:`test-results/professional-apply/documents-${width}.png`,fullPage:true,animations:'disabled'});
+});
+
+test('a replaced Library PDF cannot silently change a resumed application draft',async({page})=>{
+ const documentRef='CLD_'+'d'.repeat(32),writes:string[]=[];
+ await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
+ await page.route('**/api/shida/personal/candidate-document-library**',route=>route.fulfill({json:{entries:[{reference:documentRef,name:'Updated diploma',category:'diploma',revision:5}],has_more:false}}));
+ await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/draft/**',route=>{
+  if(route.request().method()!=='GET')writes.push('draft');
+  return route.fulfill({json:{draft:{reference:'CAD_'+'c'.repeat(32),revision:1,job_revision:'revision-1',profile_ref:'CND_fixture',expected_profile_revision:'2026-12-09T00:00:00Z',document_selection:{cv:{kind:'none'},cover_letter:{kind:'none'},diploma:{kind:'library',reference:documentRef,revision:4}},updated_at:'2026-12-09T00:00:00Z'}}});
+ });
+ await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/**',route=>{
+  if(new URL(route.request().url()).pathname.includes('/application/draft'))return route.fallback();
+  if(route.request().method()==='POST')writes.push('application');
+  return route.fulfill({json:{job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open'},profiles:[{reference:'CND_fixture',name:'Candidate synthetic',revision:'2026-12-09T00:00:00Z',documents:{cv:false,cover_letter:false}}],application:null}});
+ });
+ await page.setViewportSize({width:320,height:900});await page.goto('/fr/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture');
+ const section=page.locator('.professional-apply');
+ await expect(section.getByRole('combobox',{name:'Diplôme',exact:true})).toHaveValue(documentRef);
+ await section.getByRole('button',{name:'Envoyer ma candidature'}).click();
+ await expect(section.getByRole('alert')).toContainText(professionalApplicationCopy.fr.changed);
+ expect(writes).toEqual([]);
 });

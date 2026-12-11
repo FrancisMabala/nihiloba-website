@@ -70,14 +70,16 @@ describe("authenticated candidate Employment UI", () => {
 
   it('renders candidate Web actions and submitted documents only from the private projection',()=>{
     const active=parseCandidateApplication({...rawApplication,revision:2,
-      documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null},
+      documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null,diploma:'/api/assets/AST_DIPLOMA'},
       actions:{reply:true,withdraw:true,legacy_interview_accept:false,follow_up:{can_request:true,eligible_at:'2026-12-10T10:00:00Z',outstanding:false,reason:null}}});
     const html=renderToStaticMarkup(<CandidateApplicationDetailView locale="fr" application={active}/>);
     expect(html).toContain('Votre message');
     expect(html).toContain('Demander des nouvelles');
     expect(html).toContain('Retirer ma candidature');
     expect(html).toContain('/documents/cv');
+    expect(html).toContain('/documents/diploma');
     expect(html).not.toContain('AST_TEST123');
+    expect(html).not.toContain('AST_DIPLOMA');
     expect(html).not.toContain('PRIVATE');
   });
 
@@ -129,7 +131,7 @@ describe('candidate C04 private actions',()=>{
   storedToken='opaque_session_token_safe';
   const fetcher=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>String(input).includes('/api/assets/')
    ? new Response(new Uint8Array([37,80,68,70]),{status:200,headers:{'content-type':'application/pdf'}})
-   : new Response(JSON.stringify({application:{...rawApplication,documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null}}}),{status:200}));
+   : new Response(JSON.stringify({application:{...rawApplication,documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null,diploma:'/api/assets/AST_DIPLOMA'}}}),{status:200}));
   vi.stubGlobal('fetch',fetcher);
   const result=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/cv'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'cv'})});
   expect(result.status).toBe(200);
@@ -137,9 +139,12 @@ describe('candidate C04 private actions',()=>{
   expect(result.headers.get('x-content-type-options')).toBe('nosniff');
   expect((await result.arrayBuffer()).byteLength).toBe(4);
   expect(fetcher.mock.calls.at(1)?.[1]?.redirect).toBe('error');
+  const diploma=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/diploma'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'diploma'})});
+  expect(diploma.status).toBe(200);
+  expect(diploma.headers.get('content-disposition')).toContain('SHIDA-diploma.pdf');
   const missing=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/motivation_letter'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'motivation_letter'})});
   expect(missing.status).toBe(404);
-  expect(fetcher).toHaveBeenCalledTimes(3);
+  expect(fetcher).toHaveBeenCalledTimes(5);
  });
  it('bounds actual PDF stream bytes without trusting Content-Length',async()=>{
   storedToken='opaque_session_token_safe';

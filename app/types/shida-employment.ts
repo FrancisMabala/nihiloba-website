@@ -46,7 +46,7 @@ export type CandidateApplication = {
   status_history: EmploymentStatusHistoryItem[];
   messages: EmploymentMessage[];
   email_handoff_contact: { recruiter_email: string } | null;
-  documents?: { cv: string | null; motivation_letter: string | null };
+  documents?: { cv: string | null; motivation_letter: string | null; diploma?: string | null };
   actions?: {
     reply: boolean;
     withdraw: boolean;

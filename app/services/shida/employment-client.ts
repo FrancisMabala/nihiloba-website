@@ -91,7 +91,7 @@ export function parseCandidateApplication(value: unknown): CandidateApplication 
     status_history: Array.isArray(item.status_history) ? item.status_history.map(historyItem) : [],
     messages: Array.isArray(item.messages) ? item.messages.map(message) : [],
     email_handoff_contact: recruiterEmail ? { recruiter_email: recruiterEmail } : null,
-    documents: documents ? {cv: text(documents.cv), motivation_letter: text(documents.motivation_letter)} : undefined,
+    documents: documents ? {cv: text(documents.cv), motivation_letter: text(documents.motivation_letter), diploma: text(documents.diploma)} : undefined,
     actions: actions && followUp ? {
       reply: actions.reply === true, withdraw: actions.withdraw === true,
       legacy_interview_accept: actions.legacy_interview_accept === true,
@@ -175,7 +175,7 @@ export async function runCandidateApplicationAction(token:string, reference:stri
   return record(payload);
 }
 
-export async function getCandidateApplicationDocument(token:string,reference:string,kind:'cv'|'motivation_letter'){
+export async function getCandidateApplicationDocument(token:string,reference:string,kind:'cv'|'motivation_letter'|'diploma'){
   const application=await getCandidateApplication(token,reference);
   const path=application.documents?.[kind];
   if(!path||!/^\/api\/assets\/AST_[A-Za-z0-9_-]{1,32}$/.test(path))throw new EmploymentApiError('not_found',404);
