@@ -91,3 +91,24 @@ test('a replaced Library PDF cannot silently change a resumed application draft'
  await expect(section.getByRole('alert')).toContainText(professionalApplicationCopy.fr.changed);
  expect(writes).toEqual([]);
 });
+
+for(const [locale,width] of ([...(['fr','en','ln','sw'] as const).map(locale=>[locale,320] as const),['fr',1440] as const]))test(`screening answers are required, reviewed and submitted ${locale} ${width}px`,async({page})=>{
+ const t=professionalApplicationCopy[locale],writes:Record<string,unknown>[]=[];
+ await page.context().addCookies([{name:'nihiloba_personal_session',value:'isolated-job-test-session',domain:'127.0.0.1',path:'/api/shida',httpOnly:true}]);
+ await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
+ await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic candidate'}}}));
+ await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/**',route=>{
+  if(route.request().method()==='POST'){writes.push(route.request().postDataJSON());return route.fulfill({json:{application:{reference:'APP_fixture',status:'received'},replayed:false}});}
+  return route.fulfill({json:{job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open',screening_questions:[{key:'start',type:'yes_no',prompt:'Available now?',required:true},{key:'skills',type:'multiple_choice',prompt:'Which tools?',required:true,options:[{key:'word',label:'Word'},{key:'excel',label:'Excel'}]},{key:'summary',type:'short_text',prompt:'Describe your work',required:false}]},profiles:[{reference:'CND_fixture',name:'Synthetic candidate'}],application:null}});
+ });
+ await page.setViewportSize({width,height:width===320?800:960});
+ await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture`);
+ const section=page.locator('.professional-apply');await expect(section.getByText('Available now?')).toBeVisible();
+ await section.getByRole('button',{name:t.submit}).click();await expect(section.getByRole('alert')).toContainText(t.missingAnswer);expect(writes).toHaveLength(0);
+ await section.getByRole('combobox',{name:/Available now/}).selectOption('false');
+ await section.getByRole('group',{name:/Which tools/}).getByRole('checkbox',{name:'Excel'}).check();
+ await section.getByRole('textbox',{name:'Describe your work'}).fill('Administrative work');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await section.getByRole('button',{name:t.submit}).click();await expect(section.getByText(t.sent,{exact:true})).toBeVisible();
+ expect(writes).toHaveLength(1);expect(writes[0]).toMatchObject({screening_answers:{start:false,skills:['excel'],summary:'Administrative work'}});
+});

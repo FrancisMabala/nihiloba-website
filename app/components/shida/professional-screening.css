@@ -1,0 +1,7 @@
+.professional-screening{border:0;padding:0;margin-block:1.25rem;display:grid;gap:1rem;min-width:0}
+.professional-screening legend{font-weight:600;color:#183f32}
+.professional-screening>label{display:grid;gap:.35rem;min-width:0}
+.professional-screening-label{overflow-wrap:anywhere}
+.professional-screening-choices{border:0;padding:0;display:grid;gap:.5rem;min-width:0}
+.professional-screening-choices label{display:flex;align-items:center;gap:.5rem;min-height:44px}
+.professional-screening-choices input{flex:none}
