@@ -1,6 +1,7 @@
 import {test,expect,type Page} from '@playwright/test';
 import {spaceSettingsCopy} from '../../app/lib/space-settings-copy';
 import {messagesText} from '../../app/lib/messages-design-copy';
+import {jobSearchCopy} from '../../app/lib/job-search-copy';
 const output=process.env.MESSAGES_EVIDENCE_DIR||'test-results/messages-evidence';
 const markets=['wenze','restaurants','services','employment'];
 const titles=['Order confirmed','Your order is ready','New service request','New application'];
@@ -37,11 +38,23 @@ for(const width of [360,390,768,1440])for(const view of ['populated','empty','pr
  await page.goto('/shida/space/'+(view==='default'?'':`?view=${view==='settings'?'settings':'messages'}`));
  if(view==='default'){await expect(page.getByRole('heading',{name:'My activities',exact:true})).toBeVisible();await expect(page.locator('.space-links-overview,.personal-activity-overview')).toHaveCount(0);}
  else if(view==='settings'){await expect(page.locator('.account-protection a')).toBeVisible();await expect(page.locator('.space-danger a[href="?view=recovery"]')).toHaveCount(0);await expect(page.locator('.space-danger')).toContainText('Delete my account');expect(state.securityWrites).toBe(0);}
- else{await expect(page.locator('.messages-tabs button')).toHaveCount(3);
+ else{await expect(page.locator('.messages-tabs button')).toHaveCount(4);
  if(view==='preferences'){await page.getByRole('button',{name:'Preferences',exact:true}).click();await expect(page.getByLabel('Every two hours',{exact:true})).toBeChecked();await expect(page.locator('.messages-preferences input[type=email]')).toHaveCount(0);expect(state.writes).not.toContain('preference');}
  else if(view==='empty'){await expect(page.locator('.messages-empty')).toBeVisible();await expect(page.locator('.notification-filters')).toBeHidden();}
  else await expect(page.locator('.notification-card')).toHaveCount(4);}
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(errors).toEqual([]);await page.screenshot({path:`${output}/messages-${view}-${width}.png`,fullPage:true});
+});
+for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,1440])test(`candidate message entry ${locale} ${width}`,async({page})=>{
+ await fixture(page);
+ await page.setViewportSize({width,height:900});
+ const prefix=locale==='en'?'':`/${locale}`;
+ await page.goto(`${prefix}/shida/space?view=messages`);
+ await page.getByRole('button',{name:jobSearchCopy[locale].applications,exact:true}).click();
+ await expect(page).toHaveURL(`${prefix}/shida/space/?view=job-search&section=applications`);
+ await expect(page.getByRole('heading',{name:jobSearchCopy[locale].title,exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.goBack();
+ await expect(page.locator('.messages-tabs button[aria-current="page"]')).toHaveText(/Notifications|Mayebisi|Arifa/);
 });
 test('one notification, read versus action, filters and secure handoff',async({page})=>{
  const state=await fixture(page,1);await page.goto('/shida/space/?view=messages');await expect(page.locator('.notification-card')).toHaveCount(1);await expect.poll(()=>state.writes.includes('view')).toBe(true);expect(state.writes).not.toContain('read');expect(state.writes).not.toContain('acknowledge');await expect(page.locator('.notification-card .notice-main')).toHaveAttribute('href',urls[0]);
