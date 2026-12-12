@@ -6,12 +6,14 @@ const output=process.env.MESSAGES_EVIDENCE_DIR||'test-results/messages-evidence'
 const markets=['wenze','restaurants','services','employment'];
 const titles=['Order confirmed','Your order is ready','New service request','New application'];
 const urls=['https://nihiloba.com/shida/wenze/orders','https://nihiloba.com/shida/restaurant-orders/ROD_fixture','https://nihiloba.com/shida/service-requests?request=SWR_fixture','https://nihiloba.com/shida/my-applications/APP_fixture'];
+const testCursor=(id:number)=>`CURSOR_${id}.${'a'.repeat(64)}`;
 function notice(i:number){return {reference:`NTF_fixture_${i}`,marketplace:markets[i%4],title:titles[i%4],description:['Your order has been confirmed.','Your order is ready for pickup.','A new service request needs your attention.','There is an update to your job application.'][i%4],created_at:`2026-10-${String(30-i%20).padStart(2,'0')}T10:30:00Z`,read:i%2===1,action_required:i%4===2,expired:false,acknowledged:false,can_handoff:i%4===2,action_url:urls[i%4]};}
 async function fixture(page:Page,count=4){
- const state={rows:Array.from({length:count},(_,i)=>notice(i)),signedIn:true,failed:false,partial:false,slow:false,preference:{mode:'two_hour',daily_time:null as string|null,timezone_name:null as string|null},writes:[] as string[],securityWrites:0};
+ const state={rows:Array.from({length:count},(_,i)=>notice(i)),signedIn:true,failed:false,partial:false,slow:false,conversationStatus:200,conversations:[{id:1,application_ref:'APP_fixture_1234',job_title:'Human resources assistant',employer_name:'Example organisation',status:'received',last_message_at:'2026-12-10T10:00:00Z',preview:'Your application is being reviewed.'}],preference:{mode:'two_hour',daily_time:null as string|null,timezone_name:null as string|null},writes:[] as string[],securityWrites:0};
  await page.route('**/api/**',async route=>{
   const req=route.request(),u=new URL(req.url()),p=u.pathname.replace(/\/$/,'');const reply=(json:unknown,status=200)=>route.fulfill({json,status});
   if(p.endsWith('/employment/session'))return state.signedIn?reply({binding:'a'.repeat(64),user:{display_name:'Review account'}}):reply({},401);
+  if(p.endsWith('/employment/conversations')){if(state.conversationStatus!==200)return reply({error:{code:'unavailable'}},state.conversationStatus);const before=Number(u.searchParams.get('before')?.match(/^CURSOR_(\d+)/)?.[1]||Number.MAX_SAFE_INTEGER),matching=state.conversations.filter(row=>row.id<before).sort((a,b)=>b.id-a.id),items=matching.slice(0,20);return reply({next_cursor:matching.length>20?testCursor(items.at(-1)!.id):null,conversations:items.map(row=>({application_ref:row.application_ref,job_title:row.job_title,employer_name:row.employer_name,status:row.status,last_message_at:row.last_message_at,preview:row.preview}))});}
   if(p.includes('/security/')&&req.method()==='POST')state.securityWrites++;
   if(p.endsWith('/security/navigation'))return reply({can_manage:false,markets:[],organization_management:false});
   if(p.endsWith('/security/profile'))return reply({revision:'r1',values:{personal_name:'Review account',country_code:'CD',city:'Kinshasa',area:'Gombe'},primary_phone:{masked:'•••• 0001',verified:true},neighborhood:null});
@@ -50,11 +52,45 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,1440]
  const prefix=locale==='en'?'':`/${locale}`;
  await page.goto(`${prefix}/shida/space?view=messages`);
  await page.getByRole('button',{name:jobSearchCopy[locale].applications,exact:true}).click();
- await expect(page).toHaveURL(`${prefix}/shida/space/?view=job-search&section=applications`);
- await expect(page.getByRole('heading',{name:jobSearchCopy[locale].title,exact:true})).toBeVisible();
+ await expect(page).toHaveURL(`${prefix}/shida/space/?view=messages&employment=1`);
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(1);
+ await expect(page.locator('.candidate-conversation-row')).toContainText('Human resources assistant');
+ await expect(page.locator('.candidate-conversation-row')).toHaveAttribute('href',new RegExp('APP_fixture_1234'));
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.goBack();
  await expect(page.locator('.messages-tabs button[aria-current="page"]')).toHaveText(/Notifications|Mayebisi|Arifa/);
+});
+test('candidate conversation cursor stays stable when a new message reorders an older application',async({page})=>{
+ const state=await fixture(page);
+ state.conversations=Array.from({length:21},(_,i)=>({id:i+1,application_ref:`APP_fixture_${String(i+1).padStart(4,'0')}`,job_title:`Job ${i+1}`,employer_name:'Example organisation',status:'received',last_message_at:'2026-12-10T10:00:00Z',preview:'Recruiter message'}));
+ await page.goto('/shida/space?view=messages&employment=1');
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(20);
+ state.conversations[0]={...state.conversations[0],id:22,preview:'New message'};
+ await page.getByRole('button',{name:'Show more'}).click();
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(20);
+ await page.getByRole('button',{name:'Refresh'}).click();
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(20);
+ await expect(page.locator('.candidate-conversation-row').first()).toContainText('Job 1');
+});
+test('expired candidate session clears private conversation previews',async({page})=>{
+ const state=await fixture(page);
+ state.conversations=Array.from({length:21},(_,i)=>({id:i+1,application_ref:`APP_fixture_${String(i+1).padStart(4,'0')}`,job_title:`Job ${i+1}`,employer_name:'Example organisation',status:'received',last_message_at:'2026-12-10T10:00:00Z',preview:'Recruiter message'}));
+ await page.goto('/shida/space?view=messages&employment=1');
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(20);
+ state.conversationStatus=401;
+ await page.getByRole('button',{name:'Show more'}).click();
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(0);
+ await expect(page.locator('.candidate-conversations')).toHaveCount(0);
+});
+test('conversation endpoint denial does not retain private previews',async({page})=>{
+ const state=await fixture(page);
+ state.conversations=Array.from({length:21},(_,i)=>({id:i+1,application_ref:`APP_fixture_${String(i+1).padStart(4,'0')}`,job_title:`Job ${i+1}`,employer_name:'Example organisation',status:'received',last_message_at:'2026-12-10T10:00:00Z',preview:'Recruiter message'}));
+ await page.goto('/shida/space?view=messages&employment=1');
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(20);
+ state.conversationStatus=404;
+ await page.getByRole('button',{name:'Show more'}).click();
+ await expect(page.locator('.candidate-conversation-row')).toHaveCount(0);
+ await expect(page.locator('.candidate-conversations [role=alert]')).toBeVisible();
 });
 test('one notification, read versus action, filters and secure handoff',async({page})=>{
  const state=await fixture(page,1);await page.goto('/shida/space/?view=messages');await expect(page.locator('.notification-card')).toHaveCount(1);await expect.poll(()=>state.writes.includes('view')).toBe(true);expect(state.writes).not.toContain('read');expect(state.writes).not.toContain('acknowledge');await expect(page.locator('.notification-card .notice-main')).toHaveAttribute('href',urls[0]);

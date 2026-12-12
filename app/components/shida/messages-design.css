@@ -10,3 +10,16 @@
 .messages-space .messages-empty{border:0;background:transparent;padding:28px 12px}
 .messages-space .messages-empty a{min-height:44px;display:inline-flex;align-items:center}
 @media(max-width:700px){.messages-space .messages-tabs>button{flex:none;padding:8px 2px}.messages-space .messages-empty{padding:24px 8px}}
+.candidate-conversations h2{font:600 1.15rem/1.3 var(--shida-font-sans,inherit);margin:0 0 8px}
+.candidate-conversations-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}.candidate-conversations-heading button{border:0;background:transparent;color:#173e32;font:500 .9rem/1.3 var(--shida-font-sans,inherit);min-height:44px;cursor:pointer}
+.candidate-conversation-row{display:flex;align-items:center;gap:12px;min-height:76px;padding:12px 2px;border-bottom:1px solid #e6e5dc;color:#173e32;text-decoration:none}
+.candidate-conversation-icon{display:grid;place-items:center;flex:none;width:38px;height:38px;border-radius:10px;background:#eaf0e5}
+.candidate-conversation-icon svg{width:20px;height:20px}
+.candidate-conversation-main{display:grid;gap:2px;min-width:0;flex:1}
+.candidate-conversation-main strong,.candidate-conversation-preview{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.candidate-conversation-main small{color:#5d6b65;font-size:.81rem}
+.candidate-conversation-preview{color:#52645b;font-size:.88rem}
+.candidate-conversation-row time{align-self:flex-start;flex:none;color:#66746d;font-size:.75rem}
+.candidate-conversations-empty{margin:18px 0;color:#52645b}.candidate-conversations-empty a{display:inline-block;margin-left:8px;color:#173e32}
+.candidate-conversations-more{text-align:center;padding:12px}.candidate-conversations-more button,.candidate-conversations [role=alert] button{border:0;background:transparent;color:#173e32;font:inherit;font-weight:600;min-height:44px;cursor:pointer}
+@media(max-width:700px){.candidate-conversation-row{gap:9px}.candidate-conversation-row time{max-width:70px;text-align:right;line-height:1.25}.candidate-conversation-main small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}

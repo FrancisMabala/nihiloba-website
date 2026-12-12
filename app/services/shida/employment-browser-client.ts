@@ -3,6 +3,7 @@ import type {CandidateInterview} from "./employment-client";
 import { announcePersonalSessionChange } from "../../lib/personal-session-browser";
 import { announceLoginAttempt, authMutation, personalAuthBusy, loginUnconfirmed, markLoginUnconfirmed } from "../../lib/personal-login-browser";
 import type { CandidateApplication, EmploymentSession } from "../../types/shida-employment";
+import type {CandidateConversation} from "./employment-client";
 
 export class EmploymentBrowserError extends Error {
   constructor(public readonly code: string, public readonly status: number) {
@@ -78,6 +79,17 @@ export async function loadApplicationPage(signal?:AbortSignal,page=1){
 }
 export async function loadCandidateApplications(signal?:AbortSignal): Promise<CandidateApplication[]>{
  return (await loadApplicationPage(signal)).applications;
+}
+
+export async function loadCandidateConversations(signal?:AbortSignal,before:string|null=null):Promise<{conversations:CandidateConversation[];next_cursor:string|null}>{
+ const value=await request(`/conversations${before?`?before=${encodeURIComponent(before)}`:""}`,{signal});
+ if(!Array.isArray(value.conversations)||value.conversations.length>20||!(value.next_cursor===null||typeof value.next_cursor==="string"&&/^[A-Za-z0-9_-]{1,535}\.[0-9a-f]{64}$/.test(value.next_cursor)))throw new EmploymentBrowserError("malformed_response",502);
+ const conversations=value.conversations.map(raw=>{
+  const row=record(raw);
+  if(typeof row.application_ref!=="string"||!/^APP_[A-Za-z0-9_-]{4,76}$/.test(row.application_ref)||typeof row.job_title!=="string"||typeof row.employer_name!=="string"||typeof row.preview!=="string"||Array.from(row.preview).length>160||typeof row.last_message_at!=="string"||!Number.isFinite(Date.parse(row.last_message_at)))throw new EmploymentBrowserError("malformed_response",502);
+  return row as CandidateConversation;
+ });
+ return {conversations,next_cursor:value.next_cursor as string|null};
 }
 
 export async function loadCandidateApplication(reference: string): Promise<CandidateApplication> {

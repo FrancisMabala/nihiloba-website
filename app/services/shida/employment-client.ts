@@ -163,6 +163,26 @@ export async function getCandidateApplications(token:string):Promise<CandidateAp
  return (await getCandidateApplicationPage(token)).applications;
 }
 
+export type CandidateConversation = {
+ application_ref:string; job_title:string; employer_name:string;
+ status:EmploymentApplicationStatus; last_message_at:string; preview:string;
+};
+export async function getCandidateConversations(token:string,before:string|null=null):Promise<{conversations:CandidateConversation[];next_cursor:string|null}>{
+ const path=`/api/dashboard/employment/application-conversations${before?`?before=${encodeURIComponent(before)}`:""}`;
+ const envelope=record((await backendRequest(path,{redirect:'error'},token)).payload);
+ if(!Array.isArray(envelope.conversations)||envelope.conversations.length>20||!(envelope.next_cursor===null||typeof envelope.next_cursor==="string"&&/^[A-Za-z0-9_-]{1,535}\.[0-9a-f]{64}$/.test(envelope.next_cursor)))throw new EmploymentApiError("malformed_response",502);
+ const conversations=envelope.conversations.map(value=>{
+  const row=record(value),reference=text(row.application_ref,true)!;
+  if(!/^APP_[A-Za-z0-9_-]{4,76}$/.test(reference))throw new EmploymentApiError("malformed_response",502);
+  const timestamp=text(row.last_message_at,true)!;
+  if(!Number.isFinite(Date.parse(timestamp)))throw new EmploymentApiError("malformed_response",502);
+  const preview=text(row.preview)!;
+  if(Array.from(preview).length>160)throw new EmploymentApiError("malformed_response",502);
+  return {application_ref:reference,job_title:text(row.job_title,true)!,employer_name:text(row.employer_name,true)!,status:status(row.status),last_message_at:timestamp,preview};
+ });
+ return {conversations,next_cursor:envelope.next_cursor as string|null};
+}
+
 export async function getCandidateApplication(token: string, reference: string): Promise<CandidateApplication> {
   const envelope = record((await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(reference)}`, {redirect:'error'}, token)).payload);
   return parseCandidateApplication(envelope.application);
