@@ -219,6 +219,7 @@ export type CandidateInterview = {
   reference: string; application_ref?: string; job_title?: string; revision: number; state: "proposed" | "confirmed" | "reschedule_requested" | "declined" | "cancelled" | "completed" | "no_show";
   starts_at: string; ends_at: string; timezone_name: string; mode: "in_person" | "video" | "phone";
   title: string; location: string | null; meeting_link: string | null; instructions: string | null; candidate_availability: string | null;
+  group_interview: boolean;
   can_respond: boolean; allowed_actions: Array<"confirm" | "decline" | "request_reschedule">;
 };
 
@@ -233,6 +234,8 @@ function parseCandidateInterview(value: unknown): CandidateInterview {
   const allowedActions = ["confirm", "decline", "request_reschedule"] as const;
   if (!Array.isArray(row.allowed_actions) || row.allowed_actions.some(action => !allowedActions.includes(action)))
     throw new EmploymentApiError("malformed_response", 502);
+  if (row.group_interview != null && typeof row.group_interview !== 'boolean')
+    throw new EmploymentApiError("malformed_response", 502);
   return {
     reference: text(row.reference, true)!, revision: row.revision as number, state: row.state as CandidateInterview["state"],
     application_ref: row.application_ref==null?undefined:text(row.application_ref,true)!,
@@ -240,6 +243,7 @@ function parseCandidateInterview(value: unknown): CandidateInterview {
     starts_at: starts, ends_at: ends, timezone_name: text(row.timezone_name, true)!, mode: row.mode as CandidateInterview["mode"],
     title: text(row.title, true)!, location: text(row.location), meeting_link: text(row.meeting_link),
     instructions: text(row.instructions), candidate_availability: text(row.candidate_availability),
+    group_interview: row.group_interview === true,
     can_respond: row.can_respond === true, allowed_actions: row.allowed_actions as CandidateInterview["allowed_actions"],
   };
 }
