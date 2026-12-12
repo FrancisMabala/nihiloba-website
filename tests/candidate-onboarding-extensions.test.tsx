@@ -1,7 +1,7 @@
 import {describe,expect,it,vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {ProfessionalProfileForm,invalidHistoryDates} from '../app/components/shida/professional-profile-form';
-import {candidateValues,professionalDraftValues} from '../app/components/shida/candidate-profile-space';
+import {candidateSaveIssueMessage,candidateValues,professionalDraftValues} from '../app/components/shida/candidate-profile-space';
 import {CandidateChips} from '../app/components/shida/candidate-chips';
 import {formText} from '../app/lib/professional-form-copy';
 import {candidateResumeStep} from '../app/lib/candidate-ux';
@@ -9,6 +9,14 @@ import {candidateResumeStep} from '../app/lib/candidate-ux';
 const noop=vi.fn();
 const base={values:{},step:0,categories:[],editing:false,existingCV:false,busy:false,frozen:false,confirmed:false,setConfirmed:noop,setStep:noop,change:noop,save:noop,finish:noop,upload:async()=>{},uploadPhoto:async()=>{},removePhoto:async()=>{}};
 describe('candidate onboarding extensions',()=>{
+ it.each(['fr','en','ln','sw'] as const)('explains safe field errors without echoing private input in %s',locale=>{
+  for(const code of ['candidate_social_link_invalid','candidate_photo_unavailable','candidate_cv_choice_required','candidate_document_required','candidate_confirmation_required','professional_profile_required_fields','candidate_progress_too_large']){
+   const message=candidateSaveIssueMessage(locale,code);
+   expect(message.length).toBeGreaterThan(15);
+   expect(message).not.toContain(code);
+  }
+  expect(candidateSaveIssueMessage(locale,'PRIVATE CANDIDATE LINK')).not.toContain('PRIVATE CANDIDATE LINK');
+ });
  it.each(['fr','en','ln','sw'] as const)('starts optional matching alerts off with separate visibility guidance in %s',locale=>{
   const html=renderToStaticMarkup(<ProfessionalProfileForm {...base} locale={locale}/>);
   expect(html).toContain(formText(locale,'alerts'));expect(html).toContain(formText(locale,'alertsHelp'));
@@ -20,6 +28,10 @@ describe('candidate onboarding extensions',()=>{
   expect(candidateValues({job_alerts_enabled:'false',desired_titles:'Accountant, Assistant'})).toEqual({job_alerts_enabled:false,desired_titles:['Accountant','Assistant']});
   expect(candidateValues({job_alerts_enabled:'true'})).toEqual({job_alerts_enabled:true});
   expect(candidateValues({city:'Goma'})).not.toHaveProperty('job_alerts_enabled');
+ });
+ it('lets a resumed draft with a missing CV continue without one',()=>{
+  const html=renderToStaticMarkup(<ProfessionalProfileForm {...base} locale="en" step={1} values={{cv_choice:'1'}}/>);
+  expect(html).toContain('Continue without a CV');
  });
  it.each(['fr','en','ln','sw'] as const)('makes the image optional and keeps the file types bounded in %s',locale=>{
   const html=renderToStaticMarkup(<ProfessionalProfileForm {...base} locale={locale} step={1}/>);

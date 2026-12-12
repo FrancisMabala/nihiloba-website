@@ -51,7 +51,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
    if((name===''||name==='profile')&&method==='POST'&&response.status===422){
     const body=await response.json().catch(()=>null);
     const code=body?.detail?.code;
-    const allowedCodes=new Set(['candidate_history_date_invalid','candidate_history_invalid','candidate_experience_conflict','candidate_document_unavailable','candidate_document_invalid','candidate_document_edit_separate','candidate_category_invalid']);
+    const allowedCodes=new Set(['candidate_history_date_invalid','candidate_history_invalid','candidate_experience_conflict','candidate_document_unavailable','candidate_document_invalid','candidate_document_edit_separate','candidate_category_invalid','candidate_social_link_invalid','candidate_photo_unavailable','candidate_cv_choice_required','candidate_document_required','candidate_confirmation_required','professional_profile_required_fields','candidate_progress_too_large']);
     if(typeof code==='string'&&allowedCodes.has(code))return Response.json({code},{status:422,headers:PRIVATE_HEADERS});
    }
    return fail(response.status>=400&&response.status<600?response.status:502);

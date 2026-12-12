@@ -4,7 +4,8 @@ import {test,expect,type Page} from '@playwright/test';
 import {formText} from '../../app/lib/professional-form-copy';
 import {candidateUX} from '../../app/lib/candidate-ux';
 import {candidateCopy} from '../../app/lib/candidate-profile-copy';
-async function fixture(page:Page, options:{success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean}={}){
+import {candidateSaveIssueMessage} from '../../app/components/shida/candidate-profile-space';
+async function fixture(page:Page, options:{success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean;validationError?:string}={}){
  let draft:Record<string,unknown>|null=options.expired?{public_ref:'COP_test',profile_type:'occasional_work',state:'expired',revision:2,updated_at:'2026-11-06T10:00:00Z',values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'},return_job_ref:null}:null;
  let profiles:Record<string,unknown>[]=options.existing?[{reference:'CND_test',type:'occasional_work',version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'}}]:[];
  const writes:Record<string,unknown>[]=[];
@@ -21,6 +22,7 @@ async function fixture(page:Page, options:{success?:boolean;expired?:boolean;exi
    if(body.action==='save'){if(options.failSave)return reply({},503);draft={...draft,revision:Number(draft?.revision)+1,values:body.values};return reply(draft);}
    if(body.action==='recover'){draft={...draft,state:'active',revision:3};return reply(draft);}
    if(body.action==='finalize'){
+    if(options.validationError&&writes.filter(item=>item.action==='finalize').length===1)return reply({code:options.validationError},422);
     if(!options.success)return reply({},503);
     profiles=[{reference:'CND_test',type:draft?.profile_type,version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:draft?.values}];draft={...draft,state:'completed',values:{}};return reply(draft);
    }
@@ -57,6 +59,35 @@ for(const [locale,width] of (['en','fr','ln','sw'] as const).flatMap(locale=>([3
  const final=writes.filter(w=>w.action==='finalize');expect(final[0]).toEqual(final[1]);
  expect(writes.filter(w=>w.action==='save')).toHaveLength(1);
  expect(writes.find(w=>w.action==='save')?.values).toMatchObject({desired_titles:['Assistant','Clerk'],cv_choice:'2'});
+});
+
+for(const [locale,width] of [['fr',360],['en',1440]] as const)test(`definite profile validation unlocks editing ${locale} ${width}`,async({page})=>{
+ const writes=await fixture(page,{success:true,validationError:'candidate_social_link_invalid'}),t=candidateCopy[locale];
+ await page.setViewportSize({width,height:900});
+ await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=candidate`);
+ const panel=page.locator('.candidate-profile-panel').filter({has:page.getByRole('heading',{name:workspaceCopy[locale].company,exact:true})});
+ await panel.getByRole('button',{name:workspaceCopy[locale].start,exact:true}).click();
+ const wizard=page.locator('.candidate-form');
+ const select=async(name:string,option:string)=>{await wizard.getByRole('combobox',{name}).click();await wizard.getByRole('option',{name:option,exact:true}).click();};
+ await select(t.fields.primary_category,'Administration');
+ await wizard.getByLabel(t.fields.desired_titles,{exact:true}).fill('Assistant');await page.keyboard.press('Enter');
+ await wizard.getByLabel(t.fields.city).fill('Kinshasa');
+ await wizard.getByLabel(candidateUX[locale].contracts[0],{exact:true}).check();
+ await select(t.fields.availability,candidateUX[locale].availability[0]);
+ await wizard.getByRole('button',{name:t.next,exact:true}).click();
+ await select(t.fields.experience_level,candidateUX[locale].experience[0]);
+ await wizard.getByLabel(t.fields.skills,{exact:true}).fill('Excel');await page.keyboard.press('Enter');
+ await wizard.getByLabel(t.fields.description,{exact:false}).fill('Test candidate information');
+ await wizard.getByRole('button',{name:formText(locale,'check'),exact:true}).click();
+ await wizard.getByLabel(t.confirm,{exact:true}).check();
+ await wizard.getByRole('button',{name:t.create,exact:true}).click();
+ await expect(page.locator('.candidate-notice[role="alert"]')).toContainText(candidateSaveIssueMessage(locale,'candidate_social_link_invalid'));
+ await expect(wizard.getByRole('button',{name:t.create,exact:true})).toBeEnabled();
+ await wizard.getByRole('button',{name:t.create,exact:true}).click();
+ await expect.poll(()=>writes.filter(item=>item.action==='finalize').length).toBe(2);
+ await expect(page.locator('.candidate-notice[role="alert"]')).toHaveCount(0);
+ expect(writes.filter(item=>item.action==='save')).toHaveLength(2);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 });
 
 test('expired occasional progress resumes and creates one private profile',async({page})=>{

@@ -33,6 +33,9 @@ it('relays only known field error codes, never private backend details',async()=
  upstream.mockResolvedValueOnce(Response.json({detail:{code:'candidate_history_date_invalid',private:'candidate name'}},{status:422}));
  const field=await POST(request('POST','{"action":"save","revision":1}'),context());
  expect(field.status).toBe(422);expect(await field.json()).toEqual({code:'candidate_history_date_invalid'});
+ upstream.mockResolvedValueOnce(Response.json({detail:{code:'candidate_social_link_invalid',private:'candidate name'}},{status:422}));
+ const link=await POST(request('POST','{"action":"save","revision":1}'),context());
+ expect(link.status).toBe(422);expect(await link.json()).toEqual({code:'candidate_social_link_invalid'});
  upstream.mockResolvedValueOnce(Response.json({detail:{code:'private_candidate_name'}},{status:422}));
  const unknown=await POST(request('POST','{"action":"save","revision":1}'),context());
  expect(unknown.status).toBe(422);expect(await unknown.text()).not.toContain('private_candidate_name');
