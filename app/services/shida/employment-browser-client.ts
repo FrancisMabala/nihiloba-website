@@ -56,6 +56,7 @@ export async function beginEmploymentLogin(phone: string): Promise<string> {
 
 export async function completeEmploymentLogin(challengeRef: string, code: string): Promise<EmploymentSession> {
   const result = session((await request("/auth/verify-code", { method: "POST", body: JSON.stringify({ challenge_ref: challengeRef, code }) })).user);
+  pendingCandidateActions.clear();
   pendingInterviewResponses.clear();
   announcePersonalSessionChange();
   return result;
@@ -63,6 +64,7 @@ export async function completeEmploymentLogin(challengeRef: string, code: string
 
 export async function endEmploymentSession(): Promise<void> {
   announceLoginAttempt();
+  pendingCandidateActions.clear();
   pendingInterviewResponses.clear();
   try { await authMutation(async () => { markLoginUnconfirmed(true); await request("/logout/", { method: "POST", body: "{}" }); markLoginUnconfirmed(false); }); }
   finally { announcePersonalSessionChange(); }
@@ -82,16 +84,23 @@ export async function loadCandidateApplication(reference: string): Promise<Candi
   return parseCandidateApplication((await request(`/applications/${encodeURIComponent(reference)}`)).application);
 }
 
-let pendingCandidateAction:{intent:string;key:string}|null=null;
+const pendingCandidateActions=new Map<string,{intent:string;key:string}>();
 export async function candidateApplicationAction(reference:string, action:'reply'|'withdraw'|'follow_up',
   expectedRevision:number, body?:string):Promise<void>{
   const intent=JSON.stringify([reference,action,expectedRevision,action==='reply'?body?.trim():null]);
-  if(pendingCandidateAction?.intent!==intent)pendingCandidateAction={intent,key:crypto.randomUUID()};
-  await request(`/applications/${encodeURIComponent(reference)}/actions`,{
-    method:'POST',body:JSON.stringify({action,expected_revision:expectedRevision,idempotency_key:pendingCandidateAction.key,
-      ...(action==='reply'?{body:body?.trim()}:{}),...(action==='withdraw'||action==='follow_up'?{confirmed:true}:{})}),
-  });
-  if(pendingCandidateAction?.intent===intent)pendingCandidateAction=null;
+  let pending=pendingCandidateActions.get(reference);
+  if(pending?.intent!==intent){pending={intent,key:crypto.randomUUID()};pendingCandidateActions.set(reference,pending)}
+  try{
+    await request(`/applications/${encodeURIComponent(reference)}/actions`,{
+      method:'POST',body:JSON.stringify({action,expected_revision:expectedRevision,idempotency_key:pending.key,
+        ...(action==='reply'?{body:body?.trim()}:{}),...(action==='withdraw'||action==='follow_up'?{confirmed:true}:{})}),
+    });
+  }catch(error){
+    if(error instanceof EmploymentBrowserError&&[400,401,403,404,409,422].includes(error.status)
+      &&pendingCandidateActions.get(reference)===pending)pendingCandidateActions.delete(reference);
+    throw error;
+  }
+  if(pendingCandidateActions.get(reference)===pending)pendingCandidateActions.delete(reference);
 }
 
 export async function loadCandidateInterview(reference: string): Promise<CandidateInterview> {
@@ -126,6 +135,7 @@ export async function respondToCandidateInterview(reference: string, interview: 
 }
 const pendingInterviewResponses=new Map<string,string>();
 if(typeof window!=="undefined"){
-  window.addEventListener("shida-personal-session-changed",()=>pendingInterviewResponses.clear());
-  window.addEventListener("storage",event=>{if(event.key==="shida-personal-session-changed")pendingInterviewResponses.clear();});
+  const clearPendingActions=()=>{pendingCandidateActions.clear();pendingInterviewResponses.clear()};
+  window.addEventListener("shida-personal-session-changed",clearPendingActions);
+  window.addEventListener("storage",event=>{if(event.key==="shida-personal-session-changed")clearPendingActions();});
 }

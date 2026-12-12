@@ -177,6 +177,63 @@ describe('candidate C04 private actions',()=>{
   await candidateApplicationAction('APP_candidate-safe','reply',2,'Hello');
   expect(keys).toHaveLength(2);expect(keys[1]).toBe(keys[0]);
  });
+ it('keeps an uncertain reply key when another application is opened',async()=>{
+  const keys:string[]=[];
+  vi.stubGlobal('fetch',vi.fn(async(_input:RequestInfo|URL,init?:RequestInit)=>{
+   keys.push(JSON.parse(String(init?.body)).idempotency_key);
+   if(keys.length<=2)throw new TypeError('response lost');
+   return new Response(JSON.stringify({saved:true}),{status:200});
+  }));
+  await expect(candidateApplicationAction('APP_first','reply',2,'Hello')).rejects.toThrow();
+  await expect(candidateApplicationAction('APP_second','reply',1,'Other')).rejects.toThrow();
+  await candidateApplicationAction('APP_first','reply',2,'Hello');
+  expect(keys[2]).toBe(keys[0]);
+  expect(keys[1]).not.toBe(keys[0]);
+ });
+ it('does not reuse a rejected stale revision operation',async()=>{
+  const keys:string[]=[];let attempts=0;
+  vi.stubGlobal('fetch',vi.fn(async(_input:RequestInfo|URL,init?:RequestInit)=>{
+   keys.push(JSON.parse(String(init?.body)).idempotency_key);
+   return ++attempts===1?new Response(JSON.stringify({error:{code:'stale_application'}}),{status:409}):
+    new Response(JSON.stringify({saved:true}),{status:200});
+  }));
+  await expect(candidateApplicationAction('APP_conflict','reply',2,'Hello')).rejects.toMatchObject({status:409});
+  await candidateApplicationAction('APP_conflict','reply',2,'Hello');
+  expect(keys[1]).not.toBe(keys[0]);
+ });
+ it('does not erase another pending reply when an earlier request is denied',async()=>{
+  const keys:string[]=[];let finishDenied:(response:Response)=>void=()=>{};
+  vi.stubGlobal('fetch',vi.fn(async(input:RequestInfo|URL,init?:RequestInit)=>{
+   const reference=String(input);const key=JSON.parse(String(init?.body)).idempotency_key;
+   if(reference.includes('APP_denied'))return new Promise<Response>(resolve=>{finishDenied=resolve});
+   keys.push(key);
+   if(keys.length===1)throw new TypeError('response lost');
+   return new Response(JSON.stringify({saved:true}),{status:200});
+  }));
+  const denied=candidateApplicationAction('APP_denied','reply',2,'Denied');
+  await expect(candidateApplicationAction('APP_pending','reply',2,'Pending')).rejects.toThrow();
+  finishDenied(new Response(JSON.stringify({error:{code:'employment_unavailable'}}),{status:403}));
+  await expect(denied).rejects.toMatchObject({status:403});
+  await candidateApplicationAction('APP_pending','reply',2,'Pending');
+  expect(keys[1]).toBe(keys[0]);
+ });
+ it('clears uncertain replies when the personal session changes in this or another tab',async()=>{
+  const browser=new EventTarget();vi.stubGlobal('window',browser);vi.resetModules();
+  const {candidateApplicationAction:send}=await import('../app/services/shida/employment-browser-client');
+  const keys:string[]=[];
+  vi.stubGlobal('fetch',vi.fn(async(_input:RequestInfo|URL,init?:RequestInit)=>{
+   keys.push(JSON.parse(String(init?.body)).idempotency_key);
+   if(keys.length===1||keys.length===3)throw new TypeError('response lost');
+   return new Response(JSON.stringify({saved:true}),{status:200});
+  }));
+  await expect(send('APP_session','reply',2,'Hello')).rejects.toThrow();
+  browser.dispatchEvent(new Event('shida-personal-session-changed'));
+  await send('APP_session','reply',2,'Hello');
+  await expect(send('APP_storage','reply',2,'Hello')).rejects.toThrow();
+  browser.dispatchEvent(Object.assign(new Event('storage'),{key:'shida-personal-session-changed'}));
+  await send('APP_storage','reply',2,'Hello');
+  expect(keys[1]).not.toBe(keys[0]);expect(keys[3]).not.toBe(keys[2]);
+ });
 });
 
 describe('candidate interview list gateway',()=>{
