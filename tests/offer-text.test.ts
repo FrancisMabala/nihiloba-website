@@ -35,3 +35,16 @@ it('preserves literal email characters alongside formatted application instructi
   expect(render(text)).toContain('recrutement_rdc_est@example.org et indiquez <strong>votre ville</strong>');
   expect(plainOfferText(text)).toContain('recrutement_rdc_est@example.org');
 });
+it('preserves underscores inside existing identifiers',()=>{
+  const text='Managed work_item_v2 and field_ops IDs; _separate emphasis_ remains.';
+  expect(render(text)).toContain('work_item_v2 and field_ops IDs; <em>separate emphasis</em>');
+  expect(plainOfferText(text)).toContain('work_item_v2 and field_ops IDs; separate emphasis');
+});
+it('keeps existing bold selections and renders italic selections without changing identifiers',()=>{
+  expect(render('pré**sélection**')).toContain('pré<strong>sélection</strong>');
+  expect(render('** coordination **')).toContain('<strong> coordination </strong>');
+  expect(render('A *partial* selection and _whole word_.')).toContain('<em>partial</em> selection and <em>whole word</em>');
+  expect(render('work_item_v2')).toContain('work_item_v2');
+  expect(render('2 * 3 * 4 units')).toContain('2 * 3 * 4 units');
+  expect(render('2*3*4 units')).toContain('2*3*4 units');
+});

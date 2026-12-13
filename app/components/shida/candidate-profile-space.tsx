@@ -60,7 +60,7 @@ function SavedHouseholdProfile({profile,communes,locale,compact=false}:{profile:
 export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Locale;binding:string;onUnauthorized:()=>void}){
  const t=candidateCopy[locale],u=candidateUX[locale],prefix=locale==='en'?'':`/${locale}`;
  const [data,setData]=useState<Data|null>(null),[draft,setDraft]=useState<Draft|null>(null),[profile,setProfile]=useState<Profile|null>(null),[values,setValues]=useState<Record<string,string>>({}),[step,setStep]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[conflict,setConflict]=useState(false),[dirty,setDirty]=useState(false),[confirmed,setConfirmed]=useState(false),[consent,setConsent]=useState<string|null>(null),[success,setSuccess]=useState<Kind|null>(null);
- const [reading,setReading]=useState<Profile|null>(null),[updated,setUpdated]=useState(false);
+ const [reading,setReading]=useState<Profile|null>(null),[updated,setUpdated]=useState(false),[historyEditing,setHistoryEditing]=useState(false);
  const {request:ask,confirmation}=useConfirmation(locale);
  const dialogs=confirmationActions[locale];
  const finalIntent=useRef<{action:string;public_ref:string;revision:number;confirmed:boolean}|null>(null);
@@ -69,7 +69,7 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Lo
  const lock=useRef(false),alive=useRef(true),keys=useRef<Partial<Record<Kind,string>>>({});
  const unauthorized=useRef(onUnauthorized);useEffect(()=>{unauthorized.current=onUnauthorized;},[onUnauthorized]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
- useWorkDraft(dirty,t.error);
+ useWorkDraft(dirty||historyEditing,t.error);
  const api=useCallback(async(path='',body?:unknown,query:Record<string,string>={},method?:string,signal?:AbortSignal)=>{const file=body instanceof File;const response=await fetch(`/api/shida/personal/candidate${path}/?${new URLSearchParams({language:locale,...query})}`,{method:method??(body===undefined?'GET':'POST'),cache:'no-store',credentials:'same-origin',signal,headers:{'X-Shida-Session':binding,...(body!==undefined?{'Content-Type':file?body.type:'application/json'}:{})},body:body===undefined?undefined:file?body:JSON.stringify(body)});if(response.status===401){unauthorized.current();throw new Error('401');}if(!response.ok){if(response.status===422){const issue=await response.json().catch(()=>null);throw new CandidateValidationError(typeof issue?.code==='string'&&isCandidateSaveIssue(issue.code)?issue.code:'422');}throw new Error(String(response.status));}return response.json();},[binding,locale]);
  const suggestTitles=useCallback(async(category:string,query:string,signal:AbortSignal)=>{
   const result=await api('/title-suggestions',undefined,{category,query},undefined,signal);
@@ -141,7 +141,7 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Lo
  }
  async function changePhoto(file?:File){
   if(file){const error=fileValidation(file,locale,5,['image/jpeg','image/png','image/webp'],'JPEG, PNG, WebP');if(error)throw Error(error);}
-  if(lock.current||finalPending||conflict)throw Error(t.error);
+  if(lock.current||finalPending||conflict||historyEditing)throw Error(t.error);
   lock.current=true;setBusy(true);setMessage('');finalIntent.current=null;setConfirmed(false);
   try{
    let target:Record<string,string>;
@@ -168,14 +168,14 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized}:{locale:Lo
   return <section className="candidate-workspace"><h2>{c.profile}</h2><SavedHouseholdProfile profile={profile} communes={data?.metadata.communes??[]} locale={locale}/><a href={editUrl.pathname+editUrl.search}>{c.edit}</a>{returnRef&&<p><a href={prefix+'/shida/space?'+new URLSearchParams({view:'job-offer',kind:'apply',offer:returnRef})}>{c.title}</a></p>}</section>;
  }
  return <section className="candidate-workspace" aria-busy={busy}>
-  <WenzeLeaveDialog locale={locale} title={u.leave} onSave={async()=>{if(lock.current||finalPending||conflict)throw Error();lock.current=true;try{await save();}finally{lock.current=false;}}}/>
+  <WenzeLeaveDialog locale={locale} title={u.leave} onSave={async()=>{if(lock.current||finalPending||conflict||historyEditing)throw Error();lock.current=true;try{await save();}finally{lock.current=false;}}}/>
   {confirmation}
   {message&&<div role="alert" className="candidate-notice">{message}<button disabled={busy} onClick={()=>void run(async()=>{await load();if(draft){const next=(await api()) as Data;const current=next.progress.find(d=>d.public_ref===draft.public_ref);if(current&&current.state==='active')begin(current);else{finalIntent.current=null;setFinalPending(false);setDraft(null);setDirty(false);}}else if(profile){const next=(await api()) as Data;const current=next.profiles.find(p=>p.reference===profile.reference);if(current){setProfile(current);setValues(inputValues(current.values));setDirty(false);}}})}>{t.reload}</button></div>}
   {success&&<p role="status" className="candidate-notice">{success==='professional'?t.success:occText(locale,updated?'updated':'saved')}</p>}
   {!data&&!message&&<p role="status">{t.loading}</p>}
   {data&&(draft||profile)&&kind==='occasional_work'?<OccasionalWizard locale={locale} values={values} communes={data.metadata.communes??[]} editing={!!profile||!!draft?.editing} busy={busy||conflict} pending={finalPending} change={v=>change('occasional_answers',v)} onSave={()=>void run(exit)} onFinish={()=>void run(async()=>{if(!finalIntent.current){const s=await save();if(!s)return;finalIntent.current={action:'finalize',public_ref:s.public_ref,revision:s.revision,confirmed:true};}setFinalPending(true);await api('',finalIntent.current);setFinalPending(false);finalIntent.current=null;setDraft(null);setProfile(null);setDirty(false);setUpdated(Boolean(profile||draft?.editing));setSuccess('occasional_work');delete keys.current.occasional_work;if(returnRef&&new URLSearchParams(window.location.search).get("from")==="mission"){window.location.assign(prefix+"/shida/space?"+new URLSearchParams({view:"job-offer",kind:"apply",offer:returnRef}));return}await load();})}/>:data&&(draft||profile)?<ProfessionalProfileForm key={draft?.profile_type??profile?.reference} locale={locale} values={values} step={step}
     categories={data.metadata.categories} editing={Boolean(profile||draft?.editing)} documentEditSeparate={Boolean(draft?.editing)} existingCV={Boolean(profile?.has_cv||draft?.editing&&data.profiles.find(p=>p.reference===draft.editing)?.has_cv)}
-    busy={busy||conflict} frozen={finalPending} confirmed={confirmed} setConfirmed={setConfirmed}
+    busy={busy||conflict} frozen={finalPending} confirmed={confirmed} setConfirmed={setConfirmed} onHistoryEditingChange={setHistoryEditing}
     setStep={setStep} change={change} save={()=>void run(exit)} finish={()=>void run(finishProfessional)}
     photo={profile?.photo??draft?.photo} uploadPhoto={file=>changePhoto(file)} removePhoto={()=>changePhoto()} loadPhoto={loadPhoto} suggestTitles={suggestTitles}
     upload={async file=>{

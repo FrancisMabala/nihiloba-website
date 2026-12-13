@@ -3,6 +3,8 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {ProfessionalProfileForm,invalidHistoryDates} from '../app/components/shida/professional-profile-form';
 import {candidateSaveIssueMessage,candidateValues,professionalDraftValues} from '../app/components/shida/candidate-profile-space';
 import {CandidateChips} from '../app/components/shida/candidate-chips';
+import {ProfessionalHistoryEditor} from '../app/components/shida/professional-history-editor';
+import {formatOfferSelection} from '../app/lib/offer-formatting';
 import {formText} from '../app/lib/professional-form-copy';
 import {candidateResumeStep} from '../app/lib/candidate-ux';
 
@@ -77,5 +79,22 @@ describe('candidate onboarding extensions',()=>{
   expect(html).toContain(formText(locale,'historyExperience'));
   expect(html).toContain(formText(locale,'historyEducation'));
   expect(html).toContain('checked=""');
+ });
+ it.each(['fr','en','ln','sw'] as const)('renders existing history read-only with safe formatting in %s',locale=>{
+  const entry={title:'Analyst',organization:'Example',start_date:'2024-11',end_date:'2025-03',description:'**Research**\n- Coordination\n<script>alert(1)</script>'};
+  const html=renderToStaticMarkup(<ProfessionalHistoryEditor locale={locale} kind="experience" value={JSON.stringify([entry])} disabled={false} onChange={noop}/>);
+  expect(html).toContain('Analyst');expect(html).toContain('Example');expect(html).toContain('<strong>Research</strong>');
+  expect(html).toContain('<li>Coordination</li>');expect(html).not.toContain('history-description-experience');
+  expect(html).toContain('&lt;script&gt;');expect(html).not.toContain('<script>');
+  expect(html).not.toContain('professional-history-edit');
+ });
+ it('formats complete list lines and preserves Markdown on repeated emphasis edits',()=>{
+  const bullets=formatOfferSelection('One\nTwo',0,7,'bullets','Details').value;
+  expect(bullets).toBe('- One\n- Two');
+  const bold=formatOfferSelection(bullets,0,bullets.length,'bold','Details').value;
+  expect(bold).toBe('- **One**\n- **Two**');
+  expect(formatOfferSelection('**One**',0,7,'bold','Details').value).toBe('One');
+  expect(formatOfferSelection('coordination ',0,13,'italic','Details').value).toBe('*coordination* ');
+  expect(formatOfferSelection('préselection',3,12,'italic','Details').value).toBe('pré*selection*');
  });
 });
