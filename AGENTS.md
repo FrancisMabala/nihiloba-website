@@ -8,9 +8,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## SHIDA development policy — v3, 19 November 2026
+## SHIDA development policy — v3, amended 13 December 2026
 
-Approved: D + R2 + M0; M1 deferred. Read and apply the complete policy at
+Approved: D + R2 + M0 + approved-batch release (RA) and bounded M1. Read and apply the complete policy at
 `C:\Users\mabal\.codex\policies\shida-development-v3.txt` and target register
 `C:\Users\mabal\.codex\policies\shida-targets-v3.json` before policy decisions.
 These are required instructions. This replaces v2 common policy and obsolete
@@ -18,20 +18,26 @@ These are required instructions. This replaces v2 common policy and obsolete
 Current narrower task restrictions and platform/repository controls prevail.
 Missing policy, material conflicts or unknown effects block the affected action.
 
-The Coordinator independently organizes workers and independent QA. Do not ask
-again for qualifying D/R2/M0 actions. R2 requires every exact-source CI/acceptance,
-target, compatibility, recovery and verification gate. Verify the full deployed
-SHA. M0 requires a pinned DB identity and genuinely enforced no-op predeploy;
-unknown migration state blocks release. Every production schema change needs
-separate explicit approval. Preserve active owners, unrelated work and secrets.
+The founder grants standing authority for approved-batch implementation and
+validated production deployment, including private recruitment notifications,
+backend contracts, necessary bounded migrations and cross-service integrations.
+Do not request repeated case-specific or per-SHA approval for those effects.
+Founder approval and technical acceptance are separate. Preserve every applicable
+security, privacy, authorization, independent review, CI, migration rehearsal,
+backup/restore, compatible rollback and exact deployment verification gate.
+M0 requires a pinned DB and enforced no-op predeploy. Bounded M1 applies only
+to necessary approved-batch changes on the pinned existing database after the
+authoritative policy's safeguards. Platform protections and narrower task
+restrictions remain binding. Preserve active owners, unrelated work and secrets.
 
 ## Testing and evidence
 
 Apply the complete policy's Testing and evidence requirements. Use focused
 component/dependency/regression tests and broaden for actual risk or mandatory
 gates; do not automatically run the full Backend suite. Independent QA and
-mandatory CI/acceptance remain required. Only D's narrow additive CI selector
-exception has standing approval. Record commands, cwd, exact source and actual
+mandatory CI/acceptance remain required. Approved-batch CI planner corrections
+follow the authoritative policy's independent-review and no-weakening rules.
+Record commands, cwd, exact source and actual
 results; distinguish failed/skipped/historical checks. Documentation-only work
 requires diff/reference checks and git diff --check, not application builds/tests
 unless a separate mandatory gate applies. Maintain versioned status and report
