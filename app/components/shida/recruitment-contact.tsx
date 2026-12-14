@@ -12,6 +12,7 @@ const labels = {
   ln: {apply:'Sɛngá mosala epai ya mopesi mosala', signIn:'Kɔtá na konti na yo mpo na komona ndenge ya kosolola na mopesi mosala.', email:'Sɛngá mosala na e-mail', phone:'Bengá', busy:'Ezali kofungwama…', closed:'Okoki lisusu te kozwa e-mail to telefone mpo na mosala oyo.', error:'E-mail mpe telefone emonani te. Meká lisusu.'},
   sw: {apply:'Omba kazi kwa mwajiri', signIn:'Ingia ili uone mawasiliano ya mwajiri.', email:'Omba kwa barua pepe', phone:'Piga simu', busy:'Inapakia…', closed:'Mawasiliano hayapatikani tena kwa nafasi hii.', error:'Mawasiliano hayakuweza kupakiwa. Jaribu tena.'},
 };
+export const recruitmentContactEmailLabel=(locale:keyof typeof labels)=>labels[locale].email;
 
 type Contact = {email: string | null; phone: string | null};
 

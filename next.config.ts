@@ -76,6 +76,16 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: contentSecurityPolicy.replace("frame-ancestors 'none'", "frame-ancestors https://business.nihiloba.com") },
         ],
       })),
+      ...["/shida/emplois/preview", "/:lang(en|fr|ln|sw)/shida/emplois/preview"].map(source => ({
+        source,
+        headers: [...privatePageHeaders,
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "Content-Security-Policy", value: contentSecurityPolicy
+            .replace("frame-ancestors 'none'", "frame-ancestors https://business.nihiloba.com")
+            .replace("form-action 'self'", "form-action 'none'")
+            .replace("connect-src 'self'", "connect-src 'none'") },
+        ],
+      })),
       ...["/shida/wenze/transaction", "/:lang(en|fr|ln|sw)/shida/wenze/transaction"].map(source => ({
         source,
         headers: [...privatePageHeaders, {key: "Referrer-Policy", value: "no-referrer"}],

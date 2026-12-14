@@ -1,0 +1,5 @@
+import type {Metadata} from 'next';
+import {EmploymentPrivatePreview} from '@/app/components/shida/employment-private-preview';
+
+export const metadata:Metadata={title:'Job offer preview | SHIDA',robots:{index:false,follow:false}};
+export default function Page(){return <EmploymentPrivatePreview locale="en"/>;}

@@ -49,6 +49,15 @@ describe("Employment Batch 5B structured public frontend",()=>{
     expect(html).not.toContain("section=apply");
     expect(html).not.toContain("mailto:");
   });
+  it("renders the real managed offer layout with preview actions disabled",()=>{
+    const html=renderToStaticMarkup(<JobDetailContent item={detail} locale="en" similar={[]} embedded preview/>);
+    expect(html).toContain("IT Support Engineer");
+    expect(html).toContain("Provide technical support");
+    expect(html).toContain('disabled="">Apply for this job');
+    expect(html).not.toContain("section=apply");
+    expect(html).not.toContain("job-my-applications");
+    expect(html).not.toContain("SHIDA%20JOB%20REPORT");
+  });
   it('starts optional categories before the job request finishes',async()=>{
     let release!:(response:Response)=>void;
     const fetcher=vi.fn((url:unknown)=>String(url).includes('/jobs/catalogs')?Promise.resolve(Response.json({job_categories:[]})):new Promise<Response>(resolve=>{release=resolve;}));

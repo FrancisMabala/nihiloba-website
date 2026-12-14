@@ -7,11 +7,12 @@ import {candidateLibraryCopy} from '../../lib/candidate-library-copy';
 import {documentKinds,documentRuleCopy,legacyDocumentRequirements,profileDocumentKind,
  type DocumentChoice,type DocumentKind,type DocumentRequirements,type DocumentSelection} from '../../lib/professional-application-documents';
 import {ProfessionalScreening,type ScreeningAnswers,type ScreeningAnswer,type ScreeningQuestion} from './professional-screening';
+import {ApplicantProfilePicker,ApplicationDocumentFields,type ApplicationProfile,type ApplicationFile} from './professional-application-fields';
 import './professional-job-apply.css';
 
 type Application={reference:string;status:string};
-type Profile={reference:string;name:string;revision?:string|null;documents?:{cv:boolean;cover_letter:boolean}};
-type LibraryEntry={reference:string;name:string;category:DocumentKind;revision:number};
+type Profile=ApplicationProfile;
+type LibraryEntry=ApplicationFile;
 type Draft={reference:string;revision:number;job_revision:string;profile_ref:string;expected_profile_revision:string;document_selection:DocumentSelection;screening_answers?:ScreeningAnswers;updated_at:string};
 type Preflight={job:{reference:string;title:string;revision:string;status:'open'|'closed';employer?:string|null;screening_questions?:ScreeningQuestion[];document_requirements?:DocumentRequirements};profiles:Profile[];application:Application|null};
 const emptyChoices:Record<DocumentKind,string>={cv:'none',cover_letter:'none',diploma:'none',certificate:'none',other:'none'};
@@ -48,7 +49,6 @@ export function ProfessionalJobApply({locale,binding,offer,onUnauthorized}:{loca
  const requirements=data?.job.document_requirements??legacyDocumentRequirements;
  const requestedKinds=documentKinds.filter(kind=>requirements[kind]);
  const missingDocument=requestedKinds.some(kind=>requirements[kind]==='required'&&(!profile?.revision||choices[kind]==='none'));
- const documentLabel={cv:t.cv,cover_letter:t.letter,diploma:t.diploma,certificate:documentCopy.certificate,other:documentCopy.other};
  function documentChoice(kind:DocumentKind,rules:DocumentRequirements):DocumentChoice{
   if(!rules[kind])return {kind:'none'};
   const choice=choices[kind];if(choice==='none'||choice==='profile'&&profileDocumentKind(kind))return {kind:choice};
@@ -94,29 +94,17 @@ export function ProfessionalJobApply({locale,binding,offer,onUnauthorized}:{loca
     :data.job.status!=='open'?<p role="status">{t.closed}</p>
     :data.profiles.length===0?<><p>{t.profileNeeded}</p><a className="button button-primary" href={profiles}>{t.createProfile}</a></>
     :<form onSubmit={event=>{event.preventDefault();void submit()}}>
-      <label>{t.profile}<select value={selection} disabled={busy} onChange={event=>changeProfile(event.target.value)}>
-       {data.profiles.map(row=><option key={row.reference} value={row.reference}>{row.name}</option>)}
-      </select></label>
+      <ApplicantProfilePicker locale={locale} profiles={data.profiles} selection={selection} disabled={busy} onChange={changeProfile}/>
       {draft&&<p role="status">{t.resumedDraft}</p>}
       {draftNotice&&<p role="status">{draftNotice}</p>}
       {draftError&&<p role="alert">{t.draftError} <button type="button" onClick={()=>setRevision(n=>n+1)}>{t.retry}</button></p>}
-      {profile?.revision&&requestedKinds.length>0&&<fieldset className="professional-apply-documents">
-       <legend>{t.documents}</legend>
-       {requestedKinds.map(kind=><label key={kind}>
-        {documentLabel[kind]}{requirements[kind]==='required'?' · '+documentCopy.required:''}
-        <select value={choices[kind]} disabled={busy} aria-required={requirements[kind]==='required'}
-         onChange={event=>{const value=event.target.value;setChoices(previous=>({...previous,[kind]:value}));setTouched(previous=>({...previous,[kind]:true}));setError('');key.current=crypto.randomUUID()}}>
-         <option value="none">{t.none}</option>
-         {profileDocumentKind(kind)&&profile.documents?.[kind]&&<option value="profile">{t.profileDocument}</option>}
-         {library?.filter(row=>row.category===kind).map(row=><option key={row.reference} value={row.reference}>{row.name}</option>)}
-         {choices[kind].startsWith('CLD_')&&!library?.some(row=>row.reference===choices[kind])&&<option value={choices[kind]}>{t.library}</option>}
-        </select>
-       </label>)}
+      {profile?.revision&&<ApplicationDocumentFields locale={locale} profile={profile} requirements={requirements}
+       choices={choices} files={library} disabled={busy}
+       onChange={(kind,value)=>{setChoices(previous=>({...previous,[kind]:value}));setTouched(previous=>({...previous,[kind]:true}));setError('');key.current=crypto.randomUUID()}}>
        {libraryHasMore&&<button type="button" disabled={libraryBusy||libraryOffset>=3000} onClick={()=>void moreFiles()}>{candidateLibraryCopy[locale].more}</button>}
        {libraryError&&<p role="alert">{t.libraryUnavailable}</p>}
        <a href={`${locale==='en'?'':`/${locale}`}/shida/space?view=job-search&section=documents`}>{t.manageDocuments}</a>
-       <p>{t.documentReview}</p>
-      </fieldset>}
+      </ApplicationDocumentFields>}
       {missingDocument&&<p role="status">{documentCopy.missing}</p>}
       <ProfessionalScreening locale={locale} questions={data.job.screening_questions??[]} answers={answers} onChange={answerQuestion} disabled={busy}/>
       <p>{t.review}</p>

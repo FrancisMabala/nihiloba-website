@@ -23,7 +23,8 @@ import {IndividualJobAction} from "./individual-job-action";
 import {individualEligibilityCopy} from '../../lib/individual-job-eligibility';
 import {listingText} from "../../lib/personal-missions-copy";
 import "./mission-management.css";
-import {RecruitmentContact} from "./recruitment-contact";
+import {RecruitmentContact,recruitmentContactEmailLabel} from "./recruitment-contact";
+import {candidateWorkspaceCopy} from "../../lib/candidate-workspace-copy";
 import {ExternalJobAction, JobPublicActions, JobViewTracker} from "./job-public-actions";
 import {MarketplaceImage} from "./marketplace-image";
 import {JobResultsLink, JobReportLink} from "./job-public-actions";
@@ -128,7 +129,7 @@ function experienceText(item:PublicJob,locale:Locale){if(item.experience.text)re
 
 
 
-function EmployerIdentity({employer,locale,large=false,heading=false}:{employer:PublicJobEmployerSummary;locale:Locale;large?:boolean;heading?:boolean}){const image=safePublicImageUrl(employer.profile_image?.url),href=employerPath(locale,employer),location=employerLocation(employer),avatar=<MarketplaceImage src={image} alt={employer.name} fallback={initials(employer.name)} sizes={large?"96px":"48px"}/>;return <div className={large?"job-employer-identity job-employer-identity-large":"job-employer-identity"}>{href?<Link className="job-employer-image" href={href}>{avatar}</Link>:<span className="job-employer-image">{avatar}</span>}<div>{heading?<h1 className="job-employer-name">{employer.name}</h1>:href?<Link className="job-employer-name" href={href}>{employer.name}</Link>:<span className="job-employer-name">{employer.name}</span>}{large&&location&&<p>{location}</p>}</div></div>;}
+function EmployerIdentity({employer,locale,large=false,heading=false,preview=false}:{employer:PublicJobEmployerSummary;locale:Locale;large?:boolean;heading?:boolean;preview?:boolean}){const image=safePublicImageUrl(employer.profile_image?.url),href=preview?null:employerPath(locale,employer),location=employerLocation(employer),avatar=<MarketplaceImage src={image} alt={employer.name} fallback={initials(employer.name)} sizes={large?"96px":"48px"}/>;return <div className={large?"job-employer-identity job-employer-identity-large":"job-employer-identity"}>{href?<Link className="job-employer-image" href={href}>{avatar}</Link>:<span className="job-employer-image">{avatar}</span>}<div>{heading?<h1 className="job-employer-name">{employer.name}</h1>:href?<Link className="job-employer-name" href={href}>{employer.name}</Link>:<span className="job-employer-name">{employer.name}</span>}{large&&location&&<p>{location}</p>}</div></div>;}
 export function PersonalEmployerIdentity({employer,locale,compact=false}:{employer:PublicJobEmployerSummary;locale:Locale;compact?:boolean}){
  const image=safePersonalEmployerPhotoUrl(employer.profile_image?.url),label=copy[locale].personalEmployer;
  if(!image)return compact?null:<span className="mission-publisher">{label}</span>;
@@ -198,7 +199,7 @@ function ExternalApplicationRequirements({locale,requirements}:{locale:Locale;re
   </>;
 }
 
-export function JobDetailContent({locale,item,similar,embedded=false}:{locale:Locale;item:PublicJob;similar:PublicJobSummary[];embedded?:boolean}) {
+export function JobDetailContent({locale,item,similar,embedded=false,preview=false}:{locale:Locale;item:PublicJob;similar:PublicJobSummary[];embedded?:boolean;preview?:boolean}) {
   const t=copy[locale],d=detailCopy[locale],u=jobDiscoveryCopy[locale],Title=embedded?"h2":"h1",Content=embedded?"div":"main";
   const location=jobLocation(item),published=displayDate(item.published_at,locale),deadline=displayDate(item.application_deadline,locale),start=displayDate(item.start_date,locale),social=safePublicExternalUrl(item.public_social_link),source=safePublicExternalUrl(item.external_source?.canonical_url),href=jobPath(locale,item),salary=cardCompensation(item,locale),experience=experienceText(item,locale),inactive=["expired","archived","closed","source_invalid"].includes(item.lifecycle_state);
   const structuredValues=[item.short_summary,item.responsibilities,item.qualifications,experience,item.education,item.skills,item.personal_qualities,item.languages,item.benefits,item.employment_conditions],hasStructuredContent=structuredValues.some((value)=>Boolean(value?.trim())),legacyFallback=hasStructuredContent?null:item.description_fallback||item.description;
@@ -221,23 +222,27 @@ export function JobDetailContent({locale,item,similar,embedded=false}:{locale:Lo
   }
   const missing = factsCopy[locale].missing;
   const directAction=directApplicationUrl(item),externalAction=matchingExternalAction(item);
-  const employerOffers = item.offer_type === "enterprise" ? employerPath(locale, item.employer) : null;
+  const employerOffers = !preview && item.offer_type === "enterprise" ? employerPath(locale, item.employer) : null;
   const webApplication=Boolean(item.origin==='direct'&&item.offer_type==='enterprise'&&item.application.available&&item.application.mode==='shida'&&item.application.capability==='shida_application'&&(item.application.methods?item.application.methods.includes('web'):directAction));
   const whatsappApplication=Boolean(directAction&&(!item.application.methods||item.application.methods.includes('whatsapp')));
   const webApplicationUrl=marketplacePath(locale,`/shida/space?view=job-search&section=apply&kind=apply&offer=${encodeURIComponent(item.public_ref)}`);
-  const contactButton=hasRecruitmentContact(item)?<RecruitmentContact key={item.public_ref} locale={locale} reference={item.public_ref} emailOnly={item.origin==="direct"}/>:null;
-  const websiteButton=externalAction?<ExternalJobAction locale={locale} jobReference={item.public_ref} action={externalAction} label={item.origin==="external"?item.apply_label:undefined}/>:null;
+  const contactButton=!preview&&hasRecruitmentContact(item)?<RecruitmentContact key={item.public_ref} locale={locale} reference={item.public_ref} emailOnly={item.origin==="direct"}/>:null;
+  const websiteButton=!preview&&externalAction?<ExternalJobAction locale={locale} jobReference={item.public_ref} action={externalAction} label={item.origin==="external"?item.apply_label:undefined}/>:null;
   const managedButton=webApplication?<ButtonLink href={webApplicationUrl}>{professionalApplicationCopy[locale].title}</ButtonLink>:
     whatsappApplication?<ButtonLink href={directAction!} external>{u.continue}</ButtonLink>:null;
-  const applyButton=managedButton??contactButton??websiteButton;
+  const previewLabels={web:professionalApplicationCopy[locale].title,whatsapp:u.continue,
+    email:recruitmentContactEmailLabel(locale),external_site:candidateWorkspaceCopy[locale].official};
+  const applyButton=preview?(item.application.available&&(item.application.methods??["web"]).map(method=>
+    <button key={method} type="button" className="button button-primary" disabled>{previewLabels[method]}</button>
+  )):managedButton??contactButton??websiteButton;
   const stateText=inactive?(item.lifecycle_state==="expired"?jobSearchCopy[locale].expired:jobSearchCopy[locale].unavailable):null;
   return <>
-    {item.origin==="external"&&<JobViewTracker jobReference={item.public_ref}/>}
+    {!preview&&item.origin==="external"&&<JobViewTracker jobReference={item.public_ref}/>}
     <section className="marketplace-detail-hero job-detail-hero"><div className="container">
       {!embedded&&<nav className="job-detail-return"><JobResultsLink href={marketplacePath(locale,"/shida/emplois")} locale={locale}/></nav>}
       <div className="job-detail-labels"><span className="job-type-label">{item.offer_type==="enterprise"?u.company:listingText(locale,'jobType')}</span>{item.origin==="external"&&<span className="job-origin-label job-origin-external">{{fr:'Offre externe',en:'External offer',ln:'Mosala ya libándá',sw:'Nafasi kutoka nje'}[locale]}</span>}{organizationLabel(item,locale)&&<span className="job-origin-label">{organizationLabel(item,locale)}</span>}{stateText&&<strong className="job-lifecycle-state" role="status">{stateText}</strong>}</div>
       <div className="job-detail-title"><JobCategoryIcon category={item.professional_category||item.category} individual={item.offer_type==="individual"}/><Title>{item.title}</Title></div>
-      <div className="job-detail-identity">{item.offer_type==="enterprise"?<EmployerIdentity employer={item.employer} locale={locale}/>:<p className="job-personal-employer">{t.personalEmployer}</p>}<span id="detail-follow-control"/>
+      <div className="job-detail-identity">{item.offer_type==="enterprise"?<EmployerIdentity employer={item.employer} locale={locale} preview={preview}/>:<p className="job-personal-employer">{t.personalEmployer}</p>}<span id="detail-follow-control"/>
         {employerOffers && <Link className="job-employer-offers" href={employerOffers}>{t.employerProfile}</Link>}
       </div>
       <dl className="job-offer-facts">
@@ -246,7 +251,7 @@ export function JobDetailContent({locale,item,similar,embedded=false}:{locale:Lo
         <DetailItem label={t.mode} value={jobFactText(item.work_mode || item.work_mode_raw || '', locale) || missing}/>
         <DetailItem label={factsCopy[locale].deadline} value={deadline || (locale === 'fr' ? 'Non précisée' : missing)}/>
       </dl>
-      <div className="job-detail-primary-actions"><JobPublicActions locale={locale} jobReference={item.public_ref} title={item.title} path={href} origin={item.origin} canShare={item.relationship_capabilities.can_share} canSave={item.relationship_capabilities.can_save} canFollow={item.relationship_capabilities.can_follow_employer} showFollow={!employerOffers}/>{published && <span>{t.published} {published}</span>}</div>
+      <div className="job-detail-primary-actions">{!preview&&<JobPublicActions locale={locale} jobReference={item.public_ref} title={item.title} path={href} origin={item.origin} canShare={item.relationship_capabilities.can_share} canSave={item.relationship_capabilities.can_save} canFollow={item.relationship_capabilities.can_follow_employer} showFollow={!employerOffers}/>} {published && <span>{t.published} {published}</span>}</div>
     </div></section>
     <section className="section"><div className="container job-detail-layout">
       <Content className="job-detail-content">
@@ -263,7 +268,7 @@ export function JobDetailContent({locale,item,similar,embedded=false}:{locale:Lo
         <JobTravel item={item} locale={locale}/>
         <StructuredJobSection title={t.description} value={legacyFallback}/>
         {item.requirements_document.available&&item.origin==="direct"&&<section className="job-document-note"><h2>{t.requirements}</h2><p>{t.requirementsDocument}</p></section>}
-        {social&&<section><h2>{d.social}</h2><a href={social} target="_blank" rel="noopener noreferrer">{t.external}</a></section>}
+        {!preview&&social&&<section><h2>{d.social}</h2><a href={social} target="_blank" rel="noopener noreferrer">{t.external}</a></section>}
         {(salary || item.work_schedule || item.vacancies || start || item.workplace_reference) && <dl className="job-other-facts">
           <DetailItem label={t.salary} value={salary}/><DetailItem label={t.schedule} value={item.work_schedule}/>
           <DetailItem label={t.vacancies} value={item.vacancies}/><DetailItem label={t.start} value={start}/>
@@ -273,7 +278,7 @@ export function JobDetailContent({locale,item,similar,embedded=false}:{locale:Lo
         {item.origin==="external"&&item.external_source&&<section className="job-external-source"><h2>{d.source}</h2><p>{item.external_source.explanation}</p>{source&&<a href={source} target="_blank" rel="noopener noreferrer">{item.external_source.source_label}</a>}</section>}
         {!embedded&&<section className="job-final-action"><Link href={marketplacePath(locale,"/shida/emplois")}>{inactive?(({fr:"Voir des offres similaires",en:"View similar jobs",ln:"Tala misala ya ndenge moko",sw:"Tazama kazi zinazofanana"})[locale]):t.back}</Link></section>}
       </Content>
-      <aside className="job-detail-sidebar"><section className="job-application-panel" id="job-application"><h2>{u.applicationSection}</h2>{whatsappApplication&&!webApplication&&<><p>{u.handoff}</p><p className="job-application-account">{u.account}</p></>}{(!inactive&&applyButton&&<JobMobileApplication>{applyButton}</JobMobileApplication>)||<p className="marketplace-action-unavailable">{t.actionUnavailable}</p>}{webApplication&&whatsappApplication&&!inactive&&<a href={directAction!} target="_blank" rel="noopener noreferrer">{u.continue}</a>}{item.origin==="direct"&&!inactive&&(contactButton||websiteButton)&&<div className="job-external-methods"><ExternalApplicationRequirements locale={locale} requirements={item.external_requirements}/>{contactButton!==applyButton&&contactButton}{websiteButton!==applyButton&&websiteButton}</div>}{item.origin==='external'&&!inactive&&<p className="job-no-profile">{{fr:'Aucun profil de chercheur d’emploi SHIDA requis pour postuler.',en:'No SHIDA jobseeker profile is required to apply.',ln:'Profil ya moluki mosala ya SHIDA esengami te mpo na kotinda bosɛngi.',sw:'Wasifu wa mtafuta kazi wa SHIDA hauhitajiki kutuma ombi.'}[locale]}</p>}{(webApplication||whatsappApplication)&&<Link href={marketplacePath(locale,`/shida/space?view=candidate&job=${encodeURIComponent(item.public_ref)}`)}>{candidateCopy[locale].title}</Link>}{item.origin!=="external"&&<Link className="job-my-applications" href={jobSearchPath(locale,'applications')}>{u.applications} →</Link>}</section><section className="job-applicant-safety"><p><SpaceIcon name="warning"/><span>{u.safety}</span></p><JobReportLink locale={locale} jobReference={item.public_ref} reportUrl={item.report_url}/></section></aside>
+      <aside className="job-detail-sidebar"><section className="job-application-panel" id="job-application"><h2>{u.applicationSection}</h2>{whatsappApplication&&!webApplication&&<><p>{u.handoff}</p><p className="job-application-account">{u.account}</p></>}{(!inactive&&applyButton&&<JobMobileApplication>{applyButton}</JobMobileApplication>)||<p className="marketplace-action-unavailable">{t.actionUnavailable}</p>}{webApplication&&whatsappApplication&&!inactive&&<a href={directAction!} target="_blank" rel="noopener noreferrer">{u.continue}</a>}{!preview&&item.origin==="direct"&&!inactive&&(contactButton||websiteButton)&&<div className="job-external-methods"><ExternalApplicationRequirements locale={locale} requirements={item.external_requirements}/>{contactButton!==applyButton&&contactButton}{websiteButton!==applyButton&&websiteButton}</div>}{item.origin==='external'&&!inactive&&<p className="job-no-profile">{{fr:'Aucun profil de chercheur d’emploi SHIDA requis pour postuler.',en:'No SHIDA jobseeker profile is required to apply.',ln:'Profil ya moluki mosala ya SHIDA esengami te mpo na kotinda bosɛngi.',sw:'Wasifu wa mtafuta kazi wa SHIDA hauhitajiki kutuma ombi.'}[locale]}</p>}{!preview&&(webApplication||whatsappApplication)&&<Link href={marketplacePath(locale,`/shida/space?view=candidate&job=${encodeURIComponent(item.public_ref)}`)}>{candidateCopy[locale].title}</Link>}{!preview&&item.origin!=="external"&&<Link className="job-my-applications" href={jobSearchPath(locale,'applications')}>{u.applications} →</Link>}</section><section className="job-applicant-safety"><p><SpaceIcon name="warning"/><span>{u.safety}</span></p>{!preview&&<JobReportLink locale={locale} jobReference={item.public_ref} reportUrl={item.report_url}/>}</section></aside>
     </div></section>
     {!embedded&&similar.length>0&&<section className="section job-similar"><div className="container"><h2>{u.similar}</h2><div className="job-result-list">{similar.map(other=><JobCard key={other.public_ref} item={other} locale={locale}/>)}</div></div></section>}
   </>;
