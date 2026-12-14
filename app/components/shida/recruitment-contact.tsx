@@ -15,7 +15,7 @@ const labels = {
 
 type Contact = {email: string | null; phone: string | null};
 
-export function RecruitmentContact({locale, reference}: {locale: keyof typeof labels; reference: string}) {
+export function RecruitmentContact({locale, reference, emailOnly=false}: {locale: keyof typeof labels; reference: string; emailOnly?:boolean}) {
   const t = labels[locale];
   const [contact, setContact] = useState<Contact | null>(null);
   const [phase, setPhase] = useState<'ready'|'busy'|'guest'|'closed'|'error'>('ready');
@@ -63,13 +63,13 @@ export function RecruitmentContact({locale, reference}: {locale: keyof typeof la
   }
   if (contact) return <div className="job-external-action" role="status">
     {contact.email && <div><p>{contact.email}</p><a className="button button-primary" href={'mailto:'+encodeURIComponent(contact.email).replace('%40','@')}>{t.email}</a></div>}
-    {contact.phone && <p><a href={'tel:'+contact.phone}>{t.phone} · {contact.phone}</a></p>}
+    {!emailOnly && contact.phone && <p><a href={'tel:'+contact.phone}>{t.phone} · {contact.phone}</a></p>}
   </div>;
   if (phase === 'guest') return <div className="job-action-login"><p>{t.signIn}</p>
     <PersonalWhatsAppLogin locale={locale} onAuthenticated={() => setPhase('ready')}/></div>;
   if (phase === 'closed') return <p role="status">{t.closed}</p>;
   return <div className="job-external-action">
-    <button type="button" className="button button-primary" disabled={phase==='busy'} onClick={() => void apply()}>{phase==='busy' ? t.busy : t.apply}</button>
+    <button type="button" className="button button-primary" disabled={phase==='busy'} onClick={() => void apply()}>{phase==='busy' ? t.busy : emailOnly ? t.email : t.apply}</button>
     {phase==='error' && <p role="alert">{t.error}</p>}
   </div>;
 }

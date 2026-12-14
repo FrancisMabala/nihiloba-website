@@ -72,6 +72,7 @@
 .job-detail-sidebar h2 {font:600 1.2rem Georgia,serif;margin:0 0 .8rem}
 .job-detail-sidebar p {font-size:.85rem;line-height:1.65}
 .job-application-panel {scroll-margin-top:100px}.job-application-panel .button {width:100%;min-height:44px}
+.job-external-instructions {white-space:pre-line;overflow-wrap:anywhere}
 .job-my-applications {display:block;padding:.8rem 0 0;font-size:.85rem;text-align:center;text-decoration:underline}
 .job-application-account {color:#5b6663}.job-detail-sidebar .job-applicant-safety {background:#fff5e5;border-color:#eadcc0}.job-applicant-safety p {margin:0}
 .job-detail-sidebar .job-detail-summary {position:static}.job-detail-summary dl>div {padding:.7rem 0;border-bottom:1px solid var(--line)}

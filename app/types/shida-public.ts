@@ -106,7 +106,7 @@ export type PublicJobApplication = {
   capability: PublicJobApplicationCapability;
   apply_url: string | null;
   external_action: PublicJobExternalAction | null;
-  methods?: Array<"web" | "whatsapp">;
+  methods?: Array<"web" | "whatsapp" | "email" | "external_site">;
 };
 export type PublicJobExperience = {
   text: string | null;
@@ -185,6 +185,11 @@ export type PublicJobSummary = {
 };
 
 export type PublicJob = PublicJobSummary & {
+  external_requirements?: {
+    documents: Partial<Record<"cv" | "cover_letter" | "diploma" | "certificate" | "other", "optional" | "required">>;
+    questions: Array<{text: string; required: boolean}>;
+    instructions?: string | null;
+  };
   travel_requirement?: "required" | "not_required" | null;
   travel_details?: string | null;
   duration_frequency?: string|null;
