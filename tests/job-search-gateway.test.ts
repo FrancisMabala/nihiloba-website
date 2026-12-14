@@ -59,8 +59,26 @@ it('forwards a pinned optional diploma through the real private draft and applic
  upstream.mockResolvedValueOnce(Response.json({draft:{...saved,document_selection:legacySelection}}));
  expect((await PUT(request('PUT',JSON.stringify(legacyDraft)),draftPath)).status).toBe(200);
  expect((await PUT(request('PUT',JSON.stringify({...draftBody,document_selection:{...selection,diploma:{kind:'profile'}}})),draftPath)).status).toBe(422);
- expect((await PUT(request('PUT',JSON.stringify({...draftBody,document_selection:{...selection,other:{kind:'none'}}})),draftPath)).status).toBe(422);
+ expect((await PUT(request('PUT',JSON.stringify({...draftBody,document_selection:{...selection,unclassified:{kind:'none'}}})),draftPath)).status).toBe(422);
  expect(upstream).toHaveBeenCalledTimes(4);
+});
+it('projects recognized document rules and accepts library-only selections through the protected gateway',async()=>{
+ const applyPath=context(['jobs','JOB_offer','application']);
+ const job={reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open'};
+ upstream.mockResolvedValueOnce(Response.json({job:{...job,document_requirements:{certificate:'required',other:'optional'}},profiles:[],application:null}));
+ const result=await GET(request(),applyPath);
+ expect(result.status).toBe(200);
+ expect((await result.json()).job.document_requirements).toEqual({certificate:'required',other:'optional'});
+ upstream.mockResolvedValueOnce(Response.json({job:{...job,document_requirements:{unknown:'required'}},profiles:[],application:null}));
+ expect((await GET(request(),applyPath)).status).toBe(502);
+ const document_selection={cv:{kind:'none'},cover_letter:{kind:'none'},
+  certificate:{kind:'library',reference:'CLD_'+'a'.repeat(32),revision:2},other:{kind:'none'}};
+ const body={profile_ref:'CND_owned',expected_job_revision:'revision-1',idempotency_key:'fixed-intent-123',confirmed:true,
+  expected_profile_revision:'2026-12-09T00:00:00Z',document_selection};
+ upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received'},replayed:false}));
+ expect((await POST(request('POST',JSON.stringify(body)),applyPath)).status).toBe(200);
+ expect(upstream.mock.calls.at(-1)?.[1]?.body).toBe(JSON.stringify(body));
+ expect((await POST(request('POST',JSON.stringify({...body,document_selection:{...document_selection,certificate:{kind:'profile'}}})),applyPath)).status).toBe(422);
 });
 it('projects bounded screening questions and forwards typed answers through the private gateway',async()=>{
  const draftPath=context(['jobs','JOB_offer','application','draft']),applyPath=context(['jobs','JOB_offer','application']);

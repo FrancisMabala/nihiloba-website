@@ -5,6 +5,7 @@ import {JOB_PREVIEW_LIMIT,type JobSearchItem,type JobSearchList} from '../../../
 import {safePublicImageUrl} from '../../../../../lib/safe-public-url';
 import {cookies} from 'next/headers';
 import {personalRequestOrigin} from '../../../../../lib/personal-request-origin';
+import {documentKinds,profileDocumentKind,validDocumentRequirements} from '../../../../../lib/professional-application-documents';
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding,clearEmploymentToken} from '../../../employment/route-utils';
 export const dynamic='force-dynamic';
 const fail=(status:number)=>Response.json({detail:'job_search_unavailable'},{status,headers:PRIVATE_HEADERS});
@@ -34,10 +35,12 @@ function validDocumentChoice(value:unknown){
 function validDocumentSelection(value:unknown){
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const slots=value as Record<string,unknown>;
- const keys=Object.keys(slots);
- return (keys.length===2||keys.length===3)&&keys.every(key=>['cv','cover_letter','diploma'].includes(key))&&
-  validDocumentChoice(slots.cv)&&validDocumentChoice(slots.cover_letter)&&
-  (!keys.includes('diploma')||validDocumentChoice(slots.diploma)&&(slots.diploma as {kind:string}).kind!=='profile');
+ return validDocumentChoice(slots.cv)&&validDocumentChoice(slots.cover_letter)&&
+  Object.entries(slots).every(([key,choice])=>{
+   const kind=documentKinds.find(candidate=>candidate===key);
+   return kind!==undefined&&validDocumentChoice(choice)&&
+    (profileDocumentKind(kind)||(choice as {kind:string}).kind!=='profile');
+  });
 }
 const screeningTypes=new Set(['yes_no','single_choice','multiple_choice','number','date','short_text','long_text']);
 const screeningKey=/^[A-Za-z0-9_-]{1,48}$/;
@@ -210,7 +213,9 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(method==='POST')return Response.json({email:result.email,phone:result.phone},{headers:PRIVATE_HEADERS});
   if(path[2]==='application'){
    if(!result||typeof result!=='object'||!result.job||result.job.reference!==path[1]||typeof result.job.title!=='string'||typeof result.job.revision!=='string'||!['open','closed'].includes(result.job.status)||!validScreeningQuestions(result.job.screening_questions??[])||!Array.isArray(result.profiles)||result.profiles.length>10||!result.profiles.every((p:unknown)=>typeof p==='object'&&p!==null&&typeof (p as {reference?:unknown}).reference==='string'&&/^CND_[A-Za-z0-9_-]{1,60}$/.test((p as {reference:string}).reference)&&typeof (p as {name?:unknown}).name==='string'&&((p as {revision?:unknown}).revision===undefined||typeof (p as {revision?:unknown}).revision==='string')&&((p as {documents?:unknown}).documents===undefined||typeof (p as {documents?:unknown}).documents==='object'))||result.application!==null&&(!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'))return fail(502);
-   return Response.json({job:{reference:result.job.reference,title:result.job.title,revision:result.job.revision,status:result.job.status,employer:typeof result.job.employer==='string'?result.job.employer:null,screening_questions:result.job.screening_questions??[]},profiles:result.profiles.map((p:{reference:string;name:string;revision?:string;documents?:{cv:boolean;cover_letter:boolean}})=>({reference:p.reference,name:p.name,revision:p.revision??null,documents:p.documents??{cv:false,cover_letter:false}})),application:result.application?{reference:result.application.reference,status:result.application.status}:null},{headers:PRIVATE_HEADERS});
+   const requirements=result.job.document_requirements;
+   if(requirements!==undefined&&!validDocumentRequirements(requirements))return fail(502);
+   return Response.json({job:{reference:result.job.reference,title:result.job.title,revision:result.job.revision,status:result.job.status,employer:typeof result.job.employer==='string'?result.job.employer:null,screening_questions:result.job.screening_questions??[],...(requirements===undefined?{}:{document_requirements:requirements})},profiles:result.profiles.map((p:{reference:string;name:string;revision?:string;documents?:{cv:boolean;cover_letter:boolean}})=>({reference:p.reference,name:p.name,revision:p.revision??null,documents:p.documents??{cv:false,cover_letter:false}})),application:result.application?{reference:result.application.reference,status:result.application.status}:null},{headers:PRIVATE_HEADERS});
   }
   return Response.json(overview||cards||method==='GET'&&path[0]==='saved'?await enrich(result,(query.get('language')||'fr') as 'en'|'fr'|'ln'|'sw',overview,token):result,{headers:PRIVATE_HEADERS});
  }catch{return fail(503);}

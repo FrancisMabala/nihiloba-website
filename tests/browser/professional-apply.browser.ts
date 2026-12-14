@@ -71,6 +71,53 @@ for(const width of [320,1440])test(`explicit private CV, letter and diploma sele
  await page.screenshot({path:`test-results/professional-apply/documents-${width}.png`,fullPage:true,animations:'disabled'});
 });
 
+test('required certificate is selected explicitly and saved with the application',async({page})=>{
+ const certificate='CLD_'+'a'.repeat(32);
+ const writes:Record<string,unknown>[]=[];
+ const t=professionalApplicationCopy.en;
+ await page.context().addCookies([{name:'nihiloba_personal_session',value:'isolated-job-test-session',
+  domain:'127.0.0.1',path:'/api/shida',httpOnly:true}]);
+ await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
+ await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic candidate'}}}));
+ await page.route('**/api/shida/personal/candidate-document-library**',route=>route.fulfill({json:{
+  entries:[{reference:certificate,name:'Synthetic certificate',category:'certificate',revision:2}],has_more:false,
+ }}));
+ await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/draft/**',route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{draft:null}});
+  const body=route.request().postDataJSON();writes.push(body);
+  return route.fulfill({json:{draft:{...body,reference:'CAD_'+'a'.repeat(32),revision:1,job_revision:body.expected_job_revision}}});
+ });
+ await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/**',route=>{
+  if(new URL(route.request().url()).pathname.includes('/application/draft'))return route.fallback();
+  if(route.request().method()==='POST'){
+   writes.push(route.request().postDataJSON());
+   return route.fulfill({json:{application:{reference:'APP_fixture',status:'received'},replayed:false}});
+  }
+  return route.fulfill({json:{job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open',
+   document_requirements:{certificate:'required',other:'optional'}},
+   profiles:[{reference:'CND_fixture',name:'Synthetic candidate',revision:'2026-12-09T00:00:00Z'}],application:null}});
+ });
+ await page.setViewportSize({width:320,height:900});
+ await page.goto('/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture');
+ const form=page.locator('.professional-apply');
+ const submit=form.getByRole('button',{name:t.submit});
+ await expect(submit).toBeDisabled();
+ await expect(form.getByRole('combobox',{name:'CV',exact:true})).toHaveCount(0);
+ await expect(form.getByRole('combobox',{name:'Other document',exact:true})).toBeVisible();
+ const required=form.getByRole('combobox',{name:'Certificate · Required'});
+ await expect(required).toHaveAttribute('aria-required','true');
+ await required.selectOption(certificate);
+ await expect(submit).toBeEnabled();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ await submit.click();
+ await expect(form.getByText(t.sent,{exact:true})).toBeVisible();
+ expect(writes).toHaveLength(2);
+ for(const write of writes)expect(write.document_selection).toMatchObject({
+  certificate:{kind:'library',reference:certificate,revision:2},other:{kind:'none'},
+  cv:{kind:'none'},cover_letter:{kind:'none'},
+ });
+});
+
 test('a replaced Library PDF cannot silently change a resumed application draft',async({page})=>{
  const documentRef='CLD_'+'d'.repeat(32),writes:string[]=[];
  await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));

@@ -5,6 +5,7 @@ import type {
   EmploymentSession,
   EmploymentStatusHistoryItem,
 } from "../../types/shida-employment";
+import type {ApplicationAttachmentKind} from "../../lib/professional-application-documents";
 
 const DEFAULT_API_BASE_URL = "https://api.nihiloba.com";
 const SESSION_COOKIE = "shida_dashboard_session";
@@ -91,7 +92,9 @@ export function parseCandidateApplication(value: unknown): CandidateApplication 
     status_history: Array.isArray(item.status_history) ? item.status_history.map(historyItem) : [],
     messages: Array.isArray(item.messages) ? item.messages.map(message) : [],
     email_handoff_contact: recruiterEmail ? { recruiter_email: recruiterEmail } : null,
-    documents: documents ? {cv: text(documents.cv), motivation_letter: text(documents.motivation_letter), diploma: text(documents.diploma)} : undefined,
+    documents: documents ? {cv: text(documents.cv), motivation_letter: text(documents.motivation_letter), diploma: text(documents.diploma),
+      ...(documents.certificate==null?{}:{certificate:text(documents.certificate)}),
+      ...(documents.other==null?{}:{other:text(documents.other)})} : undefined,
     actions: actions && followUp ? {
       reply: actions.reply === true, withdraw: actions.withdraw === true,
       legacy_interview_accept: actions.legacy_interview_accept === true,
@@ -195,7 +198,7 @@ export async function runCandidateApplicationAction(token:string, reference:stri
   return record(payload);
 }
 
-export async function getCandidateApplicationDocument(token:string,reference:string,kind:'cv'|'motivation_letter'|'diploma'){
+export async function getCandidateApplicationDocument(token:string,reference:string,kind:ApplicationAttachmentKind){
   const application=await getCandidateApplication(token,reference);
   const path=application.documents?.[kind];
   if(!path||!/^\/api\/assets\/AST_[A-Za-z0-9_-]{1,32}$/.test(path))throw new EmploymentApiError('not_found',404);

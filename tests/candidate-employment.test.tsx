@@ -132,7 +132,7 @@ describe('candidate C04 private actions',()=>{
   storedToken='opaque_session_token_safe';
   const fetcher=vi.fn(async(input:RequestInfo|URL,_init?:RequestInit)=>String(input).includes('/api/assets/')
    ? new Response(new Uint8Array([37,80,68,70]),{status:200,headers:{'content-type':'application/pdf'}})
-   : new Response(JSON.stringify({application:{...rawApplication,documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null,diploma:'/api/assets/AST_DIPLOMA'}}}),{status:200}));
+   : new Response(JSON.stringify({application:{...rawApplication,documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null,diploma:'/api/assets/AST_DIPLOMA',certificate:'/api/assets/AST_CERTIFICATE'}}}),{status:200}));
   vi.stubGlobal('fetch',fetcher);
   const result=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/cv'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'cv'})});
   expect(result.status).toBe(200);
@@ -143,9 +143,12 @@ describe('candidate C04 private actions',()=>{
   const diploma=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/diploma'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'diploma'})});
   expect(diploma.status).toBe(200);
   expect(diploma.headers.get('content-disposition')).toContain('SHIDA-diploma.pdf');
+  const certificate=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/certificate'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'certificate'})});
+  expect(certificate.status).toBe(200);
+  expect(certificate.headers.get('content-disposition')).toContain('SHIDA-certificate.pdf');
   const missing=await candidateDocument(new Request('https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/documents/motivation_letter'),{params:Promise.resolve({application:'APP_candidate-safe',kind:'motivation_letter'})});
   expect(missing.status).toBe(404);
-  expect(fetcher).toHaveBeenCalledTimes(5);
+  expect(fetcher).toHaveBeenCalledTimes(7);
  });
  it('bounds actual PDF stream bytes without trusting Content-Length',async()=>{
   storedToken='opaque_session_token_safe';
