@@ -6,6 +6,7 @@ import type {
   EmploymentStatusHistoryItem,
 } from "../../types/shida-employment";
 import type {ApplicationAttachmentKind} from "../../lib/professional-application-documents";
+import {safeOrganizationProfileMediaUrl} from "../../lib/safe-public-url";
 
 const DEFAULT_API_BASE_URL = "https://api.nihiloba.com";
 const SESSION_COOKIE = "shida_dashboard_session";
@@ -54,14 +55,32 @@ function historyItem(value: unknown): EmploymentStatusHistoryItem {
   return { status: status(item.status), created_at: text(item.created_at), notification_status: text(item.notification_status) };
 }
 
+function messageSignature(value: unknown): EmploymentMessage["signature"] {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return;
+  const signature = value as Record<string, unknown>;
+  if (typeof signature.text !== "string" || signature.text.length > 1000) return;
+  const logoRecord = signature.logo as Record<string, unknown> | null;
+  const logoUrl = typeof logoRecord?.url === "string" && logoRecord.url.includes("/media/logo/")
+    ? safeOrganizationProfileMediaUrl(logoRecord.url) : null;
+  const source = signature.contacts as Record<string, unknown> | null;
+  const contacts = Object.fromEntries(["email", "phone", "website"].flatMap(key => {
+    const contact = source?.[key];
+    return typeof contact === "string" && contact.length > 0 && contact.length <= 500 ? [[key, contact]] : [];
+  }));
+  if (!signature.text && !logoUrl && !Object.keys(contacts).length) return;
+  return {text: signature.text, logo: logoUrl ? {url: logoUrl} : null, contacts};
+}
+
 function message(value: unknown): EmploymentMessage {
   const item = record(value);
   if (item.sender !== "you" && item.sender !== "other" && item.sender !== "system") throw new EmploymentApiError("malformed_response", 502);
+  const signature = item.sender === "you" ? undefined : messageSignature(item.signature);
   return {
     sender: item.sender,
     channel: text(item.channel),
     message_type: text(item.message_type),
     body: text(item.body, true)!,
+    ...(signature ? {signature} : {}),
     delivery_status: text(item.delivery_status),
     created_at: text(item.created_at),
   };

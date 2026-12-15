@@ -69,6 +69,21 @@ describe("authenticated candidate Employment UI", () => {
     expect(html).not.toContain("PRIVATE");
   });
 
+  it("renders the approved private message signature once after both response parsers", () => {
+    const logo = `https://api.nihiloba.com/api/public/shida/businesses/BUS_example/media/logo/OPM_${"a".repeat(32)}`;
+    const signature = {text:"Recruitment team", logo:{url:logo}, contacts:{email:"jobs@example.test"}};
+    const message = {...rawApplication.messages[0], body:"We would like to meet you.\n\nRecruitment team", signature};
+    const candidate = parseCandidateApplication(parseCandidateApplication({...rawApplication,messages:[message]}));
+    const html = renderToStaticMarkup(<CandidateApplicationDetailView locale="en" application={candidate}/>);
+    expect(html.match(/Recruitment team/g)).toHaveLength(1);
+    expect(html).toContain(logo);
+    expect(html).toContain("jobs@example.test");
+    const denied = parseCandidateApplication({...rawApplication,messages:[{...message,sender:"you"},
+      {...message,signature:{...signature,logo:{url:"https://example.test/track"}}}]});
+    expect(denied.messages[0].signature).toBeUndefined();
+    expect(denied.messages[1].signature?.logo).toBeNull();
+  });
+
   it('renders candidate Web actions and submitted documents only from the private projection',()=>{
     const active=parseCandidateApplication({...rawApplication,revision:2,
       documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null,diploma:'/api/assets/AST_DIPLOMA'},

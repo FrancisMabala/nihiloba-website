@@ -3,6 +3,7 @@ import {jobSearchCopy,jobSearchPath} from '../../lib/job-search-copy';
 import "./transactions.css";
 
 import Link from "next/link";
+import Image from "next/image";
 import { PersonalWhatsAppLogin } from "./personal-whatsapp-login";
 import { useEffect, useState, useRef } from "react";
 import {
@@ -12,7 +13,7 @@ import {
   loadCandidateApplications,
   restoreEmploymentSession,
 } from "../../services/shida/employment-browser-client";
-import type { CandidateApplication, EmploymentApplicationStatus, EmploymentSession } from "../../types/shida-employment";
+import type { CandidateApplication, EmploymentApplicationStatus, EmploymentMessage, EmploymentSession } from "../../types/shida-employment";
 import type {MarketplaceLocale as Locale} from "./marketplace-account-copy";
 import {applicationStatus} from "../../lib/personal-activity";
 import {workspaceText} from "../../lib/personal-workspace-copy";
@@ -66,12 +67,33 @@ export function CandidateApplicationsView({ locale, applications }: { locale: Lo
   return <div className="candidate-application-list space-transactions">{applications.map((item) => <article className="candidate-application-card" key={item.reference}><div><span className={`candidate-status candidate-status-${item.status}`}>{candidateStatusLabel(locale, item.status)}</span><h2>{item.job_title}</h2><p>{item.employer_name}</p></div><dl><div><dt>{t.applied}</dt><dd>{displayDate(item.created_at, locale) ?? "—"}</dd></div><div><dt>{t.status}</dt><dd>{candidateStatusLabel(locale, item.status)}</dd></div></dl><Link className="button button-secondary" href={candidateApplicationPath(locale, item.reference)}>{t.open}</Link></article>)}</div>;
 }
 
+function CandidateMessageBody({message}: {message: EmploymentMessage}) {
+  const [unavailableLogo, setUnavailableLogo] = useState<string>();
+  const signature = message.signature;
+  if (!signature) return <p>{message.body}</p>;
+  const suffix = `\n\n${signature.text}`;
+  const body = signature.text && message.body.endsWith(suffix) ? message.body.slice(0, -suffix.length) : message.body;
+  const logo = signature.logo?.url;
+  const contacts = Object.values(signature.contacts);
+  return <>
+    <p>{body}</p>
+    <div className="candidate-message-signature">
+      {logo && logo !== unavailableLogo && <Image src={logo} unoptimized alt="" width={64} height={48}
+        referrerPolicy="no-referrer" onError={() => setUnavailableLogo(logo)}/>}
+      <div>
+        {body !== message.body && <p>{signature.text}</p>}
+        {contacts.length > 0 && <ul>{contacts.map((contact, index) => <li key={index}>{contact}</li>)}</ul>}
+      </div>
+    </div>
+  </>;
+}
+
 export function CandidateApplicationDetailView({ locale, application, onUpdated }: { locale: Locale; application: CandidateApplication; onUpdated?:()=>void }) {
   const t = copy[locale];
   const emailLabel = application.email_handoff_status === "accepted" ? t.emailAccepted : application.email_handoff_status === "declined" ? t.emailDeclined : application.email_handoff_status === "proposed" ? t.emailPending : t.emailNone;
   useEffect(()=>{if(window.location.hash==='#interview')document.getElementById('interview')?.scrollIntoView();},[application.reference]);
   const hasInterview = Object.values(application.interview).some(Boolean);
-  return <div className="candidate-detail-grid"><main className="candidate-detail-main"><section className="candidate-private-panel"><h2>{t.timeline}</h2><ol className="candidate-timeline">{application.status_history.length ? application.status_history.map((item, index) => <li key={`${item.status}-${item.created_at ?? index}`}><strong>{candidateStatusLabel(locale, item.status)}</strong><span>{displayDate(item.created_at, locale)}</span></li>) : <li><strong>{candidateStatusLabel(locale, application.status)}</strong><span>{displayDate(application.created_at, locale)}</span></li>}</ol></section><section className="candidate-private-panel"><h2>{t.messages}</h2>{application.messages.length ? <div className="candidate-messages">{application.messages.map((message, index) => <article className={`candidate-message candidate-message-${message.sender}`} key={`${message.created_at ?? "message"}-${index}`}><strong>{message.sender === "you" ? t.fromYou : message.sender === "other" ? t.fromRecruiter : t.system}</strong><p>{message.body}</p><time>{displayDate(message.created_at, locale)}</time></article>)}</div> : <p>{t.noMessages}</p>}<CandidateApplicationActions locale={locale} application={application} onUpdated={onUpdated??(()=>{})}/></section><CandidateRecruitmentSafety locale={locale} applicationReference={application.reference}/></main><aside className="candidate-detail-aside">{applicationAttachmentKinds.some(kind=>application.documents?.[kind])&&
+  return <div className="candidate-detail-grid"><main className="candidate-detail-main"><section className="candidate-private-panel"><h2>{t.timeline}</h2><ol className="candidate-timeline">{application.status_history.length ? application.status_history.map((item, index) => <li key={`${item.status}-${item.created_at ?? index}`}><strong>{candidateStatusLabel(locale, item.status)}</strong><span>{displayDate(item.created_at, locale)}</span></li>) : <li><strong>{candidateStatusLabel(locale, application.status)}</strong><span>{displayDate(application.created_at, locale)}</span></li>}</ol></section><section className="candidate-private-panel"><h2>{t.messages}</h2>{application.messages.length ? <div className="candidate-messages">{application.messages.map((message, index) => <article className={`candidate-message candidate-message-${message.sender}`} key={`${message.created_at ?? "message"}-${index}`}><strong>{message.sender === "you" ? t.fromYou : message.sender === "other" ? t.fromRecruiter : t.system}</strong><CandidateMessageBody message={message}/><time>{displayDate(message.created_at, locale)}</time></article>)}</div> : <p>{t.noMessages}</p>}<CandidateApplicationActions locale={locale} application={application} onUpdated={onUpdated??(()=>{})}/></section><CandidateRecruitmentSafety locale={locale} applicationReference={application.reference}/></main><aside className="candidate-detail-aside">{applicationAttachmentKinds.some(kind=>application.documents?.[kind])&&
    <section className="candidate-private-panel"><h2>{t.documents}</h2><div className="candidate-document-links">
     {applicationAttachmentKinds.map(kind=>application.documents?.[kind]&&
      <a key={kind} href={`/api/shida/employment/applications/${encodeURIComponent(application.reference)}/documents/${kind}`}>

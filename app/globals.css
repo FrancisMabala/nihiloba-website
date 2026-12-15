@@ -63,6 +63,10 @@
 .candidate-message-you { justify-self: end; background: #e5f1e9; }
 .candidate-message-system { max-width: 100%; border-left: 3px solid #b78b35; background: #f7f0df; }
 .candidate-message p { margin: .35rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.candidate-message-signature { display: flex; align-items: flex-start; gap: .6rem; margin-block: .6rem; padding-top: .5rem; border-top: 1px solid currentColor; }
+.candidate-message-signature > div { min-width: 0; }
+.candidate-message-signature img { width: 4rem; height: 3rem; object-fit: contain; }
+.candidate-message-signature ul { margin-block: .35rem; padding: 0; list-style: none; overflow-wrap: anywhere; }
 .candidate-detail-aside dl { display: grid; gap: .8rem; }
 .candidate-detail-aside dl div { display: grid; gap: .15rem; }
 .candidate-detail-aside dt { color: #68716b; font-size: .8rem; font-weight: 750; text-transform: uppercase; }

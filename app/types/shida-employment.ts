@@ -21,6 +21,11 @@ export type EmploymentMessage = {
   channel: string | null;
   message_type: string | null;
   body: string;
+  signature?: {
+    text: string;
+    logo: {url: string} | null;
+    contacts: Partial<Record<"email" | "phone" | "website", string>>;
+  };
   delivery_status: string | null;
   created_at: string | null;
 };
