@@ -51,7 +51,7 @@ describe("Employment Batch 5B structured public frontend",()=>{
   });
   it("renders the real managed offer layout with preview actions disabled",()=>{
     const html=renderToStaticMarkup(<JobDetailContent item={detail} locale="en" similar={[]} embedded preview/>);
-    expect(html).toContain("IT Support Engineer");
+    expect(html).toContain("<h1>IT Support Engineer</h1>");
     expect(html).toContain("Provide technical support");
     expect(html).toContain('disabled="">Apply for this job');
     expect(html).not.toContain("section=apply");

@@ -200,7 +200,7 @@ function ExternalApplicationRequirements({locale,requirements}:{locale:Locale;re
 }
 
 export function JobDetailContent({locale,item,similar,embedded=false,preview=false}:{locale:Locale;item:PublicJob;similar:PublicJobSummary[];embedded?:boolean;preview?:boolean}) {
-  const t=copy[locale],d=detailCopy[locale],u=jobDiscoveryCopy[locale],Title=embedded?"h2":"h1",Content=embedded?"div":"main";
+  const t=copy[locale],d=detailCopy[locale],u=jobDiscoveryCopy[locale],Title=embedded&&!preview?"h2":"h1",Content=embedded?"div":"main";
   const location=jobLocation(item),published=displayDate(item.published_at,locale),deadline=displayDate(item.application_deadline,locale),start=displayDate(item.start_date,locale),social=safePublicExternalUrl(item.public_social_link),source=safePublicExternalUrl(item.external_source?.canonical_url),href=jobPath(locale,item),salary=cardCompensation(item,locale),experience=experienceText(item,locale),inactive=["expired","archived","closed","source_invalid"].includes(item.lifecycle_state);
   const structuredValues=[item.short_summary,item.responsibilities,item.qualifications,experience,item.education,item.skills,item.personal_qualities,item.languages,item.benefits,item.employment_conditions],hasStructuredContent=structuredValues.some((value)=>Boolean(value?.trim())),legacyFallback=hasStructuredContent?null:item.description_fallback||item.description;
   if(item.origin==='direct'&&item.offer_type==='individual'){
