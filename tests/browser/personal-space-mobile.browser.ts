@@ -8,10 +8,10 @@ const base='/fr/shida/space?view=';
 async function fixture(page:Page){
  // Next's development evaluator needs eval; only relax the test document response on loopback.
  if(process.env.SHIDA_BROWSER_BASE?.startsWith('http://127.0.0.1:'))await page.route('**/shida/space**',async route=>{if(route.request().resourceType()!=='document')return route.continue();const response=await route.fetch(),headers={...response.headers()};delete headers['content-security-policy'];await route.fulfill({response,headers});});
- const state={enabled:false,fail:false,empty:false,draft:true,writes:[] as string[]};
+ const state={enabled:false,fail:false,failureStatus:503,empty:false,draft:true,writes:[] as string[]};
  await page.route('**/api/**',async route=>{
   const r=route.request(),url=new URL(r.url()),p=url.pathname.replace(/\/$/,''),send=(json:unknown,status=200)=>route.fulfill({json,status});
-  if(r.method()!=='GET'){state.writes.push(p);if(state.fail)return send({},503);}
+  if(r.method()!=='GET'){state.writes.push(p);if(state.fail)return send({},state.failureStatus);}
   const companies=[longName,'SERVTEC'].map((name,i)=>({relation_ref:'REL_'+String(i+1).repeat(64),kind:'organization_directory',reference:'ORGDIR_'+i,employer_ref:'ORGDIR_'+i,name,available:true,notifications:state.enabled,management_status:'shida_created',open_job_count:i+1}));
   if(p.endsWith('/employment/session'))return send({binding:'a'.repeat(64),user:{display_name:'Synthetic owner'}});
   if(p.endsWith('/employment/applications'))return send({applications:[],total:0,has_more:false});
@@ -83,6 +83,22 @@ test('article category, all statuses, filtered empty, advice and history',async(
  await page.goBack();await expect(page.locator('.qs-primary-filters [aria-pressed=true]')).toContainText('Archivées');await page.reload();await expect(page.locator('.qs-empty')).toContainText('Aucun article pour ce filtre.');
  state.empty=true;await page.goto(base+'listings&tab=article');await expect(page.locator('.qs-empty')).toContainText('Aucun article pour le moment');await expect(page.locator('.qs-create')).toHaveCount(1);await expect(page.locator('.listing-filters')).toContainText('Articles (0)');
 });
+test('denied company alert refreshes without resubmitting a write',async({page})=>{
+ const state=await fixture(page);
+ await page.goto(base+'job-search&section=alerts');
+ const toggle=page.getByRole('switch',{name:new RegExp(longName)});
+ await expect(toggle).toHaveAttribute('aria-checked','false');
+ state.fail=true;state.failureStatus=403;
+ await toggle.click();
+ const error=page.locator('.employer-alerts').getByRole('alert');
+ await expect(error).toBeVisible();
+ state.fail=false;
+ await error.getByRole('button',{name:'Réessayer'}).click();
+ await expect(error).toHaveCount(0);
+ await expect(toggle).toHaveAttribute('aria-checked','false');
+ expect(state.writes).toHaveLength(1);
+});
+
 test('alert error keeps saved preference; retry and company labels remain correct',async({page})=>{
  const state=await fixture(page);await page.goto(base+'job-search&section=alerts');const toggle=page.getByRole('switch',{name:new RegExp(longName)});
  await expect(toggle).toHaveAttribute('aria-checked','false');state.fail=true;await toggle.click();await expect(page.locator('.employer-alerts').getByRole('alert')).toBeVisible();await expect(toggle).toHaveAttribute('aria-checked','false');state.fail=false;

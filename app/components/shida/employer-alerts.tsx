@@ -31,14 +31,43 @@ export function EmployerAlerts({locale,binding,unauthorized,revision}:{locale:Lo
   Promise.all([jobSearchRequest<JobSavedSearches>(binding,locale,'saved-searches','GET',undefined,ctrl.signal),jobSearchRequest<JobSearchList>(binding,locale,`following?page=${page}&cards=1`,'GET',undefined,ctrl.signal)]).then(([searches,following])=>{if(!ctrl.signal.aborted&&generation.current===epoch){setData({searches,following});setError('')}}).catch(value=>{if(!ctrl.signal.aborted&&generation.current===epoch){if(value.status===401)auth.current();else setError(t.error)}});
   return()=>ctrl.abort();},[binding,locale,page,revision,reload,t.error]);
  function update(key:keyof Form['criteria'],value:string){setForm(current=>({...current,criteria:{...current.criteria,[key]:value}}))}
- function begin(search?:JobSavedSearch){setEditing(search??null);setForm(search?fromSearch(search):emptyForm());setError('');setNotice('')}
+ function begin(search?:JobSavedSearch){failedAlert.current=null;setEditing(search??null);setForm(search?fromSearch(search):emptyForm());setError('');setNotice('')}
  function refresh(){setReload(value=>value+1)}
- async function mutate(path:string,method:'POST'|'PUT',body:unknown){if(lock.current)return false;lock.current=true;setBusy(true);setError('');try{await jobSearchRequest(binding,locale,path,method,body);setNotice(t.updated);refresh();return true}catch(value){if((value as {status?:number}).status===401)auth.current();else{setError(t.error);if((value as {status?:number}).status===409)refresh()}return false}finally{lock.current=false;setBusy(false)}}
+ const failedAlert=useRef<{binding:string;epoch:number;relation:string;enabled:boolean}|null>(null);
+ async function mutate(path:string,method:'POST'|'PUT',body:unknown,alert?:{relation:string;enabled:boolean}){
+  if(lock.current)return false;
+  const epoch=generation.current;
+  lock.current=true;failedAlert.current=null;setBusy(true);setError('');setNotice('');
+  try{
+   await jobSearchRequest(binding,locale,path,method,body);
+   if(epoch!==generation.current)return false;
+   setNotice(t.updated);refresh();return true;
+  }catch(value){
+   if(epoch!==generation.current)return false;
+   const status=(value as {status?:number}).status;
+   if(status===401)auth.current();
+   else{
+    if(alert&&(!status||status>=500))failedAlert.current={...alert,binding,epoch};
+    setError(t.error);if(status===409)refresh();
+   }
+   return false;
+  }finally{lock.current=false;setBusy(false)}
+ }
+ function setCompanyAlert(relation:string,enabled:boolean){
+  return mutate(`relations/${relation}/notifications`,'PUT',{enabled},{relation,enabled});
+ }
+ function retry(){
+  const target=failedAlert.current;
+  if(target&&target.binding===binding&&target.epoch===generation.current&&
+    data?.following.items.some(item=>item.relation_ref===target.relation&&item.available&&!!item.notifications!==target.enabled)){
+   void setCompanyAlert(target.relation,target.enabled);
+  }else refresh();
+ }
  async function save(){const criteria=Object.fromEntries(Object.entries(form.criteria).map(([key,value])=>[key,value.trim()||null]));if(!Object.values(criteria).some(Boolean)){setError(t.required);return}if(!form.name.trim()){setError(t.name);return}const result=await mutate(editing?`saved-searches/${editing.reference}`:'saved-searches',editing?'PUT':'POST',{name:form.name.trim(),criteria,frequency:form.frequency,...(editing?{expected_revision:editing.revision}:{})});if(result)setEditing(undefined)}
  function remove(search:JobSavedSearch){confirm({title:t.removeQuestion,description:search.name,confirmLabel:t.remove,cancelLabel:t.cancel,retryLabel:t.retry,onConfirm:async()=>{await mutate(`saved-searches/${search.reference}/delete`,'POST',{expected_revision:search.revision})}})}
  const searches=data?.searches.searches??[],following=data?.following;
  return <div className="employer-alerts candidate-web-alerts">{confirmation}<p className="candidate-alert-delivery-note">{t.web}</p>
-  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error} <button type="button" onClick={refresh}>{t.retry}</button></p>}
+  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error} <button type="button" disabled={busy} onClick={retry}>{t.retry}</button></p>}
   {!data&&!error&&<p role="status">{t.loading}</p>}
   {data&&<><section><div className="candidate-alert-section-heading"><h3>{t.saved}</h3>{editing===undefined&&searches.length<20&&<button type="button" onClick={()=>begin()}>{t.new}</button>}</div>
    {!searches.length&&editing===undefined&&<p>{t.none}</p>}
@@ -51,7 +80,7 @@ export function EmployerAlerts({locale,binding,unauthorized,revision}:{locale:Lo
     <label>{t.frequency}<select value={form.frequency} onChange={event=>setForm(current=>({...current,frequency:event.target.value as Frequency}))}>{frequencies.map(frequency=><option key={frequency} value={frequency}>{t[frequency]}</option>)}</select></label>
     <div><button type="submit" disabled={busy}>{t.save}</button><button type="button" disabled={busy} onClick={()=>setEditing(undefined)}>{t.cancel}</button></div></form>}
   </section><section><h3>{t.followed}</h3>{!following?.items.length&&<p>{t.followEmpty}</p>}
-   {following?.items.map((item:JobSearchItem)=><div className="employer-alert-row" key={item.relation_ref}><span className="workspace-record-icon follow-tile"><MarketplaceImage src={item.logo??null} alt="" sizes="44px" fallback={Array.from(item.name||'')[0]?.toLocaleUpperCase(locale)||'•'}/></span><strong>{item.name}</strong><button role="switch" type="button" aria-checked={!!item.notifications} aria-label={`${item.name}: ${item.notifications?t.on:t.notOn}`} disabled={busy||!item.available} onClick={()=>void mutate(`relations/${item.relation_ref}/notifications`,'PUT',{enabled:!item.notifications})}>{item.notifications?t.on:t.notOn}</button></div>)}
+   {following?.items.map((item:JobSearchItem)=><div className="employer-alert-row" key={item.relation_ref}><span className="workspace-record-icon follow-tile"><MarketplaceImage src={item.logo??null} alt="" sizes="44px" fallback={Array.from(item.name||'')[0]?.toLocaleUpperCase(locale)||'•'}/></span><strong>{item.name}</strong><button role="switch" type="button" aria-checked={!!item.notifications} aria-label={`${item.name}: ${item.notifications?t.on:t.notOn}`} disabled={busy||!item.available} onClick={()=>void setCompanyAlert(item.relation_ref,!item.notifications)}>{item.notifications?t.on:t.notOn}</button></div>)}
    {following&&(page>1||following.has_more)&&<nav className="candidate-actions">{page>1&&<button type="button" disabled={busy} onClick={()=>setPage(value=>value-1)}>{t.previous}</button>}{following.has_more&&<button type="button" disabled={busy} onClick={()=>setPage(value=>value+1)}>{t.next}</button>}</nav>}
   </section></>}
  </div>;
