@@ -8,10 +8,32 @@ import {loadApplicationPage} from '../../services/shida/employment-browser-clien
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
 import {SpaceIcon} from './account-space-icon';
 import {MarketplaceImage} from './marketplace-image';
+import {candidateResumeStep} from '../../lib/candidate-ux';
 import {candidateCopy} from '../../lib/candidate-profile-copy';
 
 type Locale=keyof typeof jobOverviewCopy;
-type Profiles={profiles:{type:string;archived:boolean;reference:string;visibility?:string}[];progress:{profile_type:string;state:string;public_ref:string}[]};
+type ProfileKind='professional'|'occasional_work';
+type Profiles={
+ profiles:{type:string;archived:boolean;reference:string;visibility:string;values:Parameters<typeof candidateResumeStep>[0]}[];
+ progress:{profile_type:string;state:string;public_ref:string}[];
+ metadata:{required:Record<ProfileKind,string[]>};
+};
+
+function profileOverview(data:Profiles):Profiles{
+ if(!Array.isArray(data?.profiles)||!Array.isArray(data.progress))throw new JobSearchError(502);
+ for(const profile of data.profiles){
+  if(!profile?.type||!profile.reference||typeof profile.archived!=='boolean')throw new JobSearchError(502);
+  if(profile.archived||(profile.type!=='professional'&&profile.type!=='occasional_work'))continue;
+  const required=data.metadata?.required?.[profile.type];
+  const values=profile.values;
+  // Missing response fields are not evidence that the candidate left them blank.
+  if(!values||typeof values!=='object'||Array.isArray(values)||!Array.isArray(required)||
+     !required.every(key=>typeof key==='string'&&Object.hasOwn(values,key)))throw new JobSearchError(502);
+ }
+ if(data.progress.some(d=>!d?.profile_type||!d.public_ref||!d.state))throw new JobSearchError(502);
+ return data;
+}
+
 type Summary={saved_offers:number;applications:number;followed_employers:number;interviews:number;unread_messages:number;drafts:number;to_do:{interview_confirmations:number;incomplete_applications:number}};
 
 function useSection<T>(read:(signal:AbortSignal)=>Promise<T>,unauthorized:()=>void,revision:number){
@@ -39,7 +61,7 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
  const apps=useSection(loadApplicationPage,unauthorized,revision);
  const profiles=useSection(async signal=>{
   const r=await fetch('/api/shida/personal/candidate/?language='+locale,{headers:{'X-Shida-Session':binding},credentials:'same-origin',cache:'no-store',signal});
-  if(!r.ok)throw new JobSearchError(r.status);return await r.json() as Profiles;
+  if(!r.ok)throw new JobSearchError(r.status);return profileOverview(await r.json());
  },unauthorized,revision);
  const copy=candidateWorkspaceCopy[locale];
  const path=(section:JobSearchSection)=>jobSearchPath(locale,section);
@@ -71,9 +93,28 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
      <div className="search-badges"><span data-open={item.status==='open'}>{status}</span></div></a>;
    }):<p>{t.emptySaved}</p>,(saved.data?.total??0)>JOB_PREVIEW_LIMIT?'saved':undefined)}
    {panel(t.profiles,profiles,d=>(['professional','occasional_work'] as const).map(kind=>{
-    const profile=d.profiles.find(v=>v.type===kind&&!v.archived),draft=d.progress.find(v=>v.profile_type===kind&&['active','expired'].includes(v.state));
-    const query=new URLSearchParams({profile:kind});const ref=profile?.reference||draft?.public_ref;if(ref)query.set('record',ref);
-    return <a className="search-profile-row" key={kind} href={path('profiles')+'&'+query}><SpaceIcon name={kind==='professional'?'management':'people'}/><span className="profile-purpose"><strong>{kind==='professional'?copy.company:copy.individual}</strong>{draft&&!profile&&<small>{draft.state==='active'?copy.draft:t.expired}</small>}{profile?.visibility==='private'&&<small>{candidateCopy[locale].private}</small>}</span><b aria-label={profile?copy.edit:draft?copy.resume:copy.start}>{profile?u.edit:draft?u.continue:u.create}</b></a>;
+    const profile=d.profiles.find(v=>v.type===kind&&!v.archived);
+    const drafts=d.progress.filter(v=>v.profile_type===kind);
+    const draft=drafts.find(v=>v.state==='active')??drafts.find(v=>v.state==='expired');
+    const text=candidateCopy[locale];
+    const incomplete=profile&&candidateResumeStep(profile.values,d.metadata.required[kind],kind)<2;
+    const visibility=profile?.visibility;
+    const status=visibility==='private'||visibility==='open_to_work'||visibility==='paused'||visibility==='unavailable'||visibility==='expired'?text[visibility]:null;
+    const availability=profile?.values.availability;
+    const query=new URLSearchParams({profile:kind});
+    const ref=profile?.reference||draft?.public_ref;
+    if(ref)query.set('record',ref);
+    const [label,action]=profile?(incomplete?[copy.complete,copy.completeAction]:[copy.edit,u.edit])
+     :draft?.state==='expired'?[text.recover,text.recover]:draft?[copy.complete,copy.completeAction]:[copy.start,u.create];
+    return <a className="search-profile-row" key={kind} href={path('profiles')+'&'+query}>
+     <SpaceIcon name={kind==='professional'?'management':'people'}/>
+     <span className="profile-purpose"><strong>{kind==='professional'?copy.company:copy.individual}</strong>
+      {!profile&&draft&&<small>{draft.state==='active'?copy.draft:copy.expiredDraft}</small>}
+      {status&&<small>{text.visibility} · {status}</small>}
+      {typeof availability==='string'&&availability.trim()&&<small>{text.fields.availability} · {availability}</small>}
+     </span>
+     <b aria-label={label}>{action}</b>
+    </a>;
    }))}
    {panel(u.recent,apps,page=>page.applications.length?[...page.applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).slice(0,JOB_PREVIEW_LIMIT).map(a=>
     <article className="search-row" key={a.reference}><div><strong>{a.job_title}</strong><small>{[a.employer_name,candidateStatusLabel(locale,a.status)].filter(Boolean).join(' · ')}</small></div>

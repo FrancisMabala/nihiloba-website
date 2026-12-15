@@ -495,3 +495,53 @@ for(const width of [320,390,1440])test('profile descriptions and Web alert contr
  await page.screenshot({path:info.outputPath('alerts-'+width+'.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,390,768,1440]){
+ test(`profile status stays independent of vacancy expiry ${locale} ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const {writes}=await fixture(page,{expired:true,initialSaved:true});
+  const copy=workspaceCopy[locale],t=candidateCopy[locale];
+  const base=(locale==='en'?'':'/'+locale)+'/shida/space?view=job-search&section=overview';
+  const record={reference:'CND_fixture',type:'professional',archived:false,visibility:'private',values:{city:'Kinshasa',availability:'Now'}};
+  const draft={profile_type:'professional',public_ref:'COP_fixture',state:'expired',return_job_ref:'JOB_fixture'};
+  const metadata={required:{professional:['city','availability'],occasional_work:['city']}};
+  let payload:unknown={profiles:[],progress:[draft],metadata};
+  await page.route('**/personal/candidate/?*',route=>route.fulfill({json:payload}));
+  await page.goto(base);
+  const professional=page.locator('.search-profile-row').filter({hasText:copy.company});
+  await expect(professional).toContainText(copy.company,{timeout:20000});
+  await expect(professional).not.toContainText(jobSearchCopy[locale].expired);
+  await expect(professional).toContainText(copy.expiredDraft);
+  await expect(professional).toContainText(t.recover);
+  await expect(professional).toHaveAttribute('href',/record=COP_fixture/);
+  await expect(page.locator('.saved-preview')).toContainText(jobSearchCopy[locale].expired);
+  payload={profiles:[record],progress:[draft],metadata};
+  await page.reload();
+  await expect(professional).toContainText(t.private);
+  await expect(professional).toHaveAttribute('href',/record=CND_fixture/);
+  await expect(professional.locator('b')).toHaveAttribute('aria-label',copy.edit);
+  await expect(professional).not.toContainText(jobSearchCopy[locale].expired);
+  await expect(professional).toContainText(t.fields.availability+' · Now');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.route('**/job-search/saved/?*',route=>route.fulfill({json:{items:[{relation_ref:'REL_'+'1'.repeat(64),kind:'job',available:true,reference:'JOB_fixture',name:'Active job',status:'open'}],total:1}}));
+  payload={profiles:[],progress:[draft,{...draft,state:'active',public_ref:'COP_active'}],metadata};
+  await page.reload();
+  await expect(page.locator('.saved-preview')).toContainText('Active job');
+  await expect(professional).toHaveAttribute('href',/record=COP_active/);
+  await expect(professional).toContainText(copy.draft);
+  await expect(page.locator('.search-profile-row').filter({hasText:copy.individual}).locator('b')).toHaveAttribute('aria-label',copy.start);
+  payload={profiles:[{...record,values:{city:'',availability:'Now'}}],progress:[],metadata};
+  await page.reload();
+  await expect(professional.locator('b')).toHaveAttribute('aria-label',copy.complete);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  payload={profiles:[{...record,values:{}}],progress:[],metadata};
+  await page.reload();
+  const panel=page.locator('.search-panel').filter({has:page.getByRole('heading',{name:jobSearchCopy[locale].profiles,exact:true})});
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.locator('.search-profile-row')).toHaveCount(0);
+  payload={profiles:[record],progress:[],metadata};
+  await panel.getByRole('button').click();
+  await expect(professional).toContainText(t.private);
+  expect(writes).toEqual([]);
+ });
+}
