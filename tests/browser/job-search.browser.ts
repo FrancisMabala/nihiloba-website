@@ -64,7 +64,7 @@ for(const [locale,width] of [['fr',320],['fr',390],['fr',1440],['en',320],['ln',
 }
 
 for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,390,768,1440]){
- test(`candidate workspace nine grouped destinations ${locale} ${width}`,async({page},info)=>{
+ test(`candidate workspace nine direct destinations ${locale} ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:844});await fixture(page);
   await page.route('**/job-search/summary/?*',route=>route.fulfill({json:{saved_offers:1,applications:2,followed_employers:3,interviews:4,unread_messages:5,drafts:6,to_do:{interview_confirmations:1,incomplete_applications:2}}}));
   const prefix=locale==='en'?'':`/${locale}`,base=`${prefix}/shida/space?view=job-search&section=`;
@@ -76,19 +76,18 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,390,7
   const inbox=prefix+'/shida/space?view=messages&employment=1';
   await expect(page.locator('[data-counter=messages]')).toHaveAttribute('href',inbox);
   await expect(page.locator('.job-search-todo a').nth(1)).toHaveAttribute('href',inbox);
-  await expect(page.locator('[data-counter=drafts]')).toHaveAttribute('href','#candidate-tools');
-  await expect(page.locator('#candidate-tools a')).toHaveCount(6);
-  await expect(page.locator('#candidate-tools a').last()).toHaveAttribute('href',inbox);
-  for(const key of ['applications','profiles','cvs','documents','alerts']){
-   await expect(page.locator(`#candidate-tools a[href="${base}${key}"]`)).toHaveCount(1);
-  }
+  await expect(page.locator('#candidate-tools,.job-search-more')).toHaveCount(0);
+  await page.locator('[data-counter=drafts]').click();
+  await expect(page.locator('#candidate-draft-destinations a')).toHaveCount(4);
+  await page.locator('[data-counter=drafts]').click();
+  await expect(page.locator('#candidate-draft-destinations')).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath(`candidate-overview-${locale}-${width}.png`),fullPage:true});
-  const more=page.locator('.job-search-more'),tools=page.locator('#job-search-tools');
-  await more.focus();await page.keyboard.press('Enter');await expect(tools).toBeVisible();
-  await page.keyboard.press('Tab');await expect(tools.locator('button').first()).toBeFocused();
-  await page.keyboard.press('Escape');await expect(tools).toBeHidden();await expect(more).toBeFocused();
-  await more.click();await page.mouse.click(1,1);await expect(tools).toBeHidden();
+  const direct=page.locator('.search-tabs [data-key]');
+  await expect(direct).toHaveCount(9);
+  await direct.first().focus();await page.keyboard.press('End');
+  await expect(direct.last()).toBeFocused();
+  await page.keyboard.press('Home');await expect(direct.first()).toBeFocused();
   await page.locator('[data-key="interviews"]').click();
   await expect(page).toHaveURL(base+'interviews');
   await expect(page.locator('.candidate-interview-list')).toBeVisible();
@@ -156,8 +155,7 @@ for(const locale of ['fr','en','ln','sw'] as const){
     await expect(page.getByText('Existing application',{exact:true})).toBeVisible();
     await expect(page.getByText(applicationsCopy[locale].scope,{exact:true})).toBeVisible();
     await expect(page.locator('a[href*="APP_fixture"]')).toHaveAttribute('href',`${prefix}/shida/${locale==='fr'?'mes-candidatures':'my-applications'}/APP_fixture`);
-    await page.locator('.job-search-more').click();
-    await page.locator('.job-search-tools').getByRole('button',{name:personalSpaceMobileCopy[locale].tabs.profiles,exact:true}).click();
+    await page.locator('.search-tabs').getByRole('button',{name:personalSpaceMobileCopy[locale].tabs.profiles,exact:true}).click();
     await expect(page.getByRole('heading',{name:workspaceCopy[locale].company,exact:true})).toBeVisible();
     await expect(page.getByRole('button',{name:candidateCopy[locale].edit,exact:true})).toBeVisible();
     expect(data.writes).toHaveLength(1);
@@ -279,8 +277,8 @@ test('overview preserves loaded sections if follows fail on mobile',async({page}
 for(const width of [320,390,1440])test(`job search action follows tabs at ${width}px`,async({page})=>{
  await page.setViewportSize({width,height:900});await fixture(page,{initialSaved:true});
  await page.goto('/fr/shida/space?view=job-search&section=overview');
- const tabs=await page.locator('.search-tab-groups').boundingBox(),action=await page.locator('.search-browse-action').boundingBox();
- expect(tabs&&action&&action.y>=tabs.y+tabs.height).toBe(true);
+ const tabs=await page.locator('.search-tabs').boundingBox(),action=await page.locator('.search-browse-action').boundingBox();
+ expect(tabs&&action&&(action.y>=tabs.y+tabs.height||action.x>=tabs.x+tabs.width)).toBe(true);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
 
@@ -464,7 +462,7 @@ for(const width of [390,1440])test('followed organizations stay in SHIDA and syn
  await page.goto(job);await page.getByRole('button',{name:jobSearchCopy.fr.follow,exact:true}).click();
  await expect(page).toHaveURL(/section=following$/);
  await expect(page.locator('.workspace-heading')).toHaveText('1 entreprise suivie');await expect(page.getByText('Profil créé par SHIDA')).toBeVisible();
- await expect.poll(()=>page.locator('.job-search-more[data-active]').evaluate(a=>a.getBoundingClientRect().right<=a.parentElement!.getBoundingClientRect().right+1)).toBe(true);
+ await expect.poll(()=>page.locator('.search-tabs [aria-current=page]').evaluate(a=>a.getBoundingClientRect().right<=a.parentElement!.getBoundingClientRect().right+1)).toBe(true);
  const profile='/fr/shida/organisations/DIR_fixture?from=jobs';
  await expect(page.getByRole('link',{name:'1 offre ouverte'})).toHaveAttribute('href',profile+'#vacancies');
  await expect(page.locator('.followed-companies .followed-company-link')).toHaveAttribute('href',profile);
@@ -495,7 +493,7 @@ for(const width of [320,390,1440])test('profile descriptions and Web alert contr
  const type=r.request().postDataJSON().profile_type;started.push(type);return r.fulfill({json:{public_ref:'DRAFT_example',profile_type:type,state:'active',revision:1,values:{},return_job_ref:null}});
  });
  for(const [type,help] of [['professional','Pour travailler dans une entreprise.'],['occasional_work','Pour travailler chez un particulier : ménage, garde d’enfants, conduite…']]){
- await page.goto(profileUrl);await expect(page.locator('.job-search-tools [data-key="profiles"]')).toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'Mes profils',exact:true})).toHaveCount(0);
+ await page.goto(profileUrl);await expect(page.locator('.search-tabs [data-key="profiles"]')).toHaveAttribute('aria-current','page');await expect(page.getByRole('heading',{name:'Mes profils',exact:true})).toHaveCount(0);
  const card=page.locator('.candidate-profile-panel').filter({hasText:help});await expect(card).toContainText(help);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(type==='professional')await page.screenshot({path:info.outputPath('profiles-'+width+'.png'),fullPage:true});

@@ -5,7 +5,6 @@ import {jobSearchCopy,jobSearchPath,jobSearchSections,type JobSearchSection} fro
 import {jobSearchRequest,JobSearchError,type JobSearchList,type JobSearchItem} from '../../lib/job-search-api';
 import {loadApplicationPage,EmploymentBrowserError} from '../../services/shida/employment-browser-client';
 import {EmployerAlerts} from './employer-alerts';
-import {CandidateRecommendations} from './candidate-recommendations';
 import {WorkspaceApplications,applicationsCopy} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
 import {CandidatePrivacySettings} from './candidate-privacy-settings';
@@ -31,44 +30,13 @@ export function JobSearchSpace(props:JobSearchSpaceProps){
 }
 function JobSearchNavigation({locale,section}:{locale:JobSearchSpaceProps['locale'];section:JobSearchSection}){
  const labels=personalSpaceMobileCopy[locale].tabs;
- const more={fr:'Plus',en:'More',ln:'Mosusu',sw:'Zaidi'}[locale];
- const [open,setOpen]=useState(false);
- const [compact,setCompact]=useState(false);
- const trigger=useRef<HTMLButtonElement>(null),group=useRef<HTMLDivElement>(null);
- useEffect(()=>{
-  const media=window.matchMedia('(max-width: 700px)');
-  const resize=()=>{
-   if(media.matches&&group.current?.querySelector('[data-key=saved]')===document.activeElement)trigger.current?.focus();
-   setCompact(media.matches);
-  };
-  resize();media.addEventListener('change',resize);
-  return ()=>media.removeEventListener('change',resize);
- },[]);
- useEffect(()=>{
-  if(!open)return;
-  const outside=(event:PointerEvent)=>{if(!group.current?.contains(event.target as Node))setOpen(false);};
-  document.addEventListener('pointerdown',outside);
-  return ()=>document.removeEventListener('pointerdown',outside);
- },[open]);
- const primary=jobSearchSections.slice(0,4).filter(key=>!compact||key!=='saved');
- const secondary=jobSearchSections.filter(key=>!primary.includes(key));
  const navigate=async(key:JobSearchSection)=>{
-  if(open){setOpen(false);trigger.current?.focus();}
   if(key!==section&&await leaveWork())window.location.assign(jobSearchPath(locale,key));
  };
- return <div ref={group} className="search-tab-groups"
-   onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}
-   onKeyDown={event=>{if(event.key==='Escape'&&open){event.preventDefault();setOpen(false);trigger.current?.focus();}}}>
+ return <div className="search-tab-groups">
   <ManagementSecondaryTabs className="search-tabs" label={jobSearchCopy[locale].title}
-    tabs={primary.map(key=>({key,label:labels[key]}))} active={section} onNavigate={navigate}/>
-  <button type="button" className="job-search-more" ref={trigger} aria-expanded={open}
-    aria-controls="job-search-tools" data-active={secondary.includes(section)||undefined}
-    aria-label={secondary.includes(section)?more+' · '+labels[section]:more}
-    onClick={()=>setOpen(!open)}>{more}<span aria-hidden>•••</span></button>
-  <nav className="job-search-tools" id="job-search-tools" aria-label={more} hidden={!open}>
-    {secondary.map(key=><button type="button" key={key} data-key={key} aria-current={section===key?'page':undefined}
-      onClick={()=>void navigate(key)}>{labels[key]}</button>)}
-  </nav>
+    tabs={jobSearchSections.map(key=>({key,label:labels[key]}))} active={section} onNavigate={navigate}/>
+  {section!=='documents'&&<a className="search-browse-action" href={(locale==='en'?'':'/'+locale)+'/shida/emplois'}><SpaceIcon name="search"/>{jobSearchCopy[locale].browse}</a>}
  </div>;
 }
 
@@ -121,12 +89,11 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  return <section className="candidate-workspace job-search-workspace" aria-busy={busy}>
   {confirmation}
   <JobSearchNavigation locale={locale} section={section}/>
-  {section!=='documents'&&<div className="search-intro"><a className="search-browse-action" href={`${prefix}/shida/emplois`}><SpaceIcon name="search"/>{t.browse}</a></div>}
   {(section==='saved'||section==='applications'||section==='following')&&<h2 className="workspace-heading">{countLabel||(section==='saved'?t.saved:section==='applications'?t.applications:t.following)}</h2>}
   {notice&&<div className="workspace-toast" role="status"><span>{notice}</span>{undoItem&&<button type="button" disabled={busy} onClick={undoRemoval}>{savedCopy[locale].undo}</button>}</div>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}
-  {section==='overview'&&<><JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/><CandidateRecommendations revision={revision} locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
+  {section==='overview'&&<JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/>}
   {section==='profiles'&&<><CandidateProfileSpace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/><CandidatePrivacySettings locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
   {section==='cvs'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="builder"/>}
   {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="library"/>}

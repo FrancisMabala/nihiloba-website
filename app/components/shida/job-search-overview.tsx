@@ -8,6 +8,7 @@ import {JobSearchError,jobSearchRequest,JOB_PREVIEW_LIMIT,type JobSearchItem,typ
 import {loadApplicationPage} from '../../services/shida/employment-browser-client';
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
 import {SpaceIcon} from './account-space-icon';
+import {CandidateRecommendations} from './candidate-recommendations';
 import {MarketplaceImage} from './marketplace-image';
 import {candidateResumeStep} from '../../lib/candidate-ux';
 import {candidateCopy} from '../../lib/candidate-profile-copy';
@@ -69,9 +70,7 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
  const conversations=`${locale==='en'?'':'/'+locale}/shida/space?view=messages&employment=1`;
  const actions=summary.data?.to_do;
  const unread=summary.data?.unread_messages;
- const tools=[
-  ['applications','requests'],['profiles','people'],['cvs','edit'],['documents','receipts'],['alerts','bell'],
- ] as const;
+ const [showDrafts,setShowDrafts]=useState(false);
  const path=(section:JobSearchSection)=>jobSearchPath(locale,section);
  function panel<T>(title:string,state:ReturnType<typeof useSection<T>>,render:(d:T)=>ReactNode,more?:JobSearchSection){
   if(!state.failed && state.data && typeof state.data==="object" && "total" in state.data && state.data.total===0)return null;
@@ -87,28 +86,15 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
    {key:'following',value:summary.data?.followed_employers??follows.data?.total,icon:'business',label:(n:number)=>u.counts[2][plural.select(n)==='one'?0:1]},
    {key:'messages',value:summary.data?.unread_messages,icon:'messages',label:()=>x.unread},
    {key:'drafts',value:summary.data?.drafts,icon:'edit',label:()=>x.drafts},
-  ] as const).map(item=><a key={item.key} data-counter={item.key} href={item.key==='messages'?conversations:item.key==='drafts'?'#candidate-tools':path(item.key)}><SpaceIcon name={item.icon}/><strong>{item.value===undefined?'—':fmt.format(item.value)}</strong><span>{item.label(item.value??0).toLocaleLowerCase(locale)}</span></a>)}</div>
+  ] as const).map(item=><a key={item.key} data-counter={item.key} href={item.key==='messages'?conversations:item.key==='drafts'?'#candidate-draft-destinations':path(item.key)}
+    aria-expanded={item.key==='drafts'?showDrafts:undefined} aria-controls={item.key==='drafts'?'candidate-draft-destinations':undefined}
+    onClick={item.key==='drafts'?event=>{event.preventDefault();setShowDrafts(value=>!value);}:undefined}><SpaceIcon name={item.icon}/><strong>{item.value===undefined?'—':fmt.format(item.value)}</strong><span>{item.label(item.value??0).toLocaleLowerCase(locale)}</span></a>)}</div>
+  <nav id="candidate-draft-destinations" hidden={!showDrafts} aria-label={x.drafts}>
+   {(['applications','profiles','cvs','documents'] as const).map(key=><a key={key} href={path(key)}>{labels[key]}</a>)}
+  </nav>
   {summary.failed&&<p role="alert">{t.error} <button type="button" onClick={summary.retry}>{t.retry}</button></p>}
-  {actions&&(actions.interview_confirmations>0||actions.incomplete_applications>0||!!unread)&&
-   <section className="job-search-todo"><h2>{x.todo}</h2>
-    {actions.interview_confirmations>0&&<a href={path('interviews')}><strong>{fmt.format(actions.interview_confirmations)}</strong> {x.confirmations}</a>}
-    {!!unread&&<a href={conversations}><strong>{fmt.format(unread)}</strong> {x.unread}</a>}
-    {actions.incomplete_applications>0&&<a href={path('applications')}><strong>{fmt.format(actions.incomplete_applications)}</strong> {x.incomplete}</a>}
-   </section>}
+  <CandidateRecommendations revision={revision} locale={locale} binding={binding} onUnauthorized={unauthorized}/>
   <div className="search-panels">
-   {panel(u.recent,apps,page=>page.applications.length?[...page.applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).slice(0,JOB_PREVIEW_LIMIT).map(a=>
-    <article className="search-row" key={a.reference}><div><strong>{a.job_title}</strong><small>{[a.employer_name,candidateStatusLabel(locale,a.status)].filter(Boolean).join(' · ')}</small></div>
-     <a className="search-end" href={candidateApplicationPath(locale,a.reference)}>{u.track}</a></article>):<p>{copy.empty}</p>,(apps.data?.total??0)>JOB_PREVIEW_LIMIT?'applications':undefined)}
-   {panel(t.saved,saved,list=>list.items.length?list.items.slice(0,JOB_PREVIEW_LIMIT).map(item=>{
-    if(!item.available||!item.reference)return <p key={item.relation_ref}>{t.unavailable}</p>;
-    const status=item.status==='open'?u.open:item.status==='expired'?t.expired:item.status==='closed'||item.status==='archived'?u.closed:t.unavailable;
-    return <a className="search-row saved-preview search-row-link" href={destination(item)} key={item.relation_ref}>
-     <span className="search-avatar saved-preview-icon" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={item.employer_name?.trim().slice(0,2).toLocaleUpperCase(locale)||'•'} sizes="44px"/></span>
-     <div className="search-row-content"><strong>{item.name}</strong><small>{[item.employer_name,item.location].filter(Boolean).join(' · ')}</small>
-      {item.external_redirect&&<small>{copy.external}</small>}
-      <span className="search-row-action">{u.view}</span></div>
-     <div className="search-badges"><span data-open={item.status==='open'}>{status}</span></div></a>;
-   }):<p>{t.emptySaved}</p>,(saved.data?.total??0)>JOB_PREVIEW_LIMIT?'saved':undefined)}
    {panel(t.profiles,profiles,d=>(['professional','occasional_work'] as const).map(kind=>{
     const profile=d.profiles.find(v=>v.type===kind&&!v.archived);
     const drafts=d.progress.filter(v=>v.profile_type===kind);
@@ -134,12 +120,29 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
     </a>;
    }))}
    {panel(follows.data?.total!=null? t.following+" ("+fmt.format(follows.data.total)+")":t.following,follows,list=>list.items.length?list.items.slice(0,JOB_PREVIEW_LIMIT).map(item=>!item.available||!item.reference?<p key={item.relation_ref}>{t.unavailable}</p>:
-    <a className="search-row search-row-link followed-preview" href={destination(item)} key={item.relation_ref}><span className="search-avatar" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={Array.from(item.name?.trim()||'')[0]?.toLocaleUpperCase(locale)||'•'} sizes="40px"/></span><strong>{item.name}</strong>
+    <a className="search-row search-row-link followed-preview" href={destination(item)} key={item.relation_ref}><span className="search-avatar" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={(item.name?.trim()||'').split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase(locale)||'–'} sizes="40px"/></span><strong>{item.name}</strong>
      <span className="search-row-action">{u.view}</span></a>):<p>{t.emptyFollowing}</p>,(follows.data?.total??0)>0?'following':undefined)}
   </div>
-  <nav className="candidate-tool-links" id="candidate-tools" tabIndex={-1} aria-labelledby="candidate-tools-title">
-   <h2 id="candidate-tools-title">{x.tools}</h2>
-   {tools.map(([key,icon])=><a key={key} href={path(key)}><SpaceIcon name={icon}/>{labels[key]}</a>)}
-   <a href={conversations}><SpaceIcon name="messages"/>{x.conversations}</a>
-  </nav></>;
+  {actions&&(actions.interview_confirmations>0||actions.incomplete_applications>0)&&
+   <section className="job-search-todo"><h2>{x.todo}</h2>
+    {actions.interview_confirmations>0&&<a href={path('interviews')}><strong>{fmt.format(actions.interview_confirmations)}</strong> {x.confirmations}</a>}
+    {!!unread&&<a href={conversations}><strong>{fmt.format(unread)}</strong> {x.unread}</a>}
+    {actions.incomplete_applications>0&&<a href={path('applications')}><strong>{fmt.format(actions.incomplete_applications)}</strong> {x.incomplete}</a>}
+   </section>}
+  <div className="search-panels">
+   {panel(u.recent,apps,page=>page.applications.length?[...page.applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).slice(0,JOB_PREVIEW_LIMIT).map(a=>
+    <article className="search-row" key={a.reference}><div><strong>{a.job_title}</strong><small>{[a.employer_name,candidateStatusLabel(locale,a.status)].filter(Boolean).join(' · ')}</small></div>
+     <a className="search-end" href={candidateApplicationPath(locale,a.reference)}>{u.track}</a></article>):<p>{copy.empty}</p>,(apps.data?.total??0)>JOB_PREVIEW_LIMIT?'applications':undefined)}
+   {panel(t.saved,saved,list=>list.items.length?list.items.slice(0,JOB_PREVIEW_LIMIT).map(item=>{
+    if(!item.available||!item.reference)return <p key={item.relation_ref}>{t.unavailable}</p>;
+    const status=item.status==='open'?u.open:item.status==='expired'?t.expired:item.status==='closed'||item.status==='archived'?u.closed:t.unavailable;
+    return <a className="search-row saved-preview search-row-link" href={destination(item)} key={item.relation_ref}>
+     <span className="search-avatar saved-preview-icon" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={item.employer_name?.trim().slice(0,2).toLocaleUpperCase(locale)||'•'} sizes="44px"/></span>
+     <div className="search-row-content"><strong>{item.name}</strong><small>{[item.employer_name,item.location].filter(Boolean).join(' · ')}</small>
+      {item.external_redirect&&<small>{copy.external}</small>}
+      <span className="search-row-action">{u.view}</span></div>
+     <div className="search-badges"><span data-open={item.status==='open'}>{status}</span></div></a>;
+   }):<p>{t.emptySaved}</p>,(saved.data?.total??0)>JOB_PREVIEW_LIMIT?'saved':undefined)}
+  </div>
+ </>;
 }

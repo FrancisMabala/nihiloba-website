@@ -10,9 +10,16 @@ export function ManagementSecondaryTabs<Key extends string>({label,tabs,active,o
  useEffect(()=>{
   const nav=navigation.current, selected=nav?.querySelector<HTMLElement>('[aria-current="page"]');
   if(!nav||!selected)return;
+  function reveal(nav:HTMLElement,selected:HTMLElement){
   const outer=nav.getBoundingClientRect(),inner=selected.getBoundingClientRect();
   if(inner.left<outer.left)nav.scrollLeft-=outer.left-inner.left;
   else if(inner.right>outer.right)nav.scrollLeft+=inner.right-outer.right;
+  }
+  reveal(nav,selected);
+  if(typeof ResizeObserver==='undefined')return;
+  const observer=new ResizeObserver(()=>reveal(nav,selected));
+  observer.observe(nav);
+  return ()=>observer.disconnect();
  },[active]);
  function onKeyDown(event:KeyboardEvent<HTMLElement>){
   if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;

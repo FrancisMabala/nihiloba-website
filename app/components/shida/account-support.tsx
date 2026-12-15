@@ -92,7 +92,7 @@ export function AccountSupport({locale,binding,displayName}:{locale:Locale;bindi
   {unavailable&&<small>{t.draftLocal}</small>}<div className="assistance-send"><button disabled={busy||!ready||!draft.message.trim()}>{busy?t.sending:creation?t.send:t.replySend}</button></div>
  </form>;
  return <section className={'space-support assistance'+(location.reference?' has-conversation':'')+(location.compose?' is-composing':'')}>
-  <header className="assistance-heading"><div><h1>{t.title}</h1><p>{t.intro}</p></div><button disabled={busy} onClick={()=>{scroll.current=window.scrollY;navigate({compose:true,reference:''});}}>{t.new}</button></header>
+  <header className="assistance-heading"><div><h1 data-navigation-title="true">{t.title}</h1><p>{t.intro}</p></div><button disabled={busy} onClick={()=>{scroll.current=window.scrollY;navigate({compose:true,reference:''});}}>{t.new}</button></header>
   {error&&<div role="alert" className="assistance-error">{t.error}<button className="assistance-secondary" disabled={busy} onClick={()=>{setError(false);void load();if(location.reference)void open(location.reference);}}>{t.refresh}</button></div>}
   {notice&&<p role="status">{notice}</p>}
   {location.compose?<div className="assistance-new"><button className="assistance-back" disabled={busy} onClick={back}>← {t.back}</button><h2>{t.new}</h2>{composer(true)}</div>:<div className="assistance-workspace">

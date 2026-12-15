@@ -49,10 +49,8 @@ for(const width of [320,375,390,430,768,1280])test(`all job sections and article
  await fixture(page);await page.setViewportSize({width,height:844});
  for(const section of jobSearchSections){
   await page.goto(base+'job-search&section='+section);
-  const secondary=!['overview','applications','interviews'].includes(section)&&(width<=700||section!=='saved');
-  const nav=page.locator(secondary?'#job-search-tools':'.search-tabs');
+  const nav=page.locator('.search-tabs');
   await expect(nav.locator(`[data-key="${section}"]`)).toHaveCount(1);
-  if(secondary)await page.locator('.job-search-more').click();
   await expect(nav).toBeVisible();
   await expect(nav.locator('[aria-current=page]')).toHaveAttribute('data-key',section);
   await expect(page.getByText('Chargement…',{exact:true})).toHaveCount(0);
@@ -67,10 +65,7 @@ test('all nine tab destinations, back, forward and refresh render their content'
  await fixture(page);await page.setViewportSize({width:390,height:844});await page.goto(base+'job-search');
  const content={overview:'.search-counts',saved:'.workspace-heading',applications:'.shida-compact-empty',interviews:'.candidate-interview-list',following:'.followed-companies',profiles:'.job-profile-cards',cvs:'.candidate-document-workspace',documents:'.candidate-library',alerts:'.employer-alerts'};
  for(const section of jobSearchSections){
-  if(!['overview','applications','interviews'].includes(section)){
-   await expect(page.locator(`#job-search-tools [data-key="${section}"]`)).toHaveCount(1);
-   await page.locator('.job-search-more').click();
-  }
+  await expect(page.locator('.search-tabs [data-key]')).toHaveCount(9);
   await page.locator('.search-tab-groups').getByRole('button',{name:personalSpaceMobileCopy.fr.tabs[section],exact:true}).click();await expect(page.locator(content[section])).toBeVisible();if(section==='following')await expect(page.locator(content[section])).toContainText(longName);}
  await page.goBack();await expect(page.locator('.candidate-document-workspace')).toBeVisible();await page.goForward();await expect(page.locator('.employer-alerts')).toBeVisible();await page.reload();await expect(page.locator('.employer-alerts')).toBeVisible();
 });

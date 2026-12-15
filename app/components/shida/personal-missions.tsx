@@ -217,7 +217,7 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
      <SpaceIcon name={icons[key]}/><span>{t(actionLabels[key])}</span>
    </a>)}<a className="button listing-choice-meda" href={missionQuery('listings',{tab:'meda',meda_view:'create'})}><SpaceIcon name="meda"/><span><strong>{medaDiscoveryCopy[locale].creation}</strong><small>{medaDiscoveryCopy[locale].categories}</small></span></a></div>
  </section>;
- const title = <h1 className="space-page-title">{listingCopy[locale].title}</h1>;
+ const title = <h1 data-navigation-title="true" className="space-page-title">{listingCopy[locale].title}</h1>;
  if (error === '401' || error === 'personal_sign_in_required') return <>{title}<section className="space-sign-in">
    <p>{t('signInForListings')}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>window.location.reload()}/>
  </section></>;
