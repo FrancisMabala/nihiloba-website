@@ -58,6 +58,16 @@ describe("Employment Batch 5B structured public frontend",()=>{
     expect(html).not.toContain("job-my-applications");
     expect(html).not.toContain("SHIDA%20JOB%20REPORT");
   });
+  it("keeps protected external requirements visible in the read-only company preview",()=>{
+    const item:PublicJob={...detail,apply_url:null,application:{...detail.application,apply_url:null,methods:["email","external_site"]},
+      external_requirements:{documents:{certificate:"required"},questions:[{text:"Which tool have you used?",required:true}],
+        instructions:"Include a project portfolio."}};
+    const html=renderToStaticMarkup(<JobDetailContent item={item} locale="en" similar={[]} embedded preview/>);
+    expect(html).toContain('disabled="">Apply by email');
+    expect(html).toContain("Certificate · Required");
+    expect(html).toContain("Include a project portfolio.");
+    expect(html).not.toContain("mailto:");
+  });
   it('starts optional categories before the job request finishes',async()=>{
     let release!:(response:Response)=>void;
     const fetcher=vi.fn((url:unknown)=>String(url).includes('/jobs/catalogs')?Promise.resolve(Response.json({job_categories:[]})):new Promise<Response>(resolve=>{release=resolve;}));
