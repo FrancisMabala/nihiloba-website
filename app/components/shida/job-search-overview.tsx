@@ -121,7 +121,7 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
    }))}
    {panel(follows.data?.total!=null? t.following+" ("+fmt.format(follows.data.total)+")":t.following,follows,list=>list.items.length?list.items.slice(0,JOB_PREVIEW_LIMIT).map(item=>!item.available||!item.reference?<p key={item.relation_ref}>{t.unavailable}</p>:
     <a className="search-row search-row-link followed-preview" href={destination(item)} key={item.relation_ref}><span className="search-avatar" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={(item.name?.trim()||'').split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase(locale)||'–'} sizes="40px"/></span><strong>{item.name}</strong>
-     <span className="search-row-action">{u.view}</span></a>):<p>{t.emptyFollowing}</p>,(follows.data?.total??0)>0?'following':undefined)}
+     <span className="search-row-action">{u.view}</span></a>):<p>{t.emptyFollowing}</p>,(follows.data?.total??0)>JOB_PREVIEW_LIMIT?'following':undefined)}
   </div>
   {actions&&(actions.interview_confirmations>0||actions.incomplete_applications>0)&&
    <section className="job-search-todo"><h2>{x.todo}</h2>

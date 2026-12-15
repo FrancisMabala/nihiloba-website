@@ -324,12 +324,12 @@ for(const width of [390,1440])test('detail actions populate mockup and destinati
  await page.goto(overview);
  const counts=page.locator('.search-counts a');
  await expect(counts).toHaveCount(6);
- await expect(counts.locator('strong').nth(0)).toHaveText('1');
- await expect(counts.locator('strong').nth(1)).toHaveText('0');
- await expect(counts.locator('strong').nth(2)).toHaveText('1');
- await expect(counts.locator('span').nth(0)).toHaveText('offre enregistrée');
- await expect(counts.locator('span').nth(1)).toHaveText('candidature');
- await expect(counts.locator('span').nth(2)).toHaveText('entreprise suivie');
+ await expect(page.locator('[data-counter=saved] strong')).toHaveText('1');
+ await expect(page.locator('[data-counter=applications] strong')).toHaveText('0');
+ await expect(page.locator('[data-counter=following] strong')).toHaveText('1');
+ await expect(page.locator('[data-counter=saved] span')).toHaveText('offre enregistrée');
+ await expect(page.locator('[data-counter=applications] span')).toHaveText('candidature');
+ await expect(page.locator('[data-counter=following] span')).toHaveText('entreprise suivie');
  await expect(page.getByText('SERVTEC · Kinshasa')).toBeVisible();
  await expect(page.locator('.search-badges span')).toHaveText(['Ouverte']);
  await expect(page.getByRole('link',{name:/Tout voir/})).toHaveCount(0);
@@ -338,9 +338,9 @@ for(const width of [390,1440])test('detail actions populate mockup and destinati
  await page.screenshot({path:info.outputPath('signed-in-overview.png'),fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.locator('.saved-preview.search-row-link').click();await expect(page).toHaveURL(/emplois\/JOB_fixture$/);
- await page.goto(overview);await page.locator('.followed-preview.search-row-link').click();await expect(page).toHaveURL(/employeurs\/DIR_fixture$/);
+ await page.goto(overview);await page.locator('.followed-preview.search-row-link').click();await expect(page).toHaveURL(/\/fr\/shida\/organisations\/DIR_fixture\?from=jobs$/);
  for(const [i,section] of ['saved','applications','following'].entries()){
-  await page.goto(overview);await counts.nth(i).focus();await page.keyboard.press('Enter');await expect(page).toHaveURL(new RegExp('section='+section+'$'));
+  await page.goto(overview);await page.locator('[data-counter='+section+']').focus();await page.keyboard.press('Enter');await expect(page).toHaveURL(new RegExp('section='+section+'$'));
   if(i!==1)await expect(page.locator('.candidate-application-list article')).toHaveCount(1);
   else await expect(page.getByText(applicationsCopy.fr.scope)).toBeVisible();
  }
@@ -369,8 +369,8 @@ for(const width of [320,1440])test('previews, draft and completed record targets
  await expect(page.locator('.search-counts [data-counter=following] strong')).toHaveText('5');
  await expect(page.locator('.search-panel header a')).toHaveCount(3);
  for(const selector of ['article.search-row','.saved-preview','.followed-preview'])await expect(page.locator('.search-panel').locator(selector)).toHaveCount(3);
- await expect(page.locator('.search-panel').first().locator('article').first()).toContainText('Poste 3');
- await expect(page.locator('.search-panel').first().locator('article a').first()).toHaveAttribute('href','/fr/shida/mes-candidatures/APP_3');
+ await expect(page.locator('.search-panel').filter({has:page.locator('article.search-row')}).locator('article').first()).toContainText('Poste 3');
+ await expect(page.locator('.search-panel').filter({has:page.locator('article.search-row')}).locator('article a').first()).toHaveAttribute('href','/fr/shida/mes-candidatures/APP_3');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  for(const [section,total] of [['saved',5],['applications',4],['following',5]] as const){
   await page.goto(overview);await page.locator(`.search-panel header a[href$="section=${section}"]`).click();
@@ -404,7 +404,7 @@ test('creating from the overview persists only the chosen profile and only on sa
  await expect(page.locator('.candidate-draft-card')).toHaveCount(1);
  expect(writes.map(x=>x.action)).toEqual(['start','save']);expect(writes[0].profile_type).toBe('occasional_work');
  expect(writes[1]).toMatchObject({public_ref:'DRAFT_new',revision:1});expect(JSON.parse((writes[1].values as {occasional_answers:string}).occasional_answers).city).toBe('Kisangani');
- await page.goto(overview);await page.getByRole('link',{name:/Mon profil occasionnel.*Continuer mon profil/}).click();
+ await page.goto(overview);await page.getByRole('link',{name:/Mon profil occasionnel.*Brouillon enregistré.*Compléter mon profil/}).click();
  await expect(city).toContainText('Kisangani');
 });
 
