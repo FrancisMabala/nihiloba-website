@@ -63,7 +63,7 @@ test('candidate saves, resumes and selects company alerts in the same account',a
  for(const width of [1536,390])for(const section of ['overview','profiles','alerts']){
   await page.setViewportSize({width,height:width===390?844:960});await page.goto(workspace(section));
   const ready=section==='overview'?page.locator('.search-profile-row').last():section==='profiles'?page.getByRole('button',{name:candidateWorkspaceCopy.fr.resume}):kivu;
-  await expect(ready).toBeVisible();await expect(page.locator('.search-tabs a')).toHaveCount(6);
+  await expect(ready).toBeVisible();await expect(page.locator('.search-tab-groups [data-key]')).toHaveCount(9);
   if(section==='overview')await expect(page.locator('.search-counts')).toContainText('2 entreprises suivies');
   await expect(page.locator('button.market-avatar:visible').first()).toBeInViewport();expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
   if(evidence){await page.evaluate(()=>document.fonts.ready);await page.screenshot({path:join(evidence,section+'-'+width+'.png'),fullPage:true,animations:'disabled'});}

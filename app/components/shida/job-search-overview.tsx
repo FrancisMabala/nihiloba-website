@@ -66,6 +66,7 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
  const copy=candidateWorkspaceCopy[locale];
  const path=(section:JobSearchSection)=>jobSearchPath(locale,section);
  function panel<T>(title:string,state:ReturnType<typeof useSection<T>>,render:(d:T)=>ReactNode,more?:JobSearchSection){
+  if(!state.failed && state.data && typeof state.data==="object" && "total" in state.data && state.data.total===0)return null;
   return <section className="search-panel"><header><h2>{title}</h2>{more&&<a href={path(more)} aria-label={title+' — '+u.all}>{u.all}</a>}</header>
    {state.failed?<div role="alert">{t.error} <button onClick={state.retry}>{t.retry}</button></div>:state.data===null?<p role="status">{t.loading}</p>:render(state.data)}</section>;
  }
@@ -74,11 +75,11 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
   <div className="activities-summary search-counts">{([
    {key:'saved',value:summary.data?.saved_offers??saved.data?.total,icon:'bookmark',label:(n:number)=>u.counts[0][plural.select(n)==='one'?0:1]},
    {key:'applications',value:summary.data?.applications??apps.data?.total,icon:'requests',label:(n:number)=>u.counts[1][plural.select(n)==='one'?0:1]},
-   {key:'following',value:summary.data?.followed_employers??follows.data?.total,icon:'business',label:(n:number)=>u.counts[2][plural.select(n)==='one'?0:1]},
    {key:'interviews',value:summary.data?.interviews,icon:'management',label:()=>x.interviews},
+   {key:'following',value:summary.data?.followed_employers??follows.data?.total,icon:'business',label:(n:number)=>u.counts[2][plural.select(n)==='one'?0:1]},
    {key:'messages',value:summary.data?.unread_messages,icon:'messages',label:()=>x.unread},
    {key:'cvs',value:summary.data?.drafts,icon:'edit',label:()=>x.drafts},
-  ] as const).map(item=><a key={item.key} href={item.key==='messages'?`${locale==='en'?'':`/${locale}`}/shida/space?view=messages`:path(item.key)}><SpaceIcon name={item.icon}/><strong>{item.value===undefined?'—':fmt.format(item.value)}</strong><span>{item.label(item.value??0).toLocaleLowerCase(locale)}</span></a>)}</div>
+  ] as const).map(item=><a key={item.key} data-counter={item.key} href={item.key==='messages'?`${locale==='en'?'':`/${locale}`}/shida/space?view=messages`:path(item.key)}><SpaceIcon name={item.icon}/><strong>{item.value===undefined?'—':fmt.format(item.value)}</strong><span>{item.label(item.value??0).toLocaleLowerCase(locale)}</span></a>)}</div>
   {summary.failed&&<p role="alert">{t.error} <button type="button" onClick={summary.retry}>{t.retry}</button></p>}
   {summary.data?.to_do&&(summary.data.to_do.interview_confirmations+summary.data.to_do.incomplete_applications)>0&&<section className="job-search-todo"><h2>{x.todo}</h2>{summary.data.to_do.interview_confirmations>0&&<a href={path('interviews')}><strong>{fmt.format(summary.data.to_do.interview_confirmations)}</strong> {x.confirmations}</a>}{summary.data.to_do.incomplete_applications>0&&<a href={path('applications')}><strong>{fmt.format(summary.data.to_do.incomplete_applications)}</strong> {x.incomplete}</a>}</section>}
   <div className="search-panels">
@@ -119,8 +120,8 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
    {panel(u.recent,apps,page=>page.applications.length?[...page.applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).slice(0,JOB_PREVIEW_LIMIT).map(a=>
     <article className="search-row" key={a.reference}><div><strong>{a.job_title}</strong><small>{[a.employer_name,candidateStatusLabel(locale,a.status)].filter(Boolean).join(' · ')}</small></div>
      <a className="search-end" href={candidateApplicationPath(locale,a.reference)}>{u.track}</a></article>):<p>{copy.empty}</p>,(apps.data?.total??0)>JOB_PREVIEW_LIMIT?'applications':undefined)}
-   {panel(t.following,follows,list=>list.items.length?list.items.slice(0,JOB_PREVIEW_LIMIT).map(item=>!item.available||!item.reference?<p key={item.relation_ref}>{t.unavailable}</p>:
+   {panel(follows.data?.total!=null? t.following+" ("+fmt.format(follows.data.total)+")":t.following,follows,list=>list.items.length?list.items.slice(0,JOB_PREVIEW_LIMIT).map(item=>!item.available||!item.reference?<p key={item.relation_ref}>{t.unavailable}</p>:
     <a className="search-row search-row-link followed-preview" href={destination(item)} key={item.relation_ref}><span className="search-avatar" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={Array.from(item.name?.trim()||'')[0]?.toLocaleUpperCase(locale)||'•'} sizes="40px"/></span><strong>{item.name}</strong>
-     <span className="search-row-action">{u.view}</span></a>):<p>{t.emptyFollowing}</p>,(follows.data?.total??0)>JOB_PREVIEW_LIMIT?'following':undefined)}
+     <span className="search-row-action">{u.view}</span></a>):<p>{t.emptyFollowing}</p>,(follows.data?.total??0)>0?'following':undefined)}
   </div></>;
 }

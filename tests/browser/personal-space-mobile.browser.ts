@@ -17,6 +17,7 @@ async function fixture(page:Page){
   if(p.endsWith('/employment/applications'))return send({applications:[],total:0,has_more:false});
   if(p.endsWith('/personal/candidate')){if(r.method()==='POST'&&r.postDataJSON().action==='cancel')state.draft=false;return send({profiles:[],progress:state.draft?[{public_ref:'DRF_one',revision:1,profile_type:'professional',state:'active',values:{}}]:[],metadata:{categories:[],required:{professional:[],occasional_work:[]}}});}
   if(p.endsWith('/personal/candidate-documents'))return send({documents:[],has_more:false});
+  if(p.endsWith('/privacy'))return send({profiles:[],blocked_organizations:[]});
   if(p.endsWith('/following'))return send({items:companies,total:2,page:1,has_more:false});
   if(p.endsWith('/saved'))return send({items:[],total:0,page:1,has_more:false});
   if(p.endsWith('/notifications')){state.enabled=r.postDataJSON().enabled;return send({enabled:state.enabled});}
@@ -48,7 +49,11 @@ for(const width of [320,375,390,430,768,1280])test(`all job sections and article
  await fixture(page);await page.setViewportSize({width,height:844});
  for(const section of jobSearchSections){
   await page.goto(base+'job-search&section='+section);
-  const nav=page.locator('.search-tabs').filter({has:page.locator(`[data-key="${section}"]`)});await expect(nav).toBeVisible();
+  const secondary=!['overview','applications','interviews'].includes(section)&&(width<=700||section!=='saved');
+  const nav=page.locator(secondary?'#job-search-tools':'.search-tabs');
+  await expect(nav.locator(`[data-key="${section}"]`)).toHaveCount(1);
+  if(secondary)await page.locator('.job-search-more').click();
+  await expect(nav).toBeVisible();
   await expect(nav.locator('[aria-current=page]')).toHaveAttribute('data-key',section);
   await expect(page.getByText('Chargement…',{exact:true})).toHaveCount(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -61,7 +66,12 @@ for(const width of [320,375,390,430,768,1280])test(`all job sections and article
 test('all nine tab destinations, back, forward and refresh render their content',async({page})=>{
  await fixture(page);await page.setViewportSize({width:390,height:844});await page.goto(base+'job-search');
  const content={overview:'.search-counts',saved:'.workspace-heading',applications:'.shida-compact-empty',interviews:'.candidate-interview-list',following:'.followed-companies',profiles:'.job-profile-cards',cvs:'.candidate-document-workspace',documents:'.candidate-library',alerts:'.employer-alerts'};
- for(const section of jobSearchSections){await page.locator('.search-tabs').getByRole('button',{name:personalSpaceMobileCopy.fr.tabs[section],exact:true}).click();await expect(page.locator(content[section])).toBeVisible();if(section==='following')await expect(page.locator(content[section])).toContainText(longName);}
+ for(const section of jobSearchSections){
+  if(!['overview','applications','interviews'].includes(section)){
+   await expect(page.locator(`#job-search-tools [data-key="${section}"]`)).toHaveCount(1);
+   await page.locator('.job-search-more').click();
+  }
+  await page.locator('.search-tab-groups').getByRole('button',{name:personalSpaceMobileCopy.fr.tabs[section],exact:true}).click();await expect(page.locator(content[section])).toBeVisible();if(section==='following')await expect(page.locator(content[section])).toContainText(longName);}
  await page.goBack();await expect(page.locator('.candidate-document-workspace')).toBeVisible();await page.goForward();await expect(page.locator('.employer-alerts')).toBeVisible();await page.reload();await expect(page.locator('.employer-alerts')).toBeVisible();
 });
 test('article category, all statuses, filtered empty, advice and history',async({page})=>{

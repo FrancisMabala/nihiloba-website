@@ -288,7 +288,7 @@ for(const width of [360,1440])test('owner reviews household profile and reopens 
  const noDuplicate=()=>expect(page.getByRole('heading',{name:'Mes profils',exact:true})).toHaveCount(0);
  await noDuplicate();
  const questions=form.locator('.occ-group>h3');
- const tabFont=await page.locator('.search-tabs [aria-current=page]').evaluate(el=>getComputedStyle(el).fontFamily);
+ const tabFont=await page.locator('.search-tabs [data-key=overview]').evaluate(el=>getComputedStyle(el).fontFamily);
  for(const question of await questions.all()){
   await expect(question).toHaveCSS('font-family',tabFont);
   await expect(question).toHaveCSS('font-weight','600');
