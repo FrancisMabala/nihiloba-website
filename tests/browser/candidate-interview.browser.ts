@@ -5,7 +5,7 @@ const proposed={reference:'INT_safe',revision:1,state:'proposed',application_ref
 
 for(const [locale,width] of (['fr','en','ln','sw'] as const).flatMap(locale=>[320,1440].map(width=>[locale,width] as const))){
   test(`candidate interview ${locale} ${width}`,async({page})=>{
-    let interview={...proposed};
+    let interview: typeof proposed & {confirmation_required?: boolean}={...proposed};
     await page.route('**/api/shida/employment/**',route=>{
       const path=new URL(route.request().url()).pathname.replace(/\/$/,'');
       const reply=(json:unknown,status=200)=>route.fulfill({json,status});
@@ -26,5 +26,10 @@ for(const [locale,width] of (['fr','en','ln','sw'] as const).flatMap(locale=>[32
     if(locale==='fr'&&(width===320||width===1440))await page.screenshot({path:`test-results/candidate-interview/${locale}-${width}.png`,fullPage:true,animations:'disabled'});
     await panel.getByRole('button',{name:locale==='fr'?'Confirmer':locale==='en'?'Confirm':locale==='ln'?'Ndima':'Thibitisha'}).click();
     await expect(panel).toContainText(locale==='fr'?'Confirmé':locale==='en'?'Confirmed':locale==='ln'?'Endimami':'Yamethibitishwa');
+    interview={...proposed,confirmation_required:false,allowed_actions:['decline','request_reschedule']};
+    await page.reload();
+    const scheduled={fr:'Planifié',en:'Scheduled',ln:'Ebongisami',sw:'Yamepangwa'};
+    await expect(panel.locator('.candidate-status')).toHaveText(scheduled[locale]);
+    await expect(panel.getByRole('button',{name:locale==='fr'?'Confirmer':locale==='en'?'Confirm':locale==='ln'?'Ndima':'Thibitisha'})).toHaveCount(0);
   });
 }

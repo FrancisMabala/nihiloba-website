@@ -242,6 +242,7 @@ export type CandidateInterview = {
   starts_at: string; ends_at: string; timezone_name: string; mode: "in_person" | "video" | "phone";
   title: string; location: string | null; meeting_link: string | null; instructions: string | null; candidate_availability: string | null;
   group_interview: boolean;
+  confirmation_required?: boolean;
   can_respond: boolean; allowed_actions: Array<"confirm" | "decline" | "request_reschedule">;
 };
 
@@ -258,6 +259,8 @@ function parseCandidateInterview(value: unknown): CandidateInterview {
     throw new EmploymentApiError("malformed_response", 502);
   if (row.group_interview != null && typeof row.group_interview !== 'boolean')
     throw new EmploymentApiError("malformed_response", 502);
+  if (row.confirmation_required != null && typeof row.confirmation_required !== "boolean")
+    throw new EmploymentApiError("malformed_response", 502);
   return {
     reference: text(row.reference, true)!, revision: row.revision as number, state: row.state as CandidateInterview["state"],
     application_ref: row.application_ref==null?undefined:text(row.application_ref,true)!,
@@ -266,6 +269,7 @@ function parseCandidateInterview(value: unknown): CandidateInterview {
     title: text(row.title, true)!, location: text(row.location), meeting_link: text(row.meeting_link),
     instructions: text(row.instructions), candidate_availability: text(row.candidate_availability),
     group_interview: row.group_interview === true,
+    ...(typeof row.confirmation_required === "boolean" ? {confirmation_required: row.confirmation_required} : {}),
     can_respond: row.can_respond === true, allowed_actions: row.allowed_actions as CandidateInterview["allowed_actions"],
   };
 }

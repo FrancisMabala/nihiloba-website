@@ -12,6 +12,8 @@ const copy = {
   sw:{title:"Mahojiano",date:"Tarehe na saa",mode:"Aina",place:"Mahali",join:"Jiunge na mahojiano",instructions:"Maelekezo",availability:"Muda ninaopatikana",confirm:"Thibitisha",reschedule:"Omba muda mwingine",decline:"Kataa",send:"Tuma",cancel:"Ghairi",proposed:"Yamependekezwa",confirmed:"Yamethibitishwa",reschedule_requested:"Muda mwingine umeombwa",declined:"Yamekataliwa",cancelled:"Yameghairiwa",completed:"Yamekamilika",no_show:"Kutohudhuria kumerekodiwa",in_person:"Ana kwa ana",video:"Video",phone:"Simu",error:"Imeshindikana kupakia mahojiano. Jaribu tena.",retry:"Jaribu tena",saved:"Jibu limehifadhiwa SHIDA. Hakuna ujumbe wa moja kwa moja uliotumwa.",conflict:"Mahojiano yamebadilika. Angalia muda mpya kabla ya kujibu.",required:"Eleza muda unaopatikana bila nambari ya simu au barua pepe.",groupNotice:"Mahojiano ya kikundi: wagombea wengine watahudhuria. Huduma ya video inaweza kuwaonyesha washiriki jina lako."},
 } as const;
 
+const scheduled = {fr: "Planifié", en: "Scheduled", ln: "Ebongisami", sw: "Yamepangwa"} as const;
+
 export function CandidateInterviewPanel({locale, applicationReference, legacy}: {locale:MarketplaceLocale; applicationReference:string; legacy:React.ReactNode}) {
   const t=copy[locale];
   const [interview,setInterview]=useState<CandidateInterview|null>(null);
@@ -42,8 +44,10 @@ export function CandidateInterviewPanel({locale, applicationReference, legacy}: 
   if(state==="error"||!interview)return <p role="alert">{t.error} <button type="button" onClick={()=>void refresh()}>{t.retry}</button></p>;
   const canRespond=interview.can_respond&&new Date(interview.starts_at).getTime()>now;
   const canJoin=interview.meeting_link&&/^https:\/\/(meet\.google\.com|teams\.microsoft\.com|teams\.live\.com)\//.test(interview.meeting_link);
+  const status = interview.state === "proposed" && interview.confirmation_required === false
+    ? scheduled[locale] : t[interview.state];
   return <div className="candidate-interview-summary">
-    <p className="candidate-status">{t[interview.state]}</p>
+    <p className="candidate-status">{status}</p>
     <h3>{interview.title}</h3>
     {interview.group_interview&&<p role="note">{t.groupNotice}</p>}
     <dl><div><dt>{t.date}</dt><dd><time dateTime={interview.starts_at}>{new Intl.DateTimeFormat(locale,{dateStyle:"full",timeStyle:"short",timeZone:interview.timezone_name}).format(new Date(interview.starts_at))}</time> · {interview.timezone_name}</dd></div>

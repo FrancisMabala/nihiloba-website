@@ -290,6 +290,17 @@ describe("candidate interview gateway", () => {
     expect(result.status).toBe(200);
     expect(fetcher.mock.calls.at(-1)?.[0]).toContain("/interview/commands");
   });
+  it("preserves an optional confirmation without treating the candidate as confirmed",async()=>{
+    storedToken="opaque_session_token_safe";
+    vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({
+      ...interview,confirmation_required:false,allowed_actions:["decline","request_reschedule"],
+    }))));
+    const detail=await getInterview(new Request("https://nihiloba.com/api/shida/employment/applications/APP_candidate-safe/interview"),params);
+    expect(detail.status).toBe(200);
+    expect(await detail.json()).toMatchObject({
+      state:"proposed",confirmation_required:false,allowed_actions:["decline","request_reschedule"],
+    });
+  });
 });
 
 it('reuses the interview operation key after an uncertain response and changes it for a new action',async()=>{
