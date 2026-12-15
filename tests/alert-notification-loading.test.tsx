@@ -38,7 +38,7 @@ it('changes only the selected followed-organisation alert preference',async()=>{
  h.initialData={searches:{searches:[]},following};h.initialIndex=0;
  const fetcher=vi.fn((url:unknown,init?:RequestInit)=>{void url;void init;return Promise.resolve(Response.json({enabled:false}))});vi.stubGlobal('fetch',fetcher);
  const tree=EmployerAlerts({locale:'en',binding:'toggle-session',unauthorized:vi.fn(),revision:0});
- function switchAction(node:unknown):(()=>void)|undefined{if(Array.isArray(node)){for(const child of node){const found=switchAction(child);if(found)return found;}}else if(node&&typeof node==='object'){const props=(node as {props?:{role?:string;onClick?:()=>void;children?:unknown}}).props;if(props?.role==='switch')return props.onClick;return switchAction(props?.children);}return undefined;}
+
  const toggle=switchAction(tree);expect(toggle).toBeTypeOf('function');toggle!();
  await vi.waitFor(()=>expect(fetcher).toHaveBeenCalledTimes(1));
  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({enabled:false});
@@ -99,4 +99,21 @@ it.each(['single','bulk'])('refreshes only the matching badge after a late %s re
  }finally{
   for(const cleanup of cleanups.reverse())cleanup();
  }
+});
+
+function switchAction(node:unknown):(()=>void)|undefined{if(Array.isArray(node)){for(const child of node){const found=switchAction(child);if(found)return found;}}else if(node&&typeof node==='object'){const props=(node as {props?:{role?:string;onClick?:()=>void;children?:unknown}}).props;if(props?.role==='switch')return props.onClick;return switchAction(props?.children);}return undefined;}
+it('ignores a late company alert 401 after the account workspace unmounts',async()=>{
+ const pending=deferred(),unauthorized=vi.fn();
+ h.initialIndex=0;
+ h.initialData={searches:{searches:[]},following:{items:[{relation_ref:'REL_late',name:'Test',available:true,notifications:false}]}};
+ const fetcher=vi.fn((_url:unknown,init?:RequestInit)=>init?.method==='PUT'?pending.promise:Promise.resolve(Response.json({items:[],searches:[]})));
+ vi.stubGlobal('fetch',fetcher);
+ const tree=EmployerAlerts({locale:'en',binding:'original-session',unauthorized,revision:0});
+ const cleanup=h.effects[1]();
+ switchAction(tree)!();
+ expect(fetcher.mock.calls.filter(([,init])=>init?.method==='PUT')).toHaveLength(1);
+ if(cleanup)cleanup();
+ pending.resolve(Response.json({detail:'expired'},{status:401}));
+ await new Promise(resolve=>setTimeout(resolve,0));
+ expect(unauthorized).not.toHaveBeenCalled();
 });

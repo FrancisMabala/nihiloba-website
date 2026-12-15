@@ -29,7 +29,7 @@ export function EmployerAlerts({locale,binding,unauthorized,revision}:{locale:Lo
  useEffect(()=>{auth.current=unauthorized},[unauthorized]);
  useEffect(()=>{const ctrl=new AbortController(),epoch=++generation.current;
   Promise.all([jobSearchRequest<JobSavedSearches>(binding,locale,'saved-searches','GET',undefined,ctrl.signal),jobSearchRequest<JobSearchList>(binding,locale,`following?page=${page}&cards=1`,'GET',undefined,ctrl.signal)]).then(([searches,following])=>{if(!ctrl.signal.aborted&&generation.current===epoch){setData({searches,following});setError('')}}).catch(value=>{if(!ctrl.signal.aborted&&generation.current===epoch){if(value.status===401)auth.current();else setError(t.error)}});
-  return()=>ctrl.abort();},[binding,locale,page,revision,reload,t.error]);
+  return()=>{generation.current=epoch+1;ctrl.abort()};},[binding,locale,page,revision,reload,t.error]);
  function update(key:keyof Form['criteria'],value:string){setForm(current=>({...current,criteria:{...current.criteria,[key]:value}}))}
  function begin(search?:JobSavedSearch){failedAlert.current=null;setEditing(search??null);setForm(search?fromSearch(search):emptyForm());setError('');setNotice('')}
  function refresh(){setReload(value=>value+1)}
