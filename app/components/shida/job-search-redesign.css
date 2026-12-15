@@ -152,7 +152,10 @@
 .job-search-workspace.candidate-workspace{background:#fff;color:#101318;--shida-border:#e1e6eb;--shida-forest:#006b38}
 .account-space:has(.job-search-workspace) .space-content>h1.space-page-title,
 .job-search-workspace.candidate-workspace .search-panel header h2,
-.job-search-workspace.candidate-workspace .job-search-todo h2{
+.job-search-workspace.candidate-workspace .job-search-todo h2,
+.job-search-workspace.candidate-workspace .candidate-tool-links h2,
+.job-search-workspace.candidate-workspace .candidate-recommendations h2,
+.account-space:has(.job-search-workspace) .space-sidebar>h2{
  font:700 clamp(1.18rem,1.65vw,1.5rem)/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:-.03em;color:#101318
 }
 .account-space:has(.job-search-workspace) .space-content>h1.space-page-title{font-size:clamp(1.4rem,2.4vw,2rem);margin-bottom:12px}
@@ -172,3 +175,11 @@
  .job-search-workspace .search-counts.activities-summary>a[data-counter] span{font-size:clamp(.75rem,2.8vw,.9rem)}
 }
 @media(max-width:360px){.job-search-workspace .search-counts.activities-summary>a[data-counter]{padding:10px 6px}}
+
+.job-search-workspace .candidate-tool-links{margin-top:24px;scroll-margin-top:100px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:0 20px}
+.job-search-workspace .candidate-tool-links h2{grid-column:1/-1;margin:0 0 8px}
+.job-search-workspace .candidate-tool-links a{display:flex;align-items:center;gap:12px;min-height:48px;padding:8px 0;border-bottom:1px solid var(--shida-border);color:#15241d;text-decoration:none;overflow-wrap:anywhere}
+.job-search-workspace .candidate-tool-links svg{width:20px;height:20px;flex:none;color:var(--shida-forest)}
+.job-search-workspace .candidate-tool-links a:hover{text-decoration:underline}
+.job-search-workspace .candidate-tool-links :focus-visible,.job-search-workspace .candidate-tool-links:focus-visible{outline:2px solid var(--shida-forest);outline-offset:2px}
+.job-search-workspace .candidate-recommendations p a{color:var(--shida-forest);font-weight:600}

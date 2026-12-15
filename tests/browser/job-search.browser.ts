@@ -72,7 +72,16 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,390,7
   await expect(page.locator('.search-tab-groups>.search-tabs')).toHaveCount(1);
   for(const key of jobSearchSections)await expect(page.locator(`.search-tab-groups [data-key="${key}"]`)).toHaveCount(1);
   await expect(page.locator('.search-counts a')).toHaveCount(6);
-  await expect(page.locator('.job-search-todo a')).toHaveCount(2);
+  await expect(page.locator('.job-search-todo a')).toHaveCount(3);
+  const inbox=prefix+'/shida/space?view=messages&employment=1';
+  await expect(page.locator('[data-counter=messages]')).toHaveAttribute('href',inbox);
+  await expect(page.locator('.job-search-todo a').nth(1)).toHaveAttribute('href',inbox);
+  await expect(page.locator('[data-counter=drafts]')).toHaveAttribute('href','#candidate-tools');
+  await expect(page.locator('#candidate-tools a')).toHaveCount(6);
+  await expect(page.locator('#candidate-tools a').last()).toHaveAttribute('href',inbox);
+  for(const key of ['applications','profiles','cvs','documents','alerts']){
+   await expect(page.locator(`#candidate-tools a[href="${base}${key}"]`)).toHaveCount(1);
+  }
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   await page.screenshot({path:info.outputPath(`candidate-overview-${locale}-${width}.png`),fullPage:true});
   const more=page.locator('.job-search-more'),tools=page.locator('#job-search-tools');
@@ -361,12 +370,12 @@ for(const width of [320,1440])test('previews, draft and completed record targets
  await expect(page.locator('.search-counts strong').nth(1)).toHaveText('4');
  await expect(page.locator('.search-counts [data-counter=following] strong')).toHaveText('5');
  await expect(page.locator('.search-panel header a')).toHaveCount(3);
- for(const panel of [0,2,3])await expect(page.locator('.search-panel').nth(panel).locator('.search-row')).toHaveCount(3);
- await expect(page.locator('.search-panel').nth(2).locator('article').first()).toContainText('Poste 3');
- await expect(page.locator('.search-panel').nth(2).locator('article a').first()).toHaveAttribute('href','/fr/shida/mes-candidatures/APP_3');
+ for(const selector of ['article.search-row','.saved-preview','.followed-preview'])await expect(page.locator('.search-panel').locator(selector)).toHaveCount(3);
+ await expect(page.locator('.search-panel').first().locator('article').first()).toContainText('Poste 3');
+ await expect(page.locator('.search-panel').first().locator('article a').first()).toHaveAttribute('href','/fr/shida/mes-candidatures/APP_3');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
- for(const [panel,section,total] of [[0,'saved',5],[2,'applications',4],[3,'following',5]] as const){
-  await page.goto(overview);await page.locator('.search-panel').nth(panel).locator('header a').click();
+ for(const [section,total] of [['saved',5],['applications',4],['following',5]] as const){
+  await page.goto(overview);await page.locator(`.search-panel header a[href$="section=${section}"]`).click();
   await expect(page).toHaveURL(new RegExp('section='+section+'$'));
   if(section==='applications')await expect(page.locator('a[href*="APP_"]')).toHaveCount(total);
   else await expect(page.locator('.candidate-application-list article')).toHaveCount(total);

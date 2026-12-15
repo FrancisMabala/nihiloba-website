@@ -21,8 +21,8 @@ export const jobOverviewCopy = {
  },
 } as const;
 export const jobOverviewExtraCopy={
- fr:{interviews:'Entretiens',unread:'Messages non lus',drafts:'Brouillons',todo:'À faire',confirmations:'Entretiens à confirmer',incomplete:'Candidatures à terminer'},
- en:{interviews:'Interviews',unread:'Unread messages',drafts:'Drafts',todo:'To do',confirmations:'Interviews to confirm',incomplete:'Applications to finish'},
- ln:{interviews:'Ba entretien',unread:'Ba message otangi te',drafts:'Ba brouillon',todo:'Ya kosala',confirmations:'Ba entretien ya kondima',incomplete:'Ba candidature ya kosilisa'},
- sw:{interviews:'Mahojiano',unread:'Ujumbe haujasomwa',drafts:'Rasimu',todo:'Cha kufanya',confirmations:'Thibitisha mahojiano',incomplete:'Malizia maombi'},
+ fr:{tools:'Mes outils',conversations:'Conversations de candidature',interviews:'Entretiens',unread:'Messages non lus',drafts:'Brouillons',todo:'À faire',confirmations:'Entretiens à confirmer',incomplete:'Candidatures à terminer'},
+ en:{tools:'My tools',conversations:'Application conversations',interviews:'Interviews',unread:'Unread messages',drafts:'Drafts',todo:'To do',confirmations:'Interviews to confirm',incomplete:'Applications to finish'},
+ ln:{tools:'Bisaleli na ngai',conversations:'Masolo ya bacandidature',interviews:'Ba entretien',unread:'Ba message otangi te',drafts:'Ba brouillon',todo:'Ya kosala',confirmations:'Ba entretien ya kondima',incomplete:'Ba candidature ya kosilisa'},
+ sw:{tools:'Zana zangu',conversations:'Mazungumzo ya maombi',interviews:'Mahojiano',unread:'Ujumbe haujasomwa',drafts:'Rasimu',todo:'Cha kufanya',confirmations:'Thibitisha mahojiano',incomplete:'Malizia maombi'},
 } as const;
