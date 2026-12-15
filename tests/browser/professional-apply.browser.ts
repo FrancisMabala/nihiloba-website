@@ -120,7 +120,9 @@ test('required certificate is selected explicitly and saved with the application
 
 test('a replaced Library PDF cannot silently change a resumed application draft',async({page})=>{
  const documentRef='CLD_'+'d'.repeat(32),writes:string[]=[];
+  await page.context().addCookies([{name:'nihiloba_personal_session',value:'isolated-job-test-session',domain:'127.0.0.1',path:'/api/shida',httpOnly:true}]);
  await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
+  await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic candidate'}}}));
  await page.route('**/api/shida/personal/candidate-document-library**',route=>route.fulfill({json:{entries:[{reference:documentRef,name:'Updated diploma',category:'diploma',revision:5}],has_more:false}}));
  await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/draft/**',route=>{
   if(route.request().method()!=='GET')writes.push('draft');
