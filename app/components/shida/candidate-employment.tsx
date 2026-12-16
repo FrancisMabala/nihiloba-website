@@ -71,6 +71,15 @@ export function CandidateApplicationsView({ locale, applications }: { locale: Lo
 function CandidateMessageBody({message}: {message: EmploymentMessage}) {
   const [unavailableLogo, setUnavailableLogo] = useState<string>();
   const signature = message.signature;
+  if (message.message_type === "organization_contact") {
+    const phone = signature?.contacts.phone;
+    const valid = message.sender === "other" && message.channel === "web" && phone && /^\+[1-9][0-9]{7,14}$/.test(phone);
+    return <>
+      <p>{message.body}</p>
+      {valid && <a className="candidate-organization-contact" href={`https://wa.me/${phone.slice(1)}`}
+        target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">WhatsApp · {phone}</a>}
+    </>;
+  }
   if (!signature) return <p>{message.body}</p>;
   const suffix = `\n\n${signature.text}`;
   const body = signature.text && message.body.endsWith(suffix) ? message.body.slice(0, -suffix.length) : message.body;
@@ -94,7 +103,7 @@ export function CandidateApplicationDetailView({ locale, application, onUpdated 
   const emailLabel = application.email_handoff_status === "accepted" ? t.emailAccepted : application.email_handoff_status === "declined" ? t.emailDeclined : application.email_handoff_status === "proposed" ? t.emailPending : t.emailNone;
   useEffect(()=>{if(window.location.hash==='#interview')document.getElementById('interview')?.scrollIntoView();},[application.reference]);
   const hasInterview = Object.values(application.interview).some(Boolean);
-  return <div className="candidate-detail-grid"><main className="candidate-detail-main"><section className="candidate-private-panel"><h2>{t.timeline}</h2><ol className="candidate-timeline">{application.status_history.length ? application.status_history.map((item, index) => <li key={`${item.status}-${item.created_at ?? index}`}><strong>{candidateStatusLabel(locale, item.status)}</strong><span>{displayDate(item.created_at, locale)}</span></li>) : <li><strong>{candidateStatusLabel(locale, application.status)}</strong><span>{displayDate(application.created_at, locale)}</span></li>}</ol></section><section className="candidate-private-panel"><h2>{t.messages}</h2>{application.messages.length ? <div className="candidate-messages">{application.messages.map((message, index) => <article className={`candidate-message candidate-message-${message.sender}`} key={`${message.created_at ?? "message"}-${index}`}><strong>{message.sender === "you" ? t.fromYou : message.sender === "other" ? t.fromRecruiter : t.system}</strong><CandidateMessageBody message={message}/><time>{displayDate(message.created_at, locale)}</time></article>)}</div> : <p>{t.noMessages}</p>}<CandidateApplicationActions locale={locale} application={application} onUpdated={onUpdated??(()=>{})}/></section><CandidateRecruitmentSafety locale={locale} applicationReference={application.reference}/></main><aside className="candidate-detail-aside">{applicationAttachmentKinds.some(kind=>application.documents?.[kind])&&
+  return <div className="candidate-detail-grid"><main className="candidate-detail-main"><section className="candidate-private-panel"><h2>{t.timeline}</h2><ol className="candidate-timeline">{application.status_history.length ? application.status_history.map((item, index) => <li key={`${item.status}-${item.created_at ?? index}`}><strong>{candidateStatusLabel(locale, item.status)}</strong><span>{displayDate(item.created_at, locale)}</span></li>) : <li><strong>{candidateStatusLabel(locale, application.status)}</strong><span>{displayDate(application.created_at, locale)}</span></li>}</ol></section><section className="candidate-private-panel"><h2>{t.messages}</h2>{application.messages.length ? <div className="candidate-messages">{application.messages.map((message, index) => <article className={`candidate-message candidate-message-${message.sender}`} key={`${message.created_at ?? "message"}-${index}`}><strong>{message.sender === "you" ? t.fromYou : message.sender === "other" ? t.fromRecruiter : t.system}</strong><CandidateMessageBody message={message}/><time>{displayDate(message.created_at, locale)}</time></article>)}</div> : <p>{t.noMessages}</p>}<CandidateApplicationActions key={application.reference} locale={locale} application={application} onUpdated={onUpdated??(()=>{})}/></section><CandidateRecruitmentSafety locale={locale} applicationReference={application.reference}/></main><aside className="candidate-detail-aside">{applicationAttachmentKinds.some(kind=>application.documents?.[kind])&&
    <section className="candidate-private-panel"><h2>{t.documents}</h2><div className="candidate-document-links">
     {applicationAttachmentKinds.map(kind=>application.documents?.[kind]&&
      <a key={kind} href={`/api/shida/employment/applications/${encodeURIComponent(application.reference)}/documents/${kind}`}>

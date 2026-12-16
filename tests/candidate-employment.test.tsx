@@ -69,6 +69,22 @@ describe("authenticated candidate Employment UI", () => {
     expect(html).not.toContain("PRIVATE");
   });
 
+  it("links only the public organisation card in an incoming SHIDA message", () => {
+    function renderPhone(phone:string,sender="other"){
+      const message={...rawApplication.messages[0],sender,channel:"web",message_type:"organization_contact",
+        signature:{text:"",contacts:{phone}}};
+      const candidate=parseCandidateApplication(parseCandidateApplication({...rawApplication,messages:[message]}));
+      return renderToStaticMarkup(<CandidateApplicationDetailView locale="en" application={candidate}/>);
+    }
+    const html=renderPhone("+243810000321");
+    expect(html).toContain('href="https://wa.me/243810000321"');
+    expect(html).toContain('referrerPolicy="no-referrer"');
+    for(const value of ["", "+243810000321?text=data", "https://example.test", "+0123456789"]){
+      expect(renderPhone(value)).not.toContain("wa.me/");
+    }
+    expect(renderPhone("+243810000321","you")).not.toContain("wa.me/");
+  });
+
   it("renders the approved private message signature once after both response parsers", () => {
     const logo = `https://api.nihiloba.com/api/public/shida/businesses/BUS_example/media/logo/OPM_${"a".repeat(32)}`;
     const signature = {text:"Recruitment team", logo:{url:logo}, contacts:{email:"jobs@example.test"}};
@@ -87,9 +103,11 @@ describe("authenticated candidate Employment UI", () => {
   it('renders candidate Web actions and submitted documents only from the private projection',()=>{
     const active=parseCandidateApplication({...rawApplication,revision:2,
       documents:{cv:'/api/assets/AST_TEST123',motivation_letter:null,diploma:'/api/assets/AST_DIPLOMA'},
-      actions:{reply:true,withdraw:true,legacy_interview_accept:false,follow_up:{can_request:true,eligible_at:'2026-12-10T10:00:00Z',outstanding:false,reason:null}}});
+      actions:{direct_contact_channels:['whatsapp','email'],reply:true,withdraw:true,legacy_interview_accept:false,follow_up:{can_request:true,eligible_at:'2026-12-10T10:00:00Z',outstanding:false,reason:null}}});
     const html=renderToStaticMarkup(<CandidateApplicationDetailView locale="fr" application={active}/>);
     expect(html).toContain('Votre message');
+    expect(html).toContain('Retirer mon accord');
+    expect(html).toContain('WhatsApp · E-mail');
     expect(html).toContain('Demander des nouvelles');
     expect(html).toContain('Retirer ma candidature');
     expect(html).toContain('/documents/cv');
@@ -133,6 +151,16 @@ describe('candidate C04 private actions',()=>{
   storedToken='opaque_session_token_safe';
   expect((await candidateAction(action('https://attacker.invalid',body),params)).status).toBe(403);
   expect((await candidateAction(action('https://nihiloba.com',{...body,confirmed:false}),params)).status).toBe(422);
+ });
+ it('revokes external consent separately without withdrawing the application',async()=>{
+  storedToken='opaque_session_token_safe';
+  const fetcher=vi.fn<typeof fetch>().mockResolvedValue(Response.json({saved:true}));
+  vi.stubGlobal('fetch',fetcher);
+  const body={action:'revoke_contact',expected_revision:2,idempotency_key:'safe-operation-key',confirmed:true};
+  expect((await candidateAction(action('https://nihiloba.com',{...body,confirmed:false}),params)).status).toBe(422);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect((await candidateAction(action('https://nihiloba.com',body),params)).status).toBe(200);
+  expect(JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body))).toEqual(body);
  });
  it('relays a Web reply and suppresses backend private fields in the response',async()=>{
   storedToken='opaque_session_token_safe';

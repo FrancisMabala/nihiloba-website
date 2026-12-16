@@ -6,7 +6,7 @@ import {employerCopy} from '../../app/lib/employer-page-copy';
 import {candidateCopy} from '../../app/lib/candidate-profile-copy';
 import {personalSpaceMobileCopy} from '../../app/lib/personal-space-mobile-copy';
 
-async function fixture(page:Page,{guest=false,directory=false,expired=false,initialSaved=false,initialFollowing=false}={}) {
+async function fixture(page:Page,{direct=false,guest=false,directory=false,expired=false,initialSaved=false,initialFollowing=false}={}) {
   let signedIn=!guest,account='a',saved=initialSaved,following=initialFollowing,notifications=false,application:string|null=null;
   let availability=true,invitations=false,blockedOrganization=true;
   const searches:Array<{reference:string;revision:number;name:string;criteria:Record<string,string|null>;frequency:string}>=[];
@@ -30,7 +30,7 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     if(path.includes('/privacy/organizations/')){blockedOrganization=false;return reply({blocked:false});}
     const employer={kind:directory?'organization_directory':'company',reference:directory?'DIR_fixture':'BUS_fixture',name:'SERVTEC',following};
     if(path.includes('/jobs/')){
-      if(path.endsWith('/application')){if(method==='POST'){const body=request.postDataJSON();expect(body).toMatchObject({profile_ref:'CND_fixture',expected_job_revision:'revision-1',confirmed:true});application='APP_fixture';return reply({application:{reference:application,status:'received'},replayed:false});}return reply({job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open'},profiles:[{reference:'CND_fixture',name:'Candidate synthetic'}],application:application?{reference:application,status:'received'}:null});}
+      if(path.endsWith('/application')){if(method==='POST'){const body=request.postDataJSON();expect(body).toMatchObject({profile_ref:'CND_fixture',expected_job_revision:'revision-1',confirmed:true});application='APP_fixture';return reply({application:{reference:application,status:'received'},replayed:false});}return reply({...(direct?{contact_options:{channels:['whatsapp','phone','email'],revision:'a'.repeat(64)}}:{}),job:{reference:'JOB_fixture',title:'Accountant',revision:'revision-1',status:'open',...(direct?{employer:'Kivu Services'}:{})},profiles:[{reference:'CND_fixture',name:'Candidate synthetic'}],application:application?{reference:application,status:'received'}:null});}
       if(method==='PUT'){const body=request.postDataJSON();if(body.action==='save')saved=body.enabled;else following=body.enabled;}
       return reply({saved:account==='a'&&saved,can_save:!expired,employer:{...employer,following:account==='a'&&following}});
     }
@@ -612,6 +612,29 @@ for(const locale of ['fr','en','ln','sw'])test(`application drafts resume safely
  await panel.getByRole('link').click();
  await expect(page).toHaveURL(new RegExp('section=apply&kind=apply&offer=JOB_resume'));
 });
+
+
+for(const [locale,width] of [['fr',390],['en',1440],['ln',768],['sw',375]] as const){
+ test(`optional direct contact per application ${locale} ${width}`,async({page})=>{
+  await page.setViewportSize({width,height:900});
+  const data=await fixture(page,{direct:true});
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture`);
+  const options=page.locator('.application-contact');
+  await expect(options).toContainText('Kivu Services');
+  await expect(options.getByRole('checkbox')).toHaveCount(3);
+  await expect(options.locator('input:checked')).toHaveCount(0);
+  if(locale==='fr'||locale==='ln')await options.getByLabel('WhatsApp').check();
+  await options.scrollIntoViewIfNeeded();
+  await options.screenshot({path:test.info().outputPath('contact.png')});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  await page.locator('.professional-apply button[type=submit]').click();
+  await expect(page.locator('.professional-apply a[href$="APP_fixture"]')).toBeVisible();
+  const writes=data.writes.filter(row=>row.path.endsWith('/application'));
+  expect(writes).toHaveLength(1);
+  if(locale==='fr'||locale==='ln')expect(writes[0].body?.direct_contact).toEqual({channels:['whatsapp'],revision:'a'.repeat(64)});
+  else expect(writes[0].body).not.toHaveProperty('direct_contact');
+ });
+}
 
 for(const state of ['private','expired','paused','open_to_work']){
  test(`private invitation guard for ${state} preserves independent availability`,async({page})=>{

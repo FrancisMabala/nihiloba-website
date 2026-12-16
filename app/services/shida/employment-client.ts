@@ -1,3 +1,4 @@
+import {validChannels} from '../../lib/application-contact';
 import type {
   CandidateApplication,
   EmploymentApplicationStatus,
@@ -115,6 +116,7 @@ export function parseCandidateApplication(value: unknown): CandidateApplication 
       ...(documents.certificate==null?{}:{certificate:text(documents.certificate)}),
       ...(documents.other==null?{}:{other:text(documents.other)})} : undefined,
     actions: actions && followUp ? {
+      ...(validChannels(actions.direct_contact_channels)?{direct_contact_channels:actions.direct_contact_channels}:{}),
       reply: actions.reply === true, withdraw: actions.withdraw === true,
       legacy_interview_accept: actions.legacy_interview_accept === true,
       follow_up: {can_request: followUp.can_request === true, eligible_at: text(followUp.eligible_at), outstanding: followUp.outstanding === true, reason: text(followUp.reason)},
@@ -211,7 +213,7 @@ export async function getCandidateApplication(token: string, reference: string):
 }
 
 export async function runCandidateApplicationAction(token:string, reference:string, origin:string,
-  action:{action:'reply'|'withdraw'|'follow_up'; expected_revision:number; idempotency_key:string; body?:string; confirmed?:true}) {
+  action:{action:'reply'|'withdraw'|'follow_up'|'revoke_contact'; expected_revision:number; idempotency_key:string; body?:string; confirmed?:true}) {
   const {payload}=await backendRequest(`/api/dashboard/employment/applications/${encodeURIComponent(reference)}/actions`,
     {method:'POST',redirect:'error',headers:{Origin:origin},body:JSON.stringify(action)},token);
   return record(payload);

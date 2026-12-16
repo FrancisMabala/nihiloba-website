@@ -2,6 +2,7 @@ import {beforeEach,afterEach,expect,it,vi} from 'vitest';
 const h=vi.hoisted(()=>({initialData:null as unknown,initialIndex:2,effects:[] as Array<()=>void|(()=>void)>,callbacks:[] as Array<(...args:never[])=>unknown>,setters:[] as Array<ReturnType<typeof vi.fn>>}));
 vi.mock('react',async original=>({...await original<typeof import('react')>(),useEffect:(effect:()=>void|(()=>void))=>h.effects.push(effect),useCallback:(fn:(...args:never[])=>unknown)=>{h.callbacks.push(fn);return fn;},useId:()=>':loading:',useRef:(value:unknown)=>({current:value}),useState:(value:unknown)=>{const setter=vi.fn();const state=h.setters.length===h.initialIndex&&h.initialData!==null?h.initialData:value;h.setters.push(setter);return [state,setter];},useSyncExternalStore:()=>null}));
 import NotificationCenter from '../app/components/shida/notification-center';
+import {CandidatePrivacySettings} from '../app/components/shida/candidate-privacy-settings';
 import {EmployerAlerts} from '../app/components/shida/employer-alerts';
 beforeEach(()=>{h.initialData=null;h.initialIndex=2;h.effects=[];h.callbacks=[];h.setters=[];});afterEach(()=>vi.unstubAllGlobals());
 function deferred(){let resolve!:(value:Response)=>void;const promise=new Promise<Response>(r=>resolve=r);return {promise,resolve};}
@@ -116,4 +117,37 @@ it('ignores a late company alert 401 after the account workspace unmounts',async
  pending.resolve(Response.json({detail:'expired'},{status:401}));
  await new Promise(resolve=>setTimeout(resolve,0));
  expect(unauthorized).not.toHaveBeenCalled();
+});
+
+it.each(['DELETE','GET'])('ignores a stale unblock %s after the original workspace closes',async method=>{
+ const pending=deferred(),onUnauthorized=vi.fn();
+ h.initialIndex=0;
+ h.initialData={profiles:[],blocked_organizations:[{reference:'BUS_fixture',name:'Synthetic'}]};
+ vi.stubGlobal('document',Object.assign(new EventTarget(),{hidden:false}));
+ let deleting=false;
+ const fetcher=vi.fn((_url:unknown,init?:RequestInit)=>{
+  if(init?.method==='DELETE')deleting=true;
+  return deleting&&init?.method===method?pending.promise:Promise.resolve(Response.json(h.initialData));
+ });
+ vi.stubGlobal('fetch',fetcher);
+ const tree=CandidatePrivacySettings({locale:'en',binding:'original-session',onUnauthorized});
+ const cleanup=h.effects[1]();
+ await new Promise(resolve=>setTimeout(resolve,0));
+ function find(node:unknown):(()=>void)|undefined{
+  if(Array.isArray(node)){for(const child of node){const fn=find(child);if(fn)return fn;}}
+  else if(node&&typeof node==='object'){
+   const props=(node as {props?:{children?:unknown;onClick?:()=>void}}).props;
+   if(props?.children==='Unblock')return props.onClick;
+   return find(props?.children);
+  }
+ }
+ find(tree)!();
+ await new Promise(resolve=>setTimeout(resolve,0));
+ const request=fetcher.mock.calls.at(-1)?.[1];
+ expect(request?.method).toBe(method);
+ if(cleanup)cleanup();
+ expect(request?.signal?.aborted).toBe(true);
+ pending.resolve(Response.json({detail:'expired'},{status:401}));
+ await new Promise(resolve=>setTimeout(resolve,0));
+ expect(onUnauthorized).not.toHaveBeenCalled();
 });

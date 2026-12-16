@@ -97,7 +97,7 @@ export async function loadCandidateApplication(reference: string): Promise<Candi
 }
 
 const pendingCandidateActions=new Map<string,{intent:string;key:string}>();
-export async function candidateApplicationAction(reference:string, action:'reply'|'withdraw'|'follow_up',
+export async function candidateApplicationAction(reference:string, action:'reply'|'withdraw'|'follow_up'|'revoke_contact',
   expectedRevision:number, body?:string):Promise<void>{
   const intent=JSON.stringify([reference,action,expectedRevision,action==='reply'?body?.trim():null]);
   let pending=pendingCandidateActions.get(reference);
@@ -105,7 +105,7 @@ export async function candidateApplicationAction(reference:string, action:'reply
   try{
     await request(`/applications/${encodeURIComponent(reference)}/actions`,{
       method:'POST',body:JSON.stringify({action,expected_revision:expectedRevision,idempotency_key:pending.key,
-        ...(action==='reply'?{body:body?.trim()}:{}),...(action==='withdraw'||action==='follow_up'?{confirmed:true}:{})}),
+        ...(action==='reply'?{body:body?.trim()}:{}),...(action==='withdraw'||action==='follow_up'||action==='revoke_contact'?{confirmed:true}:{})}),
     });
   }catch(error){
     if(error instanceof EmploymentBrowserError&&[400,401,403,404,409,422].includes(error.status)

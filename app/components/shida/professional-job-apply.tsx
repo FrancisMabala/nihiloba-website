@@ -8,13 +8,14 @@ import {documentKinds,documentRuleCopy,legacyDocumentRequirements,profileDocumen
  type DocumentChoice,type DocumentKind,type DocumentRequirements,type DocumentSelection} from '../../lib/professional-application-documents';
 import {ProfessionalScreening,type ScreeningAnswers,type ScreeningAnswer,type ScreeningQuestion} from './professional-screening';
 import {ApplicantProfilePicker,ApplicationDocumentFields,type ApplicationProfile,type ApplicationFile} from './professional-application-fields';
+import {contactText,validContact,type ContactOptions,type ContactChannel} from '../../lib/application-contact';
 import './professional-job-apply.css';
 
 type Application={reference:string;status:string};
 type Profile=ApplicationProfile;
 type LibraryEntry=ApplicationFile;
 type Draft={reference:string;revision:number;job_revision:string;profile_ref:string;expected_profile_revision:string;document_selection:DocumentSelection;screening_answers?:ScreeningAnswers;updated_at:string};
-type Preflight={job:{reference:string;title:string;revision:string;status:'open'|'closed';employer?:string|null;screening_questions?:ScreeningQuestion[];document_requirements?:DocumentRequirements};profiles:Profile[];application:Application|null};
+type Preflight={contact_options?:ContactOptions;job:{reference:string;title:string;revision:string;status:'open'|'closed';employer?:string|null;screening_questions?:ScreeningQuestion[];document_requirements?:DocumentRequirements};profiles:Profile[];application:Application|null};
 const emptyChoices:Record<DocumentKind,string>={cv:'none',cover_letter:'none',diploma:'none',certificate:'none',other:'none'};
 const untouched:Record<DocumentKind,boolean>={cv:false,cover_letter:false,diploma:false,certificate:false,other:false};
 function restoreChoices(selection:DocumentSelection){
@@ -37,6 +38,11 @@ export function ProfessionalJobApply({locale,binding,offer,onUnauthorized}:{loca
  const [draft,setDraft]=useState<Draft|null>(null),[draftLoaded,setDraftLoaded]=useState(false),[draftError,setDraftError]=useState(false),[draftNotice,setDraftNotice]=useState('');
  const [answers,setAnswers]=useState<ScreeningAnswers>({});
  const sending=useRef(false),alive=useRef(false),key=useRef(crypto.randomUUID()),unauthorized=useRef(onUnauthorized);
+ const [permission,setPermission]=useState<{scope:string;channels:ContactChannel[]}>();
+ const options=validContact(data?.contact_options)&&data?.job.employer?.trim()?data.contact_options:undefined;
+ const scope=JSON.stringify([binding,offer,data?.job.revision,data?.job.employer,selection,options?.revision]);
+ const granted=permission?.scope===scope?permission.channels:[];
+ const contact=contactText[locale];
  const supportsDraft=Boolean(data?.profiles.some(row=>row.revision));
  useEffect(()=>{unauthorized.current=onUnauthorized},[onUnauthorized]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
@@ -63,7 +69,7 @@ export function ProfessionalJobApply({locale,binding,offer,onUnauthorized}:{loca
     certificate:documentChoice('certificate',rules),other:documentChoice('other',rules),
    })};
  }
- function changeProfile(value:string){setSelection(value);const next=data?.profiles.find(row=>row.reference===value);setChoices(data?.job.document_requirements===undefined?
+ function changeProfile(value:string){setPermission(undefined);setSelection(value);const next=data?.profiles.find(row=>row.reference===value);setChoices(data?.job.document_requirements===undefined?
   {...emptyChoices,cv:next?.documents?.cv?'profile':'none',cover_letter:next?.documents?.cover_letter?'profile':'none'}:emptyChoices);
   setTouched(untouched);key.current=crypto.randomUUID();}
  function answerQuestion(question:string,value:ScreeningAnswer|undefined){setAnswers(previous=>{const next={...previous};if(value===undefined)delete next[question];else next[question]=value;return next;});setError('');key.current=crypto.randomUUID();}
@@ -79,9 +85,13 @@ export function ProfessionalJobApply({locale,binding,offer,onUnauthorized}:{loca
    if(latest.application)return;
    const current=latest.profiles.find(p=>p.reference===selection);
    if(latest.job.status!=='open'||latest.job.revision!==data.job.revision||!current||profile?.revision&&current.revision!==profile.revision){setError(t.changed);return;}
+   if(granted.length&&(!options||latest.job.employer!==data.job.employer||!validContact(latest.contact_options)||
+    latest.contact_options.revision!==options.revision||granted.some(channel=>!latest.contact_options!.channels.includes(channel)))){
+    setPermission(undefined);setError(t.changed);return;
+   }
    const saved=current.revision?await saveDraft(latest,current):null;
    setUncertain(true);
-   try{const response=await jobSearchRequest<{application:Application;replayed:boolean}>(binding,locale,`jobs/${encodeURIComponent(offer)}/application`,'POST',{profile_ref:selection,expected_job_revision:latest.job.revision,idempotency_key:key.current,confirmed:true,...(latest.job.screening_questions?.length?{screening_answers:answers}:{}),...(current.revision?{expected_profile_revision:current.revision,document_selection:documentSelection(latest),draft_reference:saved!.reference,expected_draft_revision:saved!.revision}:{})});if(alive.current){setData({...latest,application:response.application});setSubmitted(!response.replayed);setUncertain(false)}}
+   try{const response=await jobSearchRequest<{application:Application;replayed:boolean}>(binding,locale,`jobs/${encodeURIComponent(offer)}/application`,'POST',{profile_ref:selection,expected_job_revision:latest.job.revision,idempotency_key:key.current,confirmed:true,...(granted.length&&options?{direct_contact:{channels:granted,revision:options.revision}}:{}),...(latest.job.screening_questions?.length?{screening_answers:answers}:{}),...(current.revision?{expected_profile_revision:current.revision,document_selection:documentSelection(latest),draft_reference:saved!.reference,expected_draft_revision:saved!.revision}:{})});if(alive.current){setData({...latest,application:response.application});setSubmitted(!response.replayed);setUncertain(false)}}
    catch(value){if(value instanceof JobSearchError&&value.status===401){unauthorized.current();return}if(value instanceof JobSearchError&&[409,404,422,429].includes(value.status)){setUncertain(false);setError(value.status===409?t.changed:t.error);setRevision(n=>n+1);return}try{const resolved=await refresh();if(alive.current){setData(resolved);setUncertain(false);if(!resolved.application)setError(t.error)}}catch{if(alive.current)setError(t.error)}}
   }catch(value){if(alive.current){if(value instanceof JobSearchError&&value.status===401)unauthorized.current();else setError(value instanceof Error&&value.message==='document_changed'?t.changed:t.error)}}
   finally{sending.current=false;if(alive.current)setBusy(false)}
@@ -107,6 +117,16 @@ export function ProfessionalJobApply({locale,binding,offer,onUnauthorized}:{loca
       </ApplicationDocumentFields>}
       {missingDocument&&<p role="status">{documentCopy.missing}</p>}
       <ProfessionalScreening locale={locale} questions={data.job.screening_questions??[]} answers={answers} onChange={answerQuestion} disabled={busy}/>
+      {options&&<fieldset className="application-contact" disabled={busy||uncertain}>
+       <legend>{contact.title}</legend>
+       <p><strong>{data.job.employer}</strong> {contact.purpose}</p>
+       <div>{options.channels.map(channel=><label key={channel}><input type="checkbox" checked={granted.includes(channel)}
+        onChange={event=>{
+         setPermission({scope,channels:event.target.checked?[...granted,channel]:granted.filter(item=>item!==channel)});
+         key.current=crypto.randomUUID();
+        }}/>{channel==='whatsapp'?'WhatsApp':contact[channel]}</label>)}</div>
+       <p>{contact.note}</p>
+      </fieldset>}
       <p>{t.review}</p>
       <p className="professional-apply-privacy">{t.privacy}</p>
       {error&&<p role="alert">{error}</p>}

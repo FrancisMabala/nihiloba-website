@@ -54,6 +54,7 @@ export type CandidateApplication = {
   documents?: { cv: string | null; motivation_letter: string | null; diploma?: string | null;
     certificate?: string | null; other?: string | null };
   actions?: {
+    direct_contact_channels?: ("whatsapp"|"phone"|"email")[];
     reply: boolean;
     withdraw: boolean;
     legacy_interview_accept: boolean;

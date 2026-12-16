@@ -246,3 +246,22 @@ it('projects only resumable public job references and titles from private drafts
  expect((await POST(request('POST','{}'),path)).status).toBe(404);
  jar.clear();expect((await get()).status).toBe(401);
 });
+
+it('accepts only scoped channel grants and never returns a contact address in the chooser',async()=>{
+ const path=context(['jobs','JOB_offer','application']);
+ const body={profile_ref:'CND_owned',expected_job_revision:'revision-1',idempotency_key:'fixed-intent-123',confirmed:true};
+ const consent={channels:['whatsapp','email'],revision:'a'.repeat(64)};
+ for(const grant of [true,{...consent,channels:[]},{...consent,channels:['phone','phone']},{...consent,channels:['other']},{...consent,number:'hidden'},{...consent,revision:'bad'}]){
+  expect((await POST(request('POST',JSON.stringify({...body,direct_contact:grant})),path)).status).toBe(422);
+ }
+ expect(upstream).not.toHaveBeenCalled();
+ const job={reference:'JOB_offer',title:'Accountant',revision:'revision-1',status:'open',employer:'Kivu Services'};
+ for(const value of [consent,{...consent,phone:'hidden'}]){
+  upstream.mockResolvedValueOnce(Response.json({job,profiles:[],contact_options:value,application:null}));
+  const projected=await (await GET(request(),path)).json();
+  expect(projected.contact_options).toEqual(value===consent?consent:undefined);
+  expect(JSON.stringify(projected)).not.toContain('hidden');
+ }
+ upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_test',status:'received'},replayed:false}));
+ expect((await POST(request('POST',JSON.stringify({...body,direct_contact:consent})),path)).ok).toBe(true);
+});

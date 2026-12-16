@@ -97,7 +97,8 @@ body:has([data-personal-workspace]) :is(main,.market-header,.market-header-inner
   gap:4px 16px;
   flex-wrap:wrap;
 }
-[data-personal-workspace="applications"] .candidate-session button {
+[data-personal-workspace="applications"] .candidate-session button,
+[data-personal-workspace="applications"] .candidate-organization-contact {
   display:inline-flex;
   align-items:center;
   min-height:44px;
@@ -110,6 +111,15 @@ body:has([data-personal-workspace]) :is(main,.market-header,.market-header-inner
   display:block;
   margin-top:4px;
   color:#515d58;
+}
+[data-personal-workspace="applications"] .candidate-organization-contact {
+  max-width:100%;
+  overflow-wrap:anywhere;
+}
+[data-personal-workspace="applications"] .candidate-organization-contact:focus-visible {
+  outline:3px solid var(--space-accent);
+  outline-offset:3px;
+  border-radius:6px;
 }
 [data-personal-workspace="applications"] .candidate-employment-hero .eyebrow {
   color:var(--space-accent);

@@ -4,6 +4,7 @@ import {useState} from 'react';
 import type {CandidateApplication} from '../../types/shida-employment';
 import type {MarketplaceLocale as Locale} from './marketplace-account-copy';
 import {candidateApplicationAction,EmploymentBrowserError} from '../../services/shida/employment-browser-client';
+import {contactText} from '../../lib/application-contact';
 import './candidate-application-actions.css';
 
 const copy={
@@ -14,20 +15,22 @@ const copy={
 } as const;
 
 export function CandidateApplicationActions({locale,application,onUpdated}:{locale:Locale;application:CandidateApplication;onUpdated:()=>void}){
- const t=copy[locale];
+ const t=copy[locale],contact=contactText[locale];
  const [body,setBody]=useState(''),[busy,setBusy]=useState(false),[confirming,setConfirming]=useState(false),[confirmFollow,setConfirmFollow]=useState(false);
  const [notice,setNotice]=useState(''),[error,setError]=useState(false);
+ const [revoked,setRevoked]=useState(false);
  const actions=application.actions,revision=application.revision;
  if(!actions||!revision)return null;
- async function run(action:'reply'|'withdraw'|'follow_up'){
+ async function run(action:'reply'|'withdraw'|'follow_up'|'revoke_contact'){
   if(!revision||busy)return;
   setBusy(true);setError(false);setNotice('');
   try{
    await candidateApplicationAction(application.reference,action,revision,action==='reply'?body.trim():undefined);
+   if(action==='revoke_contact')setRevoked(true);
    if(action==='reply')setBody('');
    if(action==='withdraw')setConfirming(false);
    if(action==='follow_up')setConfirmFollow(false);
-   setNotice(action==='reply'?t.sent:action==='follow_up'?t.followSaved:t.withdrawn);
+   setNotice(action==='revoke_contact'?contact.done:action==='reply'?t.sent:action==='follow_up'?t.followSaved:t.withdrawn);
    onUpdated();
   }catch(value){setError(true);if(value instanceof EmploymentBrowserError&&value.status===409)onUpdated();}
   finally{setBusy(false)}
@@ -35,6 +38,11 @@ export function CandidateApplicationActions({locale,application,onUpdated}:{loca
  const eligible=actions.follow_up.eligible_at?new Date(actions.follow_up.eligible_at):null;
  const date=eligible&&!Number.isNaN(eligible.getTime())?new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(eligible):null;
  return <section className="candidate-application-actions" aria-label={t.reply}>
+  {!revoked&&!!actions.direct_contact_channels?.length&&<div className="candidate-contact-permissions">
+   <strong>{contact.title}</strong>
+   <p>{actions.direct_contact_channels.map(channel=>channel==='whatsapp'?'WhatsApp':contact[channel]).join(' · ')}</p>
+   <button type="button" disabled={busy} onClick={()=>void run('revoke_contact')}>{contact.revoke}</button>
+  </div>}
   {actions.reply&&<form onSubmit={event=>{event.preventDefault();if(body.trim())void run('reply')}}><label htmlFor="candidate-reply">{t.message}</label><textarea id="candidate-reply" value={body} maxLength={3000} onChange={event=>setBody(event.target.value)} disabled={busy}/><button type="submit" disabled={busy||!body.trim()}>{t.send}</button></form>}
   {actions.follow_up.can_request&&!confirmFollow&&<button type="button" disabled={busy} onClick={()=>setConfirmFollow(true)}>{t.follow}</button>}
   {actions.follow_up.can_request&&confirmFollow&&<div role="group" aria-label={t.followQuestion}><p>{t.followQuestion}</p><button type="button" disabled={busy} onClick={()=>void run('follow_up')}>{t.follow}</button><button type="button" disabled={busy} onClick={()=>setConfirmFollow(false)}>{t.cancel}</button></div>}
