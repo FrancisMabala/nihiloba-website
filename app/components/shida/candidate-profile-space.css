@@ -111,3 +111,5 @@
     order: -1;
   }
 }
+
+.candidate-profile-panel > h3:focus-visible { outline: 3px solid #00783c; outline-offset: 3px; border-radius: 4px; }

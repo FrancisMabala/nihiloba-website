@@ -10,7 +10,7 @@ export const confirmationCopy={
  ln:{back:'Zonga',working:'Ezali kosalema…',error:'Likambo oyo esimbi te. Tala makambo ya sikoyo liboso ya komeka lisusu.',conflict:'Makambo ebombami ebongwani. Kanga fenêtre oyo mpe zongisa makambo liboso ya komeka lisusu.'},
  sw:{back:'Rudi',working:'Inaendelea…',error:'Hatua haikukamilika. Kagua taarifa za sasa kabla ya kujaribu tena.',conflict:'Taarifa zilizohifadhiwa zimebadilika. Funga dirisha hili na upakie upya kabla ya kujaribu tena.'}
 };
-export type ConfirmationOptions={title:string;description:string;compactHeading?:boolean;supportingText?:string;closeLabel?:string;returnFocus?:()=>HTMLElement|null;confirmLabel:string;retryLabel?:string;cancelLabel?:string;severity?:'normal'|'warning'|'danger';onConfirm:()=>void|Promise<void>;errorMessage?:(error:unknown)=>string};
+export type ConfirmationOptions={title:string;description:string;compactHeading?:boolean;supportingText?:string;closeLabel?:string;returnFocus?:()=>HTMLElement|null;successFocus?:HTMLElement|null;confirmLabel:string;retryLabel?:string;cancelLabel?:string;severity?:'normal'|'warning'|'danger';onConfirm:()=>void|Promise<void>;errorMessage?:(error:unknown)=>string};
 
 /** Callbacks must reject on failure; never pass a helper that swallows errors. */
 export function useConfirmation(locale:ConfirmationLocale){
@@ -24,13 +24,14 @@ export function useConfirmation(locale:ConfirmationLocale){
 export function ConfirmationDialog({locale,options,onClose}:{locale:ConfirmationLocale;options:ConfirmationOptions;onClose:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),safe=useRef<HTMLButtonElement>(null),lock=useRef(false),alive=useRef(true);
  const returnFocus=useRef(options.returnFocus);
+ const successFocus=useRef<HTMLElement|null>(null);
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const title=useId(),description=useId(),copy=confirmationCopy[locale];
- useEffect(()=>{alive.current=true;const node=dialog.current;const previous=returnFocus.current?.()??document.activeElement;node?.showModal();safe.current?.focus();return()=>{alive.current=false;node?.close();if(previous instanceof HTMLElement&&previous.isConnected)previous.focus();};},[]);
+ useEffect(()=>{alive.current=true;const node=dialog.current;const previous=returnFocus.current?.()??document.activeElement;node?.showModal();safe.current?.focus();return()=>{alive.current=false;node?.close();const target=successFocus.current?.isConnected?successFocus.current:previous;if(target instanceof HTMLElement&&target.isConnected)target.focus();};},[]);
  function cancel(){if(!lock.current)onClose();}
  async function submit(){
   if(lock.current)return;lock.current=true;setBusy(true);setError('');
-  try{await options.onConfirm();if(alive.current)onClose();}
+  try{await options.onConfirm();if(alive.current){successFocus.current=options.successFocus??null;onClose();}}
   catch(caught){if(alive.current)setError(options.errorMessage?.(caught)??(caught instanceof Error&&caught.message==='409'?copy.conflict:copy.error));}
   finally{lock.current=false;if(alive.current)setBusy(false);}
  }

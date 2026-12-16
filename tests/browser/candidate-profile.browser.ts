@@ -69,7 +69,7 @@ for(const [locale,width] of [['fr',390],['en',1440]] as const)test(`contextual h
  page.once('dialog',dialog=>dialog.accept());await history.getByRole('button',{name:/Supprimer|Delete/}).click();
  await expect(history.locator('.professional-history-summary')).toHaveCount(0);
 });
-async function fixture(page:Page, options:{finalPhoto?:string;sourcing?:boolean;success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean;validationError?:string}={}){
+async function fixture(page:Page, options:{archiveSuccess?:boolean;finalPhoto?:string;sourcing?:boolean;success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean;validationError?:string}={}){
  let draft:Record<string,unknown>|null=options.expired?{public_ref:'COP_test',profile_type:'occasional_work',state:'expired',revision:2,updated_at:'2026-11-06T10:00:00Z',values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'},return_job_ref:null}:null;
  let profiles:Record<string,unknown>[]=options.existing?[{reference:'CND_test',type:'occasional_work',version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'}}]:[];
  const writes:Record<string,unknown>[]=[];
@@ -98,7 +98,11 @@ async function fixture(page:Page, options:{finalPhoto?:string;sourcing?:boolean;
     profiles=[{reference:'CND_test',type:draft?.profile_type,version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:draft?.values,...(options.finalPhoto?{photo:{asset_ref:options.finalPhoto}}:{})}];draft={...draft,state:'completed',result_profile_ref:'CND_test',values:{}};return reply(draft);
    }
   }
-  if(path.endsWith('/personal/candidate/profile')){writes.push(r.postDataJSON());return reply({},409);}
+  if(path.endsWith('/personal/candidate/profile')){
+   const body=r.postDataJSON();writes.push(body);
+   if(options.archiveSuccess&&body.action==='archive'){profiles=[];return reply({archived:true});}
+   return reply({},409);
+  }
   return reply({},404);
  });return writes;
 }
@@ -255,6 +259,7 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`candidate confirmation 
  await page.keyboard.press('Escape');await expect(modal).not.toBeVisible();await expect(menu).toBeFocused();expect(writes).toHaveLength(0);
  await page.keyboard.press('Enter');await trigger.click();await modal.getByRole('button',{name:t.archive,exact:true}).click();
  await expect(modal.getByRole('alert')).toBeVisible();await expect(modal).toBeVisible();expect(writes).toHaveLength(1);
+ await page.keyboard.press('Escape');await expect(modal).not.toBeVisible();await expect(menu).toBeFocused();
  expect(writes[0]).toMatchObject({action:'archive',reference:'CND_test',version:'2026-11-04T00:00:00Z'});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
 });
@@ -474,3 +479,20 @@ for(const [locale,width] of [['fr',390],['en',1440]] as const)test(`private acco
  await expect(page.getByText(locale==='en'?/Professional profile saved. Check/:/Photo copiée dans votre compte/)).toBeVisible();
  expect(accountWrites).toEqual(locale==='en'?[]:['POST','PUT']);
 });
+
+for(const [locale,width] of [['fr',390],['en',1440]] as const)for(const archive of [false,true]){
+ test('focus after removing '+(archive?'profile ':'draft ')+width,async({page})=>{
+  const writes=await fixture(page,archive?{existing:true,archiveSuccess:true}:{expired:true});
+  await page.setViewportSize({width,height:900});
+  await page.goto((locale==='en'?'':'/'+locale)+'/shida/space?view=candidate');
+  const panel=page.locator('.candidate-profile-panel').filter({has:page.getByRole('heading',{name:workspaceCopy[locale].individual,exact:true})});
+  const summary=panel.locator('summary');
+  await summary.press('Enter');
+  const label=archive?candidateCopy[locale].archive:workspaceCopy[locale].remove;
+  await panel.getByRole('button',{name:label,exact:true}).press('Enter');
+  await page.getByRole('dialog').getByRole('button',{name:archive?label:candidateUX[locale].delete,exact:true}).press('Enter');
+  await expect(panel.getByRole('button',{name:workspaceCopy[locale].start,exact:true})).toBeVisible();
+  await expect(panel.getByRole('heading',{name:workspaceCopy[locale].individual,exact:true})).toBeFocused();
+  expect(writes.map(item=>item.action)).toEqual([archive?'archive':'cancel']);
+ });
+}
