@@ -187,11 +187,14 @@ function ListingThumbnail({row}:{row:Row}) {
    : <SpaceIcon name={icons[row.type]}/>}</div>;
 }
 
+const allowedMedaStatuses=['draft','published','paused','expired','closed','withdrawn'];
 function isListingSummary(row:Partial<MedaListing>|null){
  return !!row&&typeof row.reference==='string'&&!!row.reference.trim()&&
   (row.side==='request'||row.side==='offer')&&
   (row.category==='airport'||row.category==='container'||row.category==='luggage')&&
-  typeof row.status==='string'&&
+  typeof row.status==='string'&&allowedMedaStatuses.includes(row.status)&&
+  (row.capacity==null||((typeof row.capacity==='number'||(typeof row.capacity==='string'&&row.capacity.trim()!==''))&&
+   Number.isFinite(Number(row.capacity))&&Number(row.capacity)>=0&&(row.unit==='kg'||row.unit==='m3')))&&
   [row.title,row.origin_city,row.origin_country,row.destination_city,row.destination_country,row.departure_at,row.details?.journey_date]
    .every(field=>field==null||typeof field==='string');
 }
@@ -200,7 +203,6 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
  const {data,error,retry} = useMission(binding,'catalogue','');
  const [tab,choose] = useState(initial);
  const [meda,setMeda]=useState<{items:MedaListing[];has_more:boolean;total?:number;all_total?:number}|null>(null);
- const allowedMedaStatuses=['draft','published','paused','expired','closed','withdrawn'];
  const [medaPage,setMedaPage]=useState(Number.isSafeInteger(initialMedaPage)&&initialMedaPage>=1&&initialMedaPage<=10000?initialMedaPage:1),[medaStatus,setMedaStatus]=useState(allowedMedaStatuses.includes(initialMedaStatus)?initialMedaStatus:''),[medaSide,setMedaSide]=useState(['offer','request'].includes(initialMedaSide)?initialMedaSide:''),[medaError,setMedaError]=useState(false),[medaAttempt,setMedaAttempt]=useState(0);
  useEffect(()=>{
   if(tab!=='all'&&tab!=='meda')return;

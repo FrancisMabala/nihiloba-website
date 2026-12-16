@@ -1,3 +1,4 @@
+import {articleListingCopy} from '../../app/lib/wenze-listings-copy';
 import {quickSellCopy} from '../../app/lib/quick-sell-copy';
 import {test,expect,type Page} from '@playwright/test';
 import {mkdir} from 'node:fs/promises';
@@ -139,10 +140,10 @@ test('personal article editing and unpublishing keep revisions and confirmation'
  let product={public_ref:'PRD_one',revision:3,name:'Lampe rechargeable',price:'45000',currency:'CDF',category:'home',condition:'used',description:'Description',price_negotiable:'no',visible:'true',status:'active',quick_sell_state:'available',available_stock:1,committed_quantity:0,photos:[]};
  const writes:unknown[]=[];
  await page.route('**/products**',r=>{const p=new URL(r.request().url()).pathname.replace(/\/$/,'');if(p.endsWith('/products'))return r.fulfill({json:{products:[product],next_offset:null}});if(r.request().method()==='PATCH'){const b=r.request().postDataJSON();writes.push(b);product={...product,...b.fields,revision:4};}else {const b=r.request().postDataJSON();writes.push(b);product={...product,visible:'false',quick_sell_state:'unpublished',revision:5};}return r.fulfill({json:product});});
- await page.goto(base+'listings&tab=article');const card=page.locator('.qs-listing-card');await card.locator('details>summary').click();await card.getByRole('button',{name:t.edit,exact:true}).click();
+ await page.goto(base+'listings&tab=article');const card=page.locator('.qs-listing-card');await card.locator('.qs-more').click();await page.getByRole('dialog').getByRole('button',{name:t.edit,exact:true}).click();
  await page.locator('input[name=name]').fill('Lampe modifiée');await page.getByRole('combobox',{name:t.category,exact:true}).selectOption('home');
  await page.getByRole('button',{name:t.save,exact:true}).click();await expect(card).toContainText('Lampe modifiée');expect(writes[0]).toMatchObject({expected_revision:3,fields:{name:'Lampe modifiée'}});
- await card.locator('details>summary').click();await card.getByRole('button',{name:t.hide,exact:true}).click();expect(writes).toHaveLength(1);await page.getByRole('dialog').getByRole('button',{name:t.hide,exact:true}).click();await expect(card).toContainText('Non publiée');expect(writes[1]).toEqual({expected_revision:4});
+ await card.locator('.qs-more').click();await page.getByRole('dialog').getByRole('button',{name:articleListingCopy.fr.hide,exact:true}).click();expect(writes).toHaveLength(1);await page.getByRole('dialog').getByRole('button',{name:articleListingCopy.fr.hide,exact:true}).click();await expect(card).toContainText(articleListingCopy.fr.hiddenState);expect(writes[1]).toEqual({expected_revision:4});
 });
 
 for(const width of [390,1440])test('malformed Meda listings preserve other activities and retry at '+width,async({page},info)=>{
@@ -153,7 +154,10 @@ for(const width of [390,1440])test('malformed Meda listings preserve other activ
  await page.setViewportSize({width,height:900});
  await page.route('**/personal/meda/listings/**',route=>{
   reads++;
-  return route.fulfill({json:reads===1?{}:reads===2?{items:[null],has_more:false}:{items:[],has_more:false,total:0,all_total:0}});
+  const row={reference:'MED_demo',side:'offer',category:'luggage',status:'published',unit:'kg',capacity:'2',title:'Kigali'};
+  const cases=[{}, {items:[null],has_more:false}, {items:[{...row,status:'unknown'}],has_more:false},
+   {items:[{...row,capacity:'bad'}],has_more:false}, {items:[row],has_more:false,total:1,all_total:1}];
+  return route.fulfill({json:cases[reads-1]});
  });
  await page.goto(base+'listings');
  const listings=page.locator('.my-listings');
@@ -161,14 +165,16 @@ for(const width of [390,1440])test('malformed Meda listings preserve other activ
  await expect(alert).toBeVisible({timeout:5000});
  await expect(listings).toContainText('Lampe rechargeable');
  await page.screenshot({path:info.outputPath('unavailable.png'),fullPage:true});
- await alert.getByRole('button').click();
- await expect.poll(()=>reads).toBe(2);
- await expect(alert).toBeVisible();
- await alert.getByRole('button').click();
+ for(const attempt of [2,3,4,5]){
+  await alert.getByRole('button').click();
+  await expect.poll(()=>reads).toBe(attempt);
+  if(attempt<5)await expect(alert).toBeVisible();
+ }
  await expect(alert).toHaveCount(0);
- await expect(listings.locator('.listing-filters')).toContainText('Meda (0)');
+ await expect(listings.locator('.listing-filters')).toContainText('Meda (1)');
+ await expect(listings.locator('.meda-listing-row')).toContainText('Kigali');
  await expect(listings).toContainText('Lampe rechargeable');
- expect(reads).toBe(3);expect(state.writes).toEqual([]);expect(errors).toEqual([]);
+ expect(reads).toBe(5);expect(state.writes).toEqual([]);expect(errors).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await page.screenshot({path:info.outputPath('recovered.png'),fullPage:true});
 });
@@ -178,10 +184,12 @@ test('timed out Meda read cannot restore stale counts after retry',async({page})
  let reads=0;
  let release!:()=>void;
  const wait=new Promise<void>(resolve=>{release=resolve;});
+ let finished!:()=>void;
+ const settled=new Promise<void>(resolve=>{finished=resolve;});
  await page.route('**/personal/meda/listings/**',async route=>{
   const first=++reads===1;
   if(first)await wait;
-  await route.fulfill({json:{items:[],has_more:false,all_total:first?48:0}});
+  try{await route.fulfill({json:{items:[],has_more:false,all_total:first?48:0}});}finally{if(first)finished();}
  });
  try{
   await page.goto(base+'listings');
@@ -189,7 +197,8 @@ test('timed out Meda read cannot restore stale counts after retry',async({page})
   await expect(area.getByRole('alert')).toBeVisible({timeout:18000});
   await area.getByRole('alert').getByRole('button').click();
   await expect(area.locator('.listing-filters')).toContainText('Meda (0)');
-  release();
+  release();await settled;
+  await page.evaluate(()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
   await expect(area).toContainText('Lampe rechargeable');
   await expect(area.locator('.listing-filters')).not.toContainText('Meda (48)');
   expect(reads).toBe(2);
