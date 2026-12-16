@@ -145,3 +145,10 @@
 .candidate-document-paper .doc-columns{font-family:CandidatePrint,sans-serif}
 .candidate-document-paper .offer-formatted-text :is(strong,em){font-family:CandidateVera,CandidatePrint,sans-serif}
 .doc-page-window:focus-visible{outline:2px solid #087341;outline-offset:2px}
+
+.document-photo-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.document-photo-tools input[hidden]{display:none}
+.document-photo-tools img{object-fit:contain}
+.document-photo-tools button{min-height:44px}
+.candidate-document-paper .document-photo-print{display:block;width:24mm;height:28mm;object-fit:contain;object-position:left center;break-after:avoid;margin-bottom:8pt}
+.candidate-document-paper[data-template=elegant] .document-photo-print{margin-inline:auto;object-position:center}

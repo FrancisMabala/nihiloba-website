@@ -16,8 +16,30 @@ type Locale=keyof typeof candidateDocumentCopy;
 type Kind='cv'|'cover_letter';
 type Values=Record<string,unknown>;
 type DocumentSummary={reference:string;kind:Kind;name:string;revision:number;is_default:boolean;updated_at:string};
-type DocumentDetail=DocumentSummary&{values:Values;versions:{reference:string;revision:number;created_at:string;asset_ref:string|null}[];versions_has_more?:boolean};
+type DocumentDetail=DocumentSummary&{values:Values;has_photo?:boolean;photo_jpeg?:string;photo_upload_enabled?:boolean;versions:{reference:string;revision:number;created_at:string;asset_ref:string|null}[];versions_has_more?:boolean};
 type Props={locale:Locale;binding:string;onUnauthorized:()=>void;surface?:'builder'|'library'|'all'};
+const photoLabels={
+ fr:['Ajouter une photo','Changer la photo','Retirer la photo','Les versions déjà enregistrées garderont cette photo.'],
+ en:['Add a photo','Change photo','Remove photo','Previously saved versions will keep this photo.'],
+ ln:['Bakisa fɔtɔ','Bongola fɔtɔ','Longola fɔtɔ','Baversio oyo obombá liboso ekobatela fɔtɔ oyo.'],
+ sw:['Ongeza picha','Badilisha picha','Ondoa picha','Matoleo yaliyohifadhiwa awali yatabaki na picha hii.'],
+} as const;
+async function documentPhoto(file:File){
+ if(!file.size||file.size>5242880||!['image/jpeg','image/webp','image/png'].includes(file.type))throw Error();
+ const bitmap=await createImageBitmap(file);
+ try{
+  const canvas=document.createElement('canvas'),scale=Math.min(1,192/Math.max(bitmap.width,bitmap.height));
+  canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+  const ctx=canvas.getContext('2d');
+  if(!ctx||Math.min(canvas.width,canvas.height)<32)throw Error();
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+  for(const quality of [.86,.7,.5]){
+   const jpeg=canvas.toDataURL('image/jpeg',quality).split(',')[1];
+   if(jpeg?.startsWith('/9j/')&&jpeg.length<=36000)return jpeg;
+  }
+  throw Error();
+ }finally{bitmap.close();}
+}
 const templates=['classic','modern','elegant'] as const;
 const fields=['personal_name','email','phone','city'] as const;
 const listFields=['skills','languages','certifications'] as const;
@@ -197,6 +219,29 @@ function BoundDocuments({locale,binding,onUnauthorized,surface='all'}:Props){
   if(writing.current||busy||!(await leaveWork()))return;
   session.current++;setSelected(null);setValues({});setExperience(false);setEducation(false);setSaveIssue(null);setDirty(false);setNotice('');
  }
+ const photoInput=useRef<HTMLInputElement>(null);
+ const [addPhoto,replacePhoto,removePhoto,retainPhoto]=photoLabels[locale];
+ const photo=selected?.has_photo&&selected.photo_jpeg?.startsWith('/9j/')?'data:image/jpeg;base64,'+selected.photo_jpeg:null;
+ async function changePhoto(file:File|null){
+  if(!selected||blocked||writing.current||(file&&!selected.photo_upload_enabled))return;
+  const token=session.current,controller=lifetime.current;
+  setBusy(true);setError(false);setNotice('');
+  try{
+   const values=file?{jpeg:await documentPhoto(file)}:{};
+   if(controller?.signal.aborted||token!==session.current||!alive.current)return;
+   const result=await api('',{action:file?'add_photo':'remove_photo',reference:selected.reference,expected_revision:selected.revision,values}) as DocumentDetail;
+   if(token!==session.current||!alive.current)return;
+   if(result.reference!==selected.reference||!!result.has_photo!==!!file||result.revision<selected.revision)throw Error();
+   // Photo commands never replace the text being edited during the upload.
+   setSelected(result);await load();
+  }catch(error){
+   if(alive.current&&token===session.current){
+    if(error instanceof Error&&error.message==='409')setSaveIssue('conflict');
+    else setError(true);
+    if(!file)throw error;
+   }
+  }finally{if(alive.current)setBusy(false);}
+ }
  async function command(action:'duplicate'|'snapshot'|'set_default'|'archive'){
   if(!selected)return;
   await run(async()=>{const result=await api('',{action,reference:selected.reference,expected_revision:selected.revision,...(action==='duplicate'?{operation_key:crypto.randomUUID()}: {})}) as DocumentDetail;
@@ -248,6 +293,7 @@ function BoundDocuments({locale,binding,onUnauthorized,surface='all'}:Props){
   return <div className="doc-columns" data-sidebar={sidebar}>
    <div>
     <div className="doc-print-heading">
+     {photo&&<picture><img src={photo} alt="" width={91} height={106} className="document-photo-print"/></picture>}
      {(selected||text(data.personal_name))&&<h3>{text(data.personal_name)||labels[kind]}</h3>}
      {kind==='cv'&&text(data.job_title)&&<p>{text(data.job_title)}</p>}
      {contacts.length>0&&<p>{contacts.join(style==='elegant'?' · ':'\n')}</p>}
@@ -293,6 +339,13 @@ function BoundDocuments({locale,binding,onUnauthorized,surface='all'}:Props){
    <div className="candidate-document-editor" data-mode={mode}>
     <div className="candidate-document-fields" hidden={mode==='templates'} key={selected.reference}>
      {input('name',t.name,120)}
+     {typeof selected.has_photo==='boolean'&&<div className="document-photo-tools">
+      {photo&&<picture><img src={photo} alt="" width={56} height={64}/></picture>}
+      {selected.photo_upload_enabled&&<><input hidden ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" disabled={blocked}
+       onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void changePhoto(file);}}/>
+      <button type="button" disabled={blocked} onClick={()=>photoInput.current?.click()}>{selected.has_photo?replacePhoto:addPhoto}</button></>}
+      {selected.has_photo&&<button type="button" disabled={blocked} onClick={()=>confirm({title:removePhoto,description:retainPhoto,confirmLabel:removePhoto,onConfirm:()=>changePhoto(null)})}>{removePhoto}</button>}
+     </div>}
      {section(w.identity,<div className="candidate-document-field-grid">{fields.map(key=>input(key,label(key),{personal_name:160,email:254,phone:50,city:120}[key]))}</div>,true)}
      {kind==='cv'?<>
       {input('job_title',t.jobTitle,160)}
@@ -308,7 +361,7 @@ function BoundDocuments({locale,binding,onUnauthorized,surface='all'}:Props){
     </div>
     {mode==='templates'&&<div className="doc-options"><h3>{t.template}</h3><div className="doc-styles">{templates.map(item=><button type="button" key={item} aria-pressed={style===item} onClick={()=>change('template',item)}><span className="doc-thumb" aria-hidden="true" data-template={item} style={{'--document-accent':color} as React.CSSProperties}><i/><i/><i/><i/></span>{t[item]}</button>)}</div>
     <h3>{t.color}</h3><div className="doc-colors">{['#164536','#16406B','#30343B','#623A73','#833D2E','#075C64'].map(value=><button key={value} type="button" style={{background:value}} aria-label={t.color+' '+value} aria-pressed={color.toUpperCase()===value} onClick={()=>change('color',value)}>{color.toUpperCase()===value?'✓':''}</button>)}</div></div>}
-    <DocumentPreview key={selected.reference} locale={locale} language={documentLocale} color={color} template={style}>{review(values)}</DocumentPreview>
+    <DocumentPreview key={selected.reference+"-preview"} locale={locale} language={documentLocale} color={color} template={style}>{review(values)}</DocumentPreview>
    </div>
    {selected.versions.length>0&&<div className="candidate-document-versions"><h3>{t.freeze}</h3>{selected.versions.map(version=><span className="candidate-document-version" key={version.reference}><button type="button" disabled={blocked} onClick={()=>void download(version.reference)}>{new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(version.created_at))} · {version.revision}</button><button type="button" disabled={blocked} onClick={()=>void keepVersion(version.reference)}>{candidateLibraryCopy[locale].generated}</button></span>)}{selected.versions_has_more&&<button type="button" disabled={blocked||selected.versions.length>=3000} onClick={()=>void moreVersions()}>{t.more}</button>}</div>}
   </>}

@@ -3,8 +3,8 @@ import {candidateDocumentCopy} from '../../app/lib/candidate-document-copy';
 import {candidateLibraryCopy} from '../../app/lib/candidate-library-copy';
 
 const now='2026-12-09T00:00:00Z';
-async function fixture(page:Page){
- let document:{reference:string;kind:'cv'|'cover_letter';name:string;revision:number;is_default:boolean;updated_at:string;values:Record<string,unknown>;versions:{reference:string;revision:number;created_at:string;asset_ref:null}[]}|null=null;
+async function fixture(page:Page,failRemoval=false){
+ let document:{reference:string;kind:'cv'|'cover_letter';name:string;revision:number;is_default:boolean;updated_at:string;values:Record<string,unknown>;has_photo?:boolean;photo_jpeg?:string;photo_upload_enabled?:boolean;versions:{reference:string;revision:number;created_at:string;asset_ref:null}[]}|null=null;
  const actions:string[]=[];
  await page.route('**/api/**',async route=>{
   const request=route.request(),url=new URL(request.url()),path=url.pathname.replace(/\/$/,'');
@@ -15,7 +15,13 @@ async function fixture(page:Page){
   if(path.endsWith('/personal/candidate-documents')){
    if(request.method()==='GET')return route.fulfill({json:{documents:document?[{reference:document.reference,kind:document.kind,name:document.name,revision:document.revision,is_default:document.is_default,updated_at:document.updated_at}]:[],has_more:false}});
    const body=request.postDataJSON();actions.push(body.action);
-   if(body.action==='create')document={reference:'CDO_fixture',kind:body.kind,name:body.values.name,revision:1,is_default:false,updated_at:now,values:body.values,versions:[]};
+   if(body.action==='create')document={reference:'CDO_fixture',kind:body.kind,name:body.values.name,revision:1,is_default:false,updated_at:now,values:body.values,has_photo:false,photo_upload_enabled:true,versions:[]};
+   else if(failRemoval&&body.action==='remove_photo')return route.fulfill({status:409,json:{}});
+   else if(document&&['add_photo','remove_photo'].includes(body.action)){
+    expect(body.expected_revision).toBe(document.revision);
+    expect(body.reference).toBe(document.reference);
+    document={...document,revision:document.revision+1,has_photo:body.action==='add_photo',photo_jpeg:body.values.jpeg};
+   }
    else if(document&&body.action==='save'){document={...document,revision:document.revision+1,name:body.values.name,values:body.values};}
    else if(document&&body.action==='snapshot'){document={...document,versions:[{reference:'CDV_fixture',revision:document.revision,created_at:now,asset_ref:null}]};}
    return route.fulfill({json:document});
@@ -37,9 +43,9 @@ for(const width of [320,390,1280])test(`candidate document editor and saved PDF 
  await page.getByLabel('Votre nom').fill('Candidate Demo');
  await page.getByLabel('Poste visé').fill('Analyste comptable');
  await page.getByLabel('Présentation professionnelle').fill('Gestion et accueil');
- await page.screenshot({path:`test-results/candidate-documents/content-${width}.png`,fullPage:true});
  await page.getByRole('button',{name:'Enregistrer',exact:true}).click();
  await expect(page.getByRole('button',{name:'Enregistrer',exact:true})).toBeDisabled();
+ await page.screenshot({path:`test-results/candidate-documents/content-${width}.png`,fullPage:true});
  if(width<700){await page.getByRole('navigation',{name:'Mes CV'}).getByRole('button',{name:'Aperçu',exact:true}).click();await expect(page.locator('.candidate-document-paper')).toBeVisible();}
  else await expect(page.locator('.candidate-document-paper')).toBeVisible();
  await expect(page.locator('.candidate-document-paper')).toContainText('Candidate Demo');
@@ -417,4 +423,41 @@ for(const width of [390,1440])test('pasting into CV respects immediate cursor mo
   return [input.value,afterPaste,input.selectionStart,input.selectionEnd];
  });
  expect(result).toEqual(['MRHion',3,1,1]);
+});
+
+for(const width of [390,1280])test('optional document photo stays separate from text at '+width,async({page})=>{
+ const actions=await fixture(page);
+ await page.setViewportSize({width,height:844});
+ await page.goto('/fr/shida/space?view=job-search&section=cvs');
+ await page.getByRole('button',{name:'Créer un CV'}).click();
+ const image=await page.evaluate(()=>{
+  const canvas=document.createElement('canvas');canvas.width=400;canvas.height=450;
+  return canvas.toDataURL('image/png').split(',')[1];
+ });
+ const tools=page.locator('.document-photo-tools');
+ await expect(tools.getByText('Ajouter une photo')).toBeVisible();
+ for(let i=0;i<2;i++){
+  await tools.locator('input').setInputFiles({name:'demo.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+  await expect(tools.getByText('Changer la photo')).toBeEnabled();
+  await expect(tools.locator('img')).toHaveAttribute('src',/^data:image\/jpeg;base64,/);
+  await expect(page.locator('.document-photo-print')).toHaveCount(1);
+ }
+ await tools.getByText('Retirer la photo').click();
+ await page.locator('dialog[open]').getByRole('button',{name:'Retirer la photo'}).click();
+ await expect(tools.locator('img')).toHaveCount(0);
+ expect(actions).toEqual(['create','add_photo','add_photo','remove_photo']);
+});
+
+test('a stale removal keeps the dialog and existing photo',async({page})=>{
+ await fixture(page,true);
+ await page.goto('/fr/shida/space?view=job-search&section=cvs');
+ await page.getByRole('button',{name:'Créer un CV'}).click();
+ const image=await page.evaluate(()=>document.createElement('canvas').toDataURL('image/png').split(',')[1]);
+ const tools=page.locator('.document-photo-tools');
+ await tools.locator('input').setInputFiles({name:'demo.png',mimeType:'image/png',buffer:Buffer.from(image,'base64')});
+ await tools.getByText('Retirer la photo').click();
+ const dialog=page.locator('dialog[open]');
+ await dialog.getByRole('button',{name:'Retirer la photo'}).click();
+ await expect(dialog.getByRole('alert')).toContainText('ont changé');
+ await expect(tools.locator('img')).toHaveCount(1);
 });
