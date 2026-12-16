@@ -187,13 +187,43 @@ function ListingThumbnail({row}:{row:Row}) {
    : <SpaceIcon name={icons[row.type]}/>}</div>;
 }
 
+function isListingSummary(row:Partial<MedaListing>|null){
+ return !!row&&typeof row.reference==='string'&&!!row.reference.trim()&&
+  (row.side==='request'||row.side==='offer')&&
+  (row.category==='airport'||row.category==='container'||row.category==='luggage')&&
+  typeof row.status==='string'&&
+  [row.title,row.origin_city,row.origin_country,row.destination_city,row.destination_country,row.departure_at,row.details?.journey_date]
+   .every(field=>field==null||typeof field==='string');
+}
+
 function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,initialMedaPage}:Props & {initial:typeof filters[number];initialMedaStatus:string;initialMedaSide:string;initialMedaPage:number}) {
  const {data,error,retry} = useMission(binding,'catalogue','');
  const [tab,choose] = useState(initial);
  const [meda,setMeda]=useState<{items:MedaListing[];has_more:boolean;total?:number;all_total?:number}|null>(null);
  const allowedMedaStatuses=['draft','published','paused','expired','closed','withdrawn'];
  const [medaPage,setMedaPage]=useState(Number.isSafeInteger(initialMedaPage)&&initialMedaPage>=1&&initialMedaPage<=10000?initialMedaPage:1),[medaStatus,setMedaStatus]=useState(allowedMedaStatuses.includes(initialMedaStatus)?initialMedaStatus:''),[medaSide,setMedaSide]=useState(['offer','request'].includes(initialMedaSide)?initialMedaSide:''),[medaError,setMedaError]=useState(false),[medaAttempt,setMedaAttempt]=useState(0);
- useEffect(()=>{if(tab!=='all'&&tab!=='meda')return;const controller=new AbortController();const params=new URLSearchParams({page:String(tab==='all'?1:medaPage)});if(tab==='meda'){if(medaStatus)params.set('status',medaStatus);if(medaSide)params.set('side',medaSide)}void fetch(`/api/shida/personal/meda/listings/?${params}`,{headers:{'x-shida-session':binding},cache:'no-store',signal:controller.signal}).then(async response=>{if(!response.ok)throw Error();const result=await response.json();if(!controller.signal.aborted){setMeda(result);setMedaError(false)}}).catch(()=>{if(!controller.signal.aborted)setMedaError(true)});return()=>controller.abort()},[binding,medaPage,medaAttempt,tab,medaStatus,medaSide]);
+ useEffect(()=>{
+  if(tab!=='all'&&tab!=='meda')return;
+  const controller=new AbortController();
+  const params=new URLSearchParams({page:String(tab==='all'?1:medaPage)});
+  if(tab==='meda'){
+   if(medaStatus)params.set('status',medaStatus);
+   if(medaSide)params.set('side',medaSide);
+  }
+  const deadline=setTimeout(()=>{controller.abort();setMeda(null);setMedaError(true);},12000);
+  void fetch(`/api/shida/personal/meda/listings/?${params}`,{headers:{'x-shida-session':binding},cache:'no-store',signal:controller.signal})
+   .then(async response=>{
+    if(!response.ok)throw Error();
+    const result=await response.json();
+    if(!Array.isArray(result?.items)||typeof result.has_more!=='boolean'||
+       [result.total,result.all_total].some(n=>n!==undefined&&(!Number.isSafeInteger(n)||n<0))||
+       !result.items.every(isListingSummary))throw Error();
+    if(!controller.signal.aborted){setMeda(result);setMedaError(false);}
+   }).catch(()=>{
+    if(!controller.signal.aborted){setMeda(null);setMedaError(true);}
+   }).finally(()=>clearTimeout(deadline));
+  return()=>{clearTimeout(deadline);controller.abort();};
+ },[binding,medaPage,medaAttempt,tab,medaStatus,medaSide]);
  function updateMedaFilter(status:string,side:string,page=1){setMeda(null);setMedaStatus(status);setMedaSide(side);setMedaPage(page);const url=new URL(location.href);for(const [key,value] of [['meda_status',status],['meda_side',side],['meda_page',page>1?String(page):'']]){if(value)url.searchParams.set(key,value);else url.searchParams.delete(key)}history.replaceState({...history.state,shidaListings:{path:url.pathname+url.search,scrollY:window.scrollY}},'',url);}
  const [articleCount,setArticleCount]=useState<number|null>(null);
  const [menu,open] = useState(initial==='meda');
@@ -211,7 +241,7 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
    service:service+'?view=services&intent=create'
  };
  const choices = <section className="listing-choices" id="listing-publishing-choices">
-   {!data?.rows.length&&!meda?.items.length && <p>{t('none')}</p>}
+   {!data?.rows.length&&meda?.items.length===0&&!medaError && <p>{t('none')}</p>}
    <h2>{t('publishWhat')}</h2>
    <div>{(['article','job','service'] as const).map(key=><a className="button" key={key} href={forms[key]}>
      <SpaceIcon name={icons[key]}/><span>{t(actionLabels[key])}</span>
@@ -249,7 +279,7 @@ function Catalogue({locale,binding,initial,initialMedaStatus,initialMedaSide,ini
     {menu&&choices}{categoryNavigation}{rows.map(listing)}</>}
   {(tab==='all'||tab==='meda')&&<>
    {tab==='meda'&&<div className="meda-owner-filters" role="group" aria-label={medaManagementCopy[locale].allStatuses}><label>{medaManagementCopy[locale].allStatuses}<select value={medaStatus} onChange={event=>updateMedaFilter(event.target.value,medaSide)}><option value="">{medaManagementCopy[locale].allStatuses}</option>{allowedMedaStatuses.map(value=><option key={value} value={value}>{medaManagementCopy[locale][value as keyof typeof medaManagementCopy[typeof locale]]}</option>)}</select></label><label>{medaManagementCopy[locale].allTypes}<select value={medaSide} onChange={event=>updateMedaFilter(medaStatus,event.target.value)}><option value="">{medaManagementCopy[locale].allTypes}</option><option value="request">{medaManagementCopy[locale].request}</option><option value="offer">{medaManagementCopy[locale].offer}</option></select></label></div>}
-   {medaError?<p role="alert">{medaCopy[locale].error} <button onClick={()=>setMedaAttempt(n=>n+1)}>{t('retry')}</button></p>:!meda?<p role="status">{t('loading')}</p>:meda.items.map(row=><MedaListingRow key={row.reference} row={row} locale={locale} sourceTab={tab==='meda'?'meda':'all'} returnFilters={{status:medaStatus,side:medaSide,page:medaPage}}/>)}
+   {medaError?<p role="alert">{medaCopy[locale].error} <button onClick={()=>{setMedaError(false);setMedaAttempt(n=>n+1);}}>{t('retry')}</button></p>:!meda?<p role="status">{t('loading')}</p>:meda.items.map(row=><MedaListingRow key={row.reference} row={row} locale={locale} sourceTab={tab==='meda'?'meda':'all'} returnFilters={{status:medaStatus,side:medaSide,page:medaPage}}/>)}
    {tab==='meda'&&meda?.items.length===0&&!medaError&&<p role="status">{medaStatus||medaSide?medaManagementCopy[locale].noMatches:medaCopy[locale].empty} {(medaStatus||medaSide)&&<button onClick={()=>updateMedaFilter('','')}>{medaManagementCopy[locale].clearFilters}</button>}</p>}
    {tab==='all'&&meda?.has_more&&<a href={missionQuery('listings',{tab:'meda'})}>{medaCopy[locale].mine} →</a>}
    {tab==='meda'&&meda&&<nav className="meda-owner-pagination" aria-label={medaCopy[locale].mine}>{medaPage>1&&<button onClick={()=>updateMedaFilter(medaStatus,medaSide,medaPage-1)}>{medaCopy[locale].previous}</button>}{meda.has_more&&<button onClick={()=>updateMedaFilter(medaStatus,medaSide,medaPage+1)}>{medaCopy[locale].next}</button>}</nav>}

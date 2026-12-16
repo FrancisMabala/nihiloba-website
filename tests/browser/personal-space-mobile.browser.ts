@@ -23,6 +23,7 @@ async function fixture(page:Page){
   if(p.endsWith('/notifications')){state.enabled=r.postDataJSON().enabled;return send({enabled:state.enabled});}
   if(p.endsWith('/delivery-channel'))return send({channel:'whatsapp',email_state:'ready',masked_email:'a***@example.test'});
   if(p.endsWith('/alerts'))return send({profile_count:1,enabled_count:0});
+  if(p.endsWith('/personal/meda/listings'))return send({items:[],total:0,all_total:0,has_more:false});
   if(p.endsWith('/personal/job-offer'))return send({rows:state.empty?[]:[{type:'job',reference:'JOB_one',title:'Aide ménagère',status:'open',location:'Kinshasa · Kintambo',count:0},{type:'job',reference:'PJO_one',title:null,status:'draft'},{type:'article',reference:'PRD_one',title:'Lampe rechargeable',status:'online',price:'45000',currency:'CDF'},{type:'service',reference:'SVC_one',title:'Réparation à domicile',status:'available',location:'Limete',count:0}]});
   if(p.endsWith('/quick-sell'))return send({store:{public_ref:'WS_one',revision:1,city:'Kinshasa',name:'Personal',delivery_areas:[],order_ready:true}});
   if(p.endsWith('/stores'))return send({stores:[{public_ref:'WS_shop',name:'Boutique indépendante',selling_mode:'shop'}],product_categories:[{code:'home',labels:{fr:'Maison',en:'Home',ln:'Ndako',sw:'Nyumba'}}]});
@@ -37,7 +38,7 @@ async function fixture(page:Page){
 }
 test('matched mobile evidence',async({page})=>{
  await fixture(page);await page.setViewportSize({width:390,height:844});
- const dir='C:/NIHILOBA/release-evidence/personal-space-mobile-20261116'+(process.env.SHIDA_BROWSER_BASE?'/next':'/components');await mkdir(dir,{recursive:true});
+ const dir=test.info().outputPath('workspace');await mkdir(dir,{recursive:true});
  for(const section of ['listings','applications','following','profiles','alerts']){
   await page.goto(base+(section==='listings'?'listings':'job-search&section='+section));
   await expect(page.locator(section==='listings'?'.my-listings':'.job-search-workspace')).toBeVisible({timeout:30000});
@@ -75,12 +76,12 @@ test('article category, all statuses, filtered empty, advice and history',async(
  await page.locator('.listing-filters').getByRole('button',{name:'Articles (1)',exact:true}).click();
  await expect(page.locator('.qs-listing-card')).toContainText('45000 CDF');
  await expect(page.locator('.qs-advice')).not.toHaveAttribute('open','');
- for(const label of ['Brouillons','En ligne','Vendues / indisponibles','Non publiées','Transactions en cours','Archivées']){
+ for(const label of ['Brouillons','En ligne','Vendus','Masqués','Indisponibles','Transactions en cours','Archivés']){
   await page.locator('.qs-primary-filters').getByRole('button',{name:new RegExp('^'+label.replace('/','\\/')+' \\(')}).click();
   if(label==='En ligne')await expect(page.locator('.qs-listing-card')).toHaveCount(1);else {await expect(page.locator('.qs-empty')).toContainText('Aucun article pour ce filtre.');await expect(page.getByRole('button',{name:'Voir tous les articles'})).toBeVisible();}
  }
  await page.getByRole('button',{name:'Voir tous les articles'}).click();await expect(page.locator('.qs-listing-card')).toHaveCount(1);
- await page.goBack();await expect(page.locator('.qs-primary-filters [aria-pressed=true]')).toContainText('Archivées');await page.reload();await expect(page.locator('.qs-empty')).toContainText('Aucun article pour ce filtre.');
+ await page.goBack();await expect(page.locator('.qs-primary-filters [aria-pressed=true]')).toContainText('Archivés');await page.reload();await expect(page.locator('.qs-empty')).toContainText('Aucun article pour ce filtre.');
  state.empty=true;await page.goto(base+'listings&tab=article');await expect(page.locator('.qs-empty')).toContainText('Aucun article pour le moment');await expect(page.locator('.qs-create')).toHaveCount(1);await expect(page.locator('.listing-filters')).toContainText('Articles (0)');
 });
 test('denied company alert refreshes without resubmitting a write',async({page})=>{
@@ -125,11 +126,11 @@ test('management keeps boutiques and restaurants separate from personal articles
  await expect(management).toContainText('Boutique indépendante');await expect(management).toContainText('Restaurant synthétique');await expect(management).not.toContainText('Personal inventory');
  await expect(management.getByRole('link',{name:/Boutique indépendante/})).toHaveAttribute('href','/fr/shida/seller/wenze?store=WS_shop');
  await expect(management.getByRole('link',{name:/Restaurant synthétique/})).toHaveAttribute('href','/fr/shida/seller/restaurants?establishment=RST_one');
- await page.screenshot({path:'C:/NIHILOBA/release-evidence/personal-space-mobile-20261116/next/after-management-390.png',fullPage:true});
+ await page.screenshot({path:test.info().outputPath('after-management-390.png'),fullPage:true});
  await management.getByRole('link',{name:/Mes articles personnels/}).click();await expect(page.locator('.qs-listing-card')).toContainText('Lampe rechargeable');
  await expect(page.locator('.shida-navigation a[aria-current=page]')).toContainText('Mon espace');
  await expect(page.locator('.listing-filters')).toContainText('Articles (1)');await page.reload();await expect(page.locator('.qs-listing-card')).toHaveCount(1);
- await page.screenshot({path:'C:/NIHILOBA/release-evidence/personal-space-mobile-20261116/next/after-articles-390.png',fullPage:true});
+ await page.screenshot({path:test.info().outputPath('after-articles-390.png'),fullPage:true});
  const advice=page.locator('.qs-advice summary');await advice.evaluate(element=>element.scrollIntoView({block:'center'}));await expect.poll(async()=>{const a=await advice.boundingBox(),nav=await page.locator('.shida-navigation').boundingBox();return a!.y+a!.height<=nav!.y;}).toBe(true);
 });
 
@@ -142,4 +143,55 @@ test('personal article editing and unpublishing keep revisions and confirmation'
  await page.locator('input[name=name]').fill('Lampe modifiée');await page.getByRole('combobox',{name:t.category,exact:true}).selectOption('home');
  await page.getByRole('button',{name:t.save,exact:true}).click();await expect(card).toContainText('Lampe modifiée');expect(writes[0]).toMatchObject({expected_revision:3,fields:{name:'Lampe modifiée'}});
  await card.locator('details>summary').click();await card.getByRole('button',{name:t.hide,exact:true}).click();expect(writes).toHaveLength(1);await page.getByRole('dialog').getByRole('button',{name:t.hide,exact:true}).click();await expect(card).toContainText('Non publiée');expect(writes[1]).toEqual({expected_revision:4});
+});
+
+for(const width of [390,1440])test('malformed Meda listings preserve other activities and retry at '+width,async({page},info)=>{
+ const state=await fixture(page);
+ let reads=0;
+ const errors:string[]=[];
+ page.on('pageerror',error=>errors.push(error.message));
+ await page.setViewportSize({width,height:900});
+ await page.route('**/personal/meda/listings/**',route=>{
+  reads++;
+  return route.fulfill({json:reads===1?{}:reads===2?{items:[null],has_more:false}:{items:[],has_more:false,total:0,all_total:0}});
+ });
+ await page.goto(base+'listings');
+ const listings=page.locator('.my-listings');
+ const alert=listings.getByRole('alert');
+ await expect(alert).toBeVisible({timeout:5000});
+ await expect(listings).toContainText('Lampe rechargeable');
+ await page.screenshot({path:info.outputPath('unavailable.png'),fullPage:true});
+ await alert.getByRole('button').click();
+ await expect.poll(()=>reads).toBe(2);
+ await expect(alert).toBeVisible();
+ await alert.getByRole('button').click();
+ await expect(alert).toHaveCount(0);
+ await expect(listings.locator('.listing-filters')).toContainText('Meda (0)');
+ await expect(listings).toContainText('Lampe rechargeable');
+ expect(reads).toBe(3);expect(state.writes).toEqual([]);expect(errors).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.screenshot({path:info.outputPath('recovered.png'),fullPage:true});
+});
+
+test('timed out Meda read cannot restore stale counts after retry',async({page})=>{
+ await fixture(page);
+ let reads=0;
+ let release!:()=>void;
+ const wait=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/personal/meda/listings/**',async route=>{
+  const first=++reads===1;
+  if(first)await wait;
+  await route.fulfill({json:{items:[],has_more:false,all_total:first?48:0}});
+ });
+ try{
+  await page.goto(base+'listings');
+  const area=page.locator('.my-listings');
+  await expect(area.getByRole('alert')).toBeVisible({timeout:18000});
+  await area.getByRole('alert').getByRole('button').click();
+  await expect(area.locator('.listing-filters')).toContainText('Meda (0)');
+  release();
+  await expect(area).toContainText('Lampe rechargeable');
+  await expect(area.locator('.listing-filters')).not.toContainText('Meda (48)');
+  expect(reads).toBe(2);
+ }finally{release();}
 });
