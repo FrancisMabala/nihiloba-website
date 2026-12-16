@@ -59,7 +59,7 @@ body:has([data-personal-workspace]) :is(main,.market-header,.market-header-inner
 .account-space[data-personal-workspace] .recommendation-invite a{color:var(--space-accent);font-weight:650}
 .account-space[data-personal-workspace] .search-panels:empty{display:none}
 .account-space[data-personal-workspace] .followed-preview .search-avatar{position:relative;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:var(--space-active);color:#164d36}
-.account-space[data-personal-workspace] .followed-preview .marketplace-image-fallback{display:grid;place-items:center;width:100%;height:100%;min-height:0;font:600 .92rem var(--space-type);color:inherit;background:transparent}
+.account-space[data-personal-workspace] .search-avatar .marketplace-image-fallback{display:grid;place-items:center;width:100%;height:100%;min-height:0;font:600 .92rem var(--space-type);color:#164d36;background:transparent}
 #candidate-draft-destinations:not([hidden]){display:flex;gap:10px 20px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
 #candidate-draft-destinations a{display:inline-flex;align-items:center;min-height:44px;color:var(--space-accent);font-weight:600}
 @container(max-width:919px){

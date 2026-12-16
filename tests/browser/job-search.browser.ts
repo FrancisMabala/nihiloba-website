@@ -755,3 +755,22 @@ for(const width of [390,1440])test('slow recommendations recover independently a
  await expect(page.getByText('Cash Sales Manager')).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+for(const width of [375,1440])test('employer initials fit saved and followed previews at '+width,async({page})=>{
+ await page.setViewportSize({width,height:820});
+ await fixture(page,{initialSaved:true,initialFollowing:true});
+ await page.goto('/fr/shida/space?view=job-search&section=overview');
+ // The isolated harness omits globals.css. Exercise its gallery-sized image default.
+ await page.addStyleTag({content:'.marketplace-image-fallback{min-height:180px}'});
+ for(const selector of ['.saved-preview-icon','.followed-preview .search-avatar']){
+  const tile=page.locator(selector).first();
+  const fallback=tile.locator('.marketplace-image-fallback');
+  await expect(fallback).toHaveText(/\S/);
+  expect(await fallback.evaluate(node=>{
+   const range=document.createRange();
+   range.selectNodeContents(node);
+   const text=range.getBoundingClientRect();
+   const box=node.parentElement!.getBoundingClientRect();
+   return text.height>0&&text.width>0&&text.top>=box.top&&text.bottom<=box.bottom&&text.left>=box.left&&text.right<=box.right;
+  })).toBe(true);
+ }
+});
