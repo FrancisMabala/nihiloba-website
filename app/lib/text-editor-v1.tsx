@@ -11,7 +11,7 @@ export const editorCopy = {
   sw: {toolbar:"Uumbizaji wa maandishi",placeholder:"Maandishi yako",bold:"Herufi nzito",italic:"Herufi za italiki",heading:"Kichwa kidogo",bullets:"Orodha yenye vitone",numbers:"Orodha yenye nambari",undo:"Tengua",redo:"Rudia",limit:"Fupisha maandishi ili kutumia uumbizaji huu."},
 } as const;
 
-const formats: OfferFormat[] = ["bold", "italic", "heading", "bullets", "numbers"];
+const defaultFormats: OfferFormat[] = ["bold", "italic", "heading", "bullets", "numbers"];
 type Action=OfferFormat|"undo"|"redo";
 export type TextEditorProps={
   locale: keyof typeof editorCopy;
@@ -21,6 +21,7 @@ export type TextEditorProps={
   placeholder?: string;
   disabled: boolean;
   onValue: (value: string) => void;
+  formats?:readonly OfferFormat[];
   insertions?: {label:string;searchLabel:string;options:{label:string;value:string}[]};
   inputId?:string;
   rows?:number;
@@ -29,7 +30,7 @@ export type TextEditorProps={
   count?:boolean;
 };
 const symbols:Record<Action,ReactNode>={bold:<strong>B</strong>,italic:<em>I</em>,heading:"H",bullets:"• ☰",numbers:"1. ☰",undo:"↶",redo:"↷"};
-export function TextEditor({locale,label,value,maxLength,placeholder,disabled,onValue,insertions,inputId:providedId,rows=6,italicMarker="_",icons=symbols,count=false}:TextEditorProps) {
+export function TextEditor({locale,label,value,maxLength,placeholder,disabled,onValue,insertions,formats=defaultFormats,inputId:providedId,rows=6,italicMarker="_",icons=symbols,count=false}:TextEditorProps) {
   const copy = editorCopy[locale];
   const input = useRef<HTMLTextAreaElement>(null);
   const pasteCaret = useRef<{text:string;offset:number}|null>(null);
@@ -46,6 +47,28 @@ export function TextEditor({locale,label,value,maxLength,placeholder,disabled,on
   const history = useRef<{undo:string[];redo:string[]}>({undo:[],redo:[]});
   const [canTravel,setCanTravel] = useState({undo:false,redo:false});
   const expectedValue = useRef(value);
+  const highlight=useRef<HTMLDivElement>(null);
+  function range(start:number,end:number){
+    if(insertions)for(const match of value.matchAll(/⟦[^⟦⟧\n]+⟧/g)){
+      const left=match.index,right=left+match[0].length;
+      if(start>left&&start<right)start=left;
+      if(end>left&&end<right)end=right;
+    }
+    return [start,end];
+  }
+  function change(next:string){
+    if(insertions&&value.includes("⟦")){
+      let start=0,end=value.length,tail=next.length;
+      while(start<Math.min(end,tail)&&value[start]===next[start])start++;
+      while(end>start&&tail>start&&value[end-1]===next[tail-1]){end--;tail--;}
+      const [left,right]=range(start,end);
+      if(left!==start||right!==end){
+        next=value.slice(0,left)+next.slice(start,tail)+value.slice(right);
+        pasteCaret.current={text:next,offset:left+tail-start};
+      }
+    }
+    commit(next);
+  }
   const insertionMenu=useRef<HTMLDetailsElement>(null);
   const [query,setQuery]=useState("");
   useEffect(() => {
@@ -117,8 +140,8 @@ export function TextEditor({locale,label,value,maxLength,placeholder,disabled,on
   function insert(text:string) {
     const textarea=input.current;
     if(!textarea||disabled)return;
-    const start=textarea.selectionStart;
-    if(!commit(value.slice(0,start)+text+value.slice(textarea.selectionEnd)))return;
+    const [start,end]=range(textarea.selectionStart,textarea.selectionEnd);
+    if(!commit(value.slice(0,start)+text+value.slice(end)))return;
     if(insertionMenu.current)insertionMenu.current.open=false;
     setQuery("");
     requestAnimationFrame(()=>{
@@ -127,6 +150,36 @@ export function TextEditor({locale,label,value,maxLength,placeholder,disabled,on
       textarea.setSelectionRange(start+text.length,start+text.length);
     });
   }
+
+  const field=<textarea id={inputId} ref={input} value={value} rows={rows} placeholder={placeholder} disabled={disabled} maxLength={maxLength}
+      onChange={event => change(event.target.value)}
+      onScroll={event=>{if(highlight.current)highlight.current.scrollTop=event.currentTarget.scrollTop;}}
+      onSelect={event=>{
+        if(!insertions)return;
+        const field=event.currentTarget;
+        const [start,end]=range(field.selectionStart,field.selectionEnd);
+        if(start!==field.selectionStart||end!==field.selectionEnd)field.setSelectionRange(start,end);
+      }}
+      onPaste={event => {
+        event.preventDefault();
+        const plain = plainPaste(event.clipboardData).replace(/\r\n?/g,"\n");
+        const textarea = event.currentTarget;
+        const [start,end]=range(textarea.selectionStart,textarea.selectionEnd);
+        const next = value.slice(0,start) + plain + value.slice(end);
+        pasteCaret.current = {text:next,offset:start+plain.length};
+        if (!commit(next)) pasteCaret.current = null;
+      }}
+      onKeyDown={event => {
+        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.nativeEvent.isComposing) return;
+        const key = event.key.toLowerCase();
+        if (key === "z" || key === "y") {
+          event.preventDefault();travel(key === "y" || event.shiftKey ? "redo" : "undo");return;
+        }
+        if (key !== "b" && key !== "i") return;
+        event.preventDefault();
+        const action=key === "b" ? "bold" : "italic";
+        if(formats.includes(action))apply(action);
+      }}/>;
 
   return <div className="offer-text-editor">
     <label htmlFor={inputId}>{label}</label>
@@ -141,33 +194,21 @@ export function TextEditor({locale,label,value,maxLength,placeholder,disabled,on
         onMouseDown={event => event.preventDefault()} onClick={() => travel("undo")}><span aria-hidden="true">{icons.undo}</span></button>
       <button type="button" aria-label={copy.redo} title={copy.redo} disabled={disabled || !canTravel.redo}
         onMouseDown={event => event.preventDefault()} onClick={() => travel("redo")}><span aria-hidden="true">{icons.redo}</span></button>
-    </div>
-    {!disabled&&insertions&&insertions.options.length>0&&<details ref={insertionMenu} className="offer-information-menu">
+    {!disabled&&insertions&&insertions.options.length>0&&<details ref={insertionMenu} className="offer-information-menu"
+      onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))event.currentTarget.open=false;}}
+      onKeyDown={event=>{if(event.key==="Escape"){event.preventDefault();event.currentTarget.open=false;input.current?.focus();}}}>
       <summary>{insertions.label}</summary>
       <input type="search" aria-label={insertions.searchLabel} value={query} onChange={event=>setQuery(event.target.value)}/>
       <div>{insertions.options.filter(item=>item.label.toLocaleLowerCase(locale).includes(query.trim().toLocaleLowerCase(locale)))
         .map(item=><button type="button" className="button button-secondary" key={item.value} onClick={()=>insert(item.value)}>{item.label}</button>)}</div>
     </details>}
-    <textarea id={inputId} ref={input} value={value} rows={rows} placeholder={placeholder} disabled={disabled} maxLength={maxLength}
-      onChange={event => { commit(event.target.value); }}
-      onPaste={event => {
-        event.preventDefault();
-        const plain = plainPaste(event.clipboardData).replace(/\r\n?/g,"\n");
-        const textarea = event.currentTarget, start = textarea.selectionStart;
-        const next = value.slice(0,start) + plain + value.slice(textarea.selectionEnd);
-        pasteCaret.current = {text:next,offset:start+plain.length};
-        if (!commit(next)) pasteCaret.current = null;
-      }}
-      onKeyDown={event => {
-        if (!(event.ctrlKey || event.metaKey) || event.altKey || event.nativeEvent.isComposing) return;
-        const key = event.key.toLowerCase();
-        if (key === "z" || key === "y") {
-          event.preventDefault();travel(key === "y" || event.shiftKey ? "redo" : "undo");return;
-        }
-        if (key !== "b" && key !== "i") return;
-        event.preventDefault();
-        apply(key === "b" ? "bold" : "italic");
-      }}/>
+    </div>
+    {!insertions?field:<div className="offer-token-field">
+    <div aria-hidden="true" ref={highlight} className="offer-token-highlight">
+      {value.split(/(⟦[^⟦⟧\n]+⟧)/g).map((part,i)=>i%2?<mark key={i}>{part}</mark>:part)}{"\n"}
+    </div>
+    {field}
+    </div>}
     {count&&<small className="editor-count">{value.length} / {maxLength}</small>}
     {limitReached && <p role="status">{copy.limit}</p>}
   </div>;
