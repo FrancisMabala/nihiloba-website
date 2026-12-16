@@ -5,7 +5,7 @@ import {personalSpaceMobileCopy} from '../../lib/personal-space-mobile-copy';
 import {candidateWorkspaceCopy} from '../../lib/candidate-workspace-copy';
 import {jobOverviewCopy,jobOverviewExtraCopy} from '../../lib/job-overview-copy';
 import {JobSearchError,jobSearchRequest,JOB_PREVIEW_LIMIT,type JobSearchItem,type JobSearchList} from '../../lib/job-search-api';
-import {loadApplicationPage} from '../../services/shida/employment-browser-client';
+import {loadApplicationPage,loadCandidateInterviewPage} from '../../services/shida/employment-browser-client';
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
 import {SpaceIcon} from './account-space-icon';
 import {useJobOverviewSection as useSection,OverviewPlaceholder,overviewHeading} from './job-overview-section';
@@ -77,6 +77,14 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
    {(['applications','profiles','cvs','documents'] as const).map(key=><a key={key} href={key==='applications'?path(key)+'#application-drafts':path(key)}>{labels[key]}</a>)}
   </nav>
   {summary.failed&&<p role="alert">{t.error} <button type="button" onClick={summary.retry}>{t.retry}</button></p>}
+  {actions&&(actions.interview_confirmations>0||actions.incomplete_applications>0||!!unread)&&
+   <section className="job-search-todo"><h2>{x.todo}</h2>
+    {actions.interview_confirmations>0&&<a href={path('interviews')}><strong>{fmt.format(actions.interview_confirmations)}</strong> {x.confirmations}</a>}
+    {!!unread&&<a href={conversations}><strong>{fmt.format(unread)}</strong> {x.unread}</a>}
+    {actions.incomplete_applications>0&&<a href={path('applications')+'#application-drafts'}><strong>{fmt.format(actions.incomplete_applications)}</strong> {x.incomplete}</a>}
+   </section>}
+  {summary.data&&summary.data.interviews>0&&actions?.interview_confirmations===0&&
+   <UpcomingInterview key={revision} binding={binding} locale={locale} unauthorized={unauthorized}/>}
   <CandidateRecommendations revision={revision} locale={locale} binding={binding} onUnauthorized={unauthorized}/>
   <div className="search-panels">
    {panel(t.profiles,profiles,d=>(['professional','occasional_work'] as const).map(kind=>{
@@ -107,12 +115,6 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
     <a className="search-row search-row-link followed-preview" href={destination(item)} key={item.relation_ref}><span className="search-avatar" aria-hidden="true"><MarketplaceImage src={item.logo??null} alt="" fallback={(item.name?.trim()||'').split(/\s+/).slice(0,2).map(word=>Array.from(word)[0]).join('').toLocaleUpperCase(locale)||'–'} sizes="40px"/></span><strong>{item.name}</strong>
      <span className="search-row-action">{u.view}</span></a>):<p>{t.emptyFollowing}</p>,(follows.data?.total??0)>JOB_PREVIEW_LIMIT?'following':undefined)}
   </div>
-  {actions&&(actions.interview_confirmations>0||actions.incomplete_applications>0)&&
-   <section className="job-search-todo"><h2>{x.todo}</h2>
-    {actions.interview_confirmations>0&&<a href={path('interviews')}><strong>{fmt.format(actions.interview_confirmations)}</strong> {x.confirmations}</a>}
-    {!!unread&&<a href={conversations}><strong>{fmt.format(unread)}</strong> {x.unread}</a>}
-    {actions.incomplete_applications>0&&<a href={path('applications')+'#application-drafts'}><strong>{fmt.format(actions.incomplete_applications)}</strong> {x.incomplete}</a>}
-   </section>}
   <div className="search-panels">
    {panel(u.recent,apps,page=>page.applications.length?[...page.applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).slice(0,JOB_PREVIEW_LIMIT).map(a=>
     <article className="search-row" key={a.reference}><div><strong>{a.job_title}</strong><small>{[a.employer_name,candidateStatusLabel(locale,a.status)].filter(Boolean).join(' · ')}</small></div>
@@ -129,4 +131,31 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
    }):<p>{t.emptySaved}</p>,(saved.data?.total??0)>JOB_PREVIEW_LIMIT?'saved':undefined)}
   </div>
  </>;
+}
+
+// Historical interviews count toward the total. Only the upcoming list can
+// identify a future appointment, and the summary already links proposals.
+function UpcomingInterview({binding,locale,unauthorized}:{binding:string;locale:Locale;unauthorized:()=>void}){
+ const t=jobSearchCopy[locale];
+ const label=jobOverviewExtraCopy[locale].interviews;
+ const {data,failed,retry}=useSection(async signal=>{
+  const page=await loadCandidateInterviewPage('upcoming',0,{binding,signal});
+  const now=Date.now();
+  const next=page.interviews.filter(row=>row.state==='confirmed'&&Date.parse(row.starts_at)>now)
+   .sort((a,b)=>Date.parse(a.starts_at)-Date.parse(b.starts_at))[0];
+  if(!next?.application_ref)return {appointment:null};
+  const time=new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short',timeZone:next.timezone_name});
+  return {appointment:{href:candidateApplicationPath(locale,next.application_ref),title:next.job_title,
+   start:next.starts_at,date:time.format(new Date(next.starts_at)),zone:next.timezone_name}};
+ },unauthorized,0);
+ const event=data?.appointment;
+ if(data&&!event)return null;
+ return <section className="job-search-todo upcoming-interview">
+  <h2 tabIndex={-1} ref={overviewHeading} data-overview-heading>{label}</h2>
+  {failed?<div role="alert">{t.error} <button type="button" onClick={retry}>{t.retry}</button></div>
+   :!event?<OverviewPlaceholder label={t.loading}/>
+   :<a href={event.href}><strong>{event.title}</strong>{' '}
+     <time dateTime={event.start}>{event.date} · {event.zone}</time>
+    </a>}
+ </section>;
 }

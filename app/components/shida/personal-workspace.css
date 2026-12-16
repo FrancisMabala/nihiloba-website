@@ -140,3 +140,12 @@ body:has([data-personal-workspace]) :is(main,.market-header,.market-header-inner
   border-radius:7px;
   background:#edf0f2;
 }
+.account-space[data-personal-workspace] .upcoming-interview a{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  overflow-wrap:anywhere;
+  gap:4px 16px;
+}
+.account-space[data-personal-workspace] .upcoming-interview time{color:#40554c;font-size:.925rem}

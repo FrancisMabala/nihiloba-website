@@ -119,8 +119,9 @@ export async function loadCandidateInterview(reference: string): Promise<Candida
   return await request(`/applications/${encodeURIComponent(reference)}/interview`) as CandidateInterview;
 }
 
-export async function loadCandidateInterviewPage(view:'upcoming'|'history',offset=0){
-  const result=await request(`/interviews?view=${view}&offset=${offset}`);
+export async function loadCandidateInterviewPage(view:'upcoming'|'history',offset=0,preview?:{binding:string;signal:AbortSignal}){
+  const result=await request(`/interviews?view=${view}&offset=${offset}`,
+    preview?{signal:preview.signal,headers:{'X-Shida-Session':preview.binding}}:{});
   if(!Array.isArray(result.interviews)||result.interviews.length>20)throw new EmploymentBrowserError('malformed_response',502);
   return {interviews:result.interviews as CandidateInterview[],has_more:result.has_more===true};
 }

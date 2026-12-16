@@ -265,3 +265,15 @@ it('accepts only scoped channel grants and never returns a contact address in th
  upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_test',status:'received'},replayed:false}));
  expect((await POST(request('POST',JSON.stringify({...body,direct_contact:consent})),path)).ok).toBe(true);
 });
+it('rejects a stale overview interview binding before fetching another account',async()=>{
+ const {GET:interviews}=await import('../app/api/shida/employment/interviews/route');
+ const endpoint='https://nihiloba.com/api/shida/employment/interviews?view=upcoming&offset=0';
+ for(const value of ['stale','']){
+  expect((await interviews(new Request(endpoint,{headers:{'X-Shida-Session':value}}))).status).toBe(401);
+ }
+ expect(upstream).not.toHaveBeenCalled();
+ upstream.mockResolvedValueOnce(Response.json({interviews:[],has_more:false}));
+ const response=await interviews(new Request(endpoint,{headers:{'X-Shida-Session':personalSessionBinding(token)}}));
+ expect(response.status).toBe(200);
+ expect(response.headers.get('cache-control')).toContain('no-store');
+});

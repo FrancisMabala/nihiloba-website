@@ -774,3 +774,41 @@ for(const width of [375,1440])test('employer initials fit saved and followed pre
   })).toBe(true);
  }
 });
+for(const [locale,width] of [['fr',375],['en',1440],['ln',390],['sw',768]] as const){
+ test('returning candidate actions '+locale+' '+width,async({page})=>{
+  await page.setViewportSize({width,height:820});
+  const {writes}=await fixture(page);
+  let reads=0;
+  let release!:()=>void;
+  const pending=new Promise<void>(resolve=>{release=resolve});
+  const prefix=locale==='en'?'':'/'+locale;
+  const summary={saved_offers:0,applications:1,followed_employers:0,interviews:0,unread_messages:1,drafts:0,to_do:{interview_confirmations:0,incomplete_applications:0}};
+  await page.route('**/job-search/summary/?*',route=>route.fulfill({json:summary}));
+  await page.route('**/employment/interviews?*',async route=>{
+   expect(route.request().headers()['x-shida-session']).toBe('a'.repeat(64));
+   if(++reads===1)return route.fulfill({status:503,json:{}});
+   await pending;
+   const event={job_title:'Analyste',application_ref:'APP_next',state:'confirmed',timezone_name:'Africa/Kinshasa',starts_at:'2099-01-02T10:00:00Z'};
+   return route.fulfill({json:{interviews:[{...event,starts_at:'2000-01-01T10:00:00Z',job_title:'Past'},event],has_more:false}});
+  });
+  await page.goto(prefix+'/shida/space?view=job-search&section=overview');
+  const unread=page.locator('.job-search-todo a').first();
+  await expect(unread).toHaveAttribute('href',prefix+'/shida/space?view=messages&employment=1');
+  expect(reads).toBe(0);
+  summary.interviews=2;
+  await page.reload();
+  await page.locator('.job-search-todo [role=alert] button').press('Enter');
+  const panel=page.locator('.upcoming-interview');
+  await expect(panel.getByRole('status')).toBeVisible();
+  await expect(panel.getByRole('heading')).toBeFocused();
+  release();
+  const next=page.locator('.upcoming-interview a');
+  await expect(next).toHaveAttribute('href',/\/APP_next$/);
+  await expect(panel.getByRole('heading')).toBeFocused();
+  await expect(next).toContainText('Africa/Kinshasa');
+  await expect(next).not.toContainText('Past');
+  expect(await next.evaluate(el=>!!(el.compareDocumentPosition(document.querySelector('.candidate-recommendations')!)&Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  expect(writes).toEqual([]);
+ });
+}
