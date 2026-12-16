@@ -1,0 +1,9 @@
+.offer-text-editor{display:grid;min-width:0;gap:.45rem}
+.offer-text-editor .offer-format-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.offer-text-editor .offer-format-tools button{display:grid;place-items:center;min-height:40px;min-width:40px;width:auto;padding:5px;border:0;border-radius:10px;background:#f2f5f4;color:#173c31;font:inherit}
+.offer-text-editor .offer-format-tools button:hover:enabled{background:#e0f3e7}
+.offer-text-editor .offer-format-tools button:focus-visible{outline:2px solid #087443;outline-offset:2px}
+.offer-text-editor .offer-format-tools button:disabled{opacity:.42}
+.offer-text-editor textarea{width:100%;min-width:0;resize:vertical;font:inherit;line-height:1.55}
+.offer-text-editor .editor-count{text-align:end;font-variant-numeric:tabular-nums;color:#58665f}
+@media(pointer:coarse){.offer-text-editor .offer-format-tools button{min-width:44px;min-height:44px}}

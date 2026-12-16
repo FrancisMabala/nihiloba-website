@@ -22,9 +22,9 @@ export function plainOfferText(value: string): string {
     .replace(/^\s*###\s+/gm, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '');
 }
 
-export function OfferText({value}: {value: string}) {
+export function OfferText({value,documentLines=false}: {value: string;documentLines?:boolean}) {
   // Preserve the established separator used by older imported job sections.
-  const lines = value.replace(/\s*;{2,}\s*/g, '\n\n').replace(/\r\n?/g, '\n').split('\n');
+  const lines = (documentLines ? value : value.replace(/\s*;{2,}\s*/g, '\n\n')).replace(/\r\n?/g, '\n').split('\n');
   const blocks: React.ReactNode[] = [];
   const headingLine = /^\s*###\s+(\S.*)$/;
   const listItem = (line: string) => /^\s*(?:([-*•])|(\d+)[.)])\s+(.+)$/.exec(line);
@@ -38,7 +38,7 @@ export function OfferText({value}: {value: string}) {
       while (index < lines.length) {
         const item = listItem(lines[index]);
         if (!item || !!item[2] !== ordered) break;
-        items.push(<li key={index}>{inline(item[3])}</li>); index++;
+        items.push(<li key={index} value={documentLines&&ordered?Number(item[2]):undefined}>{inline(item[3])}</li>); index++;
       }
       blocks.push(ordered ? <ol key={start} start={Number(first[2])}>{items}</ol> : <ul key={start}>{items}</ul>);
       continue;
@@ -47,6 +47,7 @@ export function OfferText({value}: {value: string}) {
     while (index < lines.length && lines[index].trim() && !listItem(lines[index]) && !headingLine.test(lines[index])) {
       if (paragraph.length) paragraph.push(<br key={`break-${index}`}/>);
       paragraph.push(<React.Fragment key={index}>{inline(lines[index])}</React.Fragment>); index++;
+      if(documentLines) break;
     }
     blocks.push(<p key={start}>{paragraph}</p>);
   }

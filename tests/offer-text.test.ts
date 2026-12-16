@@ -48,3 +48,11 @@ it('keeps existing bold selections and renders italic selections without changin
   expect(render('2 * 3 * 4 units')).toContain('2 * 3 * 4 units');
   expect(render('2*3*4 units')).toContain('2*3*4 units');
 });
+
+it('matches printed line boundaries and explicit list numbering only for documents',()=>{
+ const value='A;;B\nC\n3. Three\n7. Seven';
+ const html=renderToStaticMarkup(React.createElement(OfferText,{value,documentLines:true}));
+ expect(html).toContain('<p>A;;B</p><p>C</p>');
+ expect(html).toContain('<li value="7">Seven</li>');
+ expect(render(value)).toContain('<p>A</p><p>B<br/>C</p>');
+});

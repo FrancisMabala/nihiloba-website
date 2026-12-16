@@ -1,7 +1,8 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {OfferText} from './offer-text';
-import {formatOfferSelection,type OfferFormat} from '../../lib/offer-formatting';
+import {TextEditor} from '../../lib/text-editor-v1';
+import './candidate-editor.css';
 
 type Locale='fr'|'en'|'ln'|'sw';
 type Kind='experience'|'education';
@@ -17,23 +18,14 @@ function validDate(value=''){if(!value)return true;if(!/^\d{4}-\d{2}(?:-\d{2})?$
 function datesInvalid(entry:Entry){const s=entry.start_date||'',e=entry.end_date||'';return !validDate(s)||!validDate(e)||Boolean(entry.current&&e)||Boolean(s&&e&&s.slice(0,Math.min(s.length,e.length))>e.slice(0,Math.min(s.length,e.length)));}
 function readableDate(value:string|undefined,locale:Locale){if(!value||!validDate(value))return value||'';const [y,m,d]=value.split('-').map(Number);return new Intl.DateTimeFormat({fr:'fr-FR',en:'en',ln:'ln-CD',sw:'sw'}[locale],{year:'numeric',month:'short',timeZone:'UTC',...(d?{day:'numeric'}:{})}).format(new Date(Date.UTC(y,m-1,d||1)));}
 
-function DescriptionEditor({locale,kind,value,onChange,disabled}:{locale:Locale;kind:Kind;value:string;onChange:(value:string)=>void;disabled:boolean}){
- const t=copy[locale],input=useRef<HTMLTextAreaElement>(null),[undo,setUndo]=useState<string[]>([]),[redo,setRedo]=useState<string[]>([]);
- const update=(next:string)=>{if(next===value||next.length>1000)return;setUndo(previous=>[...previous.slice(-49),value]);setRedo([]);onChange(next);};
- const travel=(direction:'undo'|'redo')=>{const source=direction==='undo'?undo:redo;if(!source.length)return;const next=source[source.length-1];if(direction==='undo'){setUndo(source.slice(0,-1));setRedo(previous=>[...previous,value]);}else{setRedo(source.slice(0,-1));setUndo(previous=>[...previous,value]);}onChange(next);input.current?.focus();};
- const format=(style:OfferFormat)=>{const field=input.current;if(!field)return;const result=formatOfferSelection(value,field.selectionStart,field.selectionEnd,style,t.description);update(result.value);requestAnimationFrame(()=>{field.focus();field.setSelectionRange(result.start,result.end);});};
- return <div className="professional-history-rich"><div className="professional-history-toolbar" role="toolbar" aria-label={t.description}>
-  <button type="button" aria-label={t.bold} title={t.bold} disabled={disabled} onMouseDown={event=>event.preventDefault()} onClick={()=>format('bold')}><strong>B</strong></button>
-  <button type="button" aria-label={t.italic} title={t.italic} disabled={disabled} onMouseDown={event=>event.preventDefault()} onClick={()=>format('italic')}><em>I</em></button>
-  <button type="button" aria-label={t.bullets} title={t.bullets} disabled={disabled} onMouseDown={event=>event.preventDefault()} onClick={()=>format('bullets')}>•</button>
-  <button type="button" aria-label={t.numbers} title={t.numbers} disabled={disabled} onMouseDown={event=>event.preventDefault()} onClick={()=>format('numbers')}>1.</button>
-  <button type="button" aria-label={t.undo} title={t.undo} disabled={disabled||!undo.length} onClick={()=>travel('undo')}>↶</button>
-  <button type="button" aria-label={t.redo} title={t.redo} disabled={disabled||!redo.length} onClick={()=>travel('redo')}>↷</button>
- </div><textarea id={`history-description-${kind}`} ref={input} value={value} maxLength={1000} disabled={disabled} onChange={event=>update(event.target.value)} onPaste={event=>{event.preventDefault();const plain=event.clipboardData.getData('text/plain').replace(/\r\n?/g,'\n').replace(/[\x00-\x09\x0b-\x1f\x7f]/g,'');const field=event.currentTarget;update(value.slice(0,field.selectionStart)+plain+value.slice(field.selectionEnd));}}/><small>{value.length} / 1 000</small>{value.trim()&&<div className="professional-history-preview"><strong>{t.preview}</strong><OfferText value={value}/></div>}</div>;
-}
-
+export const historyLabels={
+ fr:['Formation en cours','Monter','Descendre'], en:['Currently studying','Move up','Move down'],
+ ln:['Mateya ezali kokoba','Matisa','Kitisa'], sw:['Masomo yanaendelea','Sogeza juu','Sogeza chini']
+} as const;
 export function ProfessionalHistoryEditor({locale,kind,value,onChange,onEditingChange,disabled}:Props){
  const t=copy[locale],first=kind==='experience'?'title':'qualification',second=kind==='experience'?'organization':'institution';
+ const [educationCurrent,up,down]=historyLabels[locale];
+ const current=kind==='experience'?t.current:educationCurrent;
  const section=useRef<HTMLElement>(null);
  const [editing,setEditing]=useState<{index:number|null;draft:Entry;original:Entry}|null>(null),[error,setError]=useState<'required'|'dates'|'changed'|'characters'|null>(null);
  useEffect(()=>onEditingChange?.(editing!==null),[editing,onEditingChange]);
@@ -41,20 +33,25 @@ export function ProfessionalHistoryEditor({locale,kind,value,onChange,onEditingC
  const dirty=editing!==null&&JSON.stringify(editing.draft)!==JSON.stringify(editing.original);
  useEffect(()=>{if(!dirty)return;const beforeUnload=(event:BeforeUnloadEvent)=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',beforeUnload);return()=>window.removeEventListener('beforeunload',beforeUnload);},[dirty]);
  const patch=(field:keyof Entry,next:string|boolean)=>setEditing(previous=>previous?{...previous,draft:{...previous.draft,[field]:next,...(field==='current'&&next===true?{end_date:''}:{})}}:previous);
- const focusRow=(index:number|null)=>requestAnimationFrame(()=>{if(index===null)section.current?.querySelector<HTMLButtonElement>('.professional-history-heading button')?.focus();else section.current?.querySelector<HTMLButtonElement>(`.professional-history-entry[data-entry-index="${index}"] .professional-history-actions button`)?.focus();});
+ const focusRow=(index:number|null)=>requestAnimationFrame(()=>{if(index===null)section.current?.querySelector<HTMLButtonElement>('.professional-history-heading button')?.focus();else section.current?.querySelector<HTMLButtonElement>(`.professional-history-entry[data-entry-index="${index}"] .professional-history-actions button:enabled`)?.focus();});
+ function move(index:number,offset:number){
+  const next=entries.slice(),to=index+offset;
+  if(editing||disabled||to<0||to>=next.length)return;
+  next.splice(to,0,...next.splice(index,1));onChange(JSON.stringify(next));focusRow(to);
+ }
  const cancel=()=>{if(dirty&&!window.confirm(t.cancelConfirm))return;const index=editing?.index??null;setEditing(null);setError(null);focusRow(index);};
  const save=()=>{if(!editing)return;if(editing.index!==null&&JSON.stringify(entries[editing.index])!==JSON.stringify(editing.original)){setError('changed');return;}const draft={...editing.draft,[first]:(editing.draft[first]||'').trim(),[second]:(editing.draft[second]||'').trim()};if(!draft[first]||(kind==='education'&&!draft[second])){setError('required');return;}if([draft[first],draft[second],draft.description].some(text=>[...(text||'')].some(char=>char!=='\n'&&/\p{C}/u.test(char)))){setError('characters');return;}if(datesInvalid(draft)){setError('dates');return;}const next=editing.index===null?[...entries,draft]:entries.map((entry,index)=>index===editing.index?draft:entry);const index=editing.index??entries.length;onChange(JSON.stringify(next));setEditing(null);setError(null);focusRow(index);};
  const open=(index:number|null)=>{if(editing&&dirty&&!window.confirm(t.cancelConfirm))return;const original:Entry=index===null?{[first]:'',[second]:'',current:false}:entries[index];setEditing({index,draft:{...original},original:{...original}});setError(null);requestAnimationFrame(()=>section.current?.querySelector<HTMLInputElement>('.professional-history-edit input')?.focus());};
  return <section ref={section} className="professional-history" aria-label={t[kind]}><div className="professional-history-heading"><h3>{t[kind]}</h3><button type="button" disabled={disabled||editing!==null||entries.length>=10} onClick={()=>open(null)}>+ {kind==='experience'?t.addExperience:t.addEducation}</button></div>
  {entries.length===0&&!editing&&<p className="professional-history-hint">{t.limit}</p>}
- {entries.map((entry,index)=><div className="professional-history-entry" data-entry-index={index} key={index}>{editing?.index===index?null:<div className="professional-history-summary"><div><strong>{entry[first]||`${t[kind]} ${index+1}`}</strong>{entry[second]&&<span> · {entry[second]}</span>}{(entry.start_date||entry.end_date||entry.current)&&<small>{readableDate(entry.start_date,locale)}{entry.start_date&&(entry.end_date||entry.current)?' – ':''}{entry.current?t.current:readableDate(entry.end_date,locale)}</small>}{entry.description&&<OfferText value={entry.description}/>}</div><div className="professional-history-actions"><button type="button" disabled={disabled} onClick={()=>open(index)}>{t.edit}</button><button type="button" disabled={disabled||editing!==null} onClick={()=>{if(window.confirm(t.removeConfirm))onChange(JSON.stringify(entries.filter((_,item)=>item!==index)));}}>{t.remove}</button></div></div>}{editing?.index===index&&form()}</div>)}
+ {entries.map((entry,index)=><div className="professional-history-entry" data-entry-index={index} key={index}>{editing?.index===index?null:<div className="professional-history-summary"><div><strong>{entry[first]||`${t[kind]} ${index+1}`}</strong>{entry[second]&&<span> · {entry[second]}</span>}{(entry.start_date||entry.end_date||entry.current)&&<small>{readableDate(entry.start_date,locale)}{entry.start_date&&(entry.end_date||entry.current)?' – ':''}{entry.current?current:readableDate(entry.end_date,locale)}</small>}{entry.description&&<OfferText value={entry.description}/>}</div><div className="professional-history-actions">{entries.length>1&&<><button type="button" aria-label={`${up} · ${entry[first]||index+1}`} disabled={disabled||!!editing||index===0} onClick={()=>move(index,-1)}>↑</button><button type="button" aria-label={`${down} · ${entry[first]||index+1}`} disabled={disabled||!!editing||index===entries.length-1} onClick={()=>move(index,1)}>↓</button></>}<button type="button" disabled={disabled} onClick={()=>open(index)}>{t.edit}</button><button type="button" disabled={disabled||editing!==null} onClick={()=>{if(window.confirm(t.removeConfirm))onChange(JSON.stringify(entries.filter((_,item)=>item!==index)));}}>{t.remove}</button></div></div>}{editing?.index===index&&form()}</div>)}
  {editing?.index===null&&form()}</section>;
  function form(){return <div className="professional-history-edit" role="group" aria-label={`${editing?.index===null?(kind==='experience'?t.addExperience:t.addEducation):t.edit} · ${t[kind]}`}><div className="professional-history-fields">
  <label>{t[first]} *<input value={editing?.draft[first]||''} required maxLength={160} disabled={disabled} onChange={event=>patch(first,event.target.value)}/></label>
  <label>{t[second]}{kind==='education'?' *':''}<input value={editing?.draft[second]||''} required={kind==='education'} maxLength={160} disabled={disabled} onChange={event=>patch(second,event.target.value)}/></label>
  <label>{t.start}<input type={editing?.original.start_date?.length===10?'date':'month'} value={editing?.draft.start_date||''} disabled={disabled} onChange={event=>patch('start_date',event.target.value)}/></label>
  {!editing?.draft.current&&<label>{t.end}<input type={editing?.original.end_date?.length===10?'date':'month'} value={editing?.draft.end_date||''} disabled={disabled} onChange={event=>patch('end_date',event.target.value)}/></label>}
- <label className="professional-history-current"><input type="checkbox" checked={!!editing?.draft.current} disabled={disabled} onChange={event=>patch('current',event.target.checked)}/>{t.current}</label>
- <div className="professional-history-description"><label htmlFor={`history-description-${kind}`}>{t.description}</label><DescriptionEditor key={`${kind}-${editing?.index??'new'}`} locale={locale} kind={kind} value={editing?.draft.description||''} disabled={disabled} onChange={next=>patch('description',next)}/></div>
+ <label className="professional-history-current"><input type="checkbox" checked={!!editing?.draft.current} disabled={disabled} onChange={event=>patch('current',event.target.checked)}/>{current}</label>
+ <div className="professional-history-description"><TextEditor key={`${kind}-${editing?.index??'new'}`} inputId={`history-description-${kind}`} locale={locale} label={t.description} italicMarker="*" count maxLength={1000} value={editing?.draft.description||''} disabled={disabled} onValue={next=>patch('description',next)}/>{editing?.draft.description?.trim()&&<div className="professional-history-preview"><strong>{t.preview}</strong><OfferText value={editing.draft.description}/></div>}</div>
  </div>{error&&<p role="alert" className="professional-history-error">{t[error]}</p>}<div className="professional-history-edit-actions"><button type="button" disabled={disabled} onClick={cancel}>{t.cancel}</button><button type="button" className="button-primary" disabled={disabled} onClick={save}>{t.save}</button></div></div>;}
 }

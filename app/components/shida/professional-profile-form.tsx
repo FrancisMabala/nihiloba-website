@@ -10,6 +10,7 @@ import {candidateUX,candidateSearchFields,candidateOptionalFields} from '../../l
 import {formText} from '../../lib/professional-form-copy';
 import {CandidateChips} from './candidate-chips';
 import {CandidateSelector} from './candidate-selector';
+import {TextEditor} from '../../lib/text-editor-v1';
 import {ProfessionalHistoryEditor} from './professional-history-editor';
 
 type Props={
@@ -142,7 +143,7 @@ export function ProfessionalProfileForm({locale,photoBinding,loadSourcingPreview
   }else if(key==='work_types'){
    control=<fieldset className="work-types"><legend>{name} *</legend><div>{[true,false].map(schedule=><div key={String(schedule)}><strong>{c(schedule?'schedule':'contract')}</strong>{contracts.filter(option=>schedules.includes(option)===schedule).map(option=><label key={option}><input type="checkbox" checked={choices.includes(option)} onChange={e=>change(key,(e.target.checked?[...choices,option]:choices.filter(item=>item!==option)).join(', '))}/>{option}</label>)}</div>)}</div></fieldset>;
   }else{
-   control=<label><span>{name}{required?' *':''}</span>{key==='description'?<><small>{c('intro')}</small><textarea required maxLength={2000} value={value} onChange={e=>change(key,e.target.value)}/><small className="candidate-count">{value.length} / 2 000</small></>:<input type={key==='social_link'?'url':'text'} required={required} maxLength={2000} value={value} onChange={e=>change(key,e.target.value)}/>}</label>;
+   control=key==='description'?<><small>{c('intro')}</small><TextEditor locale={locale} label={name+(required?' *':'')} count italicMarker="*" maxLength={2000} value={value} disabled={unavailable} onValue={next=>change(key,next)}/></>:<label><span>{name}{required?' *':''}</span><input type={key==='social_link'?'url':'text'} required={required} maxLength={2000} value={value} onChange={e=>change(key,e.target.value)}/></label>;
   }
   return <div key={key} data-field={key} className={['description','work_types','desired_titles','availability'].includes(key)?'candidate-wide':''}>{control}{error&&<small role="alert">{c('required')} · {name}</small>}</div>;
  }
