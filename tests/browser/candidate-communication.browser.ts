@@ -112,3 +112,27 @@ test('a late detail refresh cannot restore a signed-out candidate',async({page})
  await expect(page.getByText('Connecté en tant que')).toHaveCount(0);
  await expect(page.getByText('Programme Officer')).toHaveCount(0);
 });
+
+for(const width of [320,375,390,768,1280,1440,1920])test(`private application history layout ${width}`,async({page})=>{
+ const message={sender:'other',channel:'web',message_type:'text',body:'Votre candidature a été reçue.',delivery_status:'stored',created_at:'2026-12-09T08:00:00Z'};
+ await page.route('**/api/shida/employment/**',route=>{
+  const path=new URL(route.request().url()).pathname.replace(/\/$/,'');
+  if(path.endsWith('/session'))return route.fulfill({json:{user:{display_name:'Candidate',account_type:'personal'}}});
+  if(path.endsWith('/APP_candidate-safe'))return route.fulfill({json:{application:{...base,messages:[message]}}});
+  return route.fulfill({status:404,json:{error:{code:'not_found'}}});
+ });
+ await page.setViewportSize({width,height:900});
+ await page.goto('/fr/shida/mes-candidatures/APP_candidate-safe');
+ const reject=page.getByRole('button',{name:'Tout refuser'});
+ await reject.waitFor({state:'visible',timeout:3000}).catch(()=>{});if(await reject.isVisible())await reject.click();
+ await expect(page.getByText(message.body)).toBeVisible();
+ for(const selector of ['body','.candidate-employment-hero','.candidate-employment-section']){
+  await expect(page.locator(selector)).toHaveCSS('background-color','rgb(255, 255, 255)');
+ }
+ await expect(page.locator('.candidate-employment-hero h1')).toHaveCSS('font-family',/sans-serif/);
+ await expect(page.locator('.candidate-message time')).toHaveCSS('display','block');
+ await expect(page.locator('.candidate-session button')).toBeVisible();
+ await page.getByLabel('Votre message').click({trial:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await page.screenshot({path:test.info().outputPath('history.png'),fullPage:true});
+});

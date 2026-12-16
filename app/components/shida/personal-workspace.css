@@ -20,10 +20,10 @@ body:has([data-personal-workspace]) :is(main,.market-header,.market-header-inner
   --shida-surface:var(--space-surface);
   color:#16191b;
 }
-.account-space[data-personal-workspace] :is(h1,h2,h3,h4,button,label,input,select,textarea,.space-sidebar a) {
+:is(.account-space,[data-personal-workspace="applications"])[data-personal-workspace] :is(h1,h2,h3,h4,button,label,input,select,textarea,.space-sidebar a) {
   font-family:var(--space-type);
 }
-.account-space[data-personal-workspace] :is(h1,h2,h3){font-weight:650;letter-spacing:-.025em;color:#121617}
+:is(.account-space,[data-personal-workspace="applications"])[data-personal-workspace] :is(h1,h2,h3){font-weight:650;letter-spacing:-.025em;color:#121617}
 .account-space[data-personal-workspace] .space-sidebar{border-color:var(--space-line);padding-block-start:20px}
 .account-space[data-personal-workspace] .space-desktop-sections>a {
   display:flex;align-items:center;gap:14px;min-height:48px;padding:10px 14px;
@@ -78,3 +78,48 @@ body:has([data-personal-workspace]) :is(main,.market-header,.market-header-inner
 .account-space[data-personal-workspace] .search-panels>.search-panel{margin-top:0}
 
 .account-space[data-personal-workspace] .shida-secondary-tabs{scroll-behavior:auto}
+
+[data-personal-workspace="applications"] {
+  --line:var(--space-line);
+  --paper:var(--space-surface);
+  --forest:var(--space-accent);
+  color:#16191b;
+  font-family:var(--space-type);
+}
+[data-personal-workspace="applications"] :is(.candidate-employment-hero,.section.candidate-employment-section) {
+  background:var(--space-surface);
+  padding-block:16px;
+}
+[data-personal-workspace="applications"] .candidate-session {
+  margin-top:14px;
+  padding-top:8px;
+  border-color:var(--space-line);
+  gap:4px 16px;
+  flex-wrap:wrap;
+}
+[data-personal-workspace="applications"] .candidate-session button {
+  display:inline-flex;
+  align-items:center;
+  min-height:44px;
+  color:var(--space-accent);
+  font-weight:650;
+  text-underline-offset:3px;
+  scroll-margin-block:96px;
+}
+[data-personal-workspace="applications"] .candidate-message time {
+  display:block;
+  margin-top:4px;
+  color:#515d58;
+}
+[data-personal-workspace="applications"] .candidate-employment-hero .eyebrow {
+  color:var(--space-accent);
+}
+[data-personal-workspace="applications"] .candidate-employment-hero h1 {
+  margin-block:8px;
+  overflow-wrap:anywhere;
+}
+@media(max-width:760px){
+  [data-personal-workspace="applications"] .section.candidate-employment-section{
+    padding-block:0 calc(96px + env(safe-area-inset-bottom));
+  }
+}
