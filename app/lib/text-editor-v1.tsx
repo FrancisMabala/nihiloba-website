@@ -1,7 +1,7 @@
 "use client";
 
 // SHIDA text editor v1. The Business source is distributed unchanged to Website.
-import {useEffect,useId,useRef,useState,type ReactNode} from "react";
+import {useEffect,useLayoutEffect,useId,useRef,useState,type ReactNode} from "react";
 import {formatOfferSelection,type OfferFormat} from "./text-format-v1";
 
 export const editorCopy = {
@@ -32,6 +32,14 @@ const symbols:Record<Action,ReactNode>={bold:<strong>B</strong>,italic:<em>I</em
 export function TextEditor({locale,label,value,maxLength,placeholder,disabled,onValue,insertions,inputId:providedId,rows=6,italicMarker="_",icons=symbols,count=false}:TextEditorProps) {
   const copy = editorCopy[locale];
   const input = useRef<HTMLTextAreaElement>(null);
+  const pasteCaret = useRef<{text:string;offset:number}|null>(null);
+  useLayoutEffect(() => {
+    const caret = pasteCaret.current;
+    pasteCaret.current = null;
+    // Restore the insertion point in this commit, before a later user gesture.
+    if (caret && value === caret.text && input.current?.value === value)
+      input.current.setSelectionRange(caret.offset,caret.offset);
+  },[value]);
   const generatedId = useId();
   const inputId = providedId ?? generatedId;
   const [limitReached, setLimitReached] = useState(false);
@@ -147,11 +155,8 @@ export function TextEditor({locale,label,value,maxLength,placeholder,disabled,on
         const plain = plainPaste(event.clipboardData).replace(/\r\n?/g,"\n");
         const textarea = event.currentTarget, start = textarea.selectionStart;
         const next = value.slice(0,start) + plain + value.slice(textarea.selectionEnd);
-        if (commit(next)) requestAnimationFrame(() => {
-          // A newer edit or selection wins over this delayed clipboard caret.
-          if (textarea.value === next && textarea.selectionStart === textarea.selectionEnd)
-            textarea.setSelectionRange(start+plain.length,start+plain.length);
-        });
+        pasteCaret.current = {text:next,offset:start+plain.length};
+        if (!commit(next)) pasteCaret.current = null;
       }}
       onKeyDown={event => {
         if (!(event.ctrlKey || event.metaKey) || event.altKey || event.nativeEvent.isComposing) return;

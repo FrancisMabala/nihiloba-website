@@ -396,3 +396,25 @@ for(const template of ['classic','modern','elegant'])test('ten CV entries pagina
  await expect(next).toBeEnabled();
  expect(actions).toEqual([]);
 });
+
+for(const width of [390,1440])test('pasting into CV respects immediate cursor movement '+width,async({page})=>{
+ await fixture(page);
+ await page.setViewportSize({width,height:900});
+ await page.goto('/fr/shida/space?view=job-search&section=cvs');
+ await page.getByRole('button',{name:'Créer un CV'}).click();
+ const field=page.getByLabel('Présentation professionnelle');
+ await field.fill('Mission');
+ const result=await field.evaluate(async node=>{
+  const input=node as HTMLTextAreaElement;
+  input.setSelectionRange(1,4);
+  const data=new DataTransfer();
+  data.setData('text/plain','RH');
+  input.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}));
+  await Promise.resolve();
+  const afterPaste=input.selectionStart;
+  input.setSelectionRange(1,1);
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+  return [input.value,afterPaste,input.selectionStart,input.selectionEnd];
+ });
+ expect(result).toEqual(['MRHion',3,1,1]);
+});
