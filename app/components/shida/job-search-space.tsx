@@ -43,6 +43,7 @@ function JobSearchNavigation({locale,section}:{locale:JobSearchSpaceProps['local
 
 function JobSearchContents({locale,binding,initialSection='overview',onUnauthorized}:JobSearchSpaceProps){
  const t=jobSearchCopy[locale],prefix=locale==='en'?'':`/${locale}`;
+ const [privacyRevision,setPrivacyRevision]=useState(0),[profileRevision,setProfileRevision]=useState(0);
  const section:JobSearchSection=jobSearchSections.includes(initialSection as JobSearchSection)?initialSection as JobSearchSection:'overview';
  const [list,setList]=useState<JobSearchList|null>(null),[applications,setApplications]=useState<Awaited<ReturnType<typeof loadApplicationPage>>|null>(null);
  const [page,setPage]=useState(1),[revision,setRevision]=useState(0),[error,setError]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
@@ -96,7 +97,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}
   {section==='overview'&&<JobOverview revision={revision} locale={locale} binding={binding} destination={destination} unauthorized={onUnauthorized}/>}
-  {section==='profiles'&&<><CandidateProfileSpace locale={locale} binding={binding} onUnauthorized={onUnauthorized}/><CandidatePrivacySettings locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
+  {section==='profiles'&&<><CandidateProfileSpace revision={profileRevision} onProfileChange={()=>setPrivacyRevision(n=>n+1)} locale={locale} binding={binding} onUnauthorized={onUnauthorized}/><CandidatePrivacySettings key={privacyRevision} onSaved={()=>setProfileRevision(n=>n+1)} locale={locale} binding={binding} onUnauthorized={onUnauthorized}/></>}
   {section==='cvs'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="builder"/>}
   {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="library"/>}
   {section==='interviews'&&<CandidateInterviewList locale={locale}/>}

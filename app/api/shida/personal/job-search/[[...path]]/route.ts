@@ -76,7 +76,18 @@ function privacyProfileView(value:unknown){
  if(typeof row.reference!=='string'||!/^CND_[A-Za-z0-9_-]{1,70}$/.test(row.reference)||typeof row.version!=='string'||typeof row.type!=='string'||typeof row.visibility!=='string'||typeof row.discovery_enabled!=='boolean'||typeof row.show_availability!=='boolean'||typeof row.allow_invitations!=='boolean')return null;
  const card=preview&&typeof preview==='object'&&!Array.isArray(preview)?preview as Record<string,unknown>:null;
  return {reference:row.reference,version:row.version,type:row.type,visibility:row.visibility,discovery_enabled:row.discovery_enabled,show_availability:row.show_availability,allow_invitations:row.allow_invitations,
-  recruiter_preview:card?{name:typeof card.name==='string'?card.name:'',city:typeof card.city==='string'?card.city:'',availability:typeof card.availability==='string'?card.availability:null,desired_titles:Array.isArray(card.desired_titles)?card.desired_titles.filter((item):item is string=>typeof item==='string').slice(0,3):[]}:null};
+  recruiter_preview:card?displayPreview(card):null};
+}
+
+function displayPreview(card:Record<string,unknown>){
+ // Keep only recruiter-facing strings. Photo presence never needs a URL or asset reference.
+ const result:Record<string,unknown>={photo:Boolean(card.photo||card.profile_image_url)};
+ for(const key of ['name','primary_category','desired_titles','city','areas','work_types','availability','experience_level','skills','presentation','education','certifications','languages','work_mode_preference']){
+  const value=card[key];
+  if(typeof value==='string')result[key]=value;
+  else if(Array.isArray(value))result[key]=value.filter(item=>typeof item==='string');
+ }
+ return result;
 }
 // The personal list owns the count and the references. Supplement only its visible
 // preview rows with display fields from the same public projections as their links.

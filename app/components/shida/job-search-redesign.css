@@ -114,14 +114,22 @@
 .candidate-recommendation-rows small{font:.83rem/1.35 var(--shida-font-sans,inherit);color:#53625b}
 .candidate-recommendation-rows a:focus-visible{outline:2px solid var(--shida-forest,#173e32);outline-offset:2px}
 .candidate-privacy-settings{margin-top:24px;display:grid;gap:12px;min-width:0;max-width:760px}
-.candidate-privacy-settings h2{margin:0;font:500 clamp(1.25rem,2.4vw,1.55rem)/1.25 Georgia,serif;color:var(--shida-forest,#173e32)}
-.candidate-privacy-settings h3{margin:0;font:600 .98rem/1.35 var(--shida-font-sans,inherit)}
+.job-search-workspace .candidate-privacy-settings h2{margin:0;font:700 clamp(1.25rem,2.4vw,1.55rem)/1.25 var(--shida-font-sans,system-ui,sans-serif);color:var(--shida-forest,#173e32)}
+.job-search-workspace .candidate-privacy-settings h3{margin:0;font:600 .98rem/1.35 var(--shida-font-sans,inherit)}
 .candidate-privacy-settings p{margin:2px 0;color:#46584f}
 .candidate-privacy-settings small{display:block;color:#53625b;line-height:1.4}
 .candidate-privacy-profile{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--shida-border,#ded8cc)}
 .candidate-privacy-toggle,.candidate-privacy-block{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px}
 .candidate-privacy-toggle>span,.candidate-privacy-block>span{min-width:0}
-.candidate-privacy-toggle input{width:24px;height:24px;accent-color:var(--shida-forest,#173e32);flex:none}
+.candidate-privacy-toggle{padding:10px 0;border-top:1px solid #e1e7e4;font-weight:600;cursor:pointer}
+.candidate-privacy-toggle small{margin-top:4px;font-weight:400}
+.candidate-privacy-toggle input[role=switch]{appearance:none;flex:none;width:46px;height:28px;margin:0;padding:3px;border:0;border-radius:20px;background:#d3d8dc;cursor:pointer}
+.candidate-privacy-toggle input[role=switch]::before{content:'';display:block;width:22px;height:22px;border-radius:50%;background:white;box-shadow:0 1px 3px #0003}
+.candidate-privacy-toggle input[role=switch]:checked{background:#00783c}
+.candidate-privacy-toggle input[role=switch]:checked::before{transform:translateX(18px)}
+.candidate-privacy-toggle input[role=switch]:focus-visible{outline:3px solid #00783c;outline-offset:3px}
+.candidate-privacy-toggle input[role=switch]:disabled{opacity:.65;cursor:default}
+@media(forced-colors:active){.candidate-privacy-toggle input[role=switch]{appearance:auto}.candidate-privacy-toggle input[role=switch]::before{display:none}}
 .candidate-privacy-settings button{min-height:44px;color:var(--shida-forest,#173e32)}
 .candidate-privacy-preview{margin:8px 0;padding:12px;background:#edf2e8;border-radius:8px}
 .candidate-privacy-preview p{overflow-wrap:anywhere}
@@ -166,3 +174,34 @@
 @media(max-width:360px){.job-search-workspace .search-counts.activities-summary>a[data-counter]{padding:10px 6px}}
 
 .job-search-workspace .candidate-recommendations p a{color:var(--shida-forest);font-weight:600}
+
+.job-search-workspace .job-profile-cards .candidate-profile-panel {
+ background:#fff;border:1px solid #e1e7e4;border-radius:16px;
+}
+.job-search-workspace .job-profile-cards .candidate-profile-panel h3 {
+ font:700 1.13rem/1.3 var(--shida-font-sans,system-ui,sans-serif);color:#101916;
+}
+.job-search-workspace .candidate-privacy-settings {font-family:var(--shida-font-sans,system-ui,sans-serif)}
+.job-search-workspace .candidate-privacy-preview {background:#eef8f1;border-radius:12px;padding:16px}
+
+.candidate-workspace .candidate-sourcing{padding:0;margin:20px 0;border:0;min-width:0}
+.candidate-sourcing legend{font-size:1.28rem;font-weight:700;margin-bottom:12px}
+.candidate-sourcing small{display:block;color:#495a56;line-height:1.45}
+.candidate-sourcing a{display:inline-flex;align-items:center;min-height:44px;color:#006537}
+#candidate-blocked-organizations{scroll-margin-block:96px;width:fit-content;border-radius:4px}
+#candidate-blocked-organizations:focus-visible{outline:2px solid #006b38;outline-offset:4px}
+.candidate-privacy-block{margin-top:12px}
+.candidate-privacy-block>span{overflow-wrap:anywhere}
+.job-search-workspace .candidate-privacy-block button{flex-shrink:0;border-radius:12px;font-weight:600}
+
+.job-search-workspace:has(.professional-wizard)>:is(.search-tab-groups,.search-intro){display:none}
+
+.candidate-privacy-preview dl{margin:8px 0 0;display:grid;gap:8px}
+.candidate-privacy-preview dt{font-size:.875rem;color:#41584d}
+.candidate-privacy-preview dd{margin:2px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+
+.candidate-visibility-review{grid-column:1/-1;min-width:0;margin-top:12px;padding-block:12px;border-top:1px solid #dfe5e1}
+.candidate-visibility-review h4{margin:0 0 8px;font-size:1rem}
+.candidate-visibility-review>button{margin:8px 8px 0 0;min-height:44px}
+.candidate-visibility-review:focus-visible{outline:2px solid #006b38;outline-offset:3px}
+.candidate-visibility-review input[type=checkbox]{accent-color:#006b38}

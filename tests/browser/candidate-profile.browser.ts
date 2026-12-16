@@ -3,13 +3,14 @@ import {candidateWorkspaceCopy as workspaceCopy} from '../../app/lib/candidate-w
 import {test,expect,type Page} from '@playwright/test';
 import {formText} from '../../app/lib/professional-form-copy';
 import {candidateUX} from '../../app/lib/candidate-ux';
+import {sourcingCopy} from '../../app/lib/candidate-sourcing-copy';
 import {candidateCopy} from '../../app/lib/candidate-profile-copy';
 import {candidateSaveIssueMessage} from '../../app/components/shida/candidate-profile-space';
 
 for(const [locale,width] of [['fr',390],['en',1440]] as const)test(`contextual history editing ${locale} ${width}`,async({page})=>{
  const writes=await fixture(page),t=candidateCopy[locale];await page.setViewportSize({width,height:900});
  await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=candidate`);
- const cookieClose=page.getByRole('button',{name:/Fermer l’avis sur les cookies|Close cookie notice/});
+ const cookieClose=page.getByRole('button',{name:/Fermer l’avis sur les cookies|Dismiss cookie notice/});
  if(await cookieClose.isVisible())await cookieClose.click();
  const panel=page.locator('.candidate-profile-panel').filter({has:page.getByRole('heading',{name:workspaceCopy[locale].company,exact:true})});
  await panel.getByRole('button',{name:workspaceCopy[locale].start,exact:true}).click();
@@ -68,7 +69,7 @@ for(const [locale,width] of [['fr',390],['en',1440]] as const)test(`contextual h
  page.once('dialog',dialog=>dialog.accept());await history.getByRole('button',{name:/Supprimer|Delete/}).click();
  await expect(history.locator('.professional-history-summary')).toHaveCount(0);
 });
-async function fixture(page:Page, options:{success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean;validationError?:string}={}){
+async function fixture(page:Page, options:{finalPhoto?:string;sourcing?:boolean;success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean;validationError?:string}={}){
  let draft:Record<string,unknown>|null=options.expired?{public_ref:'COP_test',profile_type:'occasional_work',state:'expired',revision:2,updated_at:'2026-11-06T10:00:00Z',values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'},return_job_ref:null}:null;
  let profiles:Record<string,unknown>[]=options.existing?[{reference:'CND_test',type:'occasional_work',version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'}}]:[];
  const writes:Record<string,unknown>[]=[];
@@ -76,9 +77,16 @@ async function fixture(page:Page, options:{success?:boolean;expired?:boolean;exi
   const r=route.request(),path=new URL(r.url()).pathname.replace(/\/$/,'');
   const reply=(json:unknown,status=200)=>route.fulfill({json,status});
   if(path.endsWith('/employment/session'))return reply({binding:'a'.repeat(64),user:{display_name:'Test candidate'}});
+  if(path.endsWith('/job-search/privacy'))return reply({profiles:[],blocked_organizations:[]});
   if(path.endsWith('/personal/candidate')){
-   if(r.method()==='GET')return reply({profiles,progress:[...(options.companyDraft?[{public_ref:'COP_company',profile_type:'professional',state:'active',revision:1,values:{city:'Matadi'},return_job_ref:null}]:[]),...(draft?[draft]:[])],metadata:{communes:['Bumbu','Gombe'],categories:[{id:'administration_office',label:'Administration'}],required:{professional:['primary_category','desired_titles','city','work_types','availability','skills','experience_level','description','cv_choice'],occasional_work:['work_types','city','preferred_areas','availability','short_experience','description']}}});
-   const body=r.postDataJSON();writes.push(body);
+   if(r.method()==='GET')return reply({profiles,progress:[...(options.companyDraft?[{public_ref:'COP_company',profile_type:'professional',state:'active',revision:1,values:{city:'Matadi'},return_job_ref:null}]:[]),...(draft?[draft]:[])],metadata:{sourcing_choices:options.sourcing,communes:['Bumbu','Gombe'],categories:[{id:'administration_office',label:'Administration'}],required:{professional:['primary_category','desired_titles','city','work_types','availability','skills','experience_level','description','cv_choice'],occasional_work:['work_types','city','preferred_areas','availability','short_experience','description']}}});
+   const body=r.postDataJSON();
+   if(body.action==='preview'){
+    expect(body).not.toHaveProperty('search_visible');
+    expect(body).not.toHaveProperty('allow_invitations');
+    return reply({recruiter_preview:{name:'Example',desired_titles:body.values.desired_titles,city:body.values.city,skills:body.values.skills,presentation:'Safe professional summary',email:'excluded@example.invalid'}});
+   }
+   writes.push(body);
    if(body.action==='start'&&body.edit_ref&&options.existing)return reply({},409);
    if(body.action==='start'){draft={public_ref:'COP_test',profile_type:body.profile_type,state:'active',revision:1,values:{},return_job_ref:null};return reply(draft);}
    if(body.action==='cancel'){if(options.failDelete)return reply({},503);draft=null;return reply({state:'cancelled'});}
@@ -87,18 +95,21 @@ async function fixture(page:Page, options:{success?:boolean;expired?:boolean;exi
    if(body.action==='finalize'){
     if(options.validationError&&writes.filter(item=>item.action==='finalize').length===1)return reply({code:options.validationError},422);
     if(!options.success)return reply({},503);
-    profiles=[{reference:'CND_test',type:draft?.profile_type,version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:draft?.values}];draft={...draft,state:'completed',values:{}};return reply(draft);
+    profiles=[{reference:'CND_test',type:draft?.profile_type,version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:draft?.values,...(options.finalPhoto?{photo:{asset_ref:options.finalPhoto}}:{})}];draft={...draft,state:'completed',result_profile_ref:'CND_test',values:{}};return reply(draft);
    }
   }
   if(path.endsWith('/personal/candidate/profile')){writes.push(r.postDataJSON());return reply({},409);}
   return reply({},404);
  });return writes;
 }
-for(const [locale,width] of (['en','fr','ln','sw'] as const).flatMap(locale=>([360,390,768,1024,1440] as const).map(width=>[locale,width] as const)))test(`candidate private creation ${locale} ${width}`,async({page})=>{
- const writes=await fixture(page),t=candidateCopy[locale];await page.setViewportSize({width,height:1000});
- await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=candidate`);
+for(const sourcing of [false,true])for(const [locale,width] of (['en','fr','ln','sw'] as const).flatMap(locale=>([360,390,768,1024,1440] as const).map(width=>[locale,width] as const)).filter(([,width])=>!sourcing||width===390||width===1440))test(`candidate ${sourcing?"sourcing":"private"} creation ${locale} ${width}`,async({page})=>{
+ const writes=await fixture(page,{sourcing}),c=sourcingCopy[locale],t=candidateCopy[locale];await page.setViewportSize({width,height:1000});
+ const deepLink=sourcing&&width===390;
+ await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=candidate${deepLink?"&profile=professional":""}`);
+ await page.locator('.website-statistics-notice .website-statistics-close').click();
+ await expect(page.locator('.website-statistics-notice')).not.toBeVisible();
  const panel=page.locator('.candidate-profile-panel').filter({has:page.getByRole('heading',{name:workspaceCopy[locale].company,exact:true})});
- await panel.getByRole('button',{name:workspaceCopy[locale].start,exact:true}).click();
+ if(!deepLink)await panel.getByRole('button',{name:workspaceCopy[locale].start,exact:true}).click();
  const wizard=page.locator('.candidate-form');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
  await page.screenshot({path:`test-results/candidate-profile/step1-${locale}-${width}.png`,fullPage:true});
@@ -113,13 +124,36 @@ for(const [locale,width] of (['en','fr','ln','sw'] as const).flatMap(locale=>([3
  await wizard.getByLabel(t.fields.description,{exact:false}).fill('Test candidate information');
  await page.screenshot({path:`test-results/candidate-profile/step2-${locale}-${width}.png`,fullPage:true});
  await wizard.getByRole('button',{name:formText(locale,'check'),exact:true}).click();
- await expect(wizard.getByRole('button',{name:t.create,exact:true})).toBeDisabled();
- await wizard.getByLabel(t.confirm,{exact:true}).check();
+ await expect(wizard.getByRole('button',{name:sourcing?c.create:t.create,exact:true})).toBeDisabled();
+ if(sourcing){
+  const search=wizard.getByRole('switch',{name:c.search}),invite=wizard.getByRole('switch',{name:c.invite});
+  await expect(search).not.toBeChecked();await expect(invite).toBeDisabled();
+  await search.check();await invite.check();
+  await expect(wizard.locator('.candidate-privacy-preview')).toContainText('Safe professional summary');
+  await expect(wizard.locator('.candidate-privacy-preview')).not.toContainText('excluded@example.invalid');
+  await wizard.getByLabel(c.confirm,{exact:true}).check();
+  await search.uncheck();await expect(invite).toBeDisabled();await expect(invite).not.toBeChecked();
+  await expect(wizard.getByLabel(c.confirm,{exact:true})).not.toBeChecked();
+  await search.check();await expect(invite).not.toBeChecked();
+  if(width===390)await invite.check();else await search.uncheck();
+  await expect(page.locator('#candidate-blocked-organizations')).toHaveCount(1);
+ }else await expect(wizard.locator('.candidate-sourcing')).toHaveCount(0);
+ await wizard.getByLabel(sourcing?c.confirm:t.confirm,{exact:true}).check();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
  await page.screenshot({path:`test-results/candidate-profile/review-${locale}-${width}.png`,fullPage:true});
- await wizard.getByRole('button',{name:t.create,exact:true}).click();await expect(page.locator('.candidate-notice[role="alert"]')).toContainText(t.error);
- await wizard.getByRole('button',{name:t.create,exact:true}).click();await expect.poll(()=>writes.filter(w=>w.action==='finalize').length).toBe(2);
+ await wizard.getByRole('button',{name:sourcing?c.create:t.create,exact:true}).click();await expect(page.locator('.candidate-notice[role="alert"]')).toContainText(t.error);
+ if(deepLink){
+  for(const name of [c.search,c.invite]){
+   const choice=wizard.getByRole('switch',{name});
+   await expect(choice).toBeChecked();
+   await expect(choice).toBeDisabled();
+  }
+ }
+ await wizard.getByRole('button',{name:sourcing?c.create:t.create,exact:true}).click();await expect.poll(()=>writes.filter(w=>w.action==='finalize').length).toBe(2);
+ expect(writes.filter(w=>w.action!=='finalize').every(w=>!JSON.stringify(w).includes('search_visible')&&!JSON.stringify(w).includes('allow_invitations'))).toBe(true);
  const final=writes.filter(w=>w.action==='finalize');expect(final[0]).toEqual(final[1]);
+ if(sourcing)expect(final[0]).toMatchObject({search_visible:width===390,allow_invitations:width===390});
+ else {expect(final[0]).not.toHaveProperty('search_visible');expect(final[0]).not.toHaveProperty('allow_invitations');}
  expect(writes.filter(w=>w.action==='save')).toHaveLength(1);
  expect(writes.find(w=>w.action==='save')?.values).toMatchObject({desired_titles:['Assistant','Clerk'],cv_choice:'2'});
 });
@@ -196,17 +230,17 @@ test('existing profile editing retains input on a concurrent conflict',async({pa
 
 for(const width of [390,1440])test(`candidate draft delete confirmation ${width}`,async({page})=>{
  const writes=await fixture(page,{expired:true}),u=candidateUX.fr;await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=candidate');
- await page.getByRole('button',{name:workspaceCopy.fr.remove,exact:true}).click();const modal=page.getByRole('dialog');await expect(modal).toBeVisible();await page.screenshot({path:`test-results/candidate-profile/delete-${width}.png`,fullPage:true});
- await modal.getByRole('button',{name:u.keep}).click();expect(writes).toHaveLength(0);await page.getByRole('button',{name:workspaceCopy.fr.remove,exact:true}).click();await modal.getByRole('button',{name:u.delete,exact:true}).click();await expect(modal).not.toBeVisible();expect(writes).toEqual([{action:'cancel',public_ref:'COP_test',revision:2}]);
+ if(!await page.locator('.candidate-draft-card details[open]').count())await page.locator('.candidate-draft-card summary').click();await page.getByRole('button',{name:workspaceCopy.fr.remove,exact:true}).click();const modal=page.getByRole('dialog');await expect(modal).toBeVisible();await page.screenshot({path:`test-results/candidate-profile/delete-${width}.png`,fullPage:true});
+ await modal.getByRole('button',{name:u.keep}).click();await expect(page.locator('.candidate-draft-card summary')).toBeFocused();expect(writes).toHaveLength(0);if(!await page.locator('.candidate-draft-card details[open]').count())await page.locator('.candidate-draft-card summary').click();await page.getByRole('button',{name:workspaceCopy.fr.remove,exact:true}).click();await modal.getByRole('button',{name:u.delete,exact:true}).click();await expect(modal).not.toBeVisible();expect(writes).toEqual([{action:'cancel',public_ref:'COP_test',revision:2}]);
 });
 
 for(const width of [390,1440])test(`candidate failed save keeps edits and saved draft ${width}`,async({page})=>{
- const writes=await fixture(page,{failSave:true}),t=candidateCopy.fr,u=candidateUX.fr;await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=candidate');
- const panel=page.locator('.candidate-profile-panel').filter({has:page.getByRole('heading',{name:workspaceCopy.fr.company,exact:true})});await panel.getByRole('button',{name:workspaceCopy.fr.start,exact:true}).click();await page.locator('.candidate-form').getByLabel(t.fields.city,{exact:false}).fill('Bukavu');await page.getByRole('link',{name:new RegExp(t.applications)}).click();
+ const writes=await fixture(page,{failSave:true}),t=candidateCopy.fr,u=candidateUX.fr;await page.setViewportSize({width,height:900});await page.goto('/fr/shida/space?view=candidate&job=JOB_example');
+ const panel=page.locator('.candidate-profile-panel').filter({has:page.getByRole('heading',{name:workspaceCopy.fr.company,exact:true})});await panel.getByRole('button',{name:workspaceCopy.fr.start,exact:true}).click();await page.locator('.candidate-form').getByLabel(t.fields.city,{exact:false}).fill('Bukavu');await page.getByRole('link',{name:new RegExp(t.returnJob)}).click();
  const modal=page.getByRole('dialog');await expect(modal).toBeVisible();await expect(modal).toContainText(u.leave);await modal.getByLabel('Enregistrer et quitter',{exact:true}).check();await modal.getByRole('button',{name:'Continuer',exact:true}).click();await expect(modal.getByRole('alert')).toBeVisible();await page.screenshot({path:`test-results/candidate-profile/leave-${width}.png`,fullPage:true});await modal.getByRole('button',{name:'Annuler',exact:true}).click();await expect(page.locator('.candidate-form').getByLabel(t.fields.city,{exact:false})).toHaveValue('Bukavu');expect(writes.filter(w=>w.action==='save')).toHaveLength(1);expect(writes.some(w=>w.action==='cancel')).toBe(false);
 });
 test('candidate failed deletion retains the draft',async({page})=>{
- const writes=await fixture(page,{expired:true,failDelete:true}),u=candidateUX.fr;await page.goto('/fr/shida/space?view=candidate');await page.getByRole('button',{name:workspaceCopy.fr.remove,exact:true}).click();const modal=page.getByRole('dialog');await modal.getByRole('button',{name:u.delete,exact:true}).click();await expect(modal.getByRole('alert')).toBeVisible();await modal.getByRole('button',{name:u.keep}).click();await expect(page.locator('.candidate-draft-card')).toBeVisible();expect(writes).toHaveLength(1);
+ const writes=await fixture(page,{expired:true,failDelete:true}),u=candidateUX.fr;await page.goto('/fr/shida/space?view=candidate');if(!await page.locator('.candidate-draft-card details[open]').count())await page.locator('.candidate-draft-card summary').click();await page.getByRole('button',{name:workspaceCopy.fr.remove,exact:true}).click();const modal=page.getByRole('dialog');await modal.getByRole('button',{name:u.delete,exact:true}).click();await expect(modal.getByRole('alert')).toBeVisible();await modal.getByRole('button',{name:u.keep}).click();await expect(page.locator('.candidate-draft-card')).toBeVisible();expect(writes).toHaveLength(1);
 });
 
 for(const locale of ['en','fr','ln','sw'] as const)test(`candidate confirmation keyboard and failure ${locale}`,async({page})=>{
@@ -214,11 +248,12 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`candidate confirmation 
  page.on('dialog',()=>{throw new Error('Native browser confirmation must not open');});
  await page.setViewportSize({width:390,height:844});
  await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=candidate`);
+ const menu=page.locator('.candidate-profile-panel summary');await menu.click();
  const trigger=page.getByRole('button',{name:t.archive,exact:true});await trigger.click();
  const modal=page.getByRole('dialog');await expect(modal).toBeVisible();
  await expect(modal).toHaveAttribute('aria-describedby',/.+/);
- await page.keyboard.press('Escape');await expect(modal).not.toBeVisible();await expect(trigger).toBeFocused();expect(writes).toHaveLength(0);
- await trigger.click();await modal.getByRole('button',{name:t.archive,exact:true}).click();
+ await page.keyboard.press('Escape');await expect(modal).not.toBeVisible();await expect(menu).toBeFocused();expect(writes).toHaveLength(0);
+ await page.keyboard.press('Enter');await trigger.click();await modal.getByRole('button',{name:t.archive,exact:true}).click();
  await expect(modal.getByRole('alert')).toBeVisible();await expect(modal).toBeVisible();expect(writes).toHaveLength(1);
  expect(writes[0]).toMatchObject({action:'archive',reference:'CND_test',version:'2026-11-04T00:00:00Z'});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
@@ -248,7 +283,7 @@ for (const [width,withCV] of [[360,true],[1440,false]] as const) test(`professio
  await wizard.getByRole('checkbox',{name:'CDI',exact:true}).check();
  const availability=wizard.getByRole('combobox',{name:t.fields.availability});await availability.press('ArrowDown');await availability.press('Enter');
  await wizard.getByRole('button',{name:t.next,exact:true}).click();
- await wizard.getByRole('button',{name:'Vérifier mon profil →'}).click();
+ await wizard.getByRole('button',{name:formText('fr','check'),exact:true}).click();
  const level=wizard.getByRole('combobox',{name:t.fields.experience_level});
  await expect(level).toBeFocused();await level.press('ArrowDown');await level.press('ArrowDown');await level.press('Escape');
  await expect(level).toContainText('Sélectionner un niveau');await level.press('ArrowDown');await level.press('Enter');
@@ -281,6 +316,8 @@ for(const width of [360,1440])test('owner reviews household profile and reopens 
  await page.setViewportSize({width,height:900});
  const url='/fr/shida/space/?view=job-search&section=profiles';
  await page.goto(url);
+ await page.getByRole('button',{name:'Tout refuser',exact:true}).click();
+ await expect(page.locator('.website-statistics-notice')).not.toBeVisible();
  const individual=page.locator('.candidate-profile-panel').filter({hasText:workspaceCopy.fr.individual});
  await individual.getByRole('button',{name:workspaceCopy.fr.start}).click();
  const form=page.locator('.occ-wizard');
@@ -311,10 +348,12 @@ for(const width of [360,1440])test('owner reviews household profile and reopens 
  await search.press('Enter');
  for(const name of ['Lundi','Mardi','Après-midi'])await button(name).click();
  await button(candidateCopy.fr.save).click();await page.reload();
+ await expect(page.locator('.website-statistics-notice')).not.toBeVisible();
  await individual.getByRole('button',{name:workspaceCopy.fr.resume}).click();
  await noDuplicate();await expect(form.getByRole('heading',{name:'Garde d’enfants'})).toBeVisible();
  await button('Aider aux devoirs').click();await button('Je débute').click();
  await form.getByRole('textbox',{name:'Un exemple de votre savoir-faire (facultatif)'}).fill('Accompagner les enfants après la classe.');
+ await page.screenshot({path:info.outputPath('household-actions.png'),fullPage:true});
  await button('Vérifier mon profil').click();await noDuplicate();
  const expected=['Garde d’enfants','Kinshasa','Bumbu','Lundi et Mardi','Après-midi','Aider aux devoirs','Je débute'];
  for(const value of expected)await expect(form).toContainText(value);
@@ -358,4 +397,80 @@ test('two household missions keep their own answers through review, save and ref
  const cleaning=skills.locator('div').filter({has:page.getByRole('heading',{name:'Ménage et entretien'})}).first();
  await expect(childcare).toContainText('Aider aux devoirs');await expect(childcare).toContainText('Travaux scolaires');await expect(childcare).not.toContainText('Nettoyer les sols');
  await expect(cleaning).toContainText('Nettoyer les sols');await expect(cleaning).toContainText('Entretien des sols');await expect(cleaning).not.toContainText('Aider aux devoirs');
+});
+
+for(const [locale,width] of [['fr',390],['en',1440]] as const)test(`private account photo choice ${locale} ${width}`,async({page})=>{
+ const events=await fixture(page,{success:true,finalPhoto:"AST_copy"});
+ const t=candidateCopy[locale];
+ let revision=1,uploads=0;
+ const accountWrites:string[]=[];
+ const owner={account_ref:"ACC_owner",profile_ref:"PPR_"+"c".repeat(32),display_name:"Test account",introduction:"Original bio",public_city:"Goma",consented:true,consent_version:"personal-public-profile-v1"};
+ const staged="PAV_"+"e".repeat(32);
+ const ref="PAV_"+"b".repeat(32);
+ const jpeg=Buffer.from(await page.evaluate(()=>document.createElement("canvas").toDataURL("image/jpeg").split(",")[1]),"base64");
+ await page.route("**/personal/public-profile/**",async route=>{
+  if(route.request().method()!=="GET"){
+   expect(events.some(row=>row.action==="finalize")).toBe(true);
+   accountWrites.push(route.request().method());
+   if(route.request().method()==="POST"){
+    expect(route.request().headers()["content-type"]).toBe("image/jpeg");
+    return route.fulfill({json:{asset_ref:staged}});
+   }
+   expect(route.request().postDataJSON()).toMatchObject({expected_revision:revision,expected_profile_ref:owner.profile_ref,avatar_asset_ref:staged,display_name:owner.display_name,public_city:"Goma",introduction:"Original bio"});
+   return route.fulfill({json:{...owner,revision:revision+1,avatar:{asset_ref:staged}}});
+  }
+  expect(route.request().headers()["x-shida-session"]).toBe("a".repeat(64));
+  if(route.request().url().includes("/avatar/"))return route.fulfill({contentType:"image/jpeg",body:jpeg});
+  return route.fulfill({json:{...owner,revision,avatar:{asset_ref:ref}}});
+ });
+ await page.route("**/personal/candidate/photo/**",async route=>{
+  if(route.request().method()==="GET")return route.fulfill({contentType:"image/jpeg",body:jpeg});
+  uploads++;
+  const query=new URL(route.request().url()).searchParams;
+  expect(query.get("reference")).toBe("COP_test");
+  expect(route.request().postDataBuffer()?.equals(jpeg)).toBe(true);
+  return route.fulfill({json:{public_ref:"COP_test",profile_type:"professional",revision:4,state:"active",values:events.filter(row=>row.action==="save").at(-1)?.values??{},photo:{asset_ref:"AST_copy"}}});
+ });await page.setViewportSize({width,height:900});
+ await page.goto(`${locale==='en'?'':`/${locale}`}/shida/space?view=candidate`);
+ const cookieClose=page.getByRole('button',{name:/Fermer l’avis sur les cookies|Dismiss cookie notice/});
+ await cookieClose.click();
+ const panel=page.locator('.candidate-profile-panel').filter({has:page.getByRole('heading',{name:workspaceCopy[locale].company,exact:true})});
+ await panel.getByRole('button',{name:workspaceCopy[locale].start,exact:true}).click();
+ const wizard=page.locator('.candidate-form');
+ await wizard.getByRole('combobox',{name:t.fields.primary_category}).click();await wizard.getByRole('option',{name:'Administration'}).click();
+ await wizard.getByLabel(t.fields.desired_titles,{exact:true}).fill('Analyst');await page.keyboard.press('Enter');
+ await wizard.getByLabel(t.fields.city).fill('Kinshasa');
+ await wizard.getByLabel(candidateUX[locale].contracts[0],{exact:true}).check();
+ await wizard.getByRole('combobox',{name:t.fields.availability}).click();await wizard.getByRole('option',{name:candidateUX[locale].availability[0]}).click();
+ await wizard.getByRole('button',{name:t.next,exact:true}).click();
+ const source=wizard.locator(".candidate-account-photo");
+ await expect(source.locator("img")).toBeVisible();
+ expect(uploads).toBe(0);
+ revision++;
+ await source.getByRole("button").click();
+ await expect(wizard.getByText(/La photo a changé|Your photo changed/)).toBeVisible();
+ expect(uploads).toBe(0);
+ await source.getByRole("button").click();
+ await expect(wizard.locator(".candidate-photo > img")).toBeVisible();
+ expect(uploads).toBe(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ const optIn=wizard.locator(".candidate-copy-option input");
+ await expect(optIn).not.toBeChecked();
+ await optIn.check();
+ await wizard.locator(".candidate-photo").screenshot({path:test.info().outputPath("photo-choice.png")});
+ await wizard.getByRole('combobox',{name:t.fields.experience_level}).click();
+ await wizard.getByRole('option',{name:candidateUX[locale].experience[0]}).click();
+ await wizard.getByLabel(t.fields.skills,{exact:true}).fill('Excel');await page.keyboard.press('Enter');
+ await wizard.getByLabel(t.fields.description,{exact:false}).fill('Test candidate information');
+ await wizard.getByRole('button',{name:formText(locale,'check'),exact:true}).click();
+ await wizard.getByLabel(t.confirm,{exact:true}).check();
+ const submit=wizard.getByRole('button',{name:t.create,exact:true});
+ await expect(submit).toBeDisabled();
+ await wizard.locator(".candidate-copy-option input").last().check();
+ await expect(submit).toBeEnabled();
+ expect(accountWrites).toEqual([]);
+ if(locale==='en')revision++;
+ await submit.click();
+ await expect(page.getByText(locale==='en'?/Professional profile saved. Check/:/Photo copiée dans votre compte/)).toBeVisible();
+ expect(accountWrites).toEqual(locale==='en'?[]:['POST','PUT']);
 });

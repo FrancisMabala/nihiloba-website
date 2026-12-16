@@ -49,3 +49,65 @@
  .job-search-workspace:has(.professional-wizard)>.search-tabs{display:flex;overflow-x:auto;flex-wrap:nowrap;max-width:100%}
  .job-search-workspace:has(.professional-wizard)>.search-tabs a{flex:none}
 }
+
+/* Keep the three profile steps in one reading column at every width. */
+.candidate-workspace .professional-wizard {
+  display:block;max-width:820px;margin:0 auto;color:#112620;
+  font-family:var(--shida-font-sans,system-ui,sans-serif);
+}
+.professional-progress{max-width:360px;margin:12px auto 24px;text-align:center;font-size:.94rem;font-weight:600}
+.professional-progress>div{display:flex;gap:8px;margin-top:12px}
+.professional-progress span{height:6px;flex:1;background:#e2e7e5;border-radius:6px}
+.professional-progress span[data-complete=true]{background:#00783c}
+.candidate-workspace .professional-wizard .candidate-form{background:#fff;box-shadow:none;border:0;padding:0;min-width:0}
+.candidate-workspace .professional-wizard .candidate-form h2{
+ font:700 clamp(1.4rem,3vw,2rem)/1.2 var(--shida-font-sans,system-ui,sans-serif);
+ letter-spacing:-.025em;text-align:center;margin:0 0 24px;color:#0b211a;
+}
+.candidate-workspace .professional-wizard .candidate-form h3{font:650 1.1rem/1.35 var(--shida-font-sans,system-ui,sans-serif)}
+.professional-wizard .candidate-fields :is(input:not([type=checkbox],[type=radio]),select,textarea){
+ border:1px solid #aebcb7;border-radius:10px;background:white;min-height:44px;
+}
+.professional-wizard .work-types>div>div{display:flex;flex-wrap:wrap;gap:8px;align-content:start}
+.professional-wizard .work-types>div>div>strong{flex-basis:100%}
+.professional-wizard .work-types>div>div>label{
+ display:flex;align-items:center;gap:6px;min-height:44px;border:1px solid #bac7c2;
+ border-radius:10px;padding:6px 10px;overflow-wrap:anywhere;max-width:100%;cursor:pointer;
+}
+.professional-wizard .work-types label:has(input:checked){background:#e2f8e9;border-color:#94ceaa}
+.professional-wizard .work-types input[type=checkbox]{accent-color:#00783c;flex:none}
+.candidate-workspace .professional-wizard .candidate-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
+.candidate-workspace .professional-wizard .candidate-actions .button-primary{
+ width:100%;flex-basis:100%;background:#006b39;color:white;border:0;border-radius:12px;min-height:48px;
+}
+.candidate-workspace .professional-wizard .candidate-actions button:not(.button-primary){background:white;border:0;color:#006337}
+.candidate-workspace .professional-wizard :focus-visible{outline:3px solid #00783c;outline-offset:3px}
+
+.professional-wizard .candidate-account-photo{display:flex;align-items:center;gap:14px;margin-block:12px}
+.professional-wizard .candidate-account-photo img{flex:none}
+.professional-wizard .candidate-account-photo button{min-height:44px}
+.professional-wizard .candidate-account-photo p{margin:0;font-size:.875rem}
+@media (hover:hover) and (pointer:fine){.professional-wizard .candidate-photo .candidate-camera{display:none}}
+
+.professional-wizard .candidate-photo{border:1px solid #dfe5e2;border-radius:16px;background:#fff;padding:16px}
+.professional-wizard .candidate-photo img{aspect-ratio:1;object-fit:cover;height:auto}
+.professional-wizard .candidate-photo>img{width:96px;height:96px;margin-block:12px}
+.professional-wizard .candidate-account-photo img{width:56px;height:56px}
+.professional-wizard .candidate-account-photo>div{min-width:0;overflow-wrap:anywhere}
+
+.candidate-copy-option{flex-basis:100%;display:grid;min-width:0;gap:8px;padding:14px 0;border-top:1px solid #e3e8e5;overflow-wrap:anywhere}
+.candidate-copy-option>img{width:64px;height:64px;object-fit:cover;border-radius:14px}
+.candidate-copy-option p{font-size:.875rem;line-height:1.45;color:#45574f;margin:0}
+
+@media (max-width: 600px) {
+  .candidate-workspace .occ-wizard .candidate-actions button {
+    flex: 1 1 9rem;
+    min-height: 44px;
+    overflow-wrap: normal;
+    white-space: normal;
+  }
+  .candidate-workspace .occ-wizard .candidate-actions .button-primary {
+    flex-basis: 100%;
+    order: -1;
+  }
+}

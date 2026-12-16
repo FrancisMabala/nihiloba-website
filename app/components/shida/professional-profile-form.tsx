@@ -1,6 +1,9 @@
 'use client';
 import Image from 'next/image';
+import {CandidateAccountPhoto,destinationCopy,type PhotoDestination} from './candidate-account-photo';
 import {useEffect,useRef,useState} from 'react';
+import {CandidateRecruiterPreview,type RecruiterProjection} from './candidate-recruiter-preview';
+import {sourcingCopy,type SourcingChoices} from '../../lib/candidate-sourcing-copy';
 import {candidateWorkspaceCopy} from '../../lib/candidate-workspace-copy';
 import {candidateCopy} from '../../lib/candidate-profile-copy';
 import {candidateUX,candidateSearchFields,candidateOptionalFields} from '../../lib/candidate-ux';
@@ -10,11 +13,12 @@ import {CandidateSelector} from './candidate-selector';
 import {ProfessionalHistoryEditor} from './professional-history-editor';
 
 type Props={
+ photoBinding?:string;
  locale:keyof typeof candidateCopy; values:Record<string,string>; step:number; categories:{id:string;label:string}[];
  editing:boolean; documentEditSeparate?:boolean; existingCV:boolean; busy:boolean; frozen:boolean; confirmed:boolean;
  setConfirmed:(value:boolean)=>void; setStep:(step:number)=>void; change:(key:string,value:string)=>void;
  onHistoryEditingChange?:(editing:boolean)=>void;
- save:()=>void; finish:()=>void; upload:(file:File)=>Promise<void>;
+ loadSourcingPreview?:(signal:AbortSignal)=>Promise<RecruiterProjection>; sourcingEnabled?:boolean; save:()=>void; finish:(choices?:SourcingChoices,destination?:PhotoDestination)=>void; upload:(file:File)=>Promise<void>;
  photo?:{asset_ref:string}|null; uploadPhoto?:(file:File)=>Promise<void>; removePhoto?:()=>Promise<void>;
  loadPhoto?:(reference:string,signal:AbortSignal)=>Promise<Blob>;
  suggestTitles?:(category:string,query:string,signal:AbortSignal)=>Promise<string[]>;
@@ -33,7 +37,7 @@ export function invalidHistoryDates(entry:{start_date?:string;end_date?:string;c
  const {start_date:start,end_date:end,current}=entry;
  return !valid(start)||!valid(end)||Boolean(current&&end)||Boolean(start&&end&&start.slice(0,Math.min(start.length,end.length))>end.slice(0,Math.min(start.length,end.length)));
 }
-export function ProfessionalProfileForm({locale,values,step,categories,editing,documentEditSeparate=false,existingCV,busy,frozen,confirmed,setConfirmed,setStep,change,save,finish,upload,photo,uploadPhoto,removePhoto,loadPhoto,suggestTitles,onHistoryEditingChange}:Props){
+export function ProfessionalProfileForm({locale,photoBinding,loadSourcingPreview,sourcingEnabled=false,values,step,categories,editing,documentEditSeparate=false,existingCV,busy,frozen,confirmed,setConfirmed,setStep,change,save,finish,upload,photo,uploadPhoto,removePhoto,loadPhoto,suggestTitles,onHistoryEditingChange}:Props){
  const t=candidateCopy[locale],u=candidateUX[locale],c=(key:Parameters<typeof formText>[1])=>formText(locale,key);
  const form=useRef<HTMLFormElement>(null),fileInput=useRef<HTMLInputElement>(null);
  const [errors,setErrors]=useState<string[]>([]),[returning,setReturning]=useState(false),[optional,setOptional]=useState(false),[fileError,setFileError]=useState('');
@@ -62,6 +66,8 @@ export function ProfessionalProfileForm({locale,values,step,categories,editing,d
   }).catch(()=>{if(!controller.signal.aborted)setPhotoFailed(true);});
   return()=>{controller.abort();if(objectUrl)URL.revokeObjectURL(objectUrl);};
  },[photoRef,photoRetry,loadPhoto]);
+ const [destination,setDestination]=useState<PhotoDestination>();
+ const [replacement,setReplacement]=useState<PhotoDestination>();
  const shownPhoto=photoPreview&&photoPreview.ref===photoRef&&photoPreview.loader===loadPhoto?photoPreview.url:null;
  const suggestions=suggestionState?.category===category&&suggestionState.query===titleQuery?suggestionState:null;
  const title=(field:string)=>t.fields[field as keyof typeof t.fields]||field;
@@ -80,13 +86,38 @@ export function ProfessionalProfileForm({locale,values,step,categories,editing,d
  const historySummary=(key:'experience_entries'|'education_entries')=>history(key).map((entry:{title?:string;organization?:string;qualification?:string;institution?:string;start_date?:string;end_date?:string;current?:boolean})=>[entry.title||entry.qualification,entry.organization||entry.institution,[entry.start_date,entry.current?'…':entry.end_date].filter(Boolean).join(' – ')].filter(Boolean).join(' · ')).join('\n');
  const filename=values.cv_filename||t.uploaded;
  const unavailable=busy||uploading||frozen;
- function go(next:number){setErrors([]);setHistoryError(null);setStep(next);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('h2')?.focus());}
+ const offerChoices=sourcingEnabled&&!editing;
+ const consentText=sourcingCopy[locale];
+ const [sourcing,setSourcing]=useState<SourcingChoices>({search_visible:false,allow_invitations:false});
+ const [preview,setPreview]=useState<{load:Props['loadSourcingPreview'];profile:RecruiterProjection|null}|null>(null);
+ const [previewRetry,setPreviewRetry]=useState(0);
+ const previewRequired=step===2&&offerChoices&&sourcing.search_visible&&!frozen;
+ const currentPreview=preview&&preview.load===loadSourcingPreview?preview.profile:undefined;
+ useEffect(()=>{
+  if(!previewRequired||!loadSourcingPreview)return;
+  const controller=new AbortController();
+  const resolve=(profile:RecruiterProjection|null)=>{
+   if(!controller.signal.aborted)setPreview({load:loadSourcingPreview,profile});
+  };
+  void loadSourcingPreview(controller.signal).then(resolve,()=>resolve(null));
+  return()=>controller.abort();
+ },[previewRequired,loadSourcingPreview,previewRetry]);
+ function changeChoices(next:SourcingChoices){
+  setConfirmed(false);
+  if(!next.search_visible)setPreview(null);
+  setSourcing(next);
+ }
+ function go(next:number){
+  if(step===2&&next!==2){setDestination(undefined);setReplacement(undefined);}
+  setErrors([]);setHistoryError(null);setStep(next);requestAnimationFrame(()=>form.current?.querySelector<HTMLElement>('h2')?.focus());}
  function edit(next:number,target?:'details'|'cv'){
   setReturning(true);setOptional(target==='details');go(next);
   if(target)requestAnimationFrame(()=>target==='cv'?fileInput.current?.focus():form.current?.querySelector<HTMLElement>('details summary')?.focus());
  }
+ const selectedCopy=destination&&destination.source===photoRef&&destination.binding===photoBinding&&shownPhoto?destination:undefined;
+ const needsConfirmation=!!selectedCopy?.avatar&&replacement!==selectedCopy;
  function advance(){
-  if(step===2){if(!invalid.length&&!invalidHistory&&(editing||confirmed))finish();return;}
+  if(step===2){if(!invalid.length&&!invalidHistory&&(editing||confirmed)&&(!previewRequired||currentPreview)){if(!needsConfirmation)finish(offerChoices?sourcing:undefined,selectedCopy);}return;}
   if(step===1&&(experienceEditing||educationEditing)){setHistoryError('historyIncomplete');form.current?.querySelector<HTMLElement>('.professional-history-list')?.focus();return;}
   if(step===1&&invalidHistory){setHistoryError(draftHistoryProblem||'historyIncomplete');form.current?.querySelector<HTMLElement>('.professional-history-list')?.focus();return;}
   const incomplete=missing(step===0?candidateSearchFields:requiredExperienceFields);
@@ -113,21 +144,23 @@ export function ProfessionalProfileForm({locale,values,step,categories,editing,d
   }else{
    control=<label><span>{name}{required?' *':''}</span>{key==='description'?<><small>{c('intro')}</small><textarea required maxLength={2000} value={value} onChange={e=>change(key,e.target.value)}/><small className="candidate-count">{value.length} / 2 000</small></>:<input type={key==='social_link'?'url':'text'} required={required} maxLength={2000} value={value} onChange={e=>change(key,e.target.value)}/>}</label>;
   }
-  return <div key={key} data-field={key} className={['description','work_types'].includes(key)?'candidate-wide':''}>{control}{error&&<small role="alert">{c('required')} · {name}</small>}</div>;
+  return <div key={key} data-field={key} className={['description','work_types','desired_titles','availability'].includes(key)?'candidate-wide':''}>{control}{error&&<small role="alert">{c('required')} · {name}</small>}</div>;
  }
  function reviewRow(key:string,value:string,name=title(key)){return value&&<div key={key} className={key==='description'?'review-introduction':''}><dt>{name}</dt><dd>{value}</dd></div>;}
  const groups=[t.steps[0],t.steps[1],u.reviewGroups[2]];
  return <div className="candidate-wizard-layout professional-wizard">
-  <aside className="candidate-wizard-art"><Image src="/images/marketplace-heroes/jobs.svg" width={360} height={190} alt=""/><h2>{t.title}</h2><p>{t.intro}</p>{step!==2&&<p className="wizard-privacy">{t.privacy}</p>}</aside>
-  <div><ol className="candidate-steps">{t.steps.map((name,index)=><li key={name} aria-current={step===index?'step':undefined}><span>{index+1}</span>{name}</li>)}</ol>
+  <div>
+   <div className="professional-progress" role="progressbar" aria-label={t.title} aria-valuemin={1} aria-valuemax={3} aria-valuenow={step+1} aria-valuetext={t.steps[step]}>
+    {c('step')} {step+1} {c('of')} 3
+    <div aria-hidden="true">{t.steps.map((name,index)=><span key={name} data-complete={index<=step}/>)}</div>
+   </div>
   <form inert={busy||uploading} noValidate ref={form} className="candidate-form" onSubmit={e=>{e.preventDefault();if(!busy&&!uploading)advance();}}>
-   <p className="mobile-step">{c('step')} {step+1} {c('of')} 3{step===0?' · '+groups[0]:''}</p>
    <h2 tabIndex={-1}>{step===0?c('question'):step===1?groups[1]:t.review}</h2>
-   {step!==2&&<p className="mobile-step">{candidateWorkspaceCopy[locale].privacy}</p>}
-   {step<2?<><div className="candidate-fields">{(step===0?candidateSearchFields:experienceFields).map(field)}</div>
-    {step===0&&<div className="candidate-alert-choice"><label className="candidate-checkbox"><input type="checkbox" checked={values.job_alerts_enabled==='true'} onChange={e=>change('job_alerts_enabled',String(e.target.checked))}/>{c('alerts')}</label><p>{c('alertsHelp')}</p></div>}
+   {step<2?<><div className="candidate-fields">{(step===0?['primary_category','city','desired_titles','work_types','availability']:experienceFields).map(field)}</div>
+    {step===0&&<div className="candidate-alert-choice"><label className="candidate-checkbox"><input type="checkbox" checked={values.job_alerts_enabled==='true'} onChange={e=>change('job_alerts_enabled',String(e.target.checked))}/>{c('alerts')}</label><p>{c('alertsHelp')}</p><p>{offerChoices?consentText.later:candidateWorkspaceCopy[locale].privacy}</p></div>}
     {step===1&&<><div className="professional-history-list" tabIndex={-1}><label className="professional-history-no-experience"><input type="checkbox" checked={values.no_experience==='true'} disabled={unavailable||experienceEntries.length>0} onChange={event=>change('no_experience',String(event.target.checked))}/><span><strong>{c('noExperience')}</strong><small>{c('noExperienceHelp')}</small></span></label><ProfessionalHistoryEditor locale={locale} kind="experience" value={values.experience_entries||'[]'} disabled={unavailable} onEditingChange={setExperienceEditing} onChange={value=>{if(values.no_experience==='true')change('no_experience','false');change('experience_entries',value);}}/><ProfessionalHistoryEditor locale={locale} kind="education" value={values.education_entries||'[]'} disabled={unavailable} onEditingChange={setEducationEditing} onChange={value=>change('education_entries',value)}/>{historyError&&<p role="alert">{c(historyError)}</p>}</div><details className="candidate-optional" open={optional} onToggle={e=>setOptional(e.currentTarget.open)}><summary>{c('optional')}</summary><div className="candidate-fields">{candidateOptionalFields.map(field)}</div></details>
      {uploadPhoto&&<fieldset className="candidate-photo"><legend>{c('photo')}</legend><p>{c('photoHelp')}</p>{shownPhoto&&<Image unoptimized src={shownPhoto} width={96} height={96} alt={c('photo')}/>}{photoRef&&photoFailed&&<p role="alert">{c('photoUnavailable')} <button type="button" disabled={unavailable} onClick={()=>{setPhotoFailed(false);setPhotoRetry(n=>n+1);}}>{t.reload}</button></p>}
+      {photoBinding&&<CandidateAccountPhoto key={photoBinding+":"+photoRef} binding={photoBinding} photoRef={shownPhoto?photoRef:undefined} choice={selectedCopy} chooseDestination={setDestination} locale={locale} disabled={unavailable} upload={uploadPhoto} error={t.error}/>}
       <label className="candidate-upload">{photoRef?c('replace'):c('addPhoto')}<input aria-label={photoRef?`${c('replace')} · ${c('photo')}`:c('addPhoto')} type="file" accept="image/jpeg,image/png,image/webp" disabled={unavailable} onChange={async e=>{
        const file=e.target.files?.[0];e.target.value='';if(!file||uploadLock.current)return;uploadLock.current=true;setUploading(true);setPhotoError('');
        try{await uploadPhoto(file);}catch(error){setPhotoError(error instanceof Error?error.message:t.error);}finally{uploadLock.current=false;setUploading(false);}
@@ -140,7 +173,25 @@ export function ProfessionalProfileForm({locale,values,step,categories,editing,d
       }}/></label>{(attached||values.cv_choice==='1')&&<button type="button" disabled={unavailable} onClick={()=>{change('cv_asset_ref','');change('cv_filename','');change('cv_choice','2');setFileError('');}}>{attached?u.removeItem:t.noCV}</button>}{fileError&&<p role="alert">{fileError}</p>}</fieldset>}</>}
    </>:<>{groups.map((name,index)=><section className="candidate-review-group" key={name}><header><h3>{name}</h3><button type="button" disabled={unavailable} onClick={()=>edit(index===0?0:1,index===2?'details':undefined)}>{c((['editSearch','editExperience','editDetails'] as const)[index])}</button></header>
    <dl className="candidate-review">{index===0?<>{reviewRow('primary_category',categories.find(cat=>cat.id===values.primary_category)?.label||values.primary_category)}{['desired_titles','city'].map(key=>reviewRow(key,values[key]))}{[true,false].map(schedule=>reviewRow(String(schedule),choices.filter(option=>schedules.includes(option)===schedule).join(', '),c(schedule?'schedule':'contract')))}{reviewRow('availability',values.availability)}{reviewRow('job_alerts_enabled',c(values.job_alerts_enabled==='true'?'alertsOn':'alertsOff'),c('alerts'))}</>:index===1?<>{experienceFields.map(key=>reviewRow(key,values[key]))}{values.no_experience==='true'&&reviewRow('no_experience',c('noExperience'))}{reviewRow('experience_entries',historySummary('experience_entries'),c('historyExperience'))}{reviewRow('education_entries',historySummary('education_entries'),c('historyEducation'))}</>:<>{candidateOptionalFields.map(key=>reviewRow(key,values[key]))}<div><dt>{c('photo')}</dt><dd>{shownPhoto?<Image unoptimized src={shownPhoto} width={80} height={80} alt={c('photo')}/>:photoRef?c('photo'):c('noPhoto')}</dd></div><div><dt>CV</dt><dd>{attached?filename:documentEditSeparate?c('cvEditSeparate'):<>{c('noFile')} <button type="button" disabled={unavailable} onClick={()=>edit(1,'cv')}>{c('upload')}</button></>}</dd></div></>}</dl></section>)}
-   <p className="candidate-notice">{t.privacy}</p>{!editing&&<label className="candidate-checkbox"><input type="checkbox" checked={confirmed} disabled={unavailable} onChange={e=>setConfirmed(e.target.checked)}/>{t.confirm}</label>}</>}
-   <div className="candidate-actions">{step>0&&<button type="button" disabled={unavailable} onClick={()=>{if(step===1&&(experienceEditing||educationEditing)){setHistoryError('historyIncomplete');form.current?.querySelector<HTMLElement>('.professional-history-list')?.focus();return;}setReturning(false);go(step-1);}}>{t.back}</button>}<button type="button" disabled={unavailable} onClick={saveDraft}>{t.save}</button><button className="button-primary" disabled={busy||uploading||step===2&&(invalid.length>0||invalidHistory||!editing&&!confirmed)}>{step===2?(editing?t.update:t.create):returning?c('backReview'):step===1?c('check'):t.next}</button></div>
+   {selectedCopy&&shownPhoto&&<section className="candidate-copy-option">
+    <Image unoptimized src={shownPhoto} alt={c('photo')} width={64} height={64}/>
+    <label className="candidate-checkbox"><input type="checkbox" checked disabled={unavailable} onChange={()=>setDestination(undefined)}/>{destinationCopy[locale][0]}</label>
+    <p>{selectedCopy.name} · {destinationCopy[locale][1]}</p>
+    {selectedCopy.avatar&&<label className="candidate-checkbox"><input type="checkbox" checked={!needsConfirmation} disabled={unavailable}
+     onChange={event=>setReplacement(event.target.checked?selectedCopy:undefined)}/>{destinationCopy[locale][2]}</label>}
+   </section>}
+   {offerChoices?<fieldset className="candidate-sourcing">
+    <legend>{consentText.title}</legend>
+    <label className="candidate-privacy-toggle"><span>{consentText.search}<small>{consentText.searchHelp}</small></span>
+     <input type="checkbox" role="switch" aria-label={consentText.search} disabled={unavailable} checked={sourcing.search_visible} onChange={event=>changeChoices({search_visible:event.target.checked,allow_invitations:false})}/>
+    </label>
+    <label className="candidate-privacy-toggle"><span>{consentText.invite}<small id="invitation-prerequisite">{sourcing.search_visible?consentText.inviteHelp:consentText.prerequisite}</small></span>
+     <input type="checkbox" role="switch" aria-label={consentText.invite} aria-describedby="invitation-prerequisite" disabled={unavailable||!sourcing.search_visible} checked={sourcing.allow_invitations} onChange={event=>changeChoices({...sourcing,allow_invitations:event.target.checked})}/>
+    </label>
+    {sourcing.search_visible&&(currentPreview?<CandidateRecruiterPreview locale={locale} profile={currentPreview}/>:currentPreview===null?<p role="alert">{t.error} <button type="button" onClick={()=>{setPreview(null);setPreviewRetry(n=>n+1)}}>{t.reload}</button></p>:!frozen&&<p role="status">{t.loading}</p>)}
+    <p>{consentText.privacy}</p>
+    <a href="#candidate-blocked-organizations">{consentText.blocked}</a>
+   </fieldset>:<p className="candidate-notice">{t.privacy}</p>}{!editing&&<label className="candidate-checkbox"><input type="checkbox" checked={confirmed} disabled={unavailable||(previewRequired&&!currentPreview)} onChange={e=>setConfirmed(e.target.checked)}/>{offerChoices?consentText.confirm:t.confirm}</label>}</>}
+   <div className="candidate-actions">{step>0&&<button type="button" disabled={unavailable} onClick={()=>{if(step===1&&(experienceEditing||educationEditing)){setHistoryError('historyIncomplete');form.current?.querySelector<HTMLElement>('.professional-history-list')?.focus();return;}setReturning(false);go(step-1);}}>{t.back}</button>}<button type="button" disabled={unavailable} onClick={saveDraft}>{t.save}</button><button className="button-primary" disabled={busy||uploading||(previewRequired&&!currentPreview)||step===2&&(needsConfirmation||invalid.length>0||invalidHistory||!editing&&!confirmed)}>{step===2?(editing?t.update:offerChoices?consentText.create:t.create):returning?c('backReview'):step===1?c('check'):t.next}</button></div>
   </form></div></div>;
 }

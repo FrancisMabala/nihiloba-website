@@ -20,7 +20,7 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     if(path.endsWith('/challenge_fixture'))return reply({status:'verified'});
     if(path.endsWith('/challenge_fixture/session')){signedIn=true;return reply({ok:true});}
     if(path.endsWith('/employment/applications'))return reply({applications:[{reference:'APP_fixture',job_title:'Existing application',employer_name:'Fixture employer',status:'received',created_at:'2026-11-01T10:00:00Z',interview:{},messages:[],status_history:[]}]});
-    if(path.endsWith('/personal/candidate'))return reply({profiles:[{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:00:00Z',archived:false,visibility:'private',has_cv:false,values:{city:'Kinshasa'}}],progress:[],metadata:{categories:[],required:{professional:[],occasional_work:[]}}});
+    if(path.endsWith('/personal/candidate'))return reply({profiles:[{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:00:00Z',archived:false,visibility:'open_to_work',has_cv:false,values:{city:'Kinshasa'}}],progress:[],metadata:{categories:[],required:{professional:[],occasional_work:[]}}});
     if(!path.includes('/job-search/'))return reply({},404);
     if(!signedIn)return reply({},401);
     if(method!=='GET')writes.push({path,body:method==='DELETE'?null:request.postDataJSON()});
@@ -49,6 +49,41 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
   return {writes,switchAccount:()=>{account='b';},expireSession:()=>{signedIn=false;}};
 }
 
+for(const [locale,width] of [['fr',390],['fr',1440],['en',375],['ln',390],['sw',390]] as const){
+ test(`WhatsApp block link reaches profile controls ${locale} ${width}`,async({page},info)=>{
+  await page.setViewportSize({width,height:800});
+  const {writes}=await fixture(page);
+  await page.goto(`${locale==='en'?'':'/'+locale}/shida/space?view=job-search&section=profiles#candidate-blocked-organizations`);
+  const heading=page.locator('#candidate-blocked-organizations');
+  const row=page.locator('.candidate-privacy-block');
+  await expect(row).toContainText('Fixture employer');
+  await expect(heading).toBeFocused();
+  await expect(heading).toBeInViewport();
+  await expect(row.getByRole('button')).toBeInViewport();
+  expect(writes).toHaveLength(0);
+  await page.screenshot({path:info.outputPath(`blocks-${locale}-${width}.png`)});
+  await row.getByRole('button').click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator('.candidate-privacy-settings [role="status"]')).toBeVisible();
+ });
+}
+
+test('late privacy data preserves the current keyboard focus',async({page})=>{
+ await fixture(page);
+ let release!:()=>void;
+ const wait=new Promise<void>(resolve=>{release=resolve});
+ await page.route('**/job-search/privacy/**',async route=>{
+  await wait;
+  await route.fulfill({json:{profiles:[],blocked_organizations:[{reference:'BUS_fixture',name:'Fixture employer'}]}});
+ });
+ await page.goto('/fr/shida/space?view=job-search&section=profiles#candidate-blocked-organizations');
+ const edit=page.getByRole('button',{name:'Modifier le profil'}).first();
+ await edit.focus();
+ release();
+ await expect(page.locator('.candidate-privacy-block')).toBeVisible();
+ await expect(edit).toBeFocused();
+});
+
 for(const [locale,width] of [['fr',320],['fr',390],['fr',1440],['en',320],['ln',320],['sw',320]] as const){
  test(`candidate privacy choices stay usable ${locale} ${width}`,async({page},info)=>{
   await page.setViewportSize({width,height:844});const {writes}=await fixture(page);
@@ -56,7 +91,7 @@ for(const [locale,width] of [['fr',320],['fr',390],['fr',1440],['en',320],['ln',
   const settings=page.locator('.candidate-privacy-settings');
   await expect(settings.locator('input[role="switch"]')).toHaveCount(2);
   await expect(settings).toContainText('Synthetic candidate');
-  await settings.locator('input[role="switch"]').nth(1).check();
+  await settings.locator('input[role="switch"]').nth(1).click();
   await expect(settings.locator('input[role="switch"]').nth(1)).toBeChecked();
   expect(writes.some(item=>item.path.includes('/privacy/profiles/CND_fixture')&&item.body?.allow_invitations===true)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -576,4 +611,100 @@ for(const locale of ['fr','en','ln','sw'])test(`application drafts resume safely
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
  await panel.getByRole('link').click();
  await expect(page).toHaveURL(new RegExp('section=apply&kind=apply&offer=JOB_resume'));
+});
+
+for(const state of ['private','expired','paused','open_to_work']){
+ test(`private invitation guard for ${state} preserves independent availability`,async({page})=>{
+  await fixture(page);
+  const writes:unknown[]=[];
+  const profile={reference:'CND_fixture',type:'professional',version:'2026-11-01T10:00:00Z',visibility:state,discovery_enabled:state!=='open_to_work',show_availability:true,allow_invitations:true,recruiter_preview:{name:'Hidden recruiter preview'}};
+  await page.route('**/job-search/privacy/**',route=>{
+   if(route.request().method()==='GET')return route.fulfill({json:{profiles:[profile],blocked_organizations:[]}});
+   const body=route.request().postDataJSON();writes.push(body);
+   return route.fulfill({json:{profile:{...profile,show_availability:false,allow_invitations:false}}});
+  });
+  await page.goto('/shida/space?view=job-search&section=profiles');
+  const settings=page.locator('.candidate-privacy-settings');
+  const invite=settings.getByRole('switch',{name:'Allow recruiter invitations'});
+  await expect(invite).toBeDisabled();await expect(invite).not.toBeChecked();
+  await expect(settings).not.toContainText('Hidden recruiter preview');
+  await expect(settings).toContainText('Make your profile visible');
+  expect(writes).toEqual([]);
+  await settings.getByRole('switch',{name:'Show my availability'}).click();
+  await expect(settings.getByRole('switch',{name:'Show my availability'})).not.toBeChecked();
+  await expect(settings).toContainText('Preferences saved');
+  expect(writes).toEqual([{show_availability:false,allow_invitations:false,expected_version:profile.version}]);
+ });
+}
+test('candidate privacy discards mismatched responses and rechecks on return',async({page})=>{
+ await fixture(page);
+ let hidden=false;
+ const profile={reference:'CND_fixture',type:'professional',version:'2026-11-01T10:00:00Z',visibility:'open_to_work',discovery_enabled:true,show_availability:true,allow_invitations:false,recruiter_preview:{name:'Original preview'}};
+ await page.route('**/job-search/privacy/**',route=>{
+  if(route.request().method()==='GET')return route.fulfill({json:{profiles:[hidden?{...profile,visibility:'private',discovery_enabled:false}:profile],blocked_organizations:[]}});
+  return route.fulfill({json:{profile:{...profile,reference:'CND_other',allow_invitations:true,recruiter_preview:{name:'Other preview'}}}});
+ });
+ await page.goto('/shida/space?view=job-search&section=profiles');
+ const settings=page.locator('.candidate-privacy-settings');
+ const invite=settings.getByRole('switch',{name:'Allow recruiter invitations'});
+ await invite.click();await expect(settings.getByRole('alert')).toBeVisible();
+ await expect(settings).not.toContainText('Other preview');await expect(invite).not.toBeChecked();
+ hidden=true;await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+ await expect(invite).toBeDisabled();await expect(settings).not.toContainText('Original preview');
+});
+
+for(const width of [375,1440])test(`visibility consent expires on profile refresh ${width}`,async({page},info)=>{
+ await page.setViewportSize({width,height:900});await fixture(page);
+ let version=1;
+ await page.route('**/job-search/privacy/**',route=>{
+  const profile={reference:'CND_fixture',type:'professional',version:String(version),visibility:'private',discovery_enabled:false,allow_invitations:false,show_availability:route.request().method()==='GET',recruiter_preview:null};
+  return route.fulfill({json:route.request().method()==='GET'?{profiles:[profile],blocked_organizations:[]}:{profile}});
+ });
+ const writes:unknown[]=[];
+ await page.route('**/personal/candidate/?*',route=>route.fulfill({json:{profiles:[{reference:'CND_fixture',type:'professional',version:String(version),archived:false,visibility:'private',values:{city:'Goma'},recruiter_preview:{name:'Preview '+version,city:'Goma',desired_titles:['Analyst']}}],progress:[],metadata:meta}}));
+ await page.route('**/personal/candidate/profile/**',route=>{writes.push(route.request().postDataJSON());return route.fulfill({json:{}});});
+ await page.goto('/shida/space?view=job-search&section=profiles');
+ const panel=page.locator('.candidate-profile-panel').first();
+ async function openReview(){
+  await panel.locator('.record-actions summary').click();
+  await panel.getByRole('button',{name:candidateCopy.en.visibility,exact:true}).click();
+ }
+ await openReview();
+ const review=panel.locator('.candidate-visibility-review');
+ await expect(review).toContainText('Preview 1');
+ const agree=review.getByRole('checkbox');
+ await expect(agree).not.toBeChecked();
+ await agree.check();
+ await expect(review.getByRole('button',{name:candidateCopy.en.open,exact:true})).toBeEnabled();
+ await page.screenshot({path:info.outputPath('owner-preview.png'),fullPage:true});
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ version++;
+ await page.locator('.candidate-privacy-settings [role=switch]').first().click();
+ await expect(review).toHaveCount(0);
+ await openReview();await expect(review).toContainText('Preview 2');
+ await expect(agree).not.toBeChecked();
+ await expect(review.getByRole('button',{name:candidateCopy.en.open,exact:true})).toBeDisabled();
+ expect(writes).toEqual([]);
+});
+
+test('late profile refresh cannot replace newer privacy data',async({page})=>{
+ await fixture(page);
+ let count=0,release!:()=>void;
+ const wait=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/personal/candidate/?*',async route=>{
+  const version=++count;
+  if(version===2)await wait;
+  await route.fulfill({json:{profiles:[{reference:'CND_fixture',type:'professional',version:String(version),archived:false,visibility:'private',values:{city:'City '+version}}],progress:[],metadata:meta}});
+ });
+ await page.goto('/shida/space?view=job-search&section=profiles');
+ const panel=page.locator('.candidate-profile-panel').first();
+ await expect(panel).toContainText('City 1');
+ const availability=page.locator('.candidate-privacy-settings [role=switch]').first();
+ try{
+  await availability.click();await expect.poll(()=>count).toBe(2);
+  await availability.click();await expect(panel).toContainText('City 3');
+ }finally{release();}
+ await page.waitForLoadState('networkidle');
+ await expect(panel).toContainText('City 3');
+ await expect(panel).not.toContainText('City 2');
 });
