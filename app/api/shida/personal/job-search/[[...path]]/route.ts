@@ -113,7 +113,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const privacyProfile=path.length===3&&path[0]==='privacy'&&path[1]==='profiles'&&/^CND_[A-Za-z0-9_-]{1,70}$/.test(path[2]);
  const privacyOrganization=path.length===3&&path[0]==='privacy'&&path[1]==='organizations'&&/^BUS_[A-Za-z0-9_-]{1,70}$/.test(path[2]);
  const reference=/^[A-Za-z0-9_-]{1,100}$/;
- const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts'].includes(path[0]))
+ const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts','application-drafts'].includes(path[0]))
   ||((recommendations||summary||privacy)&&method==='GET')||(privacyProfile&&method==='PUT')||(privacyOrganization&&method==='DELETE')||(savedSearchList&&['GET','POST'].includes(method))
   ||(savedSearchItem&&method==='PUT')||(savedSearchDelete&&method==='POST')
   ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
@@ -128,7 +128,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const cards=method==='GET'&&path.length===1&&path[0]==='following'&&query.getAll('cards').length===1&&query.get('cards')==='1'&&!overview;
  if(cards)query.delete('cards');
  if(overview)query.delete('preview');
- if(!allowed||[...query].length>2||query.getAll('language').length>1||query.getAll('page').length>1||[...query].some(([k,v])=>k==='language'?!['fr','en','ln','sw'].includes(v):k==='page'?method!=='GET'||!['saved','following'].includes(path[0])||!/^\d{1,5}$/.test(v)||Number(v)<1||Number(v)>10000:true))return fail(404);
+ if(!allowed||[...query].length>2||query.getAll('language').length>1||query.getAll('page').length>1||[...query].some(([k,v])=>k==='language'?!['fr','en','ln','sw'].includes(v):k==='page'?method!=='GET'||!['saved','following','application-drafts'].includes(path[0])||!/^\d{1,5}$/.test(v)||Number(v)<1||Number(v)>10000:true))return fail(404);
  const origin=personalRequestOrigin(request);
  if(request.headers.get('sec-fetch-site')==='cross-site'||method!=='GET'&&!origin)return fail(403);
  const token=(await cookies()).get(PERSONAL_SESSION_COOKIE)?.value;
@@ -186,6 +186,16 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
       (item.location==null||typeof item.location==='string'&&item.location.length<=180)&&Array.isArray(item.reason_codes)&&item.reason_codes.every(code=>['desired_title','skills','experience','category','city','preferred_area'].includes(String(code)));
    }))return fail(502);
    return Response.json({has_profile:result.has_profile,recommendations:result.recommendations.map((row:{reference:string;title:string;location?:string|null;reason_codes:string[]})=>({reference:row.reference,title:row.title,location:row.location??null,reason_codes:row.reason_codes}))},{headers:PRIVATE_HEADERS});
+  }
+  if(path[0]==='application-drafts'){
+   if(!Array.isArray(result?.items)||result.items.length>20||result.page!==Number(query.get('page')||1)||typeof result.has_more!=='boolean'||(result.has_more&&result.items.length!==20))return fail(502);
+   const seen=new Set<string>();
+   const items=[];
+   for(const row of result.items){
+    if(typeof row?.reference!=='string'||!/^JOB_[A-Za-z0-9_-]{1,96}$/.test(row.reference)||seen.has(row.reference)||typeof row.title!=='string'||!row.title.trim()||row.title.length>180)return fail(502);
+    seen.add(row.reference);items.push({reference:row.reference,title:row.title});
+   }
+   return Response.json({page:result.page,has_more:result.has_more,items},{headers:PRIVATE_HEADERS});
   }
   if(summary){
    const fields=['saved_offers','applications','followed_employers','interviews','unread_messages','drafts'] as const;

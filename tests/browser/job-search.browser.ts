@@ -24,6 +24,7 @@ async function fixture(page:Page,{guest=false,directory=false,expired=false,init
     if(!path.includes('/job-search/'))return reply({},404);
     if(!signedIn)return reply({},401);
     if(method!=='GET')writes.push({path,body:method==='DELETE'?null:request.postDataJSON()});
+    if(path.endsWith('/application-drafts'))return reply({items:[],page:1,has_more:false});
     if(path.endsWith('/privacy'))return reply({profiles:[{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:00:00Z',visibility:'open_to_work',discovery_enabled:true,show_availability:availability,allow_invitations:invitations,recruiter_preview:{name:'Synthetic candidate',desired_titles:['Accountant'],city:'Kinshasa',availability:availability?'Now':null}}],blocked_organizations:blockedOrganization?[{reference:'BUS_fixture',name:'Fixture employer'}]:[]});
     if(path.includes('/privacy/profiles/')){const body=request.postDataJSON();availability=body.show_availability;invitations=body.allow_invitations;return reply({profile:{reference:'CND_fixture',type:'professional',version:'2026-11-01T10:01:00Z',visibility:'open_to_work',discovery_enabled:true,show_availability:availability,allow_invitations:invitations,recruiter_preview:{name:'Synthetic candidate',desired_titles:['Accountant'],city:'Kinshasa',availability:availability?'Now':null}}});}
     if(path.includes('/privacy/organizations/')){blockedOrganization=false;return reply({blocked:false});}
@@ -79,6 +80,8 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,390,7
   await expect(page.locator('#candidate-tools,.job-search-more')).toHaveCount(0);
   await page.locator('[data-counter=drafts]').click();
   await expect(page.locator('#candidate-draft-destinations a')).toHaveCount(4);
+  await expect(page.locator('#candidate-draft-destinations a').first()).toHaveAttribute('href',base+'applications#application-drafts');
+  await expect(page.locator('.job-search-todo a').last()).toHaveAttribute('href',base+'applications#application-drafts');
   await page.locator('[data-counter=drafts]').click();
   await expect(page.locator('#candidate-draft-destinations')).toBeHidden();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
@@ -560,3 +563,17 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,390,7
   expect(writes).toEqual([]);
  });
 }
+
+for(const locale of ['fr','en','ln','sw'])test(`application drafts resume safely after retry in ${locale}`,async({page})=>{
+ await fixture(page);await page.setViewportSize({width:locale==='en'?1280:320,height:820});
+ let count=0;
+ await page.route('**/job-search/application-drafts/**',route=>++count===1?route.fulfill({status:503,json:{}}):route.fulfill({json:{items:[{reference:'JOB_resume',title:'Gestion administrative et comptable'}],page:1,has_more:false}}));
+ const path=(locale==='en'?'':'/'+locale)+'/shida/space?view=job-search&section=';
+ await page.goto(path+'applications#application-drafts');
+ const panel=page.locator('#application-drafts');
+ await panel.getByRole('alert').getByRole('button').click();
+ await expect(panel.getByRole('link')).toHaveAttribute('href',path+'apply&kind=apply&offer=JOB_resume');
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await panel.getByRole('link').click();
+ await expect(page).toHaveURL(new RegExp('section=apply&kind=apply&offer=JOB_resume'));
+});

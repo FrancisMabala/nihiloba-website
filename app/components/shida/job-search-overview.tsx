@@ -90,7 +90,7 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
     aria-expanded={item.key==='drafts'?showDrafts:undefined} aria-controls={item.key==='drafts'?'candidate-draft-destinations':undefined}
     onClick={item.key==='drafts'?event=>{event.preventDefault();setShowDrafts(value=>!value);}:undefined}><SpaceIcon name={item.icon}/><strong>{item.value===undefined?'—':fmt.format(item.value)}</strong><span>{item.label(item.value??0).toLocaleLowerCase(locale)}</span></a>)}</div>
   <nav id="candidate-draft-destinations" hidden={!showDrafts} aria-label={x.drafts}>
-   {(['applications','profiles','cvs','documents'] as const).map(key=><a key={key} href={path(key)}>{labels[key]}</a>)}
+   {(['applications','profiles','cvs','documents'] as const).map(key=><a key={key} href={key==='applications'?path(key)+'#application-drafts':path(key)}>{labels[key]}</a>)}
   </nav>
   {summary.failed&&<p role="alert">{t.error} <button type="button" onClick={summary.retry}>{t.retry}</button></p>}
   <CandidateRecommendations revision={revision} locale={locale} binding={binding} onUnauthorized={unauthorized}/>
@@ -127,7 +127,7 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
    <section className="job-search-todo"><h2>{x.todo}</h2>
     {actions.interview_confirmations>0&&<a href={path('interviews')}><strong>{fmt.format(actions.interview_confirmations)}</strong> {x.confirmations}</a>}
     {!!unread&&<a href={conversations}><strong>{fmt.format(unread)}</strong> {x.unread}</a>}
-    {actions.incomplete_applications>0&&<a href={path('applications')}><strong>{fmt.format(actions.incomplete_applications)}</strong> {x.incomplete}</a>}
+    {actions.incomplete_applications>0&&<a href={path('applications')+'#application-drafts'}><strong>{fmt.format(actions.incomplete_applications)}</strong> {x.incomplete}</a>}
    </section>}
   <div className="search-panels">
    {panel(u.recent,apps,page=>page.applications.length?[...page.applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).slice(0,JOB_PREVIEW_LIMIT).map(a=>

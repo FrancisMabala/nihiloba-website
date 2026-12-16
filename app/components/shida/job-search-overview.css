@@ -69,3 +69,9 @@
  .search-tabs { flex-wrap:wrap; gap:0 .6rem; }
  .search-tabs a { white-space:normal; min-height:44px; }
 }
+
+.application-drafts{scroll-margin-top:6rem;margin-block:1rem}
+.application-drafts h3{margin:0 0 .4rem;font:600 1.05rem/1.35 system-ui,sans-serif}
+.application-drafts .search-row-link{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;overflow-wrap:anywhere}
+.application-drafts .search-row-link strong{color:#08633c;font-size:.94rem}
+.application-drafts button{min-height:44px;background:white;border:0;color:#08633c;font:inherit;font-weight:600}

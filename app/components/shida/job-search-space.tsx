@@ -12,6 +12,7 @@ import {CandidateDocumentWorkspace} from './candidate-document-workspace';
 import {CandidateInterviewList} from './candidate-interview-list';
 import {leaveWork} from '../../lib/wenze-work';
 import {useConfirmation} from './confirmation-dialog';
+import {ApplicationDrafts} from './application-drafts';
 import {JobOverview} from './job-search-overview';
 import './candidate-profile-space.css';
 import './job-search-overview.css';
@@ -90,6 +91,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
   {confirmation}
   <JobSearchNavigation locale={locale} section={section}/>
   {(section==='saved'||section==='applications'||section==='following')&&<h2 className="workspace-heading">{countLabel||(section==='saved'?t.saved:section==='applications'?t.applications:t.following)}</h2>}
+  {section==='applications'&&<ApplicationDrafts locale={locale} binding={binding} unauthorized={onUnauthorized} key={revision}/>}
   {notice&&<div className="workspace-toast" role="status"><span>{notice}</span>{undoItem&&<button type="button" disabled={busy} onClick={undoRemoval}>{savedCopy[locale].undo}</button>}</div>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}

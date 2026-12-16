@@ -226,3 +226,21 @@ it('forwards only a channel choice for the current account, never a supplied add
  expect(String(upstream.mock.calls[0][0])).toMatch(/\/job-search\/delivery-channel$/);
  expect(upstream.mock.calls[0][1]?.body).toBe('{"channel":"email"}');
 });
+
+it('projects only resumable public job references and titles from private drafts',async()=>{
+ const path=context(['application-drafts']);
+ const get=()=>GET(request('GET',undefined,{},'?page=1&language=fr'),path);
+ const item={reference:'JOB_safe',title:'Comptable',profile_ref:'private',screening_answers:{answer:'secret'}};
+ upstream.mockResolvedValueOnce(Response.json({items:[item],page:1,has_more:false}));
+ const response=await get();
+ expect(response.status).toBe(200);
+ expect(response.headers.get('cache-control')).toContain('no-store');
+ expect(await response.json()).toEqual({items:[{reference:'JOB_safe',title:'Comptable'}],page:1,has_more:false});
+ for(const rows of [[item,item],[{...item,reference:'../other'}],[{...item,title:null}]]){
+  upstream.mockResolvedValueOnce(Response.json({items:rows,page:1,has_more:false}));
+  expect((await get()).status).toBe(502);
+ }
+ expect((await GET(request('GET',undefined,{},'?page=0'),path)).status).toBe(404);
+ expect((await POST(request('POST','{}'),path)).status).toBe(404);
+ jar.clear();expect((await get()).status).toBe(401);
+});
