@@ -163,6 +163,11 @@ for(const width of [390,1440])test('malformed Meda listings preserve other activ
  const listings=page.locator('.my-listings');
  const alert=listings.getByRole('alert');
  await expect(alert).toBeVisible({timeout:5000});
+ await expect(alert).toContainText('Impossible de charger vos annonces Meda.');
+ const retry=alert.getByRole('button',{name:'Réessayer',exact:true});
+ await retry.focus();
+ await expect(retry).toBeFocused();
+ expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
  await expect(listings).toContainText('Lampe rechargeable');
  await page.screenshot({path:info.outputPath('unavailable.png'),fullPage:true});
  for(const attempt of [2,3,4,5]){
