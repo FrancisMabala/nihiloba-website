@@ -731,3 +731,27 @@ test('late profile refresh cannot replace newer privacy data',async({page})=>{
  await expect(panel).toContainText('City 3');
  await expect(panel).not.toContainText('City 2');
 });
+for(const width of [390,1440])test('slow recommendations recover independently at '+width,async({page})=>{
+ await page.setViewportSize({width,height:820});
+ await page.clock.install();
+ await fixture(page,{initialSaved:true});
+ let reads=0;
+ await page.route('**/job-search/recommendations/?**',route=>{
+  if(++reads===1)return;
+  return route.fulfill({json:{has_profile:false,recommendations:[]}});
+ });
+ await page.goto('/fr/shida/space?view=job-search&section=overview');
+ const panel=page.locator('.candidate-recommendations');
+ await expect(page.getByText('Cash Sales Manager')).toBeVisible();
+ await expect(panel.getByRole('status',{name:jobSearchCopy.fr.loading})).toBeVisible();
+ await page.clock.fastForward(16000);
+ await expect(panel.getByRole('alert')).toBeVisible();
+ await expect(page.getByText('Existing application')).toBeVisible();
+ expect(reads).toBe(1);
+ await panel.getByRole('button').press('Enter');
+ await expect(panel.getByRole('heading')).toBeFocused();
+ await expect(panel.locator('.recommendation-invite a')).toBeVisible();
+ expect(reads).toBe(2);
+ await expect(page.getByText('Cash Sales Manager')).toBeVisible();
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

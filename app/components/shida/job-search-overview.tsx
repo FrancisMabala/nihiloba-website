@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useState,type ReactNode} from 'react';
 import {jobSearchCopy,jobSearchPath,type JobSearchSection} from '../../lib/job-search-copy';
 import {personalSpaceMobileCopy} from '../../lib/personal-space-mobile-copy';
 import {candidateWorkspaceCopy} from '../../lib/candidate-workspace-copy';
@@ -8,6 +8,7 @@ import {JobSearchError,jobSearchRequest,JOB_PREVIEW_LIMIT,type JobSearchItem,typ
 import {loadApplicationPage} from '../../services/shida/employment-browser-client';
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
 import {SpaceIcon} from './account-space-icon';
+import {useJobOverviewSection as useSection,OverviewPlaceholder,overviewHeading} from './job-overview-section';
 import {CandidateRecommendations} from './candidate-recommendations';
 import {MarketplaceImage} from './marketplace-image';
 import {candidateResumeStep} from '../../lib/candidate-ux';
@@ -38,23 +39,6 @@ function profileOverview(data:Profiles):Profiles{
 
 type Summary={saved_offers:number;applications:number;followed_employers:number;interviews:number;unread_messages:number;drafts:number;to_do:{interview_confirmations:number;incomplete_applications:number}};
 
-function useSection<T>(read:(signal:AbortSignal)=>Promise<T>,unauthorized:()=>void,revision:number){
- const [data,setData]=useState<T|null>(null),[failed,setFailed]=useState(false),[version,setVersion]=useState(0);
- const latest=useRef({read,unauthorized});useEffect(()=>{latest.current={read,unauthorized};});
- useEffect(()=>{
-  const controller=new AbortController();
-  latest.current.read(controller.signal).then(value=>{
-   if(!controller.signal.aborted){setData(value);setFailed(false);}
-  },err=>{
-   if(controller.signal.aborted)return;
-   if(err?.status===401)latest.current.unauthorized();
-   else {setData(null);setFailed(true);}
-  });
-  return ()=>controller.abort();
- },[revision,version]);
- return {data,failed,retry:()=>{setFailed(false);setVersion(v=>v+1);}};
-}
-
 export function JobOverview({locale,binding,destination,unauthorized,revision}:{locale:Locale;binding:string;destination:(item:JobSearchItem)=>string;unauthorized:()=>void;revision:number}){
  const t=jobSearchCopy[locale],u=jobOverviewCopy[locale],x=jobOverviewExtraCopy[locale];
  const summary=useSection(s=>jobSearchRequest<Summary>(binding,locale,'summary','GET',undefined,s),unauthorized,revision);
@@ -74,8 +58,8 @@ export function JobOverview({locale,binding,destination,unauthorized,revision}:{
  const path=(section:JobSearchSection)=>jobSearchPath(locale,section);
  function panel<T>(title:string,state:ReturnType<typeof useSection<T>>,render:(d:T)=>ReactNode,more?:JobSearchSection){
   if(!state.failed && state.data && typeof state.data==="object" && "total" in state.data && state.data.total===0)return null;
-  return <section className="search-panel"><header><h2>{title}</h2>{more&&<a href={path(more)} aria-label={title+' — '+u.all}>{u.all}</a>}</header>
-   {state.failed?<div role="alert">{t.error} <button onClick={state.retry}>{t.retry}</button></div>:state.data===null?<p role="status">{t.loading}</p>:render(state.data)}</section>;
+  return <section className="search-panel"><header><h2 ref={overviewHeading} data-overview-heading tabIndex={-1}>{title}</h2>{more&&<a href={path(more)} aria-label={title+' — '+u.all}>{u.all}</a>}</header>
+   {state.failed?<div role="alert">{t.error} <button onClick={state.retry}>{t.retry}</button></div>:state.data===null?<OverviewPlaceholder label={t.loading}/>:render(state.data)}</section>;
  }
  const plural=new Intl.PluralRules(locale),fmt=new Intl.NumberFormat(locale);
  return <>
