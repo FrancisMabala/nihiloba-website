@@ -199,24 +199,42 @@ function ExternalApplicationRequirements({locale,requirements}:{locale:Locale;re
   </>;
 }
 
+
+const paymentWarning = {
+ fr:"Ne payez jamais pour postuler.",
+ en:"Never pay to apply.",
+ ln:"Kofuta mbongo ata moke te mpo na kosɛnga mosala.",
+ sw:"Usilipe kamwe ili kuomba kazi.",
+};
+
+function ApplicationSafety({locale}:{locale:Locale}) {
+ return <p className="job-payment-warning"><SpaceIcon name="warning"/><span><strong>{paymentWarning[locale]}</strong> {jobDiscoveryCopy[locale].safety}</span></p>;
+}
+
+export function JobListLogo({employer}:{employer:PublicJobEmployerSummary}) {
+ return <span className="job-employer-image" aria-hidden="true"><MarketplaceImage src={safePublicImageUrl(employer.profile_image?.url)} alt="" fallback={initials(employer.name)} sizes="36px"/></span>;
+}
+
 export function JobDetailContent({locale,item,similar,embedded=false,preview=false}:{locale:Locale;item:PublicJob;similar:PublicJobSummary[];embedded?:boolean;preview?:boolean}) {
   const t=copy[locale],d=detailCopy[locale],u=jobDiscoveryCopy[locale],Title=embedded&&!preview?"h2":"h1",Content=embedded?"div":"main";
   const location=jobLocation(item),published=displayDate(item.published_at,locale),deadline=displayDate(item.application_deadline,locale),start=displayDate(item.start_date,locale),social=safePublicExternalUrl(item.public_social_link),source=safePublicExternalUrl(item.external_source?.canonical_url),href=jobPath(locale,item),salary=cardCompensation(item,locale),experience=experienceText(item,locale),inactive=["expired","archived","closed","source_invalid"].includes(item.lifecycle_state);
   const structuredValues=[item.short_summary,item.responsibilities,item.qualifications,experience,item.education,item.skills,item.personal_qualities,item.languages,item.benefits,item.employment_conditions],hasStructuredContent=structuredValues.some((value)=>Boolean(value?.trim())),legacyFallback=hasStructuredContent?null:item.description_fallback||item.description;
   if(item.origin==='direct'&&item.offer_type==='individual'){
     const c=individualApplicationCopy[locale],timing=missionTiming(item.duration_frequency,locale);
-    const facts=[[t.compensation,item.salary_visibility==="hidden"?null:item.salary?.period?salary:item.compensation||salary],[missionText(locale,'frequency'),timing.condition],[missionText(locale,'daysLabel'),timing.days],[individualEligibilityCopy[locale].schedule,item.work_schedule],[individualEligibilityCopy[locale].start,start]].filter(([,value])=>value);
+    const facts=[[t.compensation,item.salary_visibility==="hidden"?null:item.salary?.period?salary:item.compensation||salary],[missionText(locale,'frequency'),timing.condition],[missionText(locale,'daysLabel'),timing.days],[individualEligibilityCopy[locale].schedule,item.work_schedule],[individualEligibilityCopy[locale].start,start],[t.deadline,deadline]].filter(([,value])=>value);
     return <section className="section mission-public-section"><div className="container mission-public">
      {!embedded&&<JobResultsLink href={marketplacePath(locale,'/shida/emplois')} locale={locale}/>}
      <div className="mission-public-status"><span className="job-type-label">{listingText(locale,'jobType')}</span></div>
      <Title>{item.title}</Title>{location&&<p>{location}</p>}
      <IndividualJobAction key={`${item.public_ref}:${item.lifecycle_state}:${hasSupportedApplication(item)}`} locale={locale} reference={item.public_ref} available={hasSupportedApplication(item)} lifecycle={item.lifecycle_state}/>
-     {facts.length>0&&<dl className="mission-public-facts">{facts.map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
-     <section className="mission-card"><h2>{listingText(locale,'mission')}</h2><OfferText value={item.short_summary||item.description_fallback||item.description||''}/>
+     {facts.length>0&&<dl className="mission-public-facts">{facts.map(([label,value])=><div key={label} className={label===t.compensation?"mission-pay":undefined}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
+     {(item.short_summary||item.description_fallback||item.description||item.responsibilities||item.qualifications||item.optional_experience||item.employment_conditions||item.skills||item.personal_qualities||item.education||item.languages)&&<section className="mission-card">
+     {(item.short_summary||item.description_fallback||item.description)&&<><h2>{listingText(locale,'mission')}</h2><OfferText value={item.short_summary||item.description_fallback||item.description||''}/></>}
      {item.responsibilities&&<StructuredJobSection title={d.responsibilities} value={item.responsibilities}/>}
-     {(item.qualifications||item.optional_experience||item.employment_conditions||item.skills||item.personal_qualities||item.education||item.languages)&&<><h2>{c.requirements}</h2><OfferText value={[item.qualifications,item.optional_experience,item.employment_conditions,item.skills,item.personal_qualities,item.education,item.languages].filter(Boolean).join('\n\n')}/></>}</section>
+     {(item.qualifications||item.optional_experience||item.employment_conditions||item.skills||item.personal_qualities||item.education||item.languages)&&<><h2>{c.requirements}</h2><OfferText value={[item.qualifications,item.optional_experience,item.employment_conditions,item.skills,item.personal_qualities,item.education,item.languages].filter(Boolean).join('\n\n')}/></>}</section>}
      <div className="mission-publisher">{c.publisher} · <PersonalEmployerIdentity employer={item.employer} locale={locale}/></div>
      <div className="mission-actions"><JobPublicActions locale={locale} jobReference={item.public_ref} title={item.title} path={href} origin="direct" canShare={item.relationship_capabilities.can_share} canSave={item.relationship_capabilities.can_save}/></div>
+     <ApplicationSafety locale={locale}/>
      <JobReportLink locale={locale} jobReference={item.public_ref} reportUrl={item.report_url}/>
     </div></section>;
   }
@@ -279,9 +297,9 @@ export function JobDetailContent({locale,item,similar,embedded=false,preview=fal
         </dl>}
         {item.origin === 'external' && <StructuredJobSection title={factsCopy[locale].instructions} value={item.external_source?.application_instructions || null}/>}
         {item.origin==="external"&&item.external_source&&<section className="job-external-source"><h2>{d.source}</h2><p>{item.external_source.explanation}</p>{source&&<a href={source} target="_blank" rel="noopener noreferrer">{item.external_source.source_label}</a>}</section>}
-        {!embedded&&<section className="job-final-action"><Link href={marketplacePath(locale,"/shida/emplois")}>{inactive?(({fr:"Voir des offres similaires",en:"View similar jobs",ln:"Tala misala ya ndenge moko",sw:"Tazama kazi zinazofanana"})[locale]):t.back}</Link></section>}
+        {!embedded&&<section className="job-final-action">{inactive?<Link href={marketplacePath(locale,"/shida/emplois")}>{(({fr:"Voir des offres similaires",en:"View similar jobs",ln:"Tala misala ya ndenge moko",sw:"Tazama kazi zinazofanana"})[locale])}</Link>:<JobResultsLink href={marketplacePath(locale,"/shida/emplois")} locale={locale}/>}</section>}
       </Content>
-      <aside className="job-detail-sidebar"><section className="job-application-panel" id="job-application"><h2>{u.applicationSection}</h2>{whatsappApplication&&!webApplication&&<><p>{u.handoff}</p><p className="job-application-account">{u.account}</p></>}{(!inactive&&applyButton&&<JobMobileApplication>{applyButton}</JobMobileApplication>)||<p className="marketplace-action-unavailable">{t.actionUnavailable}</p>}{webApplication&&whatsappApplication&&!inactive&&<><p>{u.handoff}</p><a href={directAction!} target="_blank" rel="noopener noreferrer">{u.continue}</a></>}{externalMethodsVisible&&<div className="job-external-methods"><ExternalApplicationRequirements locale={locale} requirements={item.external_requirements}/>{contactButton!==applyButton&&contactButton}{websiteButton!==applyButton&&websiteButton}</div>}{item.origin==='external'&&!inactive&&<p className="job-no-profile">{{fr:'Aucun profil de chercheur d’emploi SHIDA requis pour postuler.',en:'No SHIDA jobseeker profile is required to apply.',ln:'Profil ya moluki mosala ya SHIDA esengami te mpo na kotinda bosɛngi.',sw:'Wasifu wa mtafuta kazi wa SHIDA hauhitajiki kutuma ombi.'}[locale]}</p>}{!preview&&(webApplication||whatsappApplication)&&<Link href={marketplacePath(locale,`/shida/space?view=candidate&job=${encodeURIComponent(item.public_ref)}`)}>{candidateCopy[locale].title}</Link>}{!preview&&item.origin!=="external"&&<Link className="job-my-applications" href={jobSearchPath(locale,'applications')}>{u.applications} →</Link>}</section><section className="job-applicant-safety"><p><SpaceIcon name="warning"/><span>{u.safety}</span></p>{!preview&&<JobReportLink locale={locale} jobReference={item.public_ref} reportUrl={item.report_url}/>}</section></aside>
+      <aside className="job-detail-sidebar"><section className="job-application-panel" id="job-application"><h2>{u.applicationSection}</h2>{whatsappApplication&&!webApplication&&<><p>{u.handoff}</p><p className="job-application-account">{u.account}</p></>}{(!inactive&&applyButton&&<JobMobileApplication>{applyButton}</JobMobileApplication>)||<p className="marketplace-action-unavailable">{t.actionUnavailable}</p>}{webApplication&&whatsappApplication&&!inactive&&<><p>{u.handoff}</p><a href={directAction!} target="_blank" rel="noopener noreferrer">{u.continue}</a></>}{externalMethodsVisible&&<div className="job-external-methods"><ExternalApplicationRequirements locale={locale} requirements={item.external_requirements}/>{contactButton!==applyButton&&contactButton}{websiteButton!==applyButton&&websiteButton}</div>}{item.origin==='external'&&!inactive&&<p className="job-no-profile">{{fr:'Aucun profil de chercheur d’emploi SHIDA requis pour postuler.',en:'No SHIDA jobseeker profile is required to apply.',ln:'Profil ya moluki mosala ya SHIDA esengami te mpo na kotinda bosɛngi.',sw:'Wasifu wa mtafuta kazi wa SHIDA hauhitajiki kutuma ombi.'}[locale]}</p>}{!preview&&(webApplication||whatsappApplication)&&<Link href={marketplacePath(locale,`/shida/space?view=candidate&job=${encodeURIComponent(item.public_ref)}`)}>{candidateCopy[locale].title}</Link>}{!preview&&item.origin!=="external"&&<Link className="job-my-applications" href={jobSearchPath(locale,'applications')}>{u.applications} →</Link>}</section><section className="job-applicant-safety"><ApplicationSafety locale={locale}/>{!preview&&<JobReportLink locale={locale} jobReference={item.public_ref} reportUrl={item.report_url}/>}</section></aside>
     </div></section>
     {!embedded&&similar.length>0&&<section className="section job-similar"><div className="container"><h2>{u.similar}</h2><div className="job-result-list">{similar.map(other=><JobCard key={other.public_ref} item={other} locale={locale}/>)}</div></div></section>}
   </>;

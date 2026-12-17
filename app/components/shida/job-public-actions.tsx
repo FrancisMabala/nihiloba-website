@@ -148,5 +148,5 @@ export function JobResultsLink({locale,href}:{locale:Locale;href:string}){
  const anchor = useRef<HTMLAnchorElement>(null);
  useEffect(()=>{if(!anchor.current)return;const saved=jobResultsReturn(href);if(saved){anchor.current.href=saved;return;}if(!document.referrer)return;const previous=new URL(document.referrer);
  if(previous.origin===location.origin&&previous.pathname.replace(/\/$/,'')===href.replace(/\/$/,''))anchor.current.href=previous.pathname+previous.search;},[href]);
- return <a ref={anchor} href={href} onClick={()=>markJobResultsReturn()}>← {{fr:'Toutes les offres',en:'All jobs',ln:'Misala nyonso',sw:'Kazi zote'}[locale]}</a>;
+ return <a ref={anchor} href={href} onClick={()=>markJobResultsReturn()}>← {{fr:'Retour aux offres',en:'Back to jobs',ln:'Zonga na misala',sw:'Rudi kwenye nafasi za kazi'}[locale]}</a>;
 }

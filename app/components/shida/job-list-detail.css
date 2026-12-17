@@ -66,3 +66,11 @@
  .job-list-row .job-category-icon {width:30px;height:30px;flex-basis:30px}
  .job-list-arrow {display:none}
 }
+
+.job-list-row .job-employer-image {position:relative;display:grid;place-items:center;overflow:hidden;flex:0 0 36px;width:36px;height:36px;border-radius:9px;background:#e6f4ea;color:#155139;font-weight:600}
+.job-list-row .job-employer-image img {object-fit:contain}
+.job-row-saveable {position:relative}
+.job-row-saveable .job-list-row {padding-inline-end:48px}
+.job-list-bookmark {position:absolute;inset:6px 4px auto auto;display:grid;place-items:center;width:44px;height:44px;color:#174e38;border-radius:10px}
+.job-list-bookmark svg {width:20px;height:20px}
+.job-list-bookmark:hover,.job-list-bookmark:focus-visible {background:#d7eddf}

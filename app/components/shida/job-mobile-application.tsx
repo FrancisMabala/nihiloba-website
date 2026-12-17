@@ -19,6 +19,10 @@ export function JobMobileApplication({children}:{children:ReactNode}){
  window.addEventListener('scroll',update,{passive:true});window.addEventListener('resize',update);window.visualViewport?.addEventListener('resize',update);window.visualViewport?.addEventListener('scroll',update);update();
  return()=>{cancelAnimationFrame(frame);resize.disconnect();window.removeEventListener('scroll',update);window.removeEventListener('resize',update);window.visualViewport?.removeEventListener('resize',update);window.visualViewport?.removeEventListener('scroll',update);};
  },[]);
- function reveal(){if(!position.fixed)return;setPosition(old=>({...old,fixed:false}));requestAnimationFrame(()=>anchor.current?.scrollIntoView({block:'center'}));}
+ function reveal(){
+  // A new-tab application leaves the reader on this offer. Only inline
+  // actions need to bring their expanded content into the viewport.
+  if(!position.fixed||content.current?.querySelector('.job-new-tab-hint'))return;
+  setPosition(old=>({...old,fixed:false}));requestAnimationFrame(()=>anchor.current?.scrollIntoView({block:'center'}));}
  return <div ref={anchor} className="job-application-anchor" style={position.fixed?{minHeight:position.height}:undefined}><div ref={content} className={position.fixed?'job-mobile-application is-fixed':'job-mobile-application'} style={position.fixed?{bottom:position.bottom}:undefined} onClickCapture={reveal}>{children}</div></div>;
 }

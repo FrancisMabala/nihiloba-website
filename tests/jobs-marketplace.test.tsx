@@ -274,3 +274,12 @@ describe("Canonical managed organisation profiles", () => {
     expect(html).not.toContain("Follow the organisation");
   });
 });
+
+it.each(['fr','en','ln','sw'] as const)('shows the safety warning on both offer types without leaking hidden pay in %s',locale=>{
+ for(const item of [detail,{...detail,...individual}]){
+  const html=renderToStaticMarkup(<JobDetailContent locale={locale} item={{...item,salary_visibility:'hidden',compensation:'PRIVATE_AMOUNT'}} similar={[]}/>);
+  expect(html).toContain('job-payment-warning');
+  if(locale==='fr')expect(html).toContain('<strong>Ne payez jamais pour postuler.</strong>');
+  expect(html).not.toContain('PRIVATE_AMOUNT');
+ }
+});

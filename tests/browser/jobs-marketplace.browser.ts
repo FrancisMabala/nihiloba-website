@@ -252,3 +252,23 @@ test('job filters preserve the search and discard dismissed changes',async({page
  expect(new URL(page.url()).searchParams.get('city')).toBe('Kinshasa');
  expect(new URL(page.url()).searchParams.get('view')).toBe('professional');
 });
+
+test('mobile return keeps the filtered list and its scroll position',async({page})=>{
+ await page.setViewportSize({width:390,height:640});
+ await signInReader(page);
+ await page.goto('/fr/shida/emplois/?view=professional&city=Kinshasa&category=skilled_trades_maintenance&page=1');
+ await page.getByRole('button',{name:'Tout refuser',exact:true}).click();
+ const list=page.url();
+ const row=page.locator('#main-content .job-list-row').first();
+ await row.evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));
+ await row.evaluate(element=>element.addEventListener('click',()=>sessionStorage.setItem('test:clicked-at',String(scrollY)),{capture:true,once:true}));
+ await row.click();
+ const back=page.getByRole('link',{name:/Retour aux offres/});
+ await expect(back).toHaveCount(2);
+ for(const link of await back.all())await expect(link).toHaveAttribute('href',new URL(list).pathname+new URL(list).search);
+ const scroll=await page.evaluate(()=>Number(sessionStorage.getItem('test:clicked-at')));
+ expect(scroll).toBeGreaterThan(0);
+ await back.first().click();
+ await expect(page).toHaveURL(list);
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(scroll);
+});

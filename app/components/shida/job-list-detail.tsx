@@ -9,9 +9,11 @@ import {rememberJobResults} from "../../lib/job-results-return";
 import {JobAccessLink} from "./job-access";
 import {JobDetailPage} from "./job-detail-reader";
 import {JobCategoryIcon} from "./job-discovery-ui";
-import {cardCompensation,contractLabel,copy,employerPath,jobFactText,jobPath,organizationLabel,originLabel,PersonalEmployerIdentity} from "./job-presentation";
+import {JobListLogo,cardCompensation,contractLabel,copy,employerPath,jobFactText,jobPath,organizationLabel,originLabel,PersonalEmployerIdentity} from "./job-presentation";
 import {safePersonalEmployerPhotoUrl} from '../../lib/safe-public-url';
 import {plainOfferText} from "./offer-text";
+import {SpaceIcon} from "./account-space-icon";
+import {jobSearchCopy} from "../../lib/job-search-copy";
 import "./job-list-detail.css";
 
 const desktopQuery="(min-width: 1024px)";
@@ -70,9 +72,9 @@ export function JobListDetail({items,locale}:{items:PublicJobSummary[];locale:Se
     <ul className="job-list-rows" aria-label={copy[locale].jobs}>
       {items.map(item=>{
         const salary=cardCompensation(item,locale),location=jobLocation(item),trust=organizationLabel(item,locale);
-        return <li key={item.public_ref}>
+        return <li key={item.public_ref} className={item.relationship_capabilities.can_save?"job-row-saveable":undefined}>
           <JobAccessLink href={jobPath(locale,item)} className="job-list-row" current={desktop&&item.public_ref===current.public_ref} controls={desktop?paneId:undefined} onClick={event=>select(event,item)}>
-            {item.offer_type==='individual'&&safePersonalEmployerPhotoUrl(item.employer.profile_image?.url)?<PersonalEmployerIdentity employer={item.employer} locale={locale} compact/>:<JobCategoryIcon category={item.professional_category||item.category} individual={item.offer_type==="individual"}/>}
+            {item.offer_type==="enterprise"?<JobListLogo employer={item.employer}/>:safePersonalEmployerPhotoUrl(item.employer.profile_image?.url)?<PersonalEmployerIdentity employer={item.employer} locale={locale} compact/>:<JobCategoryIcon category={item.professional_category||item.category} individual={item.offer_type==="individual"}/>}
             <div className="job-list-row-body">
               <span className="job-list-type">{item.offer_type==="individual"?compactMarketplaceCopy[locale].individualOffer:compactMarketplaceCopy[locale].professionalOffer}</span>
               <h3>{item.title}</h3>
@@ -84,6 +86,7 @@ export function JobListDetail({items,locale}:{items:PublicJobSummary[];locale:Se
               {["expired","closed","archived","source_invalid"].includes(item.lifecycle_state)&&<strong className="job-list-closed">{copy[locale].closed}</strong>}
             </div>
           </JobAccessLink>
+          {item.relationship_capabilities.can_save&&<JobAccessLink href={jobPath(locale,item)+"?job-action=save"} className="job-list-bookmark" label={jobSearchCopy[locale].save+": "+item.title}><SpaceIcon name="bookmark"/></JobAccessLink>}
         </li>;
       })}
     </ul>

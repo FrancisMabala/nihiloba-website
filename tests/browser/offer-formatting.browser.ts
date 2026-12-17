@@ -50,10 +50,10 @@ for (const locale of ['en', 'fr', 'ln', 'sw']) for (const width of [390, 1440]) 
     await expect(content.locator('.job-employer-identity')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-    const offers = page.locator('.job-detail-identity .button-text');
+    const offers = page.locator('.job-detail-identity .job-employer-offers');
     await offers.click();
-    await expect(page).toHaveURL(new RegExp('/employeurs/ORG_airtel/?$'));
-    await page.getByRole('link', {name: 'Field Engineer', exact: true}).click();
+    await expect(page).toHaveURL(/\/organisations\/ORG_airtel\/?\?from=jobs$/);
+    await page.locator('.employer-job-link').filter({hasText:'Field Engineer'}).click();
     await expect(page.getByRole('heading', {name: 'Field Engineer', exact: true})).toBeVisible();
     await expect(page).toHaveURL(/\/emplois\/field-engineer\/$/);
     await page.goto(original);
@@ -61,16 +61,19 @@ for (const locale of ['en', 'fr', 'ln', 'sw']) for (const width of [390, 1440]) 
     const warning = page.locator('.job-applicant-safety');
     await expect(warning.locator('svg')).toBeVisible();
     await expect(warning.locator('p span')).toHaveCSS('color', 'rgb(129, 37, 42)');
-    await expect(warning.getByRole('link')).toHaveCSS('text-decoration-line', 'underline');
+    await expect(warning.locator('.job-safety-report summary')).toBeVisible();
     const action = page.locator('.job-external-action button');
     await expect(action).toHaveCount(1);
     await expect(page.locator('.job-new-tab-hint')).toBeVisible();
     if (locale === 'fr') {
       await expect(action).toHaveAccessibleDescription('S’ouvre dans un nouvel onglet.');
-      await expect(warning.locator('p')).toHaveText('Méfiez-vous des employeurs demandant des paiements inattendus ou des informations personnelles sensibles.');
+      await expect(warning.locator('p')).toHaveText('Ne payez jamais pour postuler. Méfiez-vous des employeurs demandant des paiements inattendus ou des informations personnelles sensibles.');
       await page.screenshot({path: `test-results/offer-formatting-public-${width}.png`, fullPage: true});
     }
-    if (width === 390) await expect(page.locator('.job-external-action')).toHaveCSS('position', 'fixed');
+    if (width === 390) {
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+      await expect(page.locator('.job-mobile-application')).toHaveCSS('position','fixed');
+    }
     await action.scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo({top:120, behavior:'instant'}));
     await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(120);
