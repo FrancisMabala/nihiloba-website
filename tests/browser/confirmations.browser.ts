@@ -9,12 +9,12 @@ for(const width of [390,1440])test(`Wenze failed archive stays open and prevents
  await page.route('**/lifecycle/archive/**',route=>{writes++;return route.fulfill({status:503,json:{detail:'unavailable'}});});
  page.on('dialog',()=>{throw new Error('Native browser dialog');});
  await page.goto(fixture.url);await page.getByRole('button',{name:'Manage',exact:true}).click();
- await page.locator('.wz-more-actions summary').click();await page.locator('.wz-more-actions').getByRole('button',{name:'Archive',exact:true}).click();
+ await page.locator('.wd-menu summary').click();await page.locator('.wd-menu').getByRole('button',{name:'Archive',exact:true}).click();
  const modal=page.getByRole('dialog');await expect(modal).toBeVisible();
  await modal.getByRole('button',{name:'Archive',exact:true}).click();await expect(modal.getByRole('alert')).toBeVisible();
  expect(writes).toBe(1);await modal.getByRole('button',{name:'Archive',exact:true}).click();expect(writes).toBe(1);
  await page.screenshot({path:`test-results/confirmations/wenze-failure-${width}.png`,fullPage:true});
- await modal.getByRole('button',{name:'Go back'}).click();await expect(page.locator('.wp-product-summary')).toContainText('Test cotton shirt');
+ await modal.getByRole('button',{name:'Go back'}).click();await expect(page.getByRole('heading',{name:'Test cotton shirt',exact:true})).toContainText('Test cotton shirt');
 });
 for(const locale of ['en','fr','ln','sw'] as const)test(`basket clear keeps failed action visible ${locale}`,async({page})=>{
  const t=wenzeCartCopy[locale];let deletes=0;
@@ -50,11 +50,11 @@ test('service template archive preserves retry identity and unsaved leave is exp
  });
  page.on('dialog',()=>{throw new Error('Native browser dialog');});
  await page.goto('/shida/seller/services?view=templates');
- const panel=page.locator('.svc-templates');await panel.locator('summary').click();await panel.getByRole('button',{name:'Archive',exact:true}).click();
+ const panel=page.locator('.svc-templates');await panel.locator('article summary').click();await panel.getByRole('button',{name:'Archive',exact:true}).click();
  const dialog=page.getByRole('dialog');await expect(dialog).toBeVisible();
  await dialog.getByRole('button',{name:'Archive',exact:true}).click();await expect(dialog.getByRole('alert')).toBeVisible();failed=false;
  await dialog.getByRole('button',{name:'Archive',exact:true}).click();await expect(dialog).toHaveCount(0);expect(writes).toHaveLength(2);expect(writes[0]).toBe(writes[1]);
- await panel.getByRole('button',{name:'New template',exact:false}).click();await panel.getByLabel('Template name').fill('Unsaved draft');
+ await panel.getByRole('button',{name:'New quote template',exact:false}).click();await panel.getByLabel('Template name').fill('Unsaved draft');
  await panel.getByRole('button',{name:'Cancel',exact:true}).click();await expect(dialog).toBeVisible();
  await dialog.getByRole('button',{name:'Go back'}).click();await expect(panel.getByLabel('Template name')).toHaveValue('Unsaved draft');
 });
