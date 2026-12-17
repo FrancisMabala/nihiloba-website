@@ -11,7 +11,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type FormEven
 import { usePathname } from "next/navigation";
 import { personalLoginCopy } from "../../lib/personal-login-copy";
 import { announceLoginAttempt, authMutation, LOGIN_EVENT, loginRequest, markLoginUnconfirmed } from "../../lib/personal-login-browser";
-import { announcePersonalSessionChange, PERSONAL_SESSION_EVENT } from "../../lib/personal-session-browser";
+import { announcePersonalSessionChange, refreshPersonalPasskeyLabel, PERSONAL_SESSION_EVENT } from "../../lib/personal-session-browser";
 import { registrationCopy, registrationEligibility, registrationFlowCopy } from "../../lib/registration/copy";
 import { refinementCopy } from "../../lib/registration/refinement-copy";
 import {registrationReturnPath} from '../../lib/registration/return-path';
@@ -129,7 +129,7 @@ export function PersonalWhatsAppLogin({ locale, onAuthenticated, registration = 
         return "uncertain";
       });
       if (!alive.current || current !== epoch.current) return;
-      if (result === "accepted") { callback.current(); announcePersonalSessionChange(); }
+      if (result === "accepted") { callback.current(); announcePersonalSessionChange(); void refreshPersonalPasskeyLabel(); }
       else if (result === "invalid_code") { setCodeError(true); setState("code"); }
       else { setChallenge(null); setState(["expired", "cancelled", "rate_limited", "phone_mismatch"].includes(result) ? result as State : "uncertain"); }
     } catch { if (alive.current && current === epoch.current) { setChallenge(null); setState("uncertain"); } }

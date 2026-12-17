@@ -3,7 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import {passkeyCeremony} from '../../lib/account-passkeys';
 import {authDesignCopy} from '../../lib/auth-design-copy';
 import {announceLoginAttempt,authMutation,LOGIN_EVENT,markLoginUnconfirmed} from '../../lib/personal-login-browser';
-import {announcePersonalSessionChange,PERSONAL_SESSION_EVENT} from '../../lib/personal-session-browser';
+import {announcePersonalSessionChange, refreshPersonalPasskeyLabel,PERSONAL_SESSION_EVENT} from '../../lib/personal-session-browser';
 import {SpaceIcon} from './account-space-icon';
 export function PasskeyLogin({locale,onAuthenticated}:{locale:keyof typeof authDesignCopy;onAuthenticated:()=>void}){
  const t=authDesignCopy[locale],[enabled,setEnabled]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -27,7 +27,7 @@ export function PasskeyLogin({locale,onAuthenticated}:{locale:keyof typeof authD
    // An interrupted/lost response can have issued a cookie. Clean up under the
    // same cross-tab lock before a later login can replace the current identity.
    const cleanup=await fetch('/api/shida/employment/logout/',{method:'POST',cache:'no-store'});if(cleanup.ok)markLoginUnconfirmed(false);throw Error();
-  });if(accepted&&active()){onAuthenticated();announcePersonalSessionChange();}}
+  });if(accepted&&active()){onAuthenticated();announcePersonalSessionChange(); void refreshPersonalPasskeyLabel();}}
   catch(error){if(active())setMessage(error instanceof DOMException&&['NotAllowedError','AbortError'].includes(error.name)?t.cancelled:t.failed);}
   finally{if(active())setBusy(false);}
  }

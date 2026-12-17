@@ -1,3 +1,5 @@
+import {readAccount} from './account-load';
+import {signalPasskeyUser} from './account-passkeys';
 import { personalAuthBusy, loginUnconfirmed, LOGIN_EVENT } from "./personal-login-browser";
 export const PERSONAL_SESSION_EVENT = "shida-personal-session-changed";
 // Notification only: no credentials, identity, drafts or Personal data in storage.
@@ -30,12 +32,12 @@ function observeIdentityChanges() {
     if (!event.key || [PERSONAL_SESSION_EVENT, LOGIN_EVENT, "shida-personal-login-unconfirmed"].includes(event.key)) invalidate();
   });
 }
-async function readSession(signal: AbortSignal): Promise<PersonalSession> {
+async function readSession(signal: AbortSignal, resolveDeletion = true): Promise<PersonalSession> {
   const startedGeneration=generation;
   // This endpoint also migrates the legacy Employment-path cookie after validation.
   const response = await fetch("/api/shida/employment/session/", { cache: "no-store", credentials: "same-origin", signal });
   signal.throwIfAborted();
-  if(response.status===409){
+  if(resolveDeletion && response.status===409){
     try {
       const status=await fetch('/api/shida/personal/deletion/',{cache:'no-store',signal});
       if(status.ok&&(await status.json()).deletion){
@@ -95,4 +97,24 @@ export async function restorePersonalSession(signal?: AbortSignal): Promise<Pers
     }), error => finish(() => reject(error)));
     if (signal?.aborted) abort();
   });
+}
+
+// Only the winning login starts a refresh. Account changes invalidate both reads.
+export async function refreshPersonalPasskeyLabel() {
+  try {
+    if (typeof window === 'undefined' || !window.PublicKeyCredential || !('signalCurrentUserDetails' in window.PublicKeyCredential) || typeof window.PublicKeyCredential.signalCurrentUserDetails !== 'function') return;
+    const signal = AbortSignal.timeout(12000);
+    observeIdentityChanges();
+    const epoch = generation;
+    if (await personalAuthBusy() || loginUnconfirmed() || epoch !== generation) return;
+    // A background read must never navigate, including on restricted accounts.
+    const session = await readSession(signal, false);
+    if (epoch !== generation) return;
+    const overview = await readAccount('', session.binding, signal);
+    const details = overview.passkey_user;
+    if (signal.aborted || epoch !== generation || !details || details.rpId !== window.location.hostname) return;
+    await signalPasskeyUser(details);
+  } catch {
+    // Metadata support and network availability never decide authentication.
+  }
 }

@@ -2,7 +2,7 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {emailLoginCopy} from '../../lib/email-login-copy';
 import {announceLoginAttempt,authMutation,LOGIN_EVENT,markLoginUnconfirmed} from '../../lib/personal-login-browser';
-import {announcePersonalSessionChange,PERSONAL_SESSION_EVENT} from '../../lib/personal-session-browser';
+import {announcePersonalSessionChange, refreshPersonalPasskeyLabel,PERSONAL_SESSION_EVENT} from '../../lib/personal-session-browser';
 
 export function EmailLogin({locale,onAuthenticated}:{locale:keyof typeof emailLoginCopy;onAuthenticated:()=>void}){
  const t=emailLoginCopy[locale],id=useId();
@@ -37,7 +37,7 @@ export function EmailLogin({locale,onAuthenticated}:{locale:keyof typeof emailLo
     const cleanup=await fetch('/api/shida/employment/logout/',{method:'POST',cache:'no-store',signal:AbortSignal.timeout(12000)});
     if(cleanup.ok)markLoginUnconfirmed(false);throw Error();
    });
-   if(accepted&&active()){onAuthenticated();announcePersonalSessionChange();}
+   if(accepted&&active()){onAuthenticated();announcePersonalSessionChange(); void refreshPersonalPasskeyLabel();}
   }catch{if(active())setMessage(t.failed);}finally{if(active())setBusy(false);}
  }
  async function reset(){
