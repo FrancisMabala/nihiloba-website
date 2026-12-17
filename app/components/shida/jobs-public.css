@@ -388,3 +388,138 @@ body .market-surface .jobs-public.marketplace-public .job-category-strip>a:nth-c
 .mission-public .job-payment-warning {display:flex;align-items:flex-start;gap:.5rem;font-size:.9rem;line-height:1.5}
 .mission-public .job-payment-warning svg {flex:none;width:18px;height:18px}
 .mission-public .mission-pay dd {color:#11643f;font-weight:650}
+/* Shared public recruitment surface, including embedded job details. */
+body:has(.jobs-public, .organization-page, .job-detail-hero, .mission-public) {
+  --jobs-font: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: white;
+}
+body .market-surface:has(.jobs-public, .organization-page, .job-detail-hero, .mission-public),
+body .market-surface .jobs-public.marketplace-public[lang],
+body .market-surface .organization-page {
+  background: white;
+  color: #101914;
+  font-family: var(--jobs-font);
+}
+body .market-surface:has(.jobs-public,.organization-page,.job-detail-hero,.mission-public) :is(.jobs-public,.organization-page,.job-detail-hero,.job-detail-layout,.mission-public) :is(h1,h2,h3,h4,.jobs-brand-slogan,.button) {
+  font-family:var(--jobs-font);
+  letter-spacing:-.02em;
+}
+body .market-surface:has(.jobs-public,.organization-page,.job-detail-hero,.mission-public) :is(.jobs-public,.organization-page,.job-detail-hero,.job-detail-layout,.mission-public) :is(h1,h2,h3,h4) {
+  color:#0a100d;
+  font-weight:700;
+}
+body .market-surface .jobs-public.marketplace-public .illustrated-marketplace-hero.illustrated-jobs {
+  background:#eafaf1;
+  border:0;
+  border-radius:16px;
+  margin-bottom:16px;
+}
+body .market-surface .jobs-public.marketplace-public .illustrated-jobs .jobs-brand-slogan {
+  color:#006136;
+  font-weight:700;
+}
+body .market-surface .jobs-public.marketplace-public .jobs-public-filters.mp-search .jobs-search-primary {
+  background:transparent;
+  box-shadow:none;
+  padding:0;
+  gap:12px;
+  border:0;
+}
+body .market-surface .jobs-public.marketplace-public .jobs-search-primary.mp-search-primary>label {
+  border:1px solid #dfe6e2;
+  background:#f8faf9;
+  border-radius:10px;
+  padding-block:4px;
+  min-height:44px;
+}
+body .market-surface .jobs-public .jobs-search-primary>label>span,
+body .market-surface .job-list-row .job-list-type {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+body .market-surface .jobs-public.marketplace-public .job-category-strip>a {
+  min-height:44px;
+  padding:6px 12px;
+  border-radius:14px;
+  line-height:1.2;
+}
+body .market-surface .jobs-public.marketplace-public .job-category-strip>a[aria-current],
+body .market-surface .jobs-public.marketplace-public .jobs-search-primary button[type=submit],
+body .market-surface :is(.job-detail-primary-actions,.job-application-panel,.mission-actions) .button-primary {
+  background:#006139;
+  color:white;
+  border-color:transparent;
+  border-radius:10px;
+}
+body .market-surface .jobs-public .job-list-detail :is(.job-list-rows,.job-list-pane) {
+  border:0;
+  background:white;
+  box-shadow:none;
+}
+body .market-surface .job-list-detail .job-list-rows>li {border:0;margin-bottom:4px}
+body .market-surface .job-list-detail .job-list-row {
+  border:0;
+  border-radius:12px;
+  padding:13px;
+  align-items:center;
+  gap:14px;
+}
+body .market-surface .job-list-detail .job-row-saveable .job-list-row {padding-inline-end:48px}
+body .market-surface .job-list-detail .job-list-row[aria-current] {background:#e8faf0}
+body .market-surface .job-list-detail .job-list-row:hover {background:#f0faf4}
+body .market-surface .job-list-detail .job-list-row h3 {margin:0;font-size:1.0625rem;line-height:1.25}
+body .market-surface .job-list-detail .job-list-row :is(.job-list-employer,.job-list-meta,.job-list-location,.job-list-deadline,.job-list-salary) {
+  margin:2px 0 0;
+  font-size:.875rem;
+  line-height:1.3;
+}
+body .market-surface .job-list-detail .job-list-row .job-list-salary {color:#006139;font-weight:700}
+body .market-surface .job-list-detail .job-list-row .job-list-meta:empty {display:none}
+body .market-surface :is(.job-list-preview,.organization-page .employer-job-card) .job-origin-label,
+body .market-surface .job-list-preview .job-list-type {
+  display:inline-flex;
+  background:#e4f2ff;color:#115581;
+  font-weight:600;
+  padding:4px 10px;
+  border-radius:999px;
+}
+body .market-surface .organization-page .business-public-logo {background:#ddf6e8;color:#006139;border-radius:16px}
+body .market-surface .organization-page .business-public-actions button {border-radius:10px;min-height:44px}
+body .market-surface .organization-page .business-public-section {padding-block:20px}
+body .market-surface .organization-page .employer-job-card {background:white;border:0;border-bottom:1px solid #e4e9e6;border-radius:0;padding:16px 0;box-shadow:none}
+body .market-surface .organization-page .employer-job-link h3 {font-size:1.125rem;margin-block:6px}
+body .market-surface .organization-page .business-public-title h1 {font-size:clamp(1.45rem,3vw,2rem)}
+@media(min-width: 1024px) {
+  body .market-surface .jobs-public.marketplace-public .illustrated-jobs {padding:18px 26px;min-height:0}
+  body .market-surface .jobs-public.marketplace-public .illustrated-jobs .marketplace-hero-art img {max-height:150px;object-fit:contain}
+  body .market-surface .jobs-public.marketplace-public .jobs-brand-slogan {font-size:clamp(1.25rem,2vw,1.7rem)}
+  body .market-surface .jobs-public.marketplace-public .jobs-search-primary>label {max-height:54px}
+  body .market-surface .jobs-public .job-list-detail {grid-template-columns:minmax(0,42fr) minmax(0,58fr);gap:24px}
+}
+@media(max-width: 640px) {
+  body .market-surface .jobs-public.marketplace-public .jobs-search-primary.mp-search-primary {gap:8px}
+  body .market-surface .jobs-public.marketplace-public .job-category-strip>a {padding:6px 10px;min-width:0}
+  body .market-surface .jobs-public .job-list-detail .job-list-row {padding-inline-start:10px;gap:10px}
+  body .market-surface .jobs-public.marketplace-public .job-filter-trigger {background:#e8faf0;color:#006139}
+}
+body .market-surface .jobs-public.marketplace-public[lang] .illustrated-marketplace-hero.illustrated-jobs .jobs-brand-slogan {font-family:var(--jobs-font)}
+body .market-surface .jobs-public.marketplace-public[lang] .jobs-public-filters.mp-search .jobs-search-primary.mp-search-primary>label input {
+  border:0;
+  background:transparent;
+  box-shadow:none;
+  min-height:40px;
+}
+body .market-surface .jobs-public.marketplace-public .jobs-search-primary>label:focus-within {outline:2px solid #006139;outline-offset:2px}
+body .market-surface .jobs-public.marketplace-public .job-list-detail .job-list-rows>li .job-list-row:not(:hover):not([aria-current]) {background-color:white !important}
+body .market-surface .jobs-public.marketplace-public .job-list-detail .job-list-rows>li {background:white}
+body .market-surface .jobs-public.marketplace-public .job-list-detail .job-list-preview {padding:16px;border:1px solid #e4e9e6;border-radius:14px}
+@media screen {
+  /* Override the shared marketplace canvas only on public recruitment pages. */
+  .market-surface #main-content .jobs-public.marketplace-public,
+  .market-surface #main-content:has(.organization-page,.job-detail-hero,.mission-public) {background-color:white !important}
+  .market-surface #main-content .jobs-public .jobs-results-heading h2 {font:700 clamp(1.375rem,2vw,1.8rem)/1.2 var(--jobs-font)}
+  .market-surface #main-content .job-detail-layout :is(h2,h3),
+  .market-surface #main-content .mission-public h2,
+  .market-surface #main-content .organization-page .business-public-section h2 {font-family:var(--jobs-font);font-weight:700}
+  .market-surface #main-content .jobs-public .job-list-row .job-list-meta {gap:4px 10px}
+  .market-surface #main-content .jobs-public .job-list-row .job-list-meta span+span::before {content:"·";padding-inline-end:8px}
+}
