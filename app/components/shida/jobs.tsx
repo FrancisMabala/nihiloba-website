@@ -1,7 +1,7 @@
 import {compactMarketplaceCopy} from "../../lib/compact-marketplace-copy";
 import {MarketplaceSearchSubmit} from "./marketplace-search-submit";
 import {MarketplaceWelcome} from "./marketplace-welcome";
-import {SpaceIcon} from "./account-space-icon";
+import {JobFilterSheet} from "./job-filter-sheet";
 import {jobSearchPath} from "../../lib/job-search-copy";
 import {candidateRecommendationsCopy} from "../../lib/candidate-recommendations-copy";
 import {JobCategories, JobCategoryIcon, jobDiscoveryCopy, type JobCategory} from "./job-discovery-ui";
@@ -35,14 +35,13 @@ function JobFilters({locale,search,categories}:{locale:Locale;search:JobSearch;c
       <MarketplaceSearchSubmit label={marketplaceDiscoveryCopy[locale].search}/>
     </div>
     <div className="jobs-search-secondary">
-      <details open={Boolean(search.area||search.commune||search.contract)||undefined}>
-        <summary><SpaceIcon name="filters"/>{compactMarketplaceCopy[locale].filters}</summary>
+      <JobFilterSheet locale={locale} submit={marketplaceDiscoveryCopy[locale].search}>
         <div className="jobs-search-advanced"><label>{jobDiscoveryCopy[locale].categories}<select name="category" defaultValue={search.category||""}><option value="">{jobDiscoveryCopy[locale].all}</option>{search.category&&!categories.some(c=>c.id===search.category)&&<option value={search.category}>{search.category}</option>}{categories.map(c=><option value={c.id} key={c.id}>{c.label}</option>)}</select></label>
           <label>{t.contract}<select name="contract" defaultValue={search.contract?.toLowerCase()||""}><option value="">—</option>{Array.from(new Set(["cdi","cdd","stage",...(search.contract?[search.contract.toLowerCase()]:[])])).map(key=><option key={key} value={key}>{contractLabel(key,locale)}</option>)}</select></label>
           <label>{t.area}<input name="area" defaultValue={search.area} maxLength={120}/></label>
           <label>{t.commune}<input name="commune" defaultValue={search.commune} maxLength={120}/></label>
         </div>
-      </details>
+      </JobFilterSheet>
 
     </div>
   <ActiveSearchFilters locale={locale} path={marketplacePath(locale,"/shida/emplois")} query={jobSearchQuery(search)} values={{contract: search.contract ? {[search.contract]:contractLabel(search.contract,locale)||search.contract} : {}}} labels={{contract:t.contract,query:t.search,city:t.city,area:t.area,commune:t.commune,category:jobDiscoveryCopy[locale].categories}}/>

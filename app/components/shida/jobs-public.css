@@ -338,3 +338,48 @@ body .market-surface .jobs-public.marketplace-public .jobs-results-heading{margi
 .employer-claim .employer-entry-links>a{display:inline-flex;align-items:center;min-height:44px;font-size:.85rem;text-decoration:none}
 @media(min-width:1024px){body .market-surface .job-list-pane .job-detail-sidebar{order:-1}}
 @media(max-width:600px){.jobs-results-tools{width:100%;justify-content:space-between}.employer-claim{padding-top:12px}.employer-claim .employer-entry-links{align-items:flex-start}}
+
+/* Keep the jobs toolbar independent of the other marketplace layouts. */
+body .market-surface .jobs-public .jobs-public-filters.mp-search {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;
+}
+.jobs-public-filters .active-search-filters {grid-column:1/-1}
+.jobs-public-filters .jobs-search-secondary {margin:0}
+.jobs-public-filters .job-filter-trigger {
+ display:flex;align-items:center;justify-content:center;gap:8px;min-height:58px;
+ padding:8px 16px;border:1px solid #bacbc1;border-radius:8px;background:white;color:var(--forest);font:inherit;cursor:pointer;
+}
+.job-filter-trigger svg {width:20px;height:20px}
+.jobs-public-filters .job-filter-sheet {
+ box-sizing:border-box;width:min(34rem,100%);max-width:100%;max-height:85dvh;
+ margin:auto;padding:20px;border:0;border-radius:16px;overflow:auto;overscroll-behavior:contain;color:var(--ink);background:white;
+}
+.job-filter-sheet::backdrop {background:rgb(8 28 20 / 35%)}
+.job-filter-sheet header {display:flex;align-items:center;justify-content:space-between}
+.job-filter-sheet header button {width:44px;height:44px;border:0;background:none;font-size:1.5rem;cursor:pointer}
+.job-filter-sheet .jobs-search-advanced :is(select,input) {box-sizing:border-box;min-width:0;width:100%;min-height:44px;font-size:1rem}
+.job-filter-sheet .button {width:100%;margin-top:12px}
+body .market-surface .jobs-public.marketplace-public .job-category-strip>a:not([aria-current]) {
+ background:#f0f8f2;border-color:transparent;font-size:.8125rem;
+}
+body .market-surface .jobs-public.marketplace-public .job-category-strip>a:nth-child(3n+2):not([aria-current]) {background:#eff5ff}
+body .market-surface .jobs-public.marketplace-public .job-category-strip>a:nth-child(3n):not([aria-current]) {background:#fff5e3}
+@media(max-width:767px) {
+ body .market-surface .jobs-public .illustrated-marketplace-hero.illustrated-jobs {
+  display:grid;grid-template-columns:minmax(0,1fr) 27%;align-items:center;gap:6px;min-height:114px;
+  padding:10px 12px;box-sizing:border-box;border-radius:14px;background:#e8f7ed;
+ }
+ body .market-surface .jobs-public .illustrated-jobs .marketplace-hero-art {display:block;min-width:0}
+ .jobs-public .illustrated-jobs .marketplace-hero-art img {width:100%;height:auto}
+ body .market-surface .jobs-public.marketplace-public .jobs-public-filters.mp-search {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ body .market-surface .jobs-public.marketplace-public .jobs-public-filters.mp-search .mp-search-primary>label:nth-of-type(2) {grid-column:1/-1}
+ body .market-surface .jobs-public.marketplace-public .jobs-public-filters.mp-search .mp-search-primary input[name=query] {padding-right:10px}
+ body .market-surface .jobs-public.marketplace-public .jobs-public-filters.mp-search .mp-search-primary>button {
+  grid-column:1;grid-row:3;width:100%;border-radius:8px;padding:8px;min-height:44px;
+ }
+ body .market-surface .jobs-public.marketplace-public .marketplace-search-submit>span {display:block}
+ .jobs-public .marketplace-search-submit>svg {display:none}
+ .jobs-public-filters .job-filter-trigger {grid-column:2;grid-row:3;min-height:44px;padding:8px;height:100%}
+ .jobs-public-filters .job-filter-sheet {margin:auto 0 0;border-radius:18px 18px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+ body .market-surface .jobs-public.marketplace-public .jobs-public-filters.mp-search details:not(.mp-inventory-help) {grid-row:4;grid-column:1/-1}
+}

@@ -38,15 +38,15 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`compact Jobs discovery 
  const width=locale==='fr'?320:390;
  await page.setViewportSize({width,height:900});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/emplois`);
  await expect(page.locator('.job-offer-tabs a')).toHaveCount(3);
- await expect(page.locator('.jobs-search-secondary summary:visible svg').first()).toBeVisible();
- await expect(page.locator('.job-category-strip')).toBeVisible();
- await expect(page.locator('.job-more-categories summary')).toBeVisible();
- if(locale==='fr'){await page.locator('.job-more-categories summary').click();await expect(page.locator('.job-more-categories')).toHaveAttribute('open','');}
- await expect(page.locator('.job-list-row').first()).toBeVisible();
- if(locale==='fr')await expect(page.locator('.job-list-deadline').first()).toContainText('31 décembre 2027');
+ await expect(page.locator('.jobs-search-secondary .job-filter-trigger svg').first()).toBeVisible();
+ await expect(page.locator('#main-content .job-category-strip')).toBeVisible();
+ await expect(page.locator('#main-content .job-more-categories summary')).toBeVisible();
+ if(locale==='fr'){await page.locator('#main-content .job-more-categories summary').click();await expect(page.locator('#main-content .job-more-categories')).toHaveAttribute('open','');}
+ await expect(page.locator('#main-content .job-list-row').first()).toBeVisible();
+ if(locale==='fr')await expect(page.locator('#main-content .job-list-deadline').first()).toContainText('31 décembre 2027');
  await expect(page.locator('.job-list-arrow')).toHaveCount(0);
- await expect(page.locator('.jobs-invitation')).toHaveCount(3);
- await expect(page.locator('.jobs-invitation-candidate a').last()).not.toContainText('→');
+ await expect(page.locator('#main-content .jobs-invitation')).toHaveCount(3);
+ await expect(page.locator('#main-content .jobs-invitation-candidate a').last()).not.toContainText('→');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  if(locale==='fr'){await page.getByRole('button',{name:'Tout refuser'}).click();await page.screenshot({path:'test-results/jobs-compact-fr-320.png',fullPage:true});}
 });
@@ -62,22 +62,39 @@ for(const locale of ['en','fr','ln','sw'])for(const width of [390,1440])test(`fi
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:`test-results/jobs-final-${locale}-${width}.png`,fullPage:true});
 });
-for(const width of [360,390,768,1024,1440])test(`employment discovery and detail at ${width}`,async({page})=>{
+for(const width of [320,360,375,390,430,768,1024,1440,1920])test(`employment discovery and detail at ${width}`,async({page})=>{
  await page.setViewportSize({width,height:960});await page.goto('/shida/emplois');
  await expect(page.getByRole('heading',{name:'Jobs',exact:true})).toBeVisible();
- await assertSearchLayout(page,width); await expect(page.locator('.job-result')).toHaveCount(5);
- for(const amount of ['180 USD / month','25 USD / day','20 USD / intervention'])await expect(page.getByText(amount,{exact:true})).toBeVisible();
+ if(width>=768) await assertSearchLayout(page,width);
+ else {
+  const box=async(selector:string)=>(await page.locator('#main-content '+selector).boundingBox())!;
+  const [hero,query,city,submit,filters]=await Promise.all(['.illustrated-jobs','.jobs-public-filters input[name=query]','.jobs-public-filters input[name=city]','.jobs-public-filters .marketplace-search-submit','.job-filter-trigger'].map(box));
+  expect(hero.height).toBeGreaterThanOrEqual(110);
+  await expect(page.locator('#main-content .illustrated-jobs .marketplace-hero-art img')).toBeVisible();
+  expect(city.y).toBeGreaterThanOrEqual(query.y+query.height);
+  expect(submit.y).toBeGreaterThanOrEqual(city.y+city.height);
+  expect(submit.y).toBeCloseTo(filters.y,0);
+  expect(submit.x+submit.width).toBeLessThanOrEqual(filters.x);
+  expect(Math.min(submit.height,filters.height)).toBeGreaterThanOrEqual(44);
+ } await expect(page.locator('#main-content .job-list-row')).toHaveCount(5);
+ for(const amount of ['180 USD / month','25 USD / day','20 USD / intervention'])await expect(page.locator('#main-content .job-list-rows').getByText(amount,{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:`test-results/jobs-home-${width}.png`,fullPage:true});
- await page.getByRole('link',{name:'Jobs from individuals',exact:true}).click();await expect(page.locator('.job-result')).toHaveCount(2);
+ await page.getByRole('link',{name:'Individuals',exact:true}).click();await expect(page.locator('#main-content .job-list-row')).toHaveCount(2);
  await page.screenshot({path:`test-results/jobs-individual-${width}.png`,fullPage:true});
- await page.getByRole('link',{name:'Company & organisation offers',exact:true}).click();await expect(page.locator('.job-result')).toHaveCount(3);
- await page.getByRole('link',{name:'Skilled trades',exact:true}).click();await expect(page.locator('.job-result')).toHaveCount(2);
+ await page.getByRole('link',{name:'Professional',exact:true}).click();await expect(page.locator('#main-content .job-list-row')).toHaveCount(3);
+ await page.getByRole('link',{name:'Skilled trades',exact:true}).click();await expect(page.locator('#main-content .job-list-row')).toHaveCount(2);
  await page.screenshot({path:`test-results/jobs-category-${width}.png`,fullPage:true});
- const opener=page.getByRole('link',{name:'Electrical technician (test)',exact:true});
+ const row=page.locator('#main-content .job-list-row').filter({hasText:'Electrical technician (test)'});
+ if(width>=1024){
+  await row.click();
+  await expect(row).toHaveAttribute('aria-current','true');
+ }
+ const opener=width>=1024?page.locator('#main-content .job-list-pane a[href*="technical"]').last():row;
  const url=page.url();
  let fullFetches=0;
  page.on('request',req=>{if(req.url().includes('/full/'))fullFetches++;});
+ await opener.evaluate(link=>link.scrollIntoView({block:'center',behavior:'instant'}));
  await opener.click();
  const modal=page.getByRole('dialog');
  await expect(modal).toBeVisible();
@@ -86,8 +103,8 @@ for(const width of [360,390,768,1024,1440])test(`employment discovery and detail
  expect(fullFetches).toBe(0);
  const scroll=await page.evaluate(()=>scrollY);
  await page.keyboard.press('Escape');
- expect(await page.evaluate(()=>scrollY)).toBe(scroll);
  await expect(opener).toBeFocused();
+ await expect.poll(()=>page.evaluate(()=>scrollY)).toBe(scroll);
  await signInReader(page);
  await opener.click();
  await expect(page.locator('.job-other-facts')).toContainText('20 USD / intervention');
@@ -100,10 +117,10 @@ for(const width of [360,390,768,1024,1440])test(`employment discovery and detail
  await page.screenshot({path:`test-results/jobs-detail-${width}.png`,fullPage:true});
 });
 test('search, empty, failure, pagination and expired states',async({page})=>{
- await page.goto('/shida/emplois');await page.getByRole('searchbox').fill('Learning');await page.getByRole('button',{name:'Search',exact:true}).click();await expect(page.locator('.job-result')).toHaveCount(1);await page.screenshot({path:'test-results/jobs-search.png',fullPage:true});
+ await page.goto('/shida/emplois');await page.getByRole('searchbox').fill('Learning');await page.getByRole('button',{name:'Search',exact:true}).click();await expect(page.locator('#main-content .job-list-row')).toHaveCount(1);await page.screenshot({path:'test-results/jobs-search.png',fullPage:true});
  await page.goto('/shida/emplois?query=missing');await expect(page.getByText('No jobs match your search')).toBeVisible();await page.screenshot({path:'test-results/jobs-empty.png',fullPage:true});
  await page.goto('/shida/emplois?query=failure');await expect(page.locator('.job-api-error')).toContainText('temporarily unavailable');await page.screenshot({path:'test-results/jobs-error.png',fullPage:true});
- await page.goto('/shida/emplois?view=professional&page_size=1');await expect(page.locator('.job-result')).toHaveCount(1);await page.getByRole('link',{name:'Next',exact:true}).click();await expect(page).toHaveURL(/page=2/);
+ await page.goto('/shida/emplois?view=professional&page_size=1');await expect(page.locator('#main-content .job-list-row')).toHaveCount(1);await page.getByRole('link',{name:'Next',exact:true}).click();await expect(page).toHaveURL(/page=2/);
  await signInReader(page); await page.goto('/shida/emplois/expired');await expect(page.getByText('Expired offer',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Apply on employer website'})).toHaveCount(0);await page.screenshot({path:'test-results/jobs-expired.png',fullPage:true});
 });
 test('recruitment contact stays private until a signed-in candidate applies', async ({page}) => {
@@ -137,14 +154,14 @@ test('recruitment contact stays private until a signed-in candidate applies', as
  await expect(page.locator('a[href="mailto:apply@example.org"]')).toHaveCount(0);
  expect(reveals).toBe(0);
  await apply.click();
- await expect(page.getByRole('link',{name:/Send an email/})).toHaveAttribute('href','mailto:apply@example.org');
+ await expect(page.getByRole('link',{name:/Apply by email/})).toHaveAttribute('href','mailto:apply@example.org');
  await expect(page.getByRole('link',{name:/Call.*243812345678/})).toHaveAttribute('href','tel:+243812345678');
  await expect(instructions).toBeVisible();
  expect(reveals).toBe(1);
  await page.evaluate(() => window.dispatchEvent(new Event('shida-personal-session-changed')));
  await expect(page.locator('a[href="mailto:apply@example.org"], a[href="tel:+243812345678"]')).toHaveCount(0);
 });
-for(const locale of ['fr','ln','sw'])test(`localized Jobs ${locale}`,async({page})=>{await page.goto(`/${locale}/shida/emplois`); await expect(page.locator('.job-result')).toHaveCount(5);await expect(page.locator('#main-content .jobs-public')).toHaveAttribute('lang',locale);await page.screenshot({path:`test-results/jobs-${locale}.png`,fullPage:true});});
+for(const locale of ['fr','ln','sw'])test(`localized Jobs ${locale}`,async({page})=>{await page.goto(`/${locale}/shida/emplois`); await expect(page.locator('#main-content .job-list-row')).toHaveCount(5);await expect(page.locator('#main-content .jobs-public')).toHaveAttribute('lang',locale);await page.screenshot({path:`test-results/jobs-${locale}.png`,fullPage:true});});
 
 for(const width of [390,1440])test('shared offer returns through WhatsApp sign-in '+width,async({page})=>{
  await page.setViewportSize({width,height:840});
@@ -187,11 +204,15 @@ for(const width of [390,1440])test('register from the offer dialog and return to
  const state=await registrationFixture(page,false,false,()=>signInReader(page));
  const t=registrationCopy.fr,login=personalLoginCopy.fr;
  await page.goto('/fr/shida/emplois/?view=individual');
- await page.locator('.job-result h3 a').first().click();
+ const first=page.locator('#main-content .job-list-row').first();
+ await first.click();
+ if(width>=1024) await page.locator('#main-content .job-list-pane a.button-primary').click();
  const dialog=page.getByRole('dialog');
  const registration=dialog.getByRole('link',{name:'Créer un compte'});
  const offer=new URL((await registration.getAttribute('href'))!,'http://127.0.0.1:3028').searchParams.get('returnTo');
  await registration.click();
+ const reject=page.getByRole('button',{name:'Tout refuser',exact:true});
+ if(await reject.isVisible())await reject.click();
  await page.getByRole('button',{name:t.next,exact:true}).click();
  await fillName(page,'Synthetic Personal');
  await page.locator('#registration-phone').fill('+243910004001');
@@ -201,7 +222,10 @@ for(const width of [390,1440])test('register from the offer dialog and return to
  await page.getByLabel(registrationEligibility.fr).check();
  await page.getByRole('button',{name:login.open,exact:true}).click();
  await page.getByLabel(login.codeLabel).fill('610294');
- await page.getByRole('button',{name:t.verifyButton,exact:true}).click();
+ const verify=page.getByRole('button',{name:t.verifyButton,exact:true});
+ await expect(verify).toBeEnabled();
+ await verify.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
+ await Promise.all([page.waitForResponse(response=>response.url().includes('/auth/whatsapp/registration/')&&response.url().includes('/session')&&response.ok()),verify.click()]);
  await expect(page.locator('.registration-consent input')).toHaveCount(2);
  for(const box of await page.locator('.registration-consent input').all())await box.check();
  await page.getByRole('button',{name:t.next,exact:true}).click();
@@ -209,4 +233,22 @@ for(const width of [390,1440])test('register from the offer dialog and return to
  await expect(page.locator('.mission-public h1')).toBeVisible();
  expect(state.completed).toBe(true);
  expect(new URL(page.url()).pathname.replace(/\/$/,'')).toBe(offer!.replace(/\/$/,''));
+});
+
+test('job filters preserve the search and discard dismissed changes',async({page})=>{
+ await page.setViewportSize({width:375,height:760});
+ await page.goto('/shida/emplois?view=professional&city=Kinshasa');
+ const trigger=page.locator('#main-content .job-filter-trigger'), dialog=page.locator('#main-content .job-filter-sheet');
+ await trigger.click();
+ await dialog.locator('[name=area]').fill('Test');
+ await page.keyboard.press('Escape');
+ await expect(dialog).toBeHidden();
+ await expect(trigger).toBeFocused();
+ await trigger.click();
+ await expect(dialog.locator('[name=area]')).toHaveValue('');
+ await dialog.locator('[name=contract]').selectOption('cdi');
+ await dialog.locator('[type=submit]').click();
+ await expect(page).toHaveURL(/contract=cdi/);
+ expect(new URL(page.url()).searchParams.get('city')).toBe('Kinshasa');
+ expect(new URL(page.url()).searchParams.get('view')).toBe('professional');
 });
