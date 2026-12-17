@@ -1,0 +1,48 @@
+.code {
+  container-type:inline-size;
+  position:relative;
+  width:100%;
+  max-width:23rem;
+  min-width:0;
+  overflow:hidden;
+  border-radius:8px;
+}
+.slots {
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:6px;
+  pointer-events:none;
+}
+.slots span {
+  height:clamp(46px,16cqi,58px);
+  background:white;
+  border:1px solid #968e80;
+  border-radius:8px;
+}
+.code:focus-within { outline:2px solid #006b38; outline-offset:3px; }
+.code:has(input[aria-invalid=true]) .slots span { border-color:#a43724; }
+.code.code input[type=text] {
+  --pitch:calc((100cqi + 6px) / 6);
+  --inset:calc((var(--pitch) - 6px - 1ch) / 2);
+  position:absolute;
+  inset:0 auto 0 0;
+  width:calc(100% + var(--inset) + 10px);
+  max-width:none;
+  min-height:0;
+  height:100%;
+  padding:0 0 0 var(--inset);
+  border:none;
+  border-radius:0;
+  outline:none;
+  background:transparent;
+  font:700 clamp(20px,7cqi,26px)/1 ui-monospace,Consolas,monospace;
+  letter-spacing:calc(var(--pitch) - 1ch);
+  color:#101820;
+  caret-color:#006b38;
+  text-align:left;
+}
+
+.group {display:grid;justify-items:center;gap:4px;width:100%;min-width:0}
+.group .paste {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:transparent;border:0;color:#006b38;font:inherit;font-weight:600;cursor:pointer;padding:6px 12px}
+.group .paste:focus-visible {outline:2px solid #006b38;border-radius:8px}
+.group .error {color:#a43724;font-size:1rem;margin:0}

@@ -3,7 +3,7 @@ import {EmailLogin} from './email-login';
 import {authDesignCopy} from '../../lib/auth-design-copy';
 import {PasskeyLogin} from './passkey-login';
 import {residenceCopy} from "@/app/lib/registration/residence-copy";
-import {VerificationCode} from './verification-code';
+import {VerificationInput,verificationHelp} from './verification-code';
 import {SpaceIcon} from './account-space-icon';
 import './auth-design.css';
 import {mySpaceCopy} from "../../lib/my-space-refinement-copy";
@@ -156,12 +156,13 @@ export function PersonalWhatsAppLogin({ locale, onAuthenticated, registration = 
   }
   const busy = state === "creating" || state === "exchanging";
   return <section className="candidate-login candidate-private-panel" lang={locale}>
-    <h2>{registration?t.title:state==="code"||state==="exchanging"?design.verifyTitle:(whatsappOnly?heading:undefined)??design.title}</h2><p>{registration?t.help:state==="code"||state==="exchanging"?design.verifyHelp:state==="idle"&&!whatsappOnly?design.intro:t.help}</p>{!registration&&!whatsappOnly&&!["pending","code","exchanging","creating","uncertain"].includes(state)&&<><PasskeyLogin locale={locale} onAuthenticated={onAuthenticated}/><EmailLogin locale={locale} onAuthenticated={onAuthenticated}/></>}{registration && <><label htmlFor={eligibilityId} className="registration-consent"><input id={eligibilityId} type="checkbox" checked={eligible} onChange={event => setEligible(event.target.checked)}/><span>{registrationEligibility[locale]}</span></label><p>{registrationFlowCopy[locale].scope}</p></>}
-    {state !== "idle" && (registration || state !== "code") && <p role="status" aria-live="polite">{state === "eligibility_required" ? residenceCopy[locale].ageError : t[state]}</p>}
+    <h2>{registration?t.title:state==="code"||state==="exchanging"?design.verifyTitle:(whatsappOnly?heading:undefined)??design.title}</h2>{state!=="code"&&state!=="exchanging"&&<p>{registration?t.help:state==="idle"&&!whatsappOnly?design.intro:t.help}</p>}{!registration&&!whatsappOnly&&!["pending","code","exchanging","creating","uncertain"].includes(state)&&<><PasskeyLogin locale={locale} onAuthenticated={onAuthenticated}/><EmailLogin locale={locale} onAuthenticated={onAuthenticated}/></>}{registration && <><label htmlFor={eligibilityId} className="registration-consent"><input id={eligibilityId} type="checkbox" checked={eligible} onChange={event => setEligible(event.target.checked)}/><span>{registrationEligibility[locale]}</span></label><p>{registrationFlowCopy[locale].scope}</p></>}
+    {state !== "idle" && state !== "code" && <p role="status" aria-live="polite">{state === "eligibility_required" ? residenceCopy[locale].ageError : t[state]}</p>}
     {state === "pending" && challenge && <>{challenge.whatsapp_url?<a className="button button-primary" href={challenge.whatsapp_url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">{t.open}</a>:<p>{registrationResumeCopy[locale].pending}</p>}<button className="button button-secondary" type="button" onClick={() => void cancel()}>{challenge.whatsapp_url?t.cancel:design.restart}</button></>}
     {(state === "code" || state === "exchanging") && <form className="candidate-form" onSubmit={verify}>
+      <p>{verificationHelp(locale)}</p>
       <label htmlFor={codeId}>{t.codeLabel}</label>
-      <VerificationCode id={codeId} label={t.codeLabel} value={code} disabled={busy} invalid={codeError} onChange={value=>{setCode(value);setCodeError(false);}}/>{challenge&&<p className="auth-expiry">{design.expires} {new Date(challenge.expires_at).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}.</p>}
+      <VerificationInput key={challenge?.challenge_ref} locale={locale} autoFocus id={codeId} errorId={codeError?codeId+"-error":undefined} label={t.codeLabel} value={code} disabled={busy} invalid={codeError} onCode={value=>{setCode(value);setCodeError(false);}}/>{challenge&&<p className="auth-expiry">{design.expires} {new Date(challenge.expires_at).toLocaleTimeString(locale,{hour:"2-digit",minute:"2-digit"})}.</p>}
       {codeError && <p id={`${codeId}-error`} role="alert">{t.invalidCode}</p>}
       <button className="button button-primary" type="submit" disabled={busy || (registration && !eligible) || !/^[0-9]{6}$/.test(code)}>{busy ? t.exchanging : registration?t.verify:design.verify}</button>
       <button className="button button-secondary" type="button" disabled={busy} onClick={() => void cancel()}>{design.restart}</button>
