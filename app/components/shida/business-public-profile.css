@@ -52,3 +52,7 @@
 .organization-page #vacancies .employer-job-link{flex:1;min-width:0}
 .organization-page #vacancies .job-card-save{display:grid;place-items:center;flex:0 0 44px;height:44px;margin:6px;color:var(--forest,#082d25)}
 .organization-page #vacancies .job-card-save svg{width:20px;height:20px}
+
+.organization-page .business-public-cover{height:clamp(72px,10vw,112px);min-height:0;aspect-ratio:auto}
+.organization-page .business-public-logo{display:grid;place-items:center;background:#e4f7ea;color:#075b34;font-size:1.3rem;font-weight:650;border:0;border-radius:16px}
+.organization-page .business-public-section{scroll-margin-block-start:88px}

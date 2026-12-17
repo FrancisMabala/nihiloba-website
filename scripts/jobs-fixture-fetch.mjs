@@ -39,6 +39,10 @@ globalThis.fetch=async(input,init)=>{
   const page=Number(url.searchParams.get('page')||1),size=Number(url.searchParams.get('page_size')||12),total=selected.length;
   return Response.json({items:selected.slice((page-1)*size,page*size),pagination:{page,page_size:size,total_items:total,total_pages:Math.ceil(total/size)}});
  }
+ if(path==='/api/public/shida/businesses/BUS_nojobs'){
+  return Response.json({public_ref:'BUS_nojobs',name:'Fixture',display_name:'Fixture',verification_status:'unverified',
+   activities:{items:[],total:0,page:1,page_size:20}});
+ }
  if(path==='/api/public/shida/businesses/BUS_r03'){
   return Response.json({
    public_ref:'BUS_r03',name:'Registered fixture name',display_name:'SHIDA Public Test Organisation',

@@ -43,14 +43,15 @@ async function organizationDetails(locale: Locale, reference: string, search: Or
   return { business: null, employer: await getJobEmployer(reference, locale) };
 }
 
-function OrganizationActivities({ business, locale, search, marketplace }: {
+function OrganizationActivities({ business, locale, search, marketplace, exclude }: {
+  exclude?: ReadonlySet<string>;
   business: NonNullable<Awaited<ReturnType<typeof organizationDetails>>["business"]>;
   locale: Locale;
   search: OrganizationSearch;
   marketplace: "activities" | "jobs";
 }) {
   const t = restaurantCopy[locale], back = restaurantReturn(search);
-  const items = business.activities.items.filter(item => (item.marketplace === "jobs") === (marketplace === "jobs"));
+  const items = business.activities.items.filter(item => !exclude?.has(item.public_ref) && (item.marketplace === "jobs") === (marketplace === "jobs"));
   if (!items.length) return null;
 
   return <ul className="organization-activities">{items.map(item => {
@@ -95,6 +96,13 @@ export async function OrganizationPage({ locale, reference, search = {} }: { loc
     ? `${marketplacePath(locale, "/shida/register")}?employer=${encodeURIComponent(followRef)}`
     : businessEntry;
   const activities = business?.activities.items ?? [];
+  // Legacy public activities can predate the current employer identity.
+  const listed = new Set(publishedJobs.map(job => job.public_ref));
+  const otherJobs = activities.filter(item => item.marketplace === "jobs" && !listed.has(item.public_ref));
+  const complete = business && business.activities.total === activities.length;
+  const vacancyCount = otherJobs.length || !employer
+    ? complete && (employer || !business.employer_ref) ? listed.size + otherJobs.length : undefined
+    : employer.open_job_count || !business || complete ? employer.open_job_count : undefined;
 
   return <JobAccess locale={locale}><div className="organization-page container" lang={locale}>
     <RestaurantRevalidation/>
@@ -112,13 +120,14 @@ export async function OrganizationPage({ locale, reference, search = {} }: { loc
     provenance={referenced || (!business && employer?.management_status === "managed") || reportRef ? <div className="organization-provenance">
       {referenced && <><p>{c.created}. {c.intro}</p>{claimPath && <a href={claimPath}>{c.create}</a>}</>}
       {!business && employer?.management_status === "managed" && <p>{c.managedProfile}</p>}
-      {reportRef && <JobSafetyReport key={reportRef} locale={locale} reference={reportRef} targetType="provider" fallback={null}/>}
+      {reportRef && <JobSafetyReport key={reportRef} locale={locale} reference={reportRef} targetType="provider" label={t.reportOrganization} fallback={null}/>}
     </div> : null}
-    vacancies={publishedJobs.length > 0
-      ? <div className="job-result-list">{publishedJobs.map(item => <JobCard key={item.public_ref} item={item} locale={locale} forEmployer/>)}</div>
-      : business && !employer && activities.some(item => item.marketplace === "jobs")
-        ? <OrganizationActivities business={business} locale={locale} search={search} marketplace="jobs"/>
-        : null}
+    vacancyCount={vacancyCount}
+    vacancies={publishedJobs.length || otherJobs.length ? <>
+      {publishedJobs.length > 0 && <div className="job-result-list">{publishedJobs.map(item => <JobCard key={item.public_ref} item={item} locale={locale} forEmployer/>)}</div>}
+      {business && otherJobs.length > 0 && <OrganizationActivities business={business} locale={locale} search={search} marketplace="jobs" exclude={listed}/>}
+    </> : vacancyCount === 0
+          ? <p>{t.emptyJobs}</p> : null}
     activities={business && activities.some(item => item.marketplace !== "jobs")
       ? <OrganizationActivities business={business} locale={locale} search={search} marketplace="activities"/>
       : null}/>

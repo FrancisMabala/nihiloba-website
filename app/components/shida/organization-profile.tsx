@@ -14,10 +14,11 @@ type Props = {
   actions?: ReactNode;
   provenance?: ReactNode;
   vacancies?: ReactNode;
+  vacancyCount?: number;
   activities?: ReactNode;
 };
 
-export function OrganizationProfile({ locale, profile, actions, provenance, vacancies, activities }: Props) {
+export function OrganizationProfile({ locale, profile, actions, provenance, vacancies, vacancyCount, activities }: Props) {
   const t = businessPublicCopy[locale];
   const location = publicLocation(profile.area, profile.city);
   const initials = profile.name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toLocaleUpperCase(locale);
@@ -29,6 +30,7 @@ export function OrganizationProfile({ locale, profile, actions, provenance, vaca
   }
   const sections = [
     { id: "about", title: t.about, content: profile.description && <OfferText value={profile.description}/> },
+    { id: "vacancies", title: vacancyCount === undefined ? t.jobs : t.jobs + " (" + new Intl.NumberFormat(locale).format(vacancyCount) + ")", content: vacancies },
     { id: "contact", title: t.contact, content: contacts.length > 0 && <dl className="business-public-contact">
       {contacts.map(({ label, icon, value, href, external }) => <div key={label}>
         <SpaceIcon name={icon}/>
@@ -36,7 +38,6 @@ export function OrganizationProfile({ locale, profile, actions, provenance, vaca
         <dd><a href={href} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>{value}</a></dd>
       </div>)}
     </dl> },
-    { id: "vacancies", title: t.jobs, content: vacancies },
     { id: "activities", title: t.activities, content: activities },
   ].filter(section => Boolean(section.content));
 

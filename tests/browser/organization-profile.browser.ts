@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
   })));
 });
 
-const locales = [["fr", 320], ["en", 1440], ["ln", 390], ["sw", 820]] as const;
+const locales = [["fr", 320], ["en", 1440], ["ln", 390], ["sw", 820], ["fr", 375], ["en", 430], ["sw", 768], ["ln", 1024], ["fr", 1920]] as const;
 
 for (const [locale, width] of locales) test(`published organisation profile ${locale} at ${width}px`, async ({ page }, info) => {
   const prefix = locale === "en" ? "" : "/" + locale;
@@ -50,6 +50,8 @@ for (const [locale, width] of locales) test(`published organisation profile ${lo
   await expect(surface.getByRole("link", { name: "www.linkedin.com/company/example" })).toBeVisible();
   await expect(surface.getByText("PRIVATE_R03_SENTINEL")).toHaveCount(0);
   await expect(surface.getByRole("link", { name: /IT Support Engineer/ })).toHaveCount(2);
+  await expect(surface.locator('#vacancies h2')).toHaveText(businessPublicCopy[locale].jobs + ' (1)');
+  await expect(surface.locator('a[href="#vacancies"]')).toHaveCount(1);
   await expect(surface.getByText("Expired fixture vacancy")).toHaveCount(0);
   const share = surface.getByRole("button", { name: storefrontCopy[locale].share, exact: true });
   const button = await share.boundingBox();
@@ -88,4 +90,21 @@ test("managed employer links resolve to the published profile and keep both foll
   await page.getByRole("dialog").getByRole("button", { name: jobSearchCopy.en.unfollow, exact: true }).click();
   await expect(page.getByRole("button", { name: jobSearchCopy.en.follow, exact: true })).toHaveAttribute("aria-pressed", "false");
   expect(writes).toEqual([{ enabled: true }, { enabled: false }]);
+});
+
+test("empty profile shows no shield and reports only the public business identity",async({page})=>{
+  await signInReader(page);
+  const reports:unknown[]=[];
+  await page.route('**/api/shida/personal/trust/reports*',route=>{
+    reports.push(route.request().postDataJSON());
+    return route.fulfill({json:{reference:'SCT_fixture'}});
+  });
+  await page.goto('/fr/shida/organisations/BUS_nojobs');
+  await expect(page.locator('.business-public-verified')).toHaveCount(0);
+  await expect(page.locator('#vacancies')).toContainText('Aucune offre disponible pour le moment.');
+  await expect(page.locator('#vacancies h2')).toHaveText('Offres d’emploi (0)');
+  await page.getByText('Signaler l’organisation',{exact:true}).click();
+  await page.locator('.job-safety-report button[type=submit]').click();
+  await expect(page.locator('.job-safety-report [role=status]')).toBeVisible();
+  expect(reports).toEqual([expect.objectContaining({target_type:'provider',target_ref:'BUS_nojobs'})]);
 });

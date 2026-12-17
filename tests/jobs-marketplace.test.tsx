@@ -252,6 +252,17 @@ describe("Canonical managed organisation profiles", () => {
     expect(html).not.toContain("Revendiquer cette page");
   });
 
+  it("retains a public legacy activity when the employer has zero vacancies", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url:string) => Response.json(url.includes("/jobs/employers/")
+      ? {...external.employer, public_ref:"ORGDIR_old", jobs:[],open_job_count:0}
+      : {public_ref:"BUS_old",name:"Legacy",employer_ref:"ORGDIR_old",activities:{
+          items:[{marketplace:"jobs",public_ref:"JOB_old",name:"Legacy opening"}],total:1,page:1,page_size:20}})));
+    const html = renderToStaticMarkup(await OrganizationPage({locale:"fr",reference:"BUS_old"}));
+    expect(html).toContain("Legacy opening");
+    expect(html).toContain("Offres d’emploi (1)");
+    expect(html).not.toContain("Aucune offre disponible");
+  });
+
   it("mounts the provider report action for a managed organisation without a public employer identity", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
       public_ref: "BUS_profile", name: "Managed public name",
