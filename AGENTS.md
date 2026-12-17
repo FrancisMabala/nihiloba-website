@@ -102,3 +102,10 @@ and distinguish planned behavior from implemented and deployed behavior.
 - Use explicit test-only loopback targets, synthetic credentials and isolated disposable data. Never load production dotenv files or run tests against deployed endpoints. PostgreSQL concurrency checks cannot be replaced by SQLite evidence.
 - Record the exact task-owned Compose project, containers and test data. Serialize suites sharing a database. Clean up only those temporary resources after success or failure; never use broad prune, remove unrelated volumes/images/caches, or run project-wide teardown against a shared development stack.
 - Preserve CI coverage. Run focused affected tests locally and required release gates; report commands, results, skipped checks and retained artifacts. Avoid duplicate application images and unnecessary builds/downloads.
+
+
+## Mandatory SHIDA interface standard
+
+Before any user-facing feature, change or bug fix, read [SHIDA UX standards](docs/SHIDA-UX-STANDARDS.md) and inspect the nearest approved modern interface and its shared components. Apply this definition of done even without a mockup. The latest approved Apple-inspired SHIDA design replaces earlier designs.
+
+Maintain one implementation per pattern in this app. Migrate consumers and delete superseded presentation, redirects and tests for obsolete UI while preserving functional coverage. Never keep a parallel legacy screen, fallback or design flag. Verify cleanup, navigation, all states, supported locales and rendered desktop and mobile layouts. Update the standard and visual references when the approved design changes. Include the five legacy cleanup items from the standard in every implementation report.
