@@ -49,14 +49,16 @@ export function OrganizationProfile({ locale, profile, actions, provenance, vaca
       <div className="business-public-identity">
         <div className="business-public-identity-main">
           <div className="business-public-logo" aria-hidden="true">
-            <MarketplaceImage src={profile.profile_image?.url ?? null} alt="" fallback={initials} sizes="64px"/>
+            <MarketplaceImage src={profile.profile_image?.url ?? null} alt="" fallback={initials} sizes="88px"/>
           </div>
           <div className="business-public-title">
-            <h1>{profile.name}</h1>
-            {profile.industry && <p>{profile.industry}</p>}
-            {location && <p><SpaceIcon name="pin"/>{location}</p>}
-            <div className="business-public-signals">
+            <div className="org-heading">
+              <h1>{profile.name}</h1>
               {profile.verification_status === "verified" && <p className="business-public-verified"><SpaceIcon name="shield"/>{t.verified}</p>}
+            </div>
+            <div className="business-public-signals">
+              {profile.industry && <p><SpaceIcon name="business"/>{profile.industry}</p>}
+              {location && <p><SpaceIcon name="pin"/>{location}</p>}
               {profile.follower_count !== null && <p><SpaceIcon name="people"/>{new Intl.NumberFormat(locale).format(profile.follower_count)} {profile.follower_count === 1 ? t.follower : t.followers}</p>}
             </div>
           </div>

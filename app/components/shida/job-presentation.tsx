@@ -137,16 +137,36 @@ export function PersonalEmployerIdentity({employer,locale,compact=false}:{employ
 }
 function JobFacts({item,locale}:{item:PublicJobSummary;locale:Locale}){const t=copy[locale],facts:Array<[string,string|number|null]>=[[t.contract,item.contract_type||item.contract_type_raw],[t.mode,item.work_mode||item.work_mode_raw],[t.experience,item.seniority],[t.schedule,item.work_schedule],[t.vacancies,item.vacancies]];return <div className="job-facts">{facts.map(([label,value])=>value!=null&&value!==""&&<span key={label}><b>{label}:</b> {typeof value==="string"?(label===t.contract?contractLabel(value,locale):jobFactText(value,locale)):value}</span>)}</div>;}
 
+export function publicDeadline(item:PublicJobSummary){
+ const label=item.deadline_label;
+ if(item.application_deadline||!label)return label;
+ return /(?:non précisée?|not specified|haijatajwa|emonisami te)\s*\.?$/iu.test(label)?null:label;
+}
+
+export function MissionHeading({item,locale,actions,Title}:{item:PublicJobSummary;locale:Locale;actions?:React.ReactNode;Title:"h1"|"h2"}){
+ const location=jobLocation(item);
+ return <header className="mission-heading">
+  <div className="mission-heading-bar">
+   <div className="mission-author"><PersonalEmployerIdentity employer={item.employer} locale={locale}/></div>
+   {actions}
+  </div>
+  <Title>{item.title}</Title>
+  {location&&<p><SpaceIcon name="pin"/>{location}</p>}
+ </header>;
+}
+
 export function JobCard({item,locale,forEmployer=false}:{item:PublicJobSummary;locale:Locale;forEmployer?:boolean}) {
  const u=jobDiscoveryCopy[locale],href=jobPath(locale,item),location=jobLocation(item),salary=cardCompensation(item,locale),summary=plainOfferText(item.summary_preview||item.description_preview||""),category=item.professional_category||item.category,organization=organizationLabel(item,locale);
  if(forEmployer){
   const t=copy[locale];
   const contract=contractLabel(item.contract_type||item.contract_type_raw,locale);
   const date=displayDate(item.application_deadline,locale);
-  const deadline=item.deadline_label||(date?t.deadline+" "+date:null);
+  const deadline=publicDeadline(item)||(date?t.deadline+" "+date:null);
   return <article className="job-result employer-job-card">
    <JobAccessLink href={href} className="employer-job-link">
-    <div><span className="job-origin-label">{originLabel(item,locale)}</span><h3>{item.title}</h3>
+    <div><h3>{item.title}</h3>
+     <span className="job-origin-label">{originLabel(item,locale)}</span>
+     {salary&&<p className="job-list-salary">{salary}</p>}
      {location&&<p className="job-result-location">{location}</p>}
      {(contract||deadline)&&<p className="job-result-location">{[contract,deadline].filter(Boolean).join(" · ")}</p>}
     </div>
@@ -224,16 +244,15 @@ export function JobDetailContent({locale,item,similar,embedded=false,preview=fal
     const facts=[[t.compensation,item.salary_visibility==="hidden"?null:item.salary?.period?salary:item.compensation||salary],[missionText(locale,'frequency'),timing.condition],[missionText(locale,'daysLabel'),timing.days],[individualEligibilityCopy[locale].schedule,item.work_schedule],[individualEligibilityCopy[locale].start,start],[t.deadline,deadline]].filter(([,value])=>value);
     return <section className="section mission-public-section"><div className="container mission-public">
      {!embedded&&<JobResultsLink href={marketplacePath(locale,'/shida/emplois')} locale={locale}/>}
-     <div className="mission-public-status"><span className="job-type-label">{listingText(locale,'jobType')}</span></div>
-     <Title>{item.title}</Title>{location&&<p>{location}</p>}
-     <IndividualJobAction key={`${item.public_ref}:${item.lifecycle_state}:${hasSupportedApplication(item)}`} locale={locale} reference={item.public_ref} available={hasSupportedApplication(item)} lifecycle={item.lifecycle_state}/>
+     <MissionHeading item={item} locale={locale} Title={Title} actions={
+     <div className="mission-actions"><JobPublicActions locale={locale} jobReference={item.public_ref} title={item.title} path={href} origin="direct" canShare={item.relationship_capabilities.can_share} canSave={item.relationship_capabilities.can_save}/></div>
+     }/>
      {facts.length>0&&<dl className="mission-public-facts">{facts.map(([label,value])=><div key={label} className={label===t.compensation?"mission-pay":undefined}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>}
      {(item.short_summary||item.description_fallback||item.description||item.responsibilities||item.qualifications||item.optional_experience||item.employment_conditions||item.skills||item.personal_qualities||item.education||item.languages)&&<section className="mission-card">
      {(item.short_summary||item.description_fallback||item.description)&&<><h2>{listingText(locale,'mission')}</h2><OfferText value={item.short_summary||item.description_fallback||item.description||''}/></>}
      {item.responsibilities&&<StructuredJobSection title={d.responsibilities} value={item.responsibilities}/>}
      {(item.qualifications||item.optional_experience||item.employment_conditions||item.skills||item.personal_qualities||item.education||item.languages)&&<><h2>{c.requirements}</h2><OfferText value={[item.qualifications,item.optional_experience,item.employment_conditions,item.skills,item.personal_qualities,item.education,item.languages].filter(Boolean).join('\n\n')}/></>}</section>}
-     <div className="mission-publisher">{c.publisher} · <PersonalEmployerIdentity employer={item.employer} locale={locale}/></div>
-     <div className="mission-actions"><JobPublicActions locale={locale} jobReference={item.public_ref} title={item.title} path={href} origin="direct" canShare={item.relationship_capabilities.can_share} canSave={item.relationship_capabilities.can_save}/></div>
+     <IndividualJobAction key={`${item.public_ref}:${item.lifecycle_state}:${hasSupportedApplication(item)}`} locale={locale} reference={item.public_ref} available={hasSupportedApplication(item)} lifecycle={item.lifecycle_state}/>
      <ApplicationSafety locale={locale}/>
      <JobReportLink locale={locale} jobReference={item.public_ref} reportUrl={item.report_url}/>
     </div></section>;

@@ -9,7 +9,7 @@ import {rememberJobResults} from "../../lib/job-results-return";
 import {JobAccessLink} from "./job-access";
 import {JobDetailPage} from "./job-detail-reader";
 import {JobCategoryIcon} from "./job-discovery-ui";
-import {JobListLogo,cardCompensation,contractLabel,copy,employerPath,jobFactText,jobPath,organizationLabel,originLabel,PersonalEmployerIdentity} from "./job-presentation";
+import {JobListLogo,cardCompensation,contractLabel,copy,employerPath,jobFactText,jobPath,organizationLabel,originLabel,PersonalEmployerIdentity,MissionHeading,publicDeadline} from "./job-presentation";
 import {safePersonalEmployerPhotoUrl} from '../../lib/safe-public-url';
 import {plainOfferText} from "./offer-text";
 import {SpaceIcon} from "./account-space-icon";
@@ -26,7 +26,7 @@ export function selectsJobPane(event:Pick<MouseEvent<HTMLAnchorElement>,"button"
 }
 
 function localizedDeadline(item:PublicJobSummary,locale:ServiceLocale){
- if(item.deadline_label)return item.deadline_label;
+ if(item.deadline_label)return publicDeadline(item);
  const match=item.application_deadline?.match(/^(\d{4})-(\d{2})-(\d{2})/);
  if(!match)return item.deadline_label;
  const date=new Date(`${match[1]}-${match[2]}-${match[3]}T12:00:00Z`);
@@ -39,15 +39,16 @@ function JobPreview({item,locale}:{item:PublicJobSummary;locale:ServiceLocale}){
   // application destinations still come exclusively from the protected reader.
   const summary=plainOfferText(item.summary_preview||item.description_preview||"");
   return <div className="job-list-preview">
-    <span className="job-list-type">{item.origin==="external"?originLabel(item,locale):item.offer_type==="individual"?compactMarketplaceCopy[locale].individualOffer:compactMarketplaceCopy[locale].professionalOffer}</span>
-    <h2>{item.title}</h2>
-    {item.offer_type==="enterprise"&&(employer?<a className="job-list-employer" href={employer}>{item.employer.name}</a>:<p className="job-list-employer">{item.employer.name}</p>)}
-    {item.offer_type==='individual'&&<PersonalEmployerIdentity employer={item.employer} locale={locale}/>}
-    {location&&<p>{location}</p>}
+    {item.offer_type==="individual"?<MissionHeading item={item} locale={locale} Title="h2"/>:<>
+      <span className="job-list-type">{item.origin==="external"?originLabel(item,locale):compactMarketplaceCopy[locale].professionalOffer}</span>
+      <h2>{item.title}</h2>
+      {employer?<a className="job-list-employer" href={employer}>{item.employer.name}</a>:<p className="job-list-employer">{item.employer.name}</p>}
+      {location&&<p>{location}</p>}
+    </>}
     <dl className="job-list-facts">
       {(item.contract_type||item.contract_type_raw)&&<div><dt>{t.contract}</dt><dd>{contractLabel(item.contract_type||item.contract_type_raw,locale)}</dd></div>}
       {(item.work_mode||item.work_mode_raw)&&<div><dt>{t.mode}</dt><dd>{jobFactText(item.work_mode||item.work_mode_raw||"",locale)}</dd></div>}
-      {salary&&<div><dt>{t.compensation}</dt><dd>{salary}</dd></div>}
+      {salary&&<div className={item.offer_type==="individual"?"mission-pay":undefined}><dt>{t.compensation}</dt><dd>{salary}</dd></div>}
     </dl>
     {localizedDeadline(item,locale)&&<p className="job-list-deadline">{localizedDeadline(item,locale)}</p>}
     {summary&&<p className="job-list-summary">{summary}</p>}

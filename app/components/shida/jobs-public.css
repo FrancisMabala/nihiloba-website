@@ -523,3 +523,71 @@ body .market-surface .jobs-public.marketplace-public .job-list-detail .job-list-
   .market-surface #main-content .jobs-public .job-list-row .job-list-meta {gap:4px 10px}
   .market-surface #main-content .jobs-public .job-list-row .job-list-meta span+span::before {content:"·";padding-inline-end:8px}
 }
+
+/* Public directory and managed organizations share the same identity and vacancies. */
+#main-content .organization-page .business-public-profile {
+  max-width: 62rem; margin-inline:auto; color:#13231d;
+  .business-public-identity {margin:24px 0; gap:20px; flex-wrap:wrap}
+  .business-public-identity-main {gap:18px; flex:1 1 24rem}
+  .business-public-logo {flex:0 0 84px; height:84px; background:#dcf7e7; color:#00683b; border:0; border-radius:20px}
+  .business-public-logo .marketplace-image-fallback {background:transparent; color:inherit; font-size:1.75rem; font-weight:700}
+  .org-heading {display:flex; align-items:center; flex-wrap:wrap; gap:6px 12px}
+  .org-heading h1 {margin:0; line-height:1.16; letter-spacing:-.03em; overflow-wrap:anywhere}
+  .org-heading .business-public-verified {display:inline-flex; align-items:center; gap:5px; background:#e6f8ec; color:#006039; border-radius:20px; padding:4px 10px; font-size:.875rem; margin:0}
+  .business-public-signals {flex-wrap:wrap; gap:6px 16px}
+  .business-public-signals p {display:flex; align-items:center; gap:5px; margin:6px 0 0; color:#45564f}
+  .business-public-title svg {width:18px; height:18px; flex:none}
+  .business-public-actions .job-action-button[aria-pressed=false] {background:#006b40; color:white; border-color:#006b40; padding-inline:18px}
+  .business-public-actions .job-action-button[aria-pressed=true] {background:#e2f8eb; color:#005533; border-color:transparent}
+  .organization-provenance:empty {display:none}
+  .organization-provenance:has(p) {background:#f4f8f6; padding:14px 18px; border-radius:14px; font-size:.9375rem; line-height:1.5}
+  .business-public-sections {display:flex; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; gap:4px 22px; border-top:0; border-bottom:1px solid #dee7e1}
+  .business-public-sections a {flex:none; padding:12px 0; border:0; border-radius:0; text-decoration:none; font-weight:600; color:#395049}
+  .business-public-sections a:hover, &:has(#about:target) a[href="#about"], &:has(#vacancies:target) a[href="#vacancies"], &:has(#contact:target) a[href="#contact"], &:has(#activities:target) a[href="#activities"], &:not(:has(section:target)) .business-public-sections a:first-child {color:#00683b; box-shadow:inset 0 -3px #00884c}
+  .business-public-section {scroll-margin-top:7rem}
+  .business-public-section h2 {font-size:clamp(1.25rem,2vw,1.55rem); margin:0 0 12px}
+  .employer-job-link {display:flex; align-items:flex-start; gap:14px; min-width:0; padding:0}
+  .employer-job-link > div {min-width:0; overflow-wrap:anywhere}
+  .employer-job-link h3 {margin:0 0 6px; color:#12241c; line-height:1.25}
+  .employer-job-link .job-result-location {margin:4px 0; font-size:.9375rem; color:#465850}
+  @media(max-width:640px) {
+    .business-public-identity {gap:14px; margin:18px 0}
+    .business-public-identity-main {gap:12px; flex-basis:auto; width:100%}
+    .business-public-logo {flex-basis:60px; height:60px; border-radius:16px}
+    .business-public-logo .marketplace-image-fallback {font-size:1.3rem}
+    .business-public-actions {width:100%}
+    .business-public-actions .job-relationship-actions {flex:1}
+    .business-public-actions .job-action-button[aria-pressed] {width:100%; justify-content:center}
+    .employer-job-link {gap:8px}
+  }
+}
+
+#main-content :is(.mission-public,.job-list-preview) {
+  .mission-heading {display:grid; gap:10px; background:none; padding:0; border:0}
+  .mission-heading-bar {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px}
+  .mission-author {display:flex; align-items:center; background:#e2f9ea; color:#005534; font-size:.875rem; font-weight:600; border-radius:10px; padding:6px 10px}
+  .mission-author .mission-publisher {background:none; color:inherit; padding:0; margin:0}
+  .mission-heading :is(h1,h2) {margin:0; font-size:clamp(1.45rem,2.4vw,2rem); line-height:1.16; letter-spacing:-.025em; overflow-wrap:anywhere}
+  .mission-heading p {display:flex; align-items:center; gap:6px; margin:0; font-size:1rem}
+  .mission-heading svg {width:20px; height:20px; flex:none}
+  .mission-actions,.mission-actions .job-public-actions {margin:0; gap:4px}
+  .mission-actions .job-action-button {font-size:0; gap:0; padding:0; display:grid; place-items:center; width:44px; height:44px; background:transparent; border:none; color:#18392c}
+  .mission-actions .job-action-button:is(:hover,[aria-pressed=true]) {background:#e1f7e9; color:#00693c}
+  .mission-public-facts {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:16px; background:none; border:none; padding:0; margin:18px 0}
+  @media(max-width:600px) {
+    .mission-public-facts {grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap:14px}
+  }
+  .mission-public-facts > div {display:block; background:none; border:none; padding:0}
+  .mission-public-facts dt {font-size:.95rem; font-weight:650; color:#132a20}
+  .mission-public-facts dd {font-size:1rem; font-weight:400; margin:4px 0; color:#34443e}
+  .mission-pay {grid-column:1/-1; justify-self:start}
+  .mission-pay dt {position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%)}
+  .mission-pay dd {display:inline-block; background:#00653b; color:white; padding:7px 16px; font-size:1.2rem; font-weight:700; border-radius:10px; margin:0}
+  .mission-card {padding:18px 0; border:0; border-top:1px solid #dfe9e3; background:none; box-shadow:none; border-radius:0}
+  .mission-card h2 {font-size:1.2rem; margin:0 0 8px}
+  .job-list-facts:empty {display:none}
+}
+#main-content .mission-public-section {background:white; padding-block:22px}
+#main-content .mission-public {max-width:52rem; background:white; padding-bottom:5rem}
+#main-content .mission-public > .mission-heading {margin-top:16px}
+#main-content .job-list-pane .mission-public {width:100%; padding:0}
