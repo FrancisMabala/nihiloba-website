@@ -477,7 +477,7 @@ for(const width of [390,1440])test('application counts, empty next steps and rec
  const url=overview.replace('section=overview','section=applications');
  let n=0,available=true,mode=0,failed=true;
  await page.route('**/job-search/saved/?*',r=>r.fulfill({json:{total:n,items:n?[{relation_ref:'REL_saved',name:'Emploi',available,reference:available?'JOB_fixture':null,kind:'job'}]:[],page:1,has_more:false}}));
- await page.route('**/employment/applications/*',r=>r.fulfill({status:failed?503:200,json:{applications:Array.from({length:mode},(_,i)=>({reference:'APP_'+i,job_title:'Travail '+i,employer_name:'Bureau',job_location:'Gombe',status:['interview_confirmed','under_review','interview_confirmed'][i],created_at:'2026-10-05T12:00:00Z',interview:i===0?{date:'2099-12-01',time:'10:00'}:{},messages:[],status_history:[]}))}}));
+ await page.route('**/employment/applications/*',r=>r.fulfill({status:failed?503:200,json:{applications:Array.from({length:mode},(_,i)=>({reference:'APP_'+i,job_title:'Travail '+i,employer_name:'Bureau Central',submission_source:['whatsapp','web',undefined][i],communication_channel:'whatsapp',job_location:'Gombe',status:['interview_confirmed','under_review','interview_confirmed'][i],created_at:'2026-10-05T12:00:00Z',interview:i===0?{date:'2099-12-01',time:'10:00'}:{},messages:[],status_history:[]}))}}));
  await page.goto(url);await expect(page.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-heading')).toHaveText('Mes candidatures');
  failed=false;await page.getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.workspace-heading')).toHaveText('Mes candidatures');
  await expect(page.getByText(applicationsCopy.fr.empty)).toBeVisible();await expect(page.locator('.applications-empty').getByRole('link',{name:jobSearchCopy.fr.browse,exact:true})).toHaveAttribute('href','/fr/shida/emplois');
@@ -491,6 +491,13 @@ for(const width of [390,1440])test('application counts, empty next steps and rec
  }
  for(const total of [1,3]){
   mode=total;await page.goto(url);await expect(page.locator('.workspace-heading')).toHaveText(`${total} ${total===1?'candidature':'candidatures'}`);await expect(page.locator('.workspace-app-list article')).toHaveCount(total);
+  const rows=page.locator('.workspace-app-list article');
+  await expect(rows.first().locator('.app-tile')).toHaveText('BC');
+  await expect(rows.first()).toContainText('WhatsApp');
+  if(total===3){
+   await expect(rows.nth(1)).toContainText('SHIDA Web');
+   await expect(rows.nth(2)).not.toContainText(/WhatsApp|SHIDA Web/);
+  }
   await expect(page.getByRole('link',{name:'Voir l’entretien'})).toHaveAttribute('href','/fr/shida/mes-candidatures/APP_0#interview');
   if(total===3){await expect(page.getByText('En cours d’examen')).toBeVisible();await expect(page.getByRole('link',{name:'Voir ma candidature'})).toHaveCount(2);await page.screenshot({path:info.outputPath('applications-'+width+'.png'),fullPage:true});}
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

@@ -103,6 +103,7 @@ export function parseCandidateApplication(value: unknown): CandidateApplication 
     employer_name: text(item.employer_name, true)!,
     status: status(item.status),
     created_at: text(item.created_at),
+    submission_source: item.submission_source === "web" || item.submission_source === "whatsapp" ? item.submission_source : "unknown",
     communication_channel: text(item.communication_channel),
     email_handoff_status: text(item.email_handoff_status),
     interview: {

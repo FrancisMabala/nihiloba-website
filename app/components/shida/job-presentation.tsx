@@ -1,3 +1,4 @@
+import {initials} from '../../lib/employer-initials';
 import { organizationHref } from "../../lib/organization-profile-path";
 import {JobMobileApplication} from './job-mobile-application';
 import {compactMarketplaceCopy} from '../../lib/compact-marketplace-copy';
@@ -81,7 +82,7 @@ const detailCopy={...baseDetailCopy,
 export function jobPath(locale:Locale,item:Pick<PublicJobSummary,"slug"|"public_ref">){return marketplacePath(locale,`/shida/emplois/${encodeURIComponent(item.slug||item.public_ref)}`);}
 export function employerPath(locale:Locale,item:PublicJobEmployerSummary){const key=publicJobEmployerKey(item);return key?organizationHref(locale,key,{},true):null;}
 export function employerLocation(item:PublicJobEmployerSummary){return publicLocation(item.area,item.city);}
-function initials(name:string){return name.split(/\s+/).filter(Boolean).slice(0,2).map((part)=>part[0]?.toUpperCase()).join("")||"SH";}
+
 function displayDate(value:string|null,locale:Locale){if(!value)return null;const date=new Date(value);return Number.isNaN(date.getTime())?null:new Intl.DateTimeFormat(locale,{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(date);}
 // The public API's external_verified flag reflects metadata presence, not an
 // independent verification of the employer or vacancy.

@@ -39,6 +39,7 @@ export type CandidateApplication = {
   employer_name: string;
   status: EmploymentApplicationStatus;
   created_at: string | null;
+  submission_source?: "web" | "whatsapp" | "unknown";
   communication_channel: string | null;
   email_handoff_status: string | null;
   interview: {

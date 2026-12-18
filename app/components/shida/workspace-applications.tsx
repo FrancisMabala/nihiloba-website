@@ -5,6 +5,7 @@ import {jobSearchRequest,type JobSearchList} from '../../lib/job-search-api';
 import type {CandidateApplication} from '../../types/shida-employment';
 import {listingText} from '../../lib/personal-missions-copy';
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
+import {initials} from '../../lib/employer-initials';
 import {SpaceIcon} from './account-space-icon';
 import {marketplacePath} from './marketplace';
 import {CompactEmptyState} from './compact-empty-state';
@@ -46,9 +47,11 @@ export function WorkspaceApplications({locale,applications,showInterviews=true}:
  const c=applicationsCopy[locale],dates=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
  return <><div className="workspace-app-list">{[...applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).map(item=>{
   const interview=upcoming(item),created=item.created_at?new Date(item.created_at):null;
-  return <article className="workspace-record" key={item.reference}><span className="workspace-record-icon app-tile"><SpaceIcon name="requests"/></span>
+  return <article className="workspace-record" key={item.reference}><span className="workspace-record-icon app-tile" aria-hidden="true">{item.employer_name?.trim()?initials(item.employer_name):<SpaceIcon name="requests"/>}</span>
    <div className="workspace-record-body"><h3>{item.job_title}</h3>{item.offer_removed&&<strong>{listingText(locale,'gone')}</strong>}<p>{[item.employer_name,item.job_location].filter(Boolean).join(' · ')}</p>
-    {created&&Number.isFinite(created.getTime())&&<small>{c.sent} <time dateTime={item.created_at!}>{dates.format(created)}</time></small>}</div>
+    {created&&Number.isFinite(created.getTime())&&<small>{c.sent} <time dateTime={item.created_at!}>{dates.format(created)}</time></small>}
+    {item.submission_source==='web'&&<small>SHIDA Web</small>}
+    {item.submission_source==='whatsapp'&&<small>WhatsApp</small>}</div>
    <div className="workspace-app-status"><span data-status={interview?'interview':item.status}>{interview?c.interview:candidateStatusLabel(locale,item.status)}</span>{interview&&<small>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(interview)}</small>}</div>
    <div className="workspace-record-actions"><a href={candidateApplicationPath(locale,item.reference)+(interview?'#interview':'')}>{interview?c.details:c.open}</a></div>
   </article>;})}</div>
