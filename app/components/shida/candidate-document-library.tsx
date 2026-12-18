@@ -13,11 +13,58 @@ type Props={locale:Locale;binding:string;onUnauthorized:()=>void;revision:number
 const categories=['all','cv','cover_letter','diploma','certificate','other'] as const;
 const prefix='/api/shida/personal/candidate-document-library';
 
+type UploadProps=Pick<Props,'locale'|'binding'|'onUnauthorized'>&{
+ attempts:Map<string,string>;category:Category;disabled:boolean;label?:string;onBusy:(busy:boolean)=>void;
+ onError:(message:string)=>void;onSaved:(entry:Entry)=>void|Promise<void>;
+};
+
+export function CandidatePdfUpload({locale,binding,attempts,category,disabled,label,onBusy,onError,onSaved,onUnauthorized}:UploadProps){
+ const t=candidateLibraryCopy[locale];
+ const active=useRef<AbortController|null>(null);
+ const [filename,setFilename]=useState('');
+ useEffect(()=>()=>{active.current?.abort()},[binding]);
+ async function upload(file:File){
+  if(disabled||active.current)return;
+  if(fileValidation(file,locale,10,['application/pdf'],'PDF')){onError(t.invalid);return;}
+  const controller=new AbortController();
+  active.current=controller;onBusy(true);onError('');setFilename(file.name);
+  try{
+   const digest=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+   const fingerprint=binding+':'+category+':'+Array.from(new Uint8Array(digest)).join('.');
+   const key=attempts.get(fingerprint)??crypto.randomUUID();
+   attempts.set(fingerprint,key);
+   const response=await fetch(prefix+'/upload?'+new URLSearchParams({language:locale,category}),{
+    method:'POST',credentials:'same-origin',cache:'no-store',signal:controller.signal,body:file,
+    headers:{'X-Shida-Session':binding,'Content-Type':'application/pdf','Idempotency-Key':key},
+   });
+   if(controller.signal.aborted)return;
+   if(response.status===401){onUnauthorized();return;}
+   if(!response.ok)throw Error();
+   const entry=await response.json() as Entry;
+   if(entry.category!==category||!/^CLD_[a-zA-Z0-9_-]+$/.test(entry.reference)||!entry.name?.trim()
+      ||!Number.isSafeInteger(entry.revision)||entry.revision<1)throw Error();
+   attempts.delete(fingerprint);
+   if(!controller.signal.aborted)await onSaved(entry);
+  }catch{if(!controller.signal.aborted)onError(t.error);}
+  finally{active.current=null;if(!controller.signal.aborted){onBusy(false);setFilename('');}}
+ }
+ return <span className="candidate-upload-control">
+  <label className="candidate-library-upload">+ {t.upload}
+   <input type="file" accept="application/pdf,.pdf" disabled={disabled}
+    aria-label={label?t.upload+' · '+label:t.upload} onChange={event=>{
+     const file=event.target.files?.[0];event.target.value='';if(file)void upload(file);
+    }}/>
+  </label>
+  {filename&&<span role="status">{t.loading} {filename}<progress aria-label={t.loading}/></span>}
+ </span>;
+}
+
 export function CandidateDocumentLibrary({locale,binding,onUnauthorized,revision}:Props){
  const t=candidateLibraryCopy[locale];
  const [category,setCategory]=useState<typeof categories[number]>('all'),[entries,setEntries]=useState<Entry[]|null>(null),[hasMore,setHasMore]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
  const [editing,setEditing]=useState<string|null>(null),[name,setName]=useState(''),[preview,setPreview]=useState<{reference:string;url:string}|null>(null);
- const uploadKey=useRef<string|null>(null),alive=useRef(true);
+ const [attempts]=useState(()=>new Map<string,string>());
+ const alive=useRef(true);
  const {request:confirm,confirmation}=useConfirmation(locale);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>()=>{if(preview)URL.revokeObjectURL(preview.url);},[preview]);
@@ -36,9 +83,6 @@ export function CandidateDocumentLibrary({locale,binding,onUnauthorized,revision
  useEffect(()=>{let active=true;void request('',{}, {...(category==='all'?{}:{category}),offset:'0'}).then(response=>response.json()).then((result:{entries:Entry[];has_more:boolean})=>{if(!Array.isArray(result.entries))throw Error();if(active){setEntries(result.entries);setHasMore(result.has_more);setError('');}}).catch(()=>{if(active)setError(t.error);});return()=>{active=false;};},[category,request,revision,t.error]);
  async function run(action:()=>Promise<void>){if(busy)return;setBusy(true);setError('');setNotice('');try{await action();}catch{if(alive.current)setError(t.error);}finally{if(alive.current)setBusy(false);}}
  async function command(body:object){const response=await request('',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return response.json() as Promise<Entry>;}
- async function upload(file:File){const invalid=fileValidation(file,locale,10,['application/pdf'],'PDF');if(invalid){setError(t.invalid);return;}
-  await run(async()=>{uploadKey.current??=crypto.randomUUID();const response=await request('/upload',{method:'POST',headers:{'Content-Type':'application/pdf','Idempotency-Key':uploadKey.current},body:file},{category:category==='all'?'other':category});await response.json();uploadKey.current=null;setNotice(t.saved);await load();});
- }
  async function replace(row:Entry,file:File){const invalid=fileValidation(file,locale,10,['application/pdf'],'PDF');if(invalid){setError(t.invalid);return;}
   await run(async()=>{await request(`/${encodeURIComponent(row.reference)}/replace`,{method:'POST',headers:{'Content-Type':'application/pdf'},body:file},{expected_revision:String(row.revision)});setNotice(t.saved);await load();});
  }
@@ -54,9 +98,11 @@ export function CandidateDocumentLibrary({locale,binding,onUnauthorized,revision
  });}
  return <section className="candidate-library" aria-busy={busy}>
   {confirmation}
-  <header><h2>{t.title}</h2><label className="candidate-library-upload">+ {t.upload}<input type="file" accept="application/pdf,.pdf" disabled={busy} onChange={event=>{const file=event.target.files?.[0];event.target.value='';if(file)void upload(file);}}/></label></header>
+  <header><h2>{t.title}</h2><CandidatePdfUpload attempts={attempts} locale={locale} binding={binding} category={category==='all'?'other':category}
+    disabled={busy} onBusy={setBusy} onUnauthorized={onUnauthorized} onError={message=>{setError(message);setNotice('')}}
+    onSaved={async()=>{setNotice(t.saved);await load()}}/></header>
   <p className="candidate-library-hint">{t.pdf}</p>
-  <div className="candidate-library-filters" aria-label={t.title}>{categories.map(value=><button type="button" key={value} aria-pressed={category===value} onClick={()=>{setCategory(value);setEntries(null);}}>{t[value]}</button>)}</div>
+  <div className="candidate-library-filters" aria-label={t.title}>{categories.map(value=><button type="button" key={value} disabled={busy} aria-pressed={category===value} onClick={()=>{setCategory(value);setEntries(null);}}>{t[value]}</button>)}</div>
   {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
   {!entries&&!error&&<p role="status">{t.loading}</p>}
   {entries?.length===0&&<p className="candidate-library-empty">{t.empty}</p>}

@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {ServiceLocale as Locale} from '../../lib/services-i18n';
 import {jobSearchRequest,JobSearchError} from '../../lib/job-search-api';
 import {applicationSteps,professionalApplicationCopy} from '../../lib/professional-application-copy';
+import {CandidatePdfUpload} from './candidate-document-library';
 import {candidateLibraryCopy} from '../../lib/candidate-library-copy';
 import {documentKinds,documentRuleCopy,legacyDocumentRequirements,profileDocumentKind,
  type DocumentChoice,type DocumentKind,type DocumentRequirements,type DocumentSelection} from '../../lib/professional-application-documents';
@@ -51,6 +52,7 @@ export function ApplicationPreviewForm({locale,job}:{locale:Locale;job:Preflight
 function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProfile}:ApplicationProps&{preview?:Preflight['job'];sampleProfile?:Profile}){
  const labels=applicationSteps[locale];
  const [applicant,setApplicant]=useState(preview?{name:'Alex Test',city:'Kinshasa'}:{name:'',city:''});
+ const [uploadAttempts]=useState(()=>new Map<string,string>());
  const [step,setStep]=useState(0);
  const heading=useRef<HTMLHeadingElement>(null);
  function go(next:number){setStep(next);setError('');setDraftNotice('');requestAnimationFrame(()=>heading.current?.focus());}
@@ -179,9 +181,18 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
       {draftError&&<p role="alert">{t.draftError} <button type="button" onClick={()=>setRevision(n=>n+1)}>{t.retry}</button></p>}
       {step===1&&<ApplicationDocumentFields locale={locale} profile={profile} requirements={requirements}
        choices={choices} files={library} disabled={Boolean(preview)||busy}
+       upload={preview?undefined:(kind,label)=><CandidatePdfUpload attempts={uploadAttempts} locale={locale} binding={binding} label={label}
+        category={kind} disabled={busy||pending||libraryBusy||(!library&&!libraryError)} onBusy={setBusy}
+        onUnauthorized={onUnauthorized} onError={message=>{setError(message);setDraftNotice('')}}
+        onSaved={entry=>{
+         setLibrary(rows=>[entry,...(rows??[]).filter(row=>row.reference!==entry.reference)]);
+         setChoices(previous=>({...previous,[kind]:entry.reference}));setTouched(previous=>({...previous,[kind]:true}));
+         setDraftNotice(candidateLibraryCopy[locale].saved+' · '+entry.name);key.current=crypto.randomUUID();
+        }}/>}
        onChange={(kind,value)=>{setChoices(previous=>({...previous,[kind]:value}));setTouched(previous=>({...previous,[kind]:true}));setError('');key.current=crypto.randomUUID()}}>
-       {libraryHasMore&&<button type="button" disabled={libraryBusy||libraryOffset>=3000} onClick={()=>void moreFiles()}>{candidateLibraryCopy[locale].more}</button>}
+       {libraryHasMore&&<button type="button" disabled={busy||libraryBusy||libraryOffset>=3000} onClick={()=>void moreFiles()}>{candidateLibraryCopy[locale].more}</button>}
        {libraryError&&<p role="alert">{t.libraryUnavailable}</p>}
+       {!preview&&<p>{candidateLibraryCopy[locale].title} · {candidateLibraryCopy[locale].pdf}</p>}
        {!preview&&<a href={`${locale==='en'?'':`/${locale}`}/shida/space?view=job-search&section=documents`}>{t.manageDocuments}</a>}
       </ApplicationDocumentFields>}
       {step===1&&missingDocument&&<p role="status">{documentCopy.missing}</p>}

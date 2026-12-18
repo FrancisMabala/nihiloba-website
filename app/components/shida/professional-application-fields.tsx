@@ -18,9 +18,9 @@ export function ApplicantProfilePicker({locale,profiles,selection,disabled,onCha
  </select></label>;
 }
 
-export function ApplicationDocumentFields({locale,profile,requirements,choices,files,disabled,onChange,children}:{
+export function ApplicationDocumentFields({locale,profile,requirements,choices,files,disabled,onChange,upload,children}:{
  locale:Locale;profile?:ApplicationProfile;requirements:DocumentRequirements;choices:Record<DocumentKind,string>;
- files:ApplicationFile[]|null;disabled:boolean;onChange?:(kind:DocumentKind,value:string)=>void;children?:ReactNode;
+ files:ApplicationFile[]|null;disabled:boolean;onChange?:(kind:DocumentKind,value:string)=>void;upload?:(kind:DocumentKind,label:string)=>ReactNode;children?:ReactNode;
 }){
  const t=professionalApplicationCopy[locale],rules=documentRuleCopy[locale];
  const labels={cv:t.cv,cover_letter:t.letter,diploma:t.diploma,certificate:rules.certificate,other:rules.other};
@@ -28,7 +28,7 @@ export function ApplicationDocumentFields({locale,profile,requirements,choices,f
  if(!kinds.length)return null;
  return <fieldset className="professional-apply-documents">
   <legend>{t.documents}</legend>
-  {kinds.map(kind=><label key={kind}>
+  {kinds.map(kind=><div className="application-document-choice" key={kind}><label>
    {labels[kind]}{requirements[kind]==='required'?' · '+rules.required:''}
    <select value={choices[kind]} disabled={disabled} aria-required={requirements[kind]==='required'}
     onChange={event=>onChange?.(kind,event.target.value)}>
@@ -37,7 +37,7 @@ export function ApplicationDocumentFields({locale,profile,requirements,choices,f
     {files?.filter(row=>row.category===kind).map(row=><option key={row.reference} value={row.reference}>{row.name}</option>)}
     {choices[kind].startsWith('CLD_')&&!files?.some(row=>row.reference===choices[kind])&&<option value={choices[kind]}>{t.library}</option>}
    </select>
-  </label>)}
+  </label>{upload?.(kind,labels[kind])}</div>)}
   {children}
   <p>{t.documentReview}</p>
  </fieldset>;

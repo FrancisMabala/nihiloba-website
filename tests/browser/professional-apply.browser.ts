@@ -79,7 +79,7 @@ for(const width of [320,1440])test(`explicit private CV, letter and diploma sele
  await page.screenshot({path:`test-results/professional-apply/documents-${width}.png`,fullPage:true,animations:'disabled'});
 });
 
-test('required certificate is selected explicitly and saved with the application',async({page})=>{
+for(const upload of [false,true])test('required certificate is selected explicitly and saved with the application '+(upload?'by upload':'from library'),async({page})=>{
  const certificate='CLD_'+'a'.repeat(32);
  const writes:Record<string,unknown>[]=[];
  const t=professionalApplicationCopy.en;
@@ -88,7 +88,7 @@ test('required certificate is selected explicitly and saved with the application
  await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
  await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Synthetic candidate'}}}));
  await page.route('**/api/shida/personal/candidate-document-library**',route=>route.fulfill({json:{
-  entries:[{reference:certificate,name:'Synthetic certificate',category:'certificate',revision:2}],has_more:false,
+  entries:upload?[]:[{reference:certificate,name:'Synthetic certificate',category:'certificate',revision:2}],has_more:false,
  }}));
  await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/draft/**',route=>{
   if(route.request().method()==='GET')return route.fulfill({json:{draft:null}});
@@ -115,7 +115,31 @@ test('required certificate is selected explicitly and saved with the application
  await expect(form.getByRole('combobox',{name:'Other document',exact:true})).toBeVisible();
  const required=form.getByRole('combobox',{name:'Certificate · Required'});
  await expect(required).toHaveAttribute('aria-required','true');
- await required.selectOption(certificate);
+ if(upload){
+  const keys:string[]=[];
+  await page.route('**/candidate-document-library/upload**',route=>{
+   const request=route.request();
+   expect(new URL(request.url()).searchParams.get('category')).toBe('certificate');
+   expect(request.headers()['x-shida-session']).toBe('a'.repeat(64));
+   keys.push(request.headers()['idempotency-key']);
+   if(keys.length===1)return route.fulfill({status:503,json:{}});
+   return route.fulfill({json:{reference:certificate,name:'Sample certificate',category:'certificate',revision:2}});
+  });
+  const input=form.getByLabel('Add a PDF · Certificate',{exact:true});
+  await input.setInputFiles({name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('bad')});
+  await expect(form.getByText('Choose a PDF up to 10 MB.')).toBeVisible();
+  expect(keys).toHaveLength(0);
+  const pdf={name:'private.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')};
+  await input.setInputFiles(pdf);
+  await expect(form.getByText(/Unable to load or save/)).toBeVisible();
+  await form.locator('form>button[type=button]').last().click();
+  await expect(input).toHaveCount(0);
+  await submit.click();
+  await input.setInputFiles(pdf);
+  await expect(required).toHaveValue(certificate);
+  expect(keys).toHaveLength(2);expect(keys[1]).toBe(keys[0]);
+  expect(writes).toEqual([]);
+ }else await required.selectOption(certificate);
  await expect(submit).toBeEnabled();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
  await submit.click();
@@ -242,7 +266,9 @@ test('the private preview uses sample data without opening a Personal session',a
  const preview={job:{origin:'direct',offer_type:'enterprise',public_ref:'JOB_fixture',title:'Demo job',employer:{name:'Demo'},location:{},experience:{},application:{methods:['web'],apply_url:null,external_action:null},apply_url:null,external_application_action:null,relationship_capabilities:{},requirements_document:{}},screening_questions:[{key:'start',type:'yes_no',prompt:'Start?',required:true}],document_requirements:{cv:'required'}};
  await page.evaluate(({preview,baseURL})=>document.querySelector('iframe')!.contentWindow!.postMessage({type:'shida:employment-preview',id:crypto.randomUUID(),view:'application',preview},baseURL!),{preview,baseURL:website});
  await expect(form.getByLabel('Full name')).toBeDisabled();
- for(let i=0;i<3;i++)await form.locator('button[type=submit]').click();
+ await form.locator('button[type=submit]').click();
+ await expect(form.locator('input[type=file]')).toHaveCount(0);
+ for(let i=0;i<2;i++)await form.locator('button[type=submit]').click();
  await expect(form.getByText('Alex Test · Kinshasa')).toBeVisible();
  await expect(form.getByRole('button',{name:professionalApplicationCopy.en.submit})).toBeDisabled();
  await expect(form.getByRole('button',{name:professionalApplicationCopy.en.saveDraft})).toBeDisabled();
