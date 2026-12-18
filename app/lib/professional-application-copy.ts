@@ -13,3 +13,10 @@ export const applicationSteps={
  ln:['Makambo na yo','Nkombo mobimba','Engumba','Koba','Talá bosɛngi na ngai','Bongisá','Zongá','Salá profil na ngai ya mosɛngi','na'],
  sw:['Taarifa zako','Jina kamili','Jiji','Endelea','Kagua ombi langu','Hariri','Rudi','Unda wasifu wangu wa mwombaji','kati ya']
 } as const;
+
+export const reviewCopy={
+ fr:{ready:'Prêt à envoyer',share:'Le recruteur recevra les informations saisies ou le contenu du profil sélectionné, ainsi que les documents et réponses fournis.',later:'Plus tard',faster:'Postulez plus vite la prochaine fois'},
+ en:{ready:'Ready to send',share:'The recruiter will receive the details you entered or the contents of your selected profile, along with any documents and answers you provide.',later:'Later',faster:'Apply faster next time'},
+ ln:{ready:'Ekoki kotindama',share:'Mozwi ya basali akozwa makambo okomaki to makambo ya profil oponi, ná mikanda mpe biyano opesi.',later:'Na nsima',faster:'Sɛngá mosala noki na mbala ya nsima'},
+ sw:{ready:'Tayari kutuma',share:'Mwajiri atapokea taarifa ulizoingiza au yaliyomo kwenye wasifu uliochagua, pamoja na nyaraka na majibu uliyotoa.',later:'Baadaye',faster:'Tuma ombi haraka zaidi wakati ujao'},
+} as const;

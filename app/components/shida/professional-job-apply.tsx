@@ -2,7 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import type {ServiceLocale as Locale} from '../../lib/services-i18n';
 import {jobSearchRequest,JobSearchError} from '../../lib/job-search-api';
-import {applicationSteps,professionalApplicationCopy} from '../../lib/professional-application-copy';
+import {reviewCopy,applicationSteps,professionalApplicationCopy} from '../../lib/professional-application-copy';
 import {CandidatePdfUpload} from './candidate-document-library';
 import {candidateLibraryCopy} from '../../lib/candidate-library-copy';
 import {documentKinds,documentRuleCopy,legacyDocumentRequirements,profileDocumentKind,
@@ -154,11 +154,24 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
   }catch(value){if(alive.current){if(value instanceof JobSearchError&&value.status===401)unauthorized.current();else setError(value instanceof Error&&value.message==='document_changed'?t.changed:t.error)}}
   finally{sending.current=false;if(alive.current)setBusy(false)}
  }
+ const [deferred,setDeferred]=useState(false);
+ const blocked=busy||uncertain||pending||!validIdentity||(step===1||step===3)&&missingDocument||step===3&&missingAnswer;
+ const review=reviewCopy[locale];
  const profiles=`${locale==='en'?'':`/${locale}`}/shida/space?view=job-search&section=profiles&job=${encodeURIComponent(offer)}`;
- return <section className="professional-apply">{!preview&&<a href={detail(locale,offer)}>{t.back}</a>}
+ return <section className="professional-apply" data-review={step===3&&!data?.application}>{!preview&&<a href={detail(locale,offer)}>{t.back}</a>}
   {!data?<p role={error?'alert':'status'}>{error||t.loading} {error&&<button type="button" onClick={()=>setRevision(n=>n+1)}>{t.retry}</button>}</p>:<>
    <h3>{data.job.title}{data.job.employer?' · '+data.job.employer:''}</h3>
-   {data.application?<div role="status"><p>{submitted?t.sent:t.existing}</p><p>{data.job.employer} · {data.application.reference}</p><a className="button button-primary" href={applicationPath(locale,data.application.reference)}>{t.view}</a>{standalone&&<p><a href={profiles}>{labels[7]}</a></p>}</div>
+   {data.application?<div className="apply-receipt" role="status">
+     {submitted&&<span aria-hidden="true">✓</span>}
+     <h2>{submitted?t.sent:t.existing}</h2>
+     <p>{[data.job.employer,data.application.reference].filter(Boolean).join(' · ')}</p>
+     {standalone&&submitted&&!deferred&&<div className="apply-confirmation">
+      <strong>{review.faster}</strong>
+      <a className="button button-primary" href={profiles}>{labels[7]}</a>
+      <button type="button" onClick={()=>setDeferred(true)}>{review.later}</button>
+     </div>}
+     <a className="button" href={applicationPath(locale,data.application.reference)}>{t.view}</a>
+    </div>
     :data.job.status!=='open'?<p role="status">{t.closed}</p>
     :draft?.profile_ref&&!data.profiles.length?<><p role="alert">{t.changed}</p><a className="button button-primary" href={profiles}>{t.createProfile}</a></>
     :<form onSubmit={event=>{
@@ -197,7 +210,7 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
       </ApplicationDocumentFields>}
       {step===1&&missingDocument&&<p role="status">{documentCopy.missing}</p>}
       {step===2&&<ProfessionalScreening locale={locale} questions={data.job.screening_questions??[]} answers={answers} onChange={answerQuestion} disabled={Boolean(preview)||busy}/>}
-      {step===3&&<>
+      {step===3&&<div className="apply-summary">
        {steps.slice(0,-1).map(id=><div key={id} className="apply-review">
         <div><strong>{[labels[0],t.documents,t.questions][id]}</strong>
          {id===0&&<p>{standalone?applicant.name.trim()+' · '+applicant.city.trim():profile?.name}</p>}
@@ -216,15 +229,25 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
        <p>{contact.note}</p>
       </fieldset>}
       {!standalone&&<p>{t.review}</p>}
-      <p className="professional-apply-privacy">{t.privacy}</p></>}
+      </div>}
+      <div className="apply-actions">
+      {step===3&&<>
+       {!blocked&&!error&&<div className="apply-confirmation">
+        <strong>{review.ready}</strong>
+        {data.job.employer&&<b>{data.job.employer}</b>}
+        <p>{review.share}</p>
+       </div>}
+       <p className="professional-apply-privacy">{t.privacy}</p>
+      </>}
       {error&&<p role="alert">{error}</p>}
       {uncertain&&<p role="status">{t.checking} {!busy&&<button type="button" onClick={()=>void checkReceipt()}>{t.retry}</button>}</p>}
-      <button key={step} type="submit" className="button button-primary" disabled={Boolean(preview&&step===3)||busy||uncertain||pending||!validIdentity||(step===1||step===3)&&missingDocument}>
+      <button key={step} type="submit" className="button button-primary" disabled={Boolean(preview&&step===3)||blocked}>
        {step===3?(busy?t.sending:t.submit):next===3?labels[4]:labels[3]}
       </button>
       {supportsDraft&&<button type="button" onClick={()=>void manualSave()} disabled={Boolean(preview)||busy||uncertain||pending||!validIdentity}>{t.saveDraft}</button>}
       {position>0&&<button type="button" disabled={busy||uncertain} onClick={()=>go(steps[position-1])}>{labels[6]}</button>}
       {!preview&&step===0&&!standalone&&<a href={profiles}>{t.createProfile}</a>}
+      </div>
      </form>}
   </>}
  </section>;

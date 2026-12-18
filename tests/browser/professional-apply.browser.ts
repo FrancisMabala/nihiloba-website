@@ -132,7 +132,7 @@ for(const upload of [false,true])test('required certificate is selected explicit
   const pdf={name:'private.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\n%%EOF')};
   await input.setInputFiles(pdf);
   await expect(form.getByText(/Unable to load or save/)).toBeVisible();
-  await form.locator('form>button[type=button]').last().click();
+  await form.locator('.apply-actions>button[type=button]').last().click();
   await expect(input).toHaveCount(0);
   await submit.click();
   await input.setInputFiles(pdf);
@@ -198,7 +198,7 @@ for(const [locale,width] of ([...(['fr','en','ln','sw'] as const).map(locale=>[l
  expect(writes).toHaveLength(1);expect(writes[0]).toMatchObject({screening_answers:{start:false,skills:['excel'],summary:'Administrative work'}});
 });
 
-for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['sw',375]] as const){
+for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['ln',375],['sw',375]] as const){
  test('review without a profile '+locale+' '+width,async({page})=>{
   const labels=applicationSteps[locale],t=professionalApplicationCopy[locale],writes:unknown[]=[];
   const cv='CLD_'+'a'.repeat(32),reference='CAD_'+'b'.repeat(32);
@@ -219,14 +219,31 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['sw',
   await form.getByRole('combobox').selectOption(cv);await advance.click();
   await form.getByRole('combobox').selectOption('false');await advance.click();
   await expect(form.getByText('Test Person · Kinshasa')).toBeVisible();
+  await expect(form.locator('.apply-confirmation')).toContainText('Test employer');
+  const summary=await form.locator('.apply-summary').boundingBox(),panel=await form.locator('.apply-actions').boundingBox();
+  if(!summary||!panel)throw Error('Missing review');
+  expect(width>1000?panel.x>=summary.x+summary.width:panel.y>=summary.y+summary.height).toBe(true);
   await expect(form.getByText(/Test\.pdf/)).toBeVisible();expect(writes).toEqual([]);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+  if(width===360){
+   await page.route('**/application/draft/**',route=>route.fulfill({status:503,json:{}}));
+   await form.getByRole('button',{name:t.saveDraft}).click();
+   await expect(form.getByText(t.draftError,{exact:false})).toBeVisible();
+   await expect(advance).toBeDisabled();
+   await expect(form.locator('.apply-confirmation')).toHaveCount(0);
+   expect(writes).toEqual([]);
+   return;
+  }
   await form.getByRole('button',{name:t.submit}).click();
   await expect(form.getByText(t.sent,{exact:true})).toBeVisible();
   expect(writes).toHaveLength(2);
   expect(writes[1]).toMatchObject({confirmed:true,applicant:{name:'Test Person',city:'Kinshasa'},draft_reference:reference,expected_draft_revision:1,screening_answers:{start:false}});
   expect(writes[1]).not.toHaveProperty('profile_ref');
   await expect(form.getByRole('link',{name:labels[7]})).toBeVisible();
+  await form.locator('.apply-receipt button').click();
+  await expect(form.getByRole('link',{name:t.view})).toBeVisible();
+  await expect(form.locator('.apply-confirmation')).toHaveCount(0);
+  expect(writes).toHaveLength(2);
  });
 }
 test('a lost submission response can be reconciled without a second write',async({page})=>{
