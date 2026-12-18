@@ -267,7 +267,12 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['en',391],['en',
   expect(writes).toHaveLength(5);
   expect(writes[4]).toMatchObject({confirmed:true,applicant:{name:'Test Person',city:'Kinshasa'},draft_reference:reference,expected_draft_revision:1,screening_answers:{start:false}});
   expect(writes[4]).not.toHaveProperty('profile_ref');
-  await expect(form.getByRole('link',{name:labels[7]})).toBeVisible();
+  const createProfile=form.getByRole('link',{name:labels[7]});
+  await expect(createProfile).toBeVisible();
+  const destination=new URL(await createProfile.evaluate(link=>(link as HTMLAnchorElement).href));
+  expect(Object.fromEntries(destination.searchParams)).toEqual({
+   view:'job-search',section:'profiles',job:'JOB_fixture',profile:'professional',
+  });
   await form.locator('.apply-receipt button').click();
   await expect(form.getByRole('link',{name:t.view})).toBeVisible();
   await expect(form.locator('.apply-confirmation')).toHaveCount(0);

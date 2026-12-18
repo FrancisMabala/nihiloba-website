@@ -185,9 +185,9 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
      {submitted&&<span aria-hidden="true">✓</span>}
      <h2>{submitted?t.sent:t.existing}</h2>
      <p>{[data.job.employer,data.application.reference].filter(Boolean).join(' · ')}</p>
-     {standalone&&submitted&&!deferred&&<div className="apply-confirmation">
+     {standalone&&!data.profiles.length&&submitted&&!deferred&&<div className="apply-confirmation">
       <strong>{review.faster}</strong>
-      <a className="button button-primary" href={profiles}>{labels[7]}</a>
+      <a className="button button-primary" href={profiles+"&profile=professional"}>{labels[7]}</a>
       <button type="button" onClick={()=>setDeferred(true)}>{review.later}</button>
      </div>}
      <a className="button" href={applicationPath(locale,data.application.reference)}>{t.view}</a>
