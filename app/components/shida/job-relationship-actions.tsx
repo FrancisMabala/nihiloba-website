@@ -12,7 +12,7 @@ import {SpaceIcon} from './account-space-icon';
 // The detail header and its portal target mount together and keep the same DOM identity.
 const subscribeToHeader = () => () => {};
 type Action='save'|'follow'|'unsave'|'unfollow';
-export function JobRelationshipActions({locale,jobReference,canSave,canFollow,detail=false,employerReference,showFollow=true}:{locale:keyof typeof jobSearchCopy;jobReference?:string;employerReference?:string;canSave:boolean;canFollow:boolean;detail?:boolean;showFollow?:boolean}){
+export function JobRelationshipActions({locale,jobReference,canSave,canFollow,receiptBinding,detail=false,employerReference,showFollow=true}:{locale:keyof typeof jobSearchCopy;jobReference?:string;employerReference?:string;canSave:boolean;canFollow:boolean;receiptBinding?:string;detail?:boolean;showFollow?:boolean}){
  const t=jobSearchCopy[locale];
  const path=employerReference ? `employers/${encodeURIComponent(employerReference)}` : `jobs/${encodeURIComponent(jobReference ?? "")}`;
  const [session,setSession]=useState<PersonalSession|null>(null),[state,setState]=useState<JobRelationshipState|null>(null),[phase,setPhase]=useState<'loading'|'guest'|'ready'|'error'>('loading');
@@ -24,17 +24,19 @@ export function JobRelationshipActions({locale,jobReference,canSave,canFollow,de
   alive.current=true;let active=true;
   let controller:AbortController|undefined;
   async function refresh(){const current=++epoch.current;controller?.abort();controller=new AbortController();setSession(null);setState(null);setNotice(null);setPhase('loading');
-   try{const user=await restorePersonalSession(controller.signal);const data=await jobSearchRequest<JobRelationshipState>(user.binding,locale,path,'GET',undefined,controller.signal);if(alive.current&&current===epoch.current){setSession(user);setState(data);setPhase('ready');}}
+   try{const user=await restorePersonalSession(controller.signal);
+   if(receiptBinding!==undefined&&receiptBinding!==user.binding)return;
+   const data=await jobSearchRequest<JobRelationshipState>(user.binding,locale,path,'GET',undefined,controller.signal);if(alive.current&&current===epoch.current){setSession(user);setState(data);setPhase('ready');}}
    catch(e){if(alive.current&&current===epoch.current)setPhase((e instanceof PersonalSessionError||e instanceof JobSearchError)&&e.status===401?'guest':'error');}
   }
   // Starting the embedded login invalidates private state without unmounting it.
   const loginStarted=()=>{++epoch.current;controller?.abort();setSession(null);setState(null);setNotice(null);setPhase('guest');};
   const changed=()=>void refresh(),focused=()=>{if(!lock.current)changed();};
   const storage=(e:StorageEvent)=>{if(e.key===LOGIN_EVENT)loginStarted();else if(e.key===PERSONAL_SESSION_EVENT)changed();};
-  void refresh().then(()=>{if(active){const value=new URLSearchParams(window.location.search).get('job-action');if(value==='follow'||value==='unfollow'||(!employerReference&&(value==='save'||value==='unsave'))){pendingIntent.current=value;setPending(value);}}});
+  void refresh().then(()=>{if(active&&receiptBinding===undefined){const value=new URLSearchParams(window.location.search).get('job-action');if(value==='follow'||value==='unfollow'||(!employerReference&&(value==='save'||value==='unsave'))){pendingIntent.current=value;setPending(value);}}});
   window.addEventListener(PERSONAL_SESSION_EVENT,changed);window.addEventListener(LOGIN_EVENT,loginStarted);window.addEventListener('storage',storage);window.addEventListener('focus',focused);window.addEventListener('pageshow',focused);
   return()=>{active=false;alive.current=false;controller?.abort();window.removeEventListener(PERSONAL_SESSION_EVENT,changed);window.removeEventListener(LOGIN_EVENT,loginStarted);window.removeEventListener('storage',storage);window.removeEventListener('focus',focused);window.removeEventListener('pageshow',focused);};
- },[path,locale,revision,employerReference]);
+ },[path,locale,revision,employerReference,receiptBinding]);
  async function apply(action:Action,enabled:boolean,user=session){
   if(lock.current||!user)return;lock.current=true;setBusy(true);setNotice(null);const current=++epoch.current;
   try{const data=await jobSearchRequest<JobRelationshipState>(user.binding,locale,path,'PUT',employerReference?{enabled}:{action,enabled});if(alive.current&&current===epoch.current){setState(data);setSession(user);setPhase('ready');intent(null);if(enabled){window.location.assign(jobSearchPath(locale,action==='save'?'saved':'following'));return true;}setNotice({action,text:action==='save'?(enabled?t.savedAction:t.removedAction):(enabled?employerCopy[locale].followed.replace("{name}",data.employer?.name ?? ""):t.unfollowedAction)});return true;}}
@@ -49,10 +51,11 @@ export function JobRelationshipActions({locale,jobReference,canSave,canFollow,de
  const mount = useSyncExternalStore(subscribeToHeader, () => detail ? document.getElementById('detail-follow-control') : null, () => null);
  useEffect(()=>{if(!notice||hover||focus)return;const timer=setTimeout(()=>setNotice(null),8000);return()=>clearTimeout(timer);},[notice,hover,focus]);
  const labels={fr:{saved:'Enregistrée',followed:'Suivi',close:'Fermer'},en:{saved:'Saved',followed:'Following',close:'Close'},ln:{saved:'Ebombami',followed:'Olandi',close:'Kanga'},sw:{saved:'Imehifadhiwa',followed:'Unafuata',close:'Funga'}}[locale];
+ if(receiptBinding!==undefined&&(!receiptBinding||session?.binding!==receiptBinding||phase!=='ready'||!state?.employer))return null;
  const followButton=showFollow&&(canFollow||state?.employer)&&<button type="button" className="job-action-button" disabled={busy||phase==='loading'||phase==='error'||phase==='ready'&&!state?.employer} aria-label={state?.employer?.following?t.unfollow:t.follow} aria-pressed={!!state?.employer?.following} onClick={()=>click('follow')}>{state?.employer?.following?labels.followed+" ✓":t.follow}</button>;
  return <div className="job-relationship-actions" aria-busy={busy||phase==='loading'}>
   {confirmation}
-  {(canSave||state?.saved)&&<button type="button" className="job-action-button" disabled={busy||phase==='loading'||phase==='error'||phase==='ready'&&!state?.saved&&!state?.can_save} aria-label={state?.saved?t.unsave:t.save} aria-pressed={!!state?.saved} onClick={()=>click('save')}><SpaceIcon name="bookmark"/>{state?.saved?labels.saved:t.save}</button>}
+  {receiptBinding===undefined&&(canSave||state?.saved)&&<button type="button" className="job-action-button" disabled={busy||phase==='loading'||phase==='error'||phase==='ready'&&!state?.saved&&!state?.can_save} aria-label={state?.saved?t.unsave:t.save} aria-pressed={!!state?.saved} onClick={()=>click('save')}><SpaceIcon name="bookmark"/>{state?.saved?labels.saved:t.save}</button>}
   {mount?createPortal(followButton,mount):followButton}
   {phase==='error'&&<p role="alert">{t.error} <button type="button" onClick={()=>setRevision(v=>v+1)}>{t.retry}</button></p>}
   {notice&&<div className="job-success-toast" onMouseEnter={()=>setHover(true)} onMouseLeave={()=>setHover(false)} onFocus={()=>setFocus(true)} onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setFocus(false);}}><span aria-hidden="true">✓</span><div><strong role="status">{notice.text}</strong><a href={jobSearchPath(locale,notice.action==='save'?'saved':'following')}>{notice.action==='save'?t.saved:employerCopy[locale].following} →</a></div><button aria-label={labels.close} onClick={()=>{setNotice(null);setFocus(false);setHover(false);}}>×</button></div>}

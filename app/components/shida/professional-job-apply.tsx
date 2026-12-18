@@ -3,6 +3,7 @@ import {useEffect,useRef,useState} from 'react';
 import type {ServiceLocale as Locale} from '../../lib/services-i18n';
 import {jobSearchRequest,JobSearchError} from '../../lib/job-search-api';
 import {reviewCopy,applicationSteps,professionalApplicationCopy} from '../../lib/professional-application-copy';
+import {JobRelationshipActions} from './job-relationship-actions';
 import {CandidatePdfUpload} from './candidate-document-library';
 import {candidateLibraryCopy} from '../../lib/candidate-library-copy';
 import {documentKinds,documentRuleCopy,legacyDocumentRequirements,profileDocumentKind,
@@ -27,7 +28,9 @@ function restoreChoices(selection:DocumentSelection){
  }
  return choices;
 }
-const detail=(locale:Locale,offer:string)=>`${locale==='en'?'':`/${locale}`}/shida/emplois/${encodeURIComponent(offer)}`;
+const discover={fr:'Découvrir d’autres offres',en:'Explore more jobs',ln:'Talá misala mosusu',sw:'Tafuta kazi nyingine'};
+const jobs=(locale:Locale)=>`${locale==='en'?'':`/${locale}`}/shida/emplois`;
+const detail=(locale:Locale,offer:string)=>`${jobs(locale)}/${encodeURIComponent(offer)}`;
 const applicationPath=(locale:Locale,reference:string)=>`${locale==='fr'?'/fr/shida/mes-candidatures':`${locale==='en'?'':`/${locale}`}/shida/my-applications`}/${encodeURIComponent(reference)}`;
 
 type ApplicationProps={locale:Locale;binding:string;offer:string;onUnauthorized:()=>void};
@@ -191,6 +194,10 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
       <button type="button" onClick={()=>setDeferred(true)}>{review.later}</button>
      </div>}
      <a className="button" href={applicationPath(locale,data.application.reference)}>{t.view}</a>
+     {!preview&&<>
+      <a href={jobs(locale)}>{discover[locale]}</a>
+      {data.job.employer&&<JobRelationshipActions locale={locale} jobReference={offer} receiptBinding={binding} canSave={false} canFollow={false}/>}
+     </>}
     </div>
     :data.job.status!=='open'?<p role="status">{t.closed}</p>
     :draft?.profile_ref&&!data.profiles.length?<><p role="alert">{t.changed}</p><a className="button button-primary" href={profiles}>{t.createProfile}</a></>

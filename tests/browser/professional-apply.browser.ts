@@ -207,6 +207,11 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['en',391],['en',
   await page.route('**/api/**',route=>route.fulfill({json:{},status:404}));
   await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'a'.repeat(64),user:{display_name:'Test Person'}}}));
   await page.route('**/api/shida/personal/candidate-document-library**',route=>route.fulfill({json:{entries:[{reference:cv,category:'cv',name:'Test.pdf',revision:2}],has_more:false}}));
+  const relationshipMethods:string[]=[];
+  await page.route(url=>url.pathname==='/api/shida/personal/job-search/jobs/JOB_fixture/',route=>{
+   relationshipMethods.push(route.request().method());
+   return route.fulfill({json:{saved:true,employer:width===1440?null:{name:'Test employer',following:false}}});
+  });
   await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/**',route=>{
    const req=route.request();
    if(width===392&&req.method()==='GET'&&req.url().includes('/draft'))return route.fulfill({json:{draft:{reference,applicant:{name:'First',city:'Kinshasa'},revision:2,job_revision:'revision-1',document_selection:{cv:{kind:'library',reference:cv,revision:1}}}}});
@@ -273,9 +278,20 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['en',391],['en',
   expect(Object.fromEntries(destination.searchParams)).toEqual({
    view:'job-search',section:'profiles',job:'JOB_fixture',profile:'professional',
   });
-  await form.locator('.apply-receipt button').click();
+  await form.locator('.apply-confirmation button').click();
+  await expect(form.locator('a[href="'+(locale==='en'?'':'/'+locale)+'/shida/emplois"]')).toBeVisible();
+  await expect.poll(()=>relationshipMethods.length).toBeGreaterThan(0);
+  await expect(form.locator('.job-action-button')).toHaveCount(width===1440?0:1);
   await expect(form.getByRole('link',{name:t.view})).toBeVisible();
   await expect(form.locator('.apply-confirmation')).toHaveCount(0);
+  if(width===390){
+   await page.route('**/api/shida/employment/session/**',route=>route.fulfill({json:{binding:'c'.repeat(64),user:{display_name:'Other account'}}}));
+   await page.evaluate(()=>window.dispatchEvent(new Event('shida-personal-session-changed')));
+   await expect(form.locator('form')).toBeVisible();
+   await expect(form.locator('.apply-receipt')).toHaveCount(0);
+   await expect(form.locator('.job-action-button')).toHaveCount(0);
+  }
+  expect(relationshipMethods.every(method=>method==='GET')).toBe(true);
   expect(writes).toHaveLength(5);
  });
 }
