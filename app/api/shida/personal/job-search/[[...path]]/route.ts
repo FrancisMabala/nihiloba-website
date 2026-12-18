@@ -137,6 +137,7 @@ async function enrich(list:JobSearchList,locale:'en'|'fr'|'ln'|'sw',preview:bool
 }
 async function handle(request:Request,context:{params:Promise<{path?:string[]}>}){
  const path=(await context.params).path??[],query=new URL(request.url).searchParams,method=request.method;
+ const profileSuggestions=method==='GET'&&path.length===4&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&path[3]==='profile-suggestions';
  const draft=path.length===4&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&path[3]==='draft';
  const savedSearchList=path.length===1&&path[0]==='saved-searches';
  const savedSearchItem=path.length===2&&path[0]==='saved-searches'&&searchRef.test(path[1]);
@@ -151,6 +152,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   ||((recommendations||summary||privacy)&&method==='GET')||(privacyProfile&&method==='PUT')||(privacyOrganization&&method==='DELETE')||(savedSearchList&&['GET','POST'].includes(method))
   ||(savedSearchItem&&method==='PUT')||(savedSearchDelete&&method==='POST')
   ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
+  ||profileSuggestions
   ||(draft&&['GET','PUT'].includes(method))
   ||(method==='POST'&&path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='recruitment-contact')
   ||(path.length===2&&['jobs','employers'].includes(path[0])&&reference.test(path[1])&&['GET','PUT'].includes(method))
@@ -194,9 +196,17 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(base.protocol!=='https:'||base.username||base.password)return fail(503);
   const url=new URL(`/api/dashboard/employment/job-search/${path.map(encodeURIComponent).join('/')}`,base.origin);url.search=query.toString();
   const response=await fetch(url,{method,body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{Cookie:`shida_dashboard_session=${token}`,Accept:'application/json',...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})}});
-  if(response.status===401)await clearEmploymentToken();
+  if(response.status===401&&!profileSuggestions)await clearEmploymentToken();
   if(!response.ok)return fail(response.status>=400&&response.status<600?response.status:502);
   const result=await response.json();
+  if(profileSuggestions){
+   const fields=result?.suggestions;
+   if(fields===null)return Response.json({suggestions:null},{headers:PRIVATE_HEADERS});
+   if(!fields||typeof fields.city!=='string'||!fields.city.trim()||fields.city.length>80)return fail(502);
+   const cv=fields.cv_choice==='1'&&typeof fields.cv_asset_ref==='string'&&/^AST_[A-Za-z0-9_-]{1,76}$/.test(fields.cv_asset_ref);
+   return Response.json({suggestions:{city:fields.city,...(cv?{cv_choice:'1',cv_asset_ref:fields.cv_asset_ref,
+    ...(typeof fields.cv_filename==='string'&&fields.cv_filename.length<=255?{cv_filename:fields.cv_filename}:{})}:{})}},{headers:PRIVATE_HEADERS});
+  }
   if(privacy){
    if(!result||!Array.isArray(result.profiles)||!Array.isArray(result.blocked_organizations)||result.profiles.length>10||result.blocked_organizations.length>100)return fail(502);
    const profiles=result.profiles.map(privacyProfileView);

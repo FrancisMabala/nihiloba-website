@@ -8,6 +8,7 @@ import {fileValidation} from '../../lib/file-validation';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import {sourcingCopy,type SourcingChoices} from '../../lib/candidate-sourcing-copy';
 import {copyFinalPhoto,destinationCopy,type PhotoDestination} from './candidate-account-photo';
+import {jobSearchRequest,JobSearchError} from '../../lib/job-search-api';
 import {ProfessionalProfileForm} from './professional-profile-form';
 import {candidateCopy} from '../../lib/candidate-profile-copy';
 import {useWorkDraft,WenzeLeaveDialog,leaveWork} from '../../lib/wenze-work';
@@ -98,18 +99,35 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized,onProfileCh
   const blob=await response.blob();if(blob.size>5*1024*1024)throw Error();return blob;
  },[binding]);
  const opened=useRef(false);
+ const [prefilled,setPrefilled]=useState(false);
  const [recoverRef,setRecoverRef]=useState<string|null>(null);
  const profileRead=useRef<AbortController|null>(null);
  const load=useCallback(()=>{
   profileRead.current?.abort();
   const controller=new AbortController();profileRead.current=controller;
-  return api('',undefined,{},'GET',controller.signal).then((result:Data)=>{
-  if(controller.signal.aborted||!alive.current)return;setConsent(null);setReview(null);setData(result);
+  return api('',undefined,{},'GET',controller.signal).then(async(result:Data)=>{
+  if(controller.signal.aborted||!alive.current)return;
+  const queryJob=new URLSearchParams(window.location.search);
+  const job=queryJob.get('job');
+  let suggestions:Record<string,string>|null=null;
+  if(!opened.current&&queryJob.get('profile')==='professional'&&!queryJob.has('record')&&job&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(job)
+    &&!result.profiles.some(p=>p.type==='professional'&&!p.archived)
+    &&!result.progress.some(d=>d.profile_type==='professional'&&['active','expired'].includes(d.state))){
+   try{
+    const reply=await jobSearchRequest<{suggestions:Record<string,string>|null}>(binding,locale,'jobs/'+job+'/application/profile-suggestions','GET',undefined,controller.signal);
+    suggestions=reply.suggestions;
+   }catch(error){
+    if(controller.signal.aborted||!alive.current)return;
+    if(error instanceof JobSearchError&&error.status===401){unauthorized.current();return}
+   }
+   if(controller.signal.aborted||!alive.current)return;
+  }
+  setConsent(null);setReview(null);setData(result);
   if(opened.current)return;opened.current=true;
-  const query=new URLSearchParams(window.location.search),type=query.get('profile'),ref=query.get('record');
+  const type=queryJob.get('profile'),ref=queryJob.get('record');
   if(type!=='professional'&&type!=='occasional_work')return;
   const existing=result.profiles.find(p=>p.type===type&&!p.archived);
-  if(type==='occasional_work'&&query.get('mode')==='view'){if(existing&&existing.reference===ref)setReading(existing);return;}
+  if(type==='occasional_work'&&queryJob.get('mode')==='view'){if(existing&&existing.reference===ref)setReading(existing);return;}
   const drafts=result.progress.filter(d=>d.profile_type===type&&['active','expired'].includes(d.state));
   const editingDraft=existing&&drafts.find(d=>d.editing===existing.reference);
   if(editingDraft&&editingDraft.state==='active'&&(!ref||ref===existing?.reference||ref===editingDraft.public_ref)){setDraft(editingDraft);setValues(inputValues(editingDraft.values));return;}
@@ -118,11 +136,11 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized,onProfileCh
   if(target?.state==='expired'){setRecoverRef(target.public_ref);return;}
   if(ref&&!target||existing)return;
   // A link may open a blank form; only an explicit save creates a private draft.
-  const entry=target??{public_ref:'',profile_type:type,state:'new',revision:0,values:{},return_job_ref:null};
-  setDraft(entry);setValues(inputValues(entry.values));setReturnJob(entry.return_job_ref);
+  const entry=target??{public_ref:'',profile_type:type,state:'new',revision:0,values:suggestions??{},return_job_ref:null};
+  setPrefilled(Boolean(suggestions));setDraft(entry);setValues(inputValues(entry.values));setReturnJob(entry.return_job_ref);
   setStep(target?candidateResumeStep(entry.values,result.metadata.required[type],type):0);
   }).catch((error:unknown)=>{if(!controller.signal.aborted)throw error;});
- },[api]);
+ },[api,binding,locale]);
  useEffect(()=>{
   void load().catch(()=>{if(alive.current)setMessage(t.error);});
   return ()=>profileRead.current?.abort();
@@ -144,7 +162,14 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized,onProfileCh
   const payload=candidateValues(values);delete payload._edit_version;
   const result=await api('',{action:'save',public_ref:current!.public_ref,revision:current!.revision,values:payload});setDraft(result);setDirty(false);return result as Draft;
  }if(profile){await api('/profile',{action:'update',reference:profile.reference,version:profile.version,values:candidateValues(values)});onProfileChange?.();setProfile(null);}else if(draft){let current=draft;
-  if(!current.public_ref){keys.current[current.profile_type]??=crypto.randomUUID();current=await api('',{action:'start',profile_type:current.profile_type,operation_key:keys.current[current.profile_type],return_job_ref:returnRef});if(alive.current)setDraft(current);}
+  if(!current.public_ref){keys.current[current.profile_type]??=crypto.randomUUID();current=await api('',{action:'start',profile_type:current.profile_type,operation_key:keys.current[current.profile_type],return_job_ref:returnRef});
+   // Start can resolve to an active draft created in another tab. Never adopt its revision for local edits.
+   if(current.revision!==1||current.state!=='active'||Object.keys(current.values).length||(current.return_job_ref??null)!==(returnRef??null)){
+    if(alive.current){setConflict(true);setMessage(t.conflict)}
+    throw Error('409');
+   }
+   if(alive.current)setDraft(current);
+  }
   const result=await api('',{action:'save',public_ref:current.public_ref,revision:current.revision,values:current.profile_type==='professional'?professionalDraftValues(values,Boolean(current.editing)):candidateValues(values)});if(alive.current){setDraft(result);setDirty(false);}return result as Draft;}setDirty(false);}
  async function exit(){await save();if(alive.current){setDraft(null);setProfile(null);setDirty(false);}await load();}
  const returnRef=returnJob??draft?.return_job_ref??(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('job'):null);
@@ -217,9 +242,15 @@ export function CandidateProfileSpace({locale,binding,onUnauthorized,onProfileCh
  return <section className="candidate-workspace" aria-busy={busy}>
   <WenzeLeaveDialog locale={locale} title={u.leave} onSave={async()=>{if(lock.current||finalPending||conflict||historyEditing)throw Error();lock.current=true;try{await save();}finally{lock.current=false;}}}/>
   {confirmation}
-  {message&&<div role="alert" className="candidate-notice">{message}<button disabled={busy} onClick={()=>void run(async()=>{await load();if(draft){const next=(await api()) as Data;const current=next.progress.find(d=>d.public_ref===draft.public_ref);if(current&&current.state==='active')begin(current);else{finalIntent.current=null;setFinalPending(false);setDraft(null);setDirty(false);}}else if(profile){const next=(await api()) as Data;const current=next.profiles.find(p=>p.reference===profile.reference);if(current){setProfile(current);setValues(inputValues(current.values));setDirty(false);}}})}>{t.reload}</button></div>}
+  {message&&<div role="alert" className="candidate-notice">{message}<button disabled={busy} onClick={()=>void run(async()=>{await load();if(draft){const next=(await api()) as Data;const current=next.progress.find(d=>draft.public_ref?d.public_ref===draft.public_ref:d.profile_type===draft.profile_type&&d.state==='active');if(current&&current.state==='active')begin(current);else{finalIntent.current=null;setFinalPending(false);setDraft(null);setDirty(false);}}else if(profile){const next=(await api()) as Data;const current=next.profiles.find(p=>p.reference===profile.reference);if(current){setProfile(current);setValues(inputValues(current.values));setDirty(false);}}})}>{t.reload}</button></div>}
   {copyStatus&&!draft&&!profile&&<p className="candidate-notice" role={copyStatus==='saved'?'status':'alert'}>{destinationCopy[locale][copyStatus==='saved'?4:3]}</p>}
   {success&&<p role="status" className="candidate-notice">{success==='professional'?(data?.metadata.sourcing_choices===true?sourcingCopy[locale].success:t.success):occText(locale,updated?'updated':'saved')}</p>}
+  {prefilled&&draft?.state==='new'&&kind==='professional'&&!draft.public_ref&&step===0&&<p role="status" className="candidate-notice">{{
+   fr:'Informations reprises de votre candidature. Vérifiez votre ville et votre CV avant de confirmer.',
+   en:'Details copied from your application. Review your city and CV before confirming.',
+   ln:'Makambo euti na candidature na yo. Talá engumba mpe CV na yo liboso ya kondima.',
+   sw:'Taarifa zimetoka kwenye ombi lako. Kagua mji wako na CV kabla ya kuthibitisha.',
+  }[locale]}</p>}
   {!data&&!message&&<p role="status">{t.loading}</p>}
   {data&&(draft||profile)&&kind==='occasional_work'?<OccasionalWizard locale={locale} values={values} communes={data.metadata.communes??[]} editing={!!profile||!!draft?.editing} busy={busy||conflict} pending={finalPending} change={v=>change('occasional_answers',v)} onSave={()=>void run(exit)} onFinish={()=>void run(async()=>{if(!finalIntent.current){const s=await save();if(!s)return;finalIntent.current={action:'finalize',public_ref:s.public_ref,revision:s.revision,confirmed:true};}setFinalPending(true);await api('',finalIntent.current);setFinalPending(false);finalIntent.current=null;setDraft(null);setProfile(null);setDirty(false);setUpdated(Boolean(profile||draft?.editing));setSuccess('occasional_work');delete keys.current.occasional_work;if(returnRef&&new URLSearchParams(window.location.search).get("from")==="mission"){window.location.assign(prefix+"/shida/space?"+new URLSearchParams({view:"job-offer",kind:"apply",offer:returnRef}));return}await load();})}/>:data&&(draft||profile)?<ProfessionalProfileForm key={binding+":"+(profile?.reference??"professional-draft")} locale={locale} values={values} step={step}
     categories={data.metadata.categories} editing={Boolean(profile||draft?.editing)} documentEditSeparate={Boolean(draft?.editing)} existingCV={Boolean(profile?.has_cv||draft?.editing&&data.profiles.find(p=>p.reference===draft.editing)?.has_cv)}

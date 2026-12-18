@@ -69,7 +69,7 @@ for(const [locale,width] of [['fr',390],['en',1440]] as const)test(`contextual h
  page.once('dialog',dialog=>dialog.accept());await history.getByRole('button',{name:/Supprimer|Delete/}).click();
  await expect(history.locator('.professional-history-summary')).toHaveCount(0);
 });
-async function fixture(page:Page, options:{archiveSuccess?:boolean;finalPhoto?:string;sourcing?:boolean;success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean;validationError?:string}={}){
+async function fixture(page:Page, options:{lateDraft?:'saved'|'other-job';archiveSuccess?:boolean;finalPhoto?:string;sourcing?:boolean;success?:boolean;expired?:boolean;existing?:boolean;failSave?:boolean;failDelete?:boolean;companyDraft?:boolean;validationError?:string}={}){
  let draft:Record<string,unknown>|null=options.expired?{public_ref:'COP_test',profile_type:'occasional_work',state:'expired',revision:2,updated_at:'2026-11-06T10:00:00Z',values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'},return_job_ref:null}:null;
  let profiles:Record<string,unknown>[]=options.existing?[{reference:'CND_test',type:'occasional_work',version:'2026-11-04T00:00:00Z',archived:false,visibility:'private',has_cv:false,values:{city:'Goma',work_types:['Gardening'],preferred_areas:['Centre'],availability:'Weekdays',short_experience:'Two years',description:'Garden maintenance'}}]:[];
  const writes:Record<string,unknown>[]=[];
@@ -88,7 +88,12 @@ async function fixture(page:Page, options:{archiveSuccess?:boolean;finalPhoto?:s
    }
    writes.push(body);
    if(body.action==='start'&&body.edit_ref&&options.existing)return reply({},409);
-   if(body.action==='start'){draft={public_ref:'COP_test',profile_type:body.profile_type,state:'active',revision:1,values:{},return_job_ref:null};return reply(draft);}
+   if(body.action==='start'&&options.lateDraft){
+    const saved=options.lateDraft==='saved';
+    draft={public_ref:'COP_other',profile_type:'professional',state:'active',revision:saved?2:1,values:saved?{city:'Bukavu'}:{},return_job_ref:saved?'JOB_fixture':'JOB_other'};
+    return reply(draft);
+   }
+   if(body.action==='start'){draft={public_ref:'COP_test',profile_type:body.profile_type,state:'active',revision:1,values:{},return_job_ref:body.return_job_ref??null};return reply(draft);}
    if(body.action==='cancel'){if(options.failDelete)return reply({},503);draft=null;return reply({state:'cancelled'});}
    if(body.action==='save'){if(options.failSave)return reply({},503);draft={...draft,revision:Number(draft?.revision)+1,values:body.values};return reply(draft);}
    if(body.action==='recover'){draft={...draft,state:'active',revision:3};return reply(draft);}
@@ -496,3 +501,37 @@ for(const [locale,width] of [['fr',390],['en',1440]] as const)for(const archive 
   expect(writes.map(item=>item.action)).toEqual([archive?'archive':'cancel']);
  });
 }
+
+for(const [locale,width,companyDraft] of [['fr',390,false],['en',1440,false],['ln',360,true],['sw',390,false]] as const){
+ test('application profile suggestions '+locale,async({page})=>{
+  const writes=await fixture(page,{companyDraft});
+  let reads=0;
+  await page.route('**/job-search/jobs/JOB_fixture/application/profile-suggestions/**',route=>{
+   reads++;
+   return route.fulfill({json:{suggestions:{city:'Kinshasa',cv_asset_ref:'AST_fixture',cv_choice:'1',cv_filename:'CV.pdf'}}});
+  });
+  await page.setViewportSize({width,height:900});
+  await page.goto((locale==='en'?'':'/'+locale)+'/shida/space?view=job-search&section=profiles&profile=professional&job=JOB_fixture');
+  const wizard=page.locator('.candidate-form');
+  await expect(wizard.getByLabel(candidateCopy[locale].fields.city,{exact:false})).toHaveValue(companyDraft?'Matadi':'Kinshasa');
+  expect(reads).toBe(companyDraft?0:1);
+  expect(writes).toHaveLength(0);
+  expect(page.url()).not.toContain('AST_fixture');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth)).toBe(true);
+ });
+}
+
+for(const lateDraft of ['saved','other-job'] as const)test('application profile suggestions preserve a concurrent draft '+lateDraft,async({page})=>{
+ const writes=await fixture(page,{lateDraft}),t=candidateCopy.en;
+ await page.route('**/job-search/jobs/JOB_fixture/application/profile-suggestions/**',route=>route.fulfill({json:{suggestions:{city:'Kinshasa'}}}));
+ await page.goto('/shida/space?view=job-search&section=profiles&profile=professional&job=JOB_fixture');
+ const wizard=page.locator('.candidate-form');
+ const city=wizard.getByLabel(t.fields.city,{exact:false});
+ await expect(city).toHaveValue('Kinshasa');
+ await city.fill('Goma');
+ await wizard.getByRole('button',{name:t.save,exact:true}).click();
+ await expect(page.getByRole("alert").filter({hasText:t.conflict})).toBeVisible();
+ expect(writes.map(item=>item.action)).toEqual(['start']);
+ await page.getByRole('button',{name:t.reload,exact:true}).click();
+ await expect(city).toHaveValue(lateDraft==='saved'?'Bukavu':'');
+});

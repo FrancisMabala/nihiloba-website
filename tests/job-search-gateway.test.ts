@@ -300,3 +300,24 @@ it('limits profile-free drafts to name, city and library documents and requires 
  upstream.mockResolvedValueOnce(Response.json({draft:{...saved,applicant:{...applicant,secret:'private'}}}));
  expect((await PUT(request('PUT',JSON.stringify({...base,expected_revision:null})),draft)).status).toBe(502);
 });
+
+it('projects only editable fields from a session-bound job application',async()=>{
+ const route=context(['jobs','JOB_example','application','profile-suggestions']);
+ expect((await PUT(request('PUT','{}'),route)).status).toBe(404);
+ expect((await GET(request('GET',undefined,{'X-Shida-Session':'stale'}),route)).status).toBe(401);
+ expect(upstream).not.toHaveBeenCalled();
+ upstream.mockResolvedValueOnce(Response.json({suggestions:{city:'Goma',cv_asset_ref:'AST_cv',cv_filename:'CV',cv_choice:'1',screening_answers:{salary:'secret'},visibility:'public'}}));
+ const response=await GET(request(),route);
+ expect(response.headers.get('cache-control')).toContain('no-store');
+ expect(await response.json()).toEqual({suggestions:{city:'Goma',cv_asset_ref:'AST_cv',cv_filename:'CV',cv_choice:'1'}});
+});
+
+it('does not expire a later session when profile suggestions return 401',async()=>{
+ upstream.mockImplementationOnce(async()=>{
+  jar.set(PERSONAL_SESSION_COOKIE,'new_session');
+  return Response.json({},{status:401});
+ });
+ const result=await GET(request(),context(['jobs','JOB_example','application','profile-suggestions']));
+ expect(result.status).toBe(401);
+ expect(jar.get(PERSONAL_SESSION_COOKIE)).toBe('new_session');
+});
