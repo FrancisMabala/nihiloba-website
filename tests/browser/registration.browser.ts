@@ -87,11 +87,10 @@ for(const locale of ['en','fr','ln','sw'] as const)for(const width of [360,390,7
  await expect(page.getByRole('button',{name:login.open,exact:true})).toBeDisabled();
  await page.getByLabel(registrationEligibility[locale]).check();
  await page.getByRole('button',{name:login.open,exact:true}).click();
- await expect(page.getByLabel(login.codeLabel)).toBeVisible();
+ await expect(page.locator('input[autocomplete="one-time-code"]')).toBeVisible();
  if(locale==='en')await page.evaluate(()=>window.scrollTo(0,0));if(locale==='en')await page.screenshot({path:`test-results/registration/${testInfo.project.name}-verification-${width}.png`,fullPage:true});
- await page.getByLabel(login.codeLabel).fill('610294');
- if(locale==='en'&&width<600){await expect(page.getByRole('button',{name:t.verifyButton,exact:true})).toBeEnabled();await page.getByRole('button',{name:t.verifyButton,exact:true}).hover();await expect(page.getByRole('button',{name:t.verifyButton,exact:true})).toHaveCSS('background-color','rgb(23, 79, 61)');await page.getByRole('button',{name:t.verifyButton,exact:true}).evaluate(element=>element.scrollIntoView({block:'center',behavior:'instant'}));await page.screenshot({path:`test-results/registration/${testInfo.project.name}-verification-actions-${width}.png`});}
- await page.getByRole('button',{name:t.verifyButton,exact:true}).click();
+ await page.locator('input[autocomplete="one-time-code"]').fill('610294');
+
   await expect(page.locator('.registration-consent input')).toHaveCount(2);
  if(locale==='en')await page.evaluate(()=>window.scrollTo(0,0));if(locale==='en')await page.screenshot({path:`test-results/registration/${testInfo.project.name}-terms-${width}.png`,fullPage:true});
  for(const checkbox of await page.locator('.registration-consent input').all())await checkbox.check();
@@ -128,7 +127,7 @@ for(const locale of ['en','fr','ln','sw'] as const)test(`${locale}: Organization
  for(const [key,value] of Object.entries({commune_or_municipality:'Gombe',street_or_avenue:'Private street',building_or_parcel:'42'}))await page.locator(`#registration-${key}`).fill(value);
  await page.getByRole('button',{name:t.next,exact:true}).click();expect(state.values).toEqual({});
  await page.getByLabel(registrationEligibility[locale]).check();await page.getByRole('button',{name:personalLoginCopy[locale].open,exact:true}).click();
- await page.getByLabel(personalLoginCopy[locale].codeLabel).fill('610294');await page.getByRole('button',{name:t.verifyButton,exact:true}).click();
+ await page.locator('input[autocomplete="one-time-code"]').fill('610294');
  await expect(page.locator('.registration-consent input')).toHaveCount(3);
  for(const checkbox of await page.locator('.registration-consent input').all())await checkbox.check();
  await page.getByRole('button',{name:t.next,exact:true}).click();await page.getByRole('button',{name:t.finish,exact:true}).click();
@@ -198,7 +197,7 @@ test('local input never overwrites a saved cross-channel draft',async({page})=>{
  await page.goto('/shida/register/');await page.getByRole('button',{name:'Next',exact:true}).click();
  await fillName(page,'Unverified Person');await page.locator('#registration-phone').fill('+243910004001');
  await page.locator('#registration-city').fill('Goma');await fillCountry(page,'CD');await page.getByRole('button',{name:'Next',exact:true}).click();
- await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();await page.getByLabel(personalLoginCopy.en.codeLabel).fill('610294');await page.getByRole('button',{name:registrationCopy.en.verifyButton,exact:true}).click();
+ await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();await page.locator('input[autocomplete="one-time-code"]').fill('610294');
  await expect(page.getByText(registrationFlowCopy.en.savedWins,{exact:true})).toBeVisible();
  await expect(page.locator('#registration-personal_name')).toHaveValue('Saved Person');expect(state.values.city).toBe('Kinshasa');
 });
@@ -217,7 +216,7 @@ test('verified existing account accepts updated terms without a second challenge
  await page.goto('/shida/register/');await page.getByRole('button',{name:'Next',exact:true}).click();
  await fillName(page,'Unconfirmed Name');await page.locator('#registration-city').fill('Kinshasa');await fillCountry(page,'CD');await page.locator('#registration-phone').fill('+243910004001');
  await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();
- await page.getByLabel(personalLoginCopy.en.codeLabel).fill('610294');await page.getByRole('button',{name:registrationCopy.en.verifyButton,exact:true}).click();
+ await page.locator('input[autocomplete="one-time-code"]').fill('610294');
  await expect(page.getByText(registrationCopy.en.existing,{exact:true})).toBeVisible();
  for(const checkbox of await page.locator('.registration-consent input').all())await checkbox.check();
  await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByRole('button',{name:existingAccountContinue.en,exact:true}).click();
@@ -230,7 +229,7 @@ test('draft created in another channel between state and start is preserved',asy
  await page.goto('/shida/register/');await page.getByRole('button',{name:'Next',exact:true}).click();
  await fillName(page,'Local Person');await page.locator('#registration-phone').fill('+243910004001');
  await page.locator('#registration-city').fill('Goma');await fillCountry(page,'CD');await page.getByRole('button',{name:'Next',exact:true}).click();
- await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();await page.getByLabel(personalLoginCopy.en.codeLabel).fill('610294');await page.getByRole('button',{name:registrationCopy.en.verifyButton,exact:true}).click();
+ await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();await page.locator('input[autocomplete="one-time-code"]').fill('610294');
  await expect(page.getByText(registrationFlowCopy.en.savedWins,{exact:true})).toBeVisible();await expect(page.locator('#registration-personal_name')).toHaveValue('Concurrent Person');expect(state.revision).toBe(2);
 });
 
@@ -242,8 +241,8 @@ test('unverified form survives refresh, backward navigation and interrupted veri
  await page.reload();await expect(page.locator('#registration-phone')).toHaveValue('+243910004001');await expect(page.locator('#registration-first_name')).toHaveValue('Recoverable');await expect(page.locator('#registration-family_name')).toHaveValue('Person');
  expect(state.values).toEqual({});expect(state.verified).toBe(false);
  await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();
- await page.getByLabel(personalLoginCopy.en.codeLabel).fill('610294');
- const stored=await page.evaluate(key=>sessionStorage.getItem(key),FORM_DRAFT_KEY);expect(stored).not.toContain('610294');expect(stored).not.toContain('DWC_');
+ await page.locator('input[autocomplete="one-time-code"]').fill('61029');
+ const stored=await page.evaluate(key=>sessionStorage.getItem(key),FORM_DRAFT_KEY);expect(stored).not.toContain('61029');expect(stored).not.toContain('DWC_');
  await page.reload();await expect(page.locator('#registration-first_name')).toHaveValue('Recoverable');await expect(page.locator('#registration-family_name')).toHaveValue('Person');
  await page.getByRole('button',{name:refinementCopy.en.discard}).click();await expect.poll(()=>page.evaluate(key=>sessionStorage.getItem(key),FORM_DRAFT_KEY)).toBeNull();
 });
@@ -253,7 +252,7 @@ test('mismatched verified contact never imports the form',async({page})=>{
  await page.route('**/auth/whatsapp/registration/DWC_fixture_test/session/',route=>{expect(route.request().postDataJSON().expected_phone).toBe('+243910004001');return route.fulfill({status:409,json:{error:{code:'phone_mismatch'}}});});
  await page.goto('/shida/register/');await page.getByRole('button',{name:'Next',exact:true}).click();
  await fillName(page,'Mismatch Person');await page.locator('#registration-city').fill('Kinshasa');await fillCountry(page,'CD');await page.locator('#registration-phone').fill('+243910004001');
- await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();await page.getByLabel(personalLoginCopy.en.codeLabel).fill('610294');await page.getByRole('button',{name:registrationCopy.en.verifyButton}).click();
+ await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByLabel(registrationEligibility.en).check();await page.getByRole('button',{name:personalLoginCopy.en.open,exact:true}).click();await page.locator('input[autocomplete="one-time-code"]').fill('610294');
  await expect(page.getByText(refinementCopy.en.mismatch,{exact:true})).toBeVisible();expect(state.values).toEqual({});expect(state.completed).toBe(false);
 });
 

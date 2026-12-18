@@ -38,8 +38,8 @@ for(const scenario of ["committed","unreceived","unavailable"] as const) test(`p
  await expect(page.getByRole("heading",{name:"Plate 1"})).toBeVisible();
  await page.getByRole("button",{name:"Continue",exact:true}).click();
  await page.getByRole("button",{name:"Continue with WhatsApp"}).click();
- await page.getByLabel("Six-digit code").fill("123456");
- await page.getByRole("button",{name:"Verify and sign in"}).click();
+ await page.getByLabel("Sign-in code").fill("123456");
+
  await expect(page.getByText("Fixture customer")).toHaveCount(0);
  await expect.poll(()=>signedIn).toBe(true);
  await page.getByRole("combobox",{name:"Choose a window"}).selectOption("RWI-CHECKOUT");

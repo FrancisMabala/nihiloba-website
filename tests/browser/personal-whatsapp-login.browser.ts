@@ -34,15 +34,15 @@ for (const locale of ["en", "fr", "ln", "sw"] as const) for (const width of [390
     const path = `${locale === "en" ? "" : `/${locale}`}/shida/seller/restaurants/?return=kept`;
     await page.goto(path); await page.getByRole("button", { name: authDesignCopy[locale].whatsapp, exact: true }).click();
     await expect(page.getByRole("link", { name: t.open })).toHaveAttribute("href", "https://wa.me/243000000000?text=synthetic-not-sent");
-    await expect(page.getByText(t.help, { exact: true })).toBeVisible();
+    await expect(page.locator("a[href^=\"https://wa.me/\"]")).toBeVisible();
     if (locale === "en") await page.screenshot({ path: `test-results/personal-login-${width}.png`, fullPage: true });
-    await page.getByRole("link", { name: t.open }).focus(); await page.keyboard.press("Tab"); await expect(page.getByRole("button", { name: t.cancel })).toBeFocused();
-    expect(s.exchanges).toBe(0); expect(await page.locator('input[autocomplete="one-time-code"]').count()).toBe(0);
+    await page.getByRole("link", { name: t.open }).focus(); await page.keyboard.press("Tab"); await expect(page.getByLabel(t.codeLabel)).toBeFocused();
+    expect(s.exchanges).toBe(0); expect(await page.locator('input[autocomplete="one-time-code"]').count()).toBe(1);
     await expect.poll(() => s.polls).toBeGreaterThan(0);
     s.status = "verified"; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
     await expect(page.getByLabel(t.codeLabel)).toBeVisible(); expect(s.exchanges).toBe(0);
     if (locale === "en") await page.screenshot({ path: `test-results/personal-code-${width}.png`, fullPage: true });
-    await page.getByLabel(t.codeLabel).fill("610294"); await page.getByRole("button", { name: authDesignCopy[locale].verify, exact: true }).click();
+    await page.getByLabel(t.codeLabel).fill("610294");
     await expect(page.getByRole("button", { name: /Synthetic Personal/ })).toBeVisible(); expect(s.exchanges).toBe(1); expect(page.url()).toContain(path);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     expect(await page.evaluate(() => Object.values(localStorage).some(v => v.includes("synthetic-not-sent") || v.includes("DWC_")))).toBe(false);
@@ -52,7 +52,7 @@ test("Employment uses the same flow and preserves intended application URL", asy
   const s = await fixture(page); await page.goto("/shida/my-applications/?from=jobs");
   await page.getByRole("button", { name: authDesignCopy.en.whatsapp }).click();
   s.status = "verified"; await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await page.getByLabel(personalLoginCopy.en.codeLabel).fill("610294"); await page.getByRole("button", { name: authDesignCopy.en.verify }).click();
+  await page.getByLabel(personalLoginCopy.en.codeLabel).fill("610294");
   await expect(page.getByText("You have no applications yet.")).toBeVisible(); expect(page.url()).toContain("/shida/my-applications/?from=jobs");
 });
 for (const status of ["expired", "cancelled", "onboarding_required"] as const) test(`${status} is truthful and never exchanges`, async ({ page }) => {
@@ -71,7 +71,7 @@ test("cancel and cross-tab supersession stop old polls", async ({ page }) => {
 test("uncertain exchange signs out instead of retrying or adopting a session", async ({ page }) => {
   const s = await fixture(page); s.status = "verified"; s.uncertain = true;
   await page.goto("/shida/seller/restaurants/"); await page.getByRole("button", { name: authDesignCopy.en.whatsapp }).click();
-  await page.getByLabel(personalLoginCopy.en.codeLabel).fill("610294"); await page.getByRole("button", { name: authDesignCopy.en.verify }).click();
+  await page.getByLabel(personalLoginCopy.en.codeLabel).fill("610294");
   await expect(page.getByText(personalLoginCopy.en.uncertain, { exact: true })).toBeVisible(); expect(s.exchanges).toBe(1); expect(s.loggedIn).toBe(false);
   await page.getByRole("button", { name: "Sign out and retry" }).click(); await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
 });
@@ -94,7 +94,7 @@ test("lost exchange and failed cleanup cannot restore an uncertain account on fo
   const s = await fixture(page); s.status = "verified"; s.uncertain = true;
   await page.route("**/employment/logout/", route => route.abort());
   await page.goto("/shida/seller/restaurants/"); await page.getByRole("button", { name: authDesignCopy.en.whatsapp }).click();
-  await page.getByLabel(personalLoginCopy.en.codeLabel).fill("610294"); await page.getByRole("button", { name: authDesignCopy.en.verify }).click();
+  await page.getByLabel(personalLoginCopy.en.codeLabel).fill("610294");
   await expect(page.getByText(personalLoginCopy.en.uncertain, { exact: true })).toBeVisible();
   await page.evaluate(() => window.dispatchEvent(new Event("focus"))); await expect(page.getByRole("button", { name: /Synthetic Personal/ })).toHaveCount(0);
   await page.reload(); await expect(page.getByRole("button", { name: authDesignCopy.en.whatsapp })).toBeVisible(); await expect(page.getByRole("button", { name: /Synthetic Personal/ })).toHaveCount(0);
@@ -104,9 +104,9 @@ test("wrong code remains editable; only explicit valid submission authenticates"
   const s = await fixture(page); s.status = "verified";
   await page.goto("/shida/seller/restaurants/"); await page.getByRole("button", { name: authDesignCopy.en.whatsapp }).click();
   const field = page.getByLabel(personalLoginCopy.en.codeLabel);
-  await field.fill("000000"); await page.getByRole("button", { name: authDesignCopy.en.verify }).click();
+  await field.fill("000000");
   await expect(page.getByRole("alert").filter({ hasText: personalLoginCopy.en.invalidCode })).toHaveText(personalLoginCopy.en.invalidCode); expect(s.loggedIn).toBe(false);
-  await field.fill("610294"); await page.getByRole("button", { name: authDesignCopy.en.verify }).click();
+  await field.fill("610294");
   await expect(page.getByRole("button", { name: /Synthetic Personal/ })).toBeVisible(); expect(s.exchanges).toBe(2);
 });
 test("changing tabs while awaiting a code discards the old code form", async ({ page }) => {

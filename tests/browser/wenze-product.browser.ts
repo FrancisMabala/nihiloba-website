@@ -374,7 +374,7 @@ test('a guest heart completes its intended save after the existing sign-in event
   await page.getByRole('button',{name:'Continue with WhatsApp'}).click();
   await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   await page.locator('input[autocomplete="one-time-code"]').fill('610294');
-  await page.getByRole('button',{name:'Verify and sign in',exact:true}).click();
+
   await expect(page.locator('.wzp-gallery-actions .wzp-relation button')).toHaveAttribute('aria-pressed','true');
   expect(saved).toBe(true);
 });

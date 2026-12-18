@@ -43,8 +43,10 @@ for(const [locale,width] of [['en',360],['fr',390],['ln',360],['sw',390]] as con
    await expect(page.getByText(registrationResumeCopy[locale].pending,{exact:true})).toBeVisible();
    await expect(page.locator('.candidate-login a[href*="wa.me"]')).toHaveCount(0);
   }else{
-   await expect(page.getByLabel(personalLoginCopy[locale].codeLabel)).toBeVisible();
-   await page.getByLabel(personalLoginCopy[locale].codeLabel).fill('610294');
+   await expect(page.locator('input[autocomplete="one-time-code"]')).toBeVisible();
+   await expect(page.locator('input[autocomplete="one-time-code"]')).toBeDisabled();
+   await page.getByLabel(registrationEligibility[locale]).check();
+   await page.locator('input[autocomplete="one-time-code"]').fill('61029');
   }
   await noPrivateStorage(page);expect(recovery.writes).toBe(0);
   await page.reload();await expect.poll(()=>recovery.reads).toBe(2);
@@ -52,14 +54,15 @@ for(const [locale,width] of [['en',360],['fr',390],['ln',360],['sw',390]] as con
    await expect(page.getByText(registrationResumeCopy[locale].pending,{exact:true})).toBeVisible();
    recovery.status='verified';await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   }
-  await expect(page.getByLabel(personalLoginCopy[locale].codeLabel)).toBeVisible();
-  await expect(page.getByLabel(personalLoginCopy[locale].codeLabel)).toHaveValue('');
+  await expect(page.locator('input[autocomplete="one-time-code"]')).toBeVisible();
+  await expect(page.locator('input[autocomplete="one-time-code"]')).toHaveValue('');
+  await expect(page.locator('input[autocomplete="one-time-code"]')).toBeDisabled();
   expect(state.verified).toBe(false);expect(recovery.writes).toBe(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   await page.screenshot({path:info.outputPath(`resumed-${status}-${locale}-${width}.png`),fullPage:true});
   await page.getByLabel(registrationEligibility[locale]).check();
-  await page.getByLabel(personalLoginCopy[locale].codeLabel).fill('610294');
-  await page.getByRole('button',{name:registrationCopy[locale].verifyButton,exact:true}).click();
+  await page.locator('input[autocomplete="one-time-code"]').fill('610294');
+
   await expect.poll(()=>state.verified).toBe(true);
   await expect.poll(()=>state.values.first_name).toBe('Saved');
   expect(state.values.family_name).toBe('Fixture');
@@ -104,13 +107,13 @@ test('uncertain exchange marker requires explicit reset without recovery or exch
  await page.goto(path('en'));await expect(page.getByText(personalLoginCopy.en.uncertain,{exact:true})).toBeVisible();
  await expect(page.getByRole('button',{name:personalLoginCopy.en.reset,exact:true})).toBeVisible();
  expect(recovery.reads).toBe(0);expect(recovery.writes).toBe(0);
- await expect(page.getByLabel(personalLoginCopy.en.codeLabel)).toHaveCount(0);
+ await expect(page.locator('input[autocomplete="one-time-code"]')).toHaveCount(0);
 });
 
 test('expired or wrong-browser recovery keeps the saved form and needs a fresh explicit attempt',async({page})=>{
  const {recovery}=await recovered(page,'en',null);await savedForm(page);await page.goto(path('en'));
  await expect(page.locator('#registration-first_name')).toBeEnabled();await expect(page.locator('#registration-first_name')).toHaveValue('Saved');
- expect(recovery.writes).toBe(0);await expect(page.getByLabel(personalLoginCopy.en.codeLabel)).toHaveCount(0);
+ expect(recovery.writes).toBe(0);await expect(page.locator('input[autocomplete="one-time-code"]')).toHaveCount(0);
 });
 
 test('failed recovery preserves form and releases the shared authentication lock',async({page})=>{

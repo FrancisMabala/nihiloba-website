@@ -178,7 +178,7 @@ for (const otherAccount of [false, true]) {
     expect(initialButtons).toHaveLength(2); // WhatsApp and cancel only.
     await panel.getByRole("button", {name: authDesignCopy.en.whatsapp}).click();
     await panel.locator("input").first().fill("123456");
-    await panel.getByRole("button", {name: authDesignCopy.en.verify, exact: true}).click();
+
     if (otherAccount) {
       await expect(panel.getByRole("alert")).toContainText(t.changed);
       await expect(panel.getByRole("button", {name: t.edit})).toHaveCount(0);

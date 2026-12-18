@@ -84,8 +84,7 @@ for(const profile of ['normal','mobile'] as const)for(const journey of ['public'
   if(journey==='space'){
    auth.loggedIn=false;await page.goto('/fr/shida/space/');
    await page.getByRole('button',{name:authDesignCopy.fr.whatsapp,exact:true}).click();
-   await page.getByLabel(personalLoginCopy.fr.codeLabel).fill('610294');
-   await measure('sign-in',()=>page.getByRole('button',{name:authDesignCopy.fr.verify,exact:true}).click(),()=>page.getByRole('heading',{name:'Mes activités',exact:true}));
+   await measure('sign-in',()=>page.getByLabel(personalLoginCopy.fr.codeLabel).fill('610294'),()=>page.getByRole('heading',{name:'Mes activités',exact:true}));
   }
   await context.close();
  }

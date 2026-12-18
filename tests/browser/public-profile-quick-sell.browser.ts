@@ -181,7 +181,7 @@ for (const otherAccount of [false, true]) {
     await panel.getByRole("button", {name: profile.verify}).click();
     await panel.getByRole("button", {name: authDesignCopy.en.whatsapp}).click();
     await panel.locator("input").first().fill("123456");
-    await panel.getByRole("button", {name: authDesignCopy.en.verify, exact: true}).click();
+
     if (otherAccount) {
       await expect(panel).toContainText(profile.changed);
       await expect(panel.getByRole("button", {name: sellProfileCopy.en.continue})).toHaveCount(0);

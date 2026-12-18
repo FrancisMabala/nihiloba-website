@@ -36,9 +36,9 @@ for(const [locale,width] of [['en',1440],['en',320],['fr',390],['fr',1024]] as c
   await dialog.getByRole('button',{name:authDesignCopy[locale].whatsapp,exact:true}).click();await expect(dialog.getByRole('link',{name:login.open})).toBeVisible();
   expect(state.exchanges).toBe(0);state.status='verified';await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   const code=dialog.getByLabel(login.codeLabel);await expect(code).toBeVisible();
-  await code.fill('000000');await dialog.getByRole('button',{name:authDesignCopy[locale].verify,exact:true}).click();await expect(dialog.getByRole('alert')).toHaveText(login.invalidCode);expect(state.loggedIn).toBe(false);
+  await code.fill('000000');await expect(dialog.getByRole('alert')).toHaveText(login.invalidCode);expect(state.loggedIn).toBe(false);
   await page.screenshot({path:`test-results/auth-evidence/legacy-login-code-${locale}-${width}.png`});await code.fill('610294');
-  await dialog.getByRole('button',{name:authDesignCopy[locale].verify,exact:true}).click();await expect(dialog).not.toBeVisible();
+  await expect(dialog).not.toBeVisible();
   await expect(page.getByRole('button',{name:`${t.accountLabel} · ${state.name}`,exact:true})).toBeAttached();expect(page.url()).toContain(path);expect(state.exchanges).toBe(2);
   await page.locator('.market-avatar').click();await page.locator('.auth-account-menu').getByRole('button',{name:t.signOut,exact:true}).click();await expect(dialog).not.toBeVisible();await expect(entry).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

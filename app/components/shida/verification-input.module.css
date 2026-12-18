@@ -16,7 +16,7 @@
 .slots span {
   height:clamp(46px,16cqi,58px);
   background:white;
-  border:1px solid #968e80;
+  border:1px solid #abb4bf;
   border-radius:8px;
 }
 .code:focus-within { outline:2px solid #006b38; outline-offset:3px; }
@@ -46,3 +46,5 @@
 .group .paste {display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;background:transparent;border:0;color:#006b38;font:inherit;font-weight:600;cursor:pointer;padding:6px 12px}
 .group .paste:focus-visible {outline:2px solid #006b38;border-radius:8px}
 .group .error {color:#a43724;font-size:1rem;margin:0}
+
+.group .hint {justify-self:start;margin:5px 0 0;color:#455162;font-size:1rem}

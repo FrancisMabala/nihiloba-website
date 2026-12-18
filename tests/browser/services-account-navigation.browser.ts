@@ -47,7 +47,7 @@ test('guest hero preserves new French request through WhatsApp code sign-in',asy
  const t=personalLoginCopy.fr;
  await page.getByRole('button',{name:t.start,exact:true}).click();
  await expect(page.getByRole('link',{name:t.open})).toBeVisible();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
- await page.getByLabel(t.codeLabel).fill('610294');await page.getByRole('button',{name:t.verify,exact:true}).click();
+ await page.getByLabel(t.codeLabel).fill('610294');
  await expect(page.getByRole('region',{name:requestWords('fr').title,exact:true})).toBeVisible();
  await expect(page.locator('input[type=file]')).toHaveCount(0);expect(new URL(page.url()).searchParams.get('new')).toBe('1');
 });

@@ -225,7 +225,7 @@ test('embedded WhatsApp sign-in completes the intended save and opens saved offe
   const code=page.locator('input[name="code"]');
   await expect(code).toBeVisible();
   await code.fill('123456');
-  await code.locator('..').locator('..').getByRole('button',{name:/Verify|Continue|Confirm/i}).click();
+
   await expect(page).toHaveURL(/section=saved$/);
   await expect(page.locator('.workspace-record')).toContainText('Cash Sales Manager');
   expect(data.writes.map(w=>w.body)).toEqual([{action:'save',enabled:true}]);
@@ -240,7 +240,7 @@ test('cancelling while post-login session restores cannot save the job',async({p
  let release!:()=>void,observed!:()=>void;
  const gate=new Promise<void>(resolve=>{release=resolve;}),seen=new Promise<void>(resolve=>{observed=resolve;});
  await page.route('**/employment/session/',async route=>{observed();await gate;await route.fallback();});
- await code.fill('123456');await code.locator('..').locator('..').getByRole('button',{name:/Verify|Continue|Confirm/i}).click();
+ await code.fill('123456');
  await seen;
  await page.locator('.job-action-login').getByRole('button',{name:jobSearchCopy.en.cancel,exact:true}).click();
  release();
@@ -294,7 +294,7 @@ test('an expired session preserves the intended unsave through sign-in',async({p
   await expect(page).toHaveURL(/job-action=unsave/);
   await page.getByRole('button',{name:/WhatsApp/}).first().click();
   const code=page.locator('input[name="code"]');await code.fill('123456');
-  await code.locator('..').locator('..').getByRole('button',{name:/Verify|Continue|Confirm/i}).click();
+
   await expect(page.getByRole('button',{name:t.save,exact:true})).toBeVisible();
   await expect(page.getByRole('status')).toContainText(t.removedAction);
   expect(data.writes.map(w=>w.body)).toEqual([{action:'save',enabled:false}]);

@@ -53,3 +53,7 @@ Include a **Legacy cleanup** section in every implementation report. List each i
 - Obsolete routes removed
 - Shared components reused
 - Remaining legacy dependencies and reasons
+
+## WhatsApp verification
+
+Use [WhatsAppVerification](../app/components/shida/whatsapp-verification.tsx) for Personal sign-in and registration. Show the official number and message from the same challenge, with immediate code input and explicit WhatsApp launch. Keep paste local. See [visual checks](../tests/browser/personal-whatsapp-login.browser.ts).

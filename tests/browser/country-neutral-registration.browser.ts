@@ -33,7 +33,7 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [390,1440]
  await page.getByLabel(registrationEligibility[locale]).check();
  if(locale==='fr')await page.screenshot({path:`docs/evidence/onboarding-country-neutral-20261118/website-adult-${width}.png`,fullPage:true});
  await page.getByRole('button',{name:login.open,exact:true}).click();
- await page.getByLabel(login.codeLabel).fill('610294');await page.getByRole('button',{name:t.verifyButton,exact:true}).click();
+ await page.locator('input[autocomplete="one-time-code"]').fill('610294');
  await expect(page.locator('.registration-consent input')).toHaveCount(2);
  for(const consent of await page.locator('.registration-consent input').all()){await expect(consent).not.toBeChecked();await consent.check();}
  await page.getByRole('button',{name:t.next,exact:true}).click();await page.getByRole('button',{name:t.finish,exact:true}).click();

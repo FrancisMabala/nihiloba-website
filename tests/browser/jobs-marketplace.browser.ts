@@ -187,7 +187,7 @@ for(const width of [390,1440])test('shared offer returns through WhatsApp sign-i
  await dialog.getByRole('button',{name:'Se connecter',exact:true}).click();
  await dialog.getByRole('button',{name:authDesignCopy.fr.whatsapp,exact:true}).click();
  await dialog.locator('input[autocomplete="one-time-code"]').fill('610294');
- await dialog.getByRole('button',{name:authDesignCopy.fr.verify,exact:true}).click();
+
  await expect(page).toHaveURL(/\/fr\/shida\/emplois\/formatted\/$/);
  await expect(page.getByText('Encadrer',{exact:true})).toBeVisible();
  const api='/api/shida/public-jobs/formatted/full/?language=fr';
@@ -221,11 +221,7 @@ for(const width of [390,1440])test('register from the offer dialog and return to
  await page.getByRole('button',{name:t.next,exact:true}).click();
  await page.getByLabel(registrationEligibility.fr).check();
  await page.getByRole('button',{name:login.open,exact:true}).click();
- await page.getByLabel(login.codeLabel).fill('610294');
- const verify=page.getByRole('button',{name:t.verifyButton,exact:true});
- await expect(verify).toBeEnabled();
- await verify.evaluate(button=>button.scrollIntoView({block:'center',behavior:'instant'}));
- await Promise.all([page.waitForResponse(response=>response.url().includes('/auth/whatsapp/registration/')&&response.url().includes('/session')&&response.ok()),verify.click()]);
+ await Promise.all([page.waitForResponse(response=>response.url().includes('/auth/whatsapp/registration/')&&response.url().includes('/session')&&response.ok()),page.getByLabel('Code de vérification').fill('610294')]);
  await expect(page.locator('.registration-consent input')).toHaveCount(2);
  for(const box of await page.locator('.registration-consent input').all())await box.check();
  await page.getByRole('button',{name:t.next,exact:true}).click();
