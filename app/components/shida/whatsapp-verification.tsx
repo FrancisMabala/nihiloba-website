@@ -53,14 +53,46 @@ export function WhatsAppVerification({locale,href,message,login=false,id,value,o
 }){
  const t=verificationText[locale],payload=href?destination(href,message):null,label=t[login?8:9];
  return <div className={styles.flow}>
-  {payload?<><div><strong>{t[2]}</strong><CopyValue value={payload.number} locale={locale} phone/></div>
-   <div><strong>{t[5]}</strong><CopyValue value={payload.message} locale={locale}/></div>
+  {payload?<><HandoffFields locale={locale} payload={payload}/>
    <a className="button button-primary" href={href} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer">
     <SpaceIcon name="whatsapp"/>{t[7]}<SpaceIcon name="external"/>
    </a></>:href?<p role="alert">{t[15]}</p>:null}
   <div><label htmlFor={id}>{label}</label>
    <VerificationInput locale={locale} id={id} label={label} value={value} onCode={onCode} disabled={disabled}
      invalid={!!errorId} errorId={errorId} hint={t[10]}/>
+  </div>
+ </div>;
+}
+
+function HandoffFields({locale,payload}:{locale:keyof typeof verificationText;payload:NonNullable<ReturnType<typeof destination>>}){
+ const t=verificationText[locale];
+ return <><div><strong>{t[2]}</strong><CopyValue value={payload.number} locale={locale} phone/></div>
+   <div><strong>{t[5]}</strong><CopyValue value={payload.message} locale={locale}/></div>
+ </>;
+}
+
+export function JobWhatsAppHandoff({locale,href,label}:{locale:keyof typeof verificationText;href:string;label:string}){
+ const payload=destination(href);
+ const [qr,setQr]=useState<{url:string;image:string}>();
+ const url=payload?href:null;
+ useEffect(()=>{
+  if(!url)return;
+  const screen=window.matchMedia("(min-width: 1024px)");
+  let active=true;
+  const generate=()=>{
+   if(!screen.matches)return;
+   void import("qrcode").then(q=>q.toDataURL(url,{width:224,margin:4,errorCorrectionLevel:"M"}))
+    .then(image=>{if(active)setQr({url,image});}).catch(()=>{/* Manual copy remains available. */});
+  };
+  generate();
+  screen.addEventListener("change",generate);
+  return ()=>{active=false;screen.removeEventListener("change",generate);};
+ },[url]);
+ if(!payload)return null;
+ return <div className={styles.desktop}>
+  <div className={styles.flow}>
+   <HandoffFields key={href} locale={locale} payload={payload}/>
+   {qr?.url===href&&<img src={qr.image} width={224} height={224} alt={label+" · QR"}/>}
   </div>
  </div>;
 }

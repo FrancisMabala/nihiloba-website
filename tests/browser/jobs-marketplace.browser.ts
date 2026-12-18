@@ -108,7 +108,21 @@ for(const width of [320,360,375,390,430,768,1024,1440,1920])test(`employment dis
  await signInReader(page);
  await opener.click();
  await expect(page.locator('.job-other-facts')).toContainText('20 USD / intervention');
- await expect(page.getByRole('link',{name:'Continue in WhatsApp'})).toHaveAttribute('href',/^https:\/\/wa.me\//);
+ await expect(page.getByRole('link',{name:'Apply via WhatsApp'})).toHaveAttribute('href',/^https:\/\/wa.me\//);
+ const action=page.getByRole('link',{name:'Apply via WhatsApp'});
+ const handoffUrl=new URL((await action.getAttribute('href'))!);
+ const panel=page.locator('.job-application-panel');
+ const qr=panel.getByRole('img',{name:'Apply via WhatsApp · QR'});
+ if(width>=1024){
+  await expect(qr).toBeVisible();
+  await expect(panel).toContainText(handoffUrl.searchParams.get('text')!);
+  await page.context().grantPermissions(['clipboard-read','clipboard-write']);
+  const copy=panel.getByRole('button',{name:/copy/i});
+  await copy.last().click();
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe(handoffUrl.searchParams.get('text'));
+  await copy.first().click();
+  expect(await page.evaluate(()=>navigator.clipboard.readText())).toBe('+'+handoffUrl.pathname.slice(1));
+ }else await expect(qr).toBeHidden();
  await expect(page.locator('.job-application-panel')).toContainText('does not submit an application');
  await expect(page.locator('.job-my-applications')).toHaveAttribute('href','/shida/space/?view=job-search&section=applications');
  await expect(page.locator('.job-similar .job-result')).toHaveCount(1);
