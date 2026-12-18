@@ -145,7 +145,8 @@ for(const upload of [false,true])test('required certificate is selected explicit
  await submit.click();
  await form.getByRole('button',{name:t.submit}).click();
  await expect(form.getByText(t.sent,{exact:true})).toBeVisible();
- expect(writes).toHaveLength(2);
+ expect(writes).toHaveLength(3);
+ expect(writes[1]).toMatchObject({expected_revision:1});
  for(const write of writes)expect(write.document_selection).toMatchObject({
   certificate:{kind:'library',reference:certificate,revision:2},other:{kind:'none'},
   cv:{kind:'none'},cover_letter:{kind:'none'},
@@ -198,7 +199,7 @@ for(const [locale,width] of ([...(['fr','en','ln','sw'] as const).map(locale=>[l
  expect(writes).toHaveLength(1);expect(writes[0]).toMatchObject({screening_answers:{start:false,skills:['excel'],summary:'Administrative work'}});
 });
 
-for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['ln',375],['sw',375]] as const){
+for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['en',391],['en',392],['ln',360],['ln',375],['sw',375]] as const){
  test('review without a profile '+locale+' '+width,async({page})=>{
   const labels=applicationSteps[locale],t=professionalApplicationCopy[locale],writes:unknown[]=[];
   const cv='CLD_'+'a'.repeat(32),reference='CAD_'+'b'.repeat(32);
@@ -208,6 +209,7 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['ln',
   await page.route('**/api/shida/personal/candidate-document-library**',route=>route.fulfill({json:{entries:[{reference:cv,category:'cv',name:'Test.pdf',revision:2}],has_more:false}}));
   await page.route('**/api/shida/personal/job-search/jobs/JOB_fixture/application/**',route=>{
    const req=route.request();
+   if(width===392&&req.method()==='GET'&&req.url().includes('/draft'))return route.fulfill({json:{draft:{reference,applicant:{name:'First',city:'Kinshasa'},revision:2,job_revision:'revision-1',document_selection:{cv:{kind:'library',reference:cv,revision:1}}}}});
    if(req.method()==='GET')return route.fulfill({json:req.url().includes('/draft')?{draft:null}:{job:{reference:'JOB_fixture',title:'Test job',employer:'Test employer',revision:'revision-1',status:'open',document_requirements:{cv:'required'},screening_questions:[{key:'start',type:'yes_no',prompt:'Start?',required:true}]},profiles:[],application:null}});
    const body=req.postDataJSON();writes.push(body);
    return route.fulfill({json:req.method()==='PUT'?{draft:{...body,reference,revision:1,profile_ref:null,expected_profile_revision:null,job_revision:'revision-1'}}:{application:{reference:'APP_fixture',status:'received'},replayed:false}});
@@ -215,7 +217,30 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['ln',
   await page.goto((locale==='en'?'':'/'+locale)+'/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture');
   const form=page.locator('.professional-apply'),advance=form.locator('button[type=submit]');
   await form.getByLabel(labels[1]).fill('Test Person');await form.getByLabel(labels[2]).fill('Kinshasa');
-  await advance.click();await expect(advance).toBeDisabled();
+  if(width===391){
+   await page.route('**/application/draft/**',route=>route.fulfill({status:409,json:{}}),{times:1});
+   await advance.click();
+   await expect(form.getByRole('link',{name:/Open the current draft/})).toHaveAttribute('target','_blank');
+   await expect(form.getByLabel(labels[1])).toHaveValue('Test Person');
+   await expect(advance).toBeDisabled();
+   expect(writes).toEqual([]);
+   return;
+  }
+  if(width===392){
+   await advance.click();
+   await expect(form.getByRole('combobox')).toBeVisible();
+   expect(writes).toEqual([]);
+   return;
+  }
+  if(width===360){
+   await page.route('**/application/draft/**',route=>route.fulfill({status:503,json:{}}),{times:1});
+   await advance.click();
+   await expect(form.getByRole('alert')).toContainText(t.draftError);
+   await expect(form.getByLabel(labels[1])).toHaveValue('Test Person');
+   expect(writes).toEqual([]);
+  }
+  await advance.click();await expect(form.getByRole('combobox')).toBeVisible();await expect(advance).toBeDisabled();
+  expect(writes[0]).toMatchObject({expected_revision:null,applicant:{name:'Test Person',city:'Kinshasa'}});
   await form.getByRole('combobox').selectOption(cv);await advance.click();
   await form.getByRole('combobox').selectOption('false');await advance.click();
   await expect(form.getByText('Test Person · Kinshasa')).toBeVisible();
@@ -223,7 +248,10 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['ln',
   const summary=await form.locator('.apply-summary').boundingBox(),panel=await form.locator('.apply-actions').boundingBox();
   if(!summary||!panel)throw Error('Missing review');
   expect(width>1000?panel.x>=summary.x+summary.width:panel.y>=summary.y+summary.height).toBe(true);
-  await expect(form.getByText(/Test\.pdf/)).toBeVisible();expect(writes).toEqual([]);
+  await expect(form.getByText(/Test\.pdf/)).toBeVisible();expect(writes).toHaveLength(3);
+  expect(writes[1]).toMatchObject({expected_revision:1,document_selection:{cv:{kind:'library',reference:cv}}});
+  expect(writes[2]).toMatchObject({expected_revision:1,screening_answers:{start:false}});
+  for(const write of writes)expect(write).not.toHaveProperty('confirmed');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
   if(width===360){
    await page.route('**/application/draft/**',route=>route.fulfill({status:503,json:{}}));
@@ -231,19 +259,19 @@ for(const [locale,width] of [['fr',390],['fr',1440],['en',320],['ln',360],['ln',
    await expect(form.getByText(t.draftError,{exact:false})).toBeVisible();
    await expect(advance).toBeDisabled();
    await expect(form.locator('.apply-confirmation')).toHaveCount(0);
-   expect(writes).toEqual([]);
+   expect(writes).toHaveLength(3);
    return;
   }
   await form.getByRole('button',{name:t.submit}).click();
   await expect(form.getByText(t.sent,{exact:true})).toBeVisible();
-  expect(writes).toHaveLength(2);
-  expect(writes[1]).toMatchObject({confirmed:true,applicant:{name:'Test Person',city:'Kinshasa'},draft_reference:reference,expected_draft_revision:1,screening_answers:{start:false}});
-  expect(writes[1]).not.toHaveProperty('profile_ref');
+  expect(writes).toHaveLength(5);
+  expect(writes[4]).toMatchObject({confirmed:true,applicant:{name:'Test Person',city:'Kinshasa'},draft_reference:reference,expected_draft_revision:1,screening_answers:{start:false}});
+  expect(writes[4]).not.toHaveProperty('profile_ref');
   await expect(form.getByRole('link',{name:labels[7]})).toBeVisible();
   await form.locator('.apply-receipt button').click();
   await expect(form.getByRole('link',{name:t.view})).toBeVisible();
   await expect(form.locator('.apply-confirmation')).toHaveCount(0);
-  expect(writes).toHaveLength(2);
+  expect(writes).toHaveLength(5);
  });
 }
 test('a lost submission response can be reconciled without a second write',async({page})=>{

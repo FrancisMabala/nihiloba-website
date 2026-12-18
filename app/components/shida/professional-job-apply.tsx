@@ -71,13 +71,15 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
  const scope=JSON.stringify([binding,offer,data?.job.revision,data?.job.employer,selection,options?.revision]);
  const granted=permission?.scope===scope?permission.channels:[];
  const contact=contactText[locale];
+ const [edited,setEdited]=useState(false);
+ const [conflict,setConflict]=useState(false);
  const supportsDraft=standalone||Boolean(data?.profiles.some(row=>row.revision));
  useEffect(()=>{unauthorized.current=onUnauthorized},[onUnauthorized]);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false}},[]);
  useEffect(()=>{if(preview)return;let active=true;const controller=new AbortController();jobSearchRequest<Preflight>(binding,locale,`jobs/${encodeURIComponent(offer)}/application`,'GET',undefined,controller.signal).then(value=>{if(active){setData(value);setSelection(previous=>value.profiles.some(p=>p.reference===previous)?previous:value.profiles[0]?.reference??'');setError('')}}).catch(value=>{if(active){if(value instanceof JobSearchError&&value.status===401)unauthorized.current();else setError(t.error)}});return()=>{active=false;controller.abort()}},[preview,binding,locale,offer,revision,t.error]);
  useEffect(()=>{if(preview)return;let active=true;const controller=new AbortController();fetch(`/api/shida/personal/candidate-document-library?language=${locale}&offset=0`,{credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{'X-Shida-Session':binding}}).then(async response=>{if(response.status===401){unauthorized.current();throw Error();}if(!response.ok)throw Error();return response.json() as Promise<{entries:LibraryEntry[];has_more:boolean}>;}).then(result=>{if(!Array.isArray(result.entries))throw Error();if(active){setLibrary(result.entries.filter(row=>documentKinds.includes(row.category)));setLibraryOffset(result.entries.length);setLibraryHasMore(result.has_more);setLibraryError(false)}}).catch(()=>{if(active)setLibraryError(true)});return()=>{active=false;controller.abort()}},[preview,binding,locale,revision]);
  async function moreFiles(){if(libraryBusy||!libraryHasMore)return;setLibraryBusy(true);try{const response=await fetch(`/api/shida/personal/candidate-document-library?language=${locale}&offset=${libraryOffset}`,{credentials:'same-origin',cache:'no-store',headers:{'X-Shida-Session':binding}});if(response.status===401){onUnauthorized();throw Error();}if(!response.ok)throw Error();const result=await response.json() as {entries:LibraryEntry[];has_more:boolean};if(!Array.isArray(result.entries))throw Error();setLibrary(previous=>[...(previous??[]),...result.entries.filter(row=>documentKinds.includes(row.category))]);setLibraryOffset(value=>value+result.entries.length);setLibraryHasMore(result.has_more);}catch{setLibraryError(true)}finally{setLibraryBusy(false)}}
- useEffect(()=>{if(preview||!supportsDraft||data?.application)return;let active=true;const controller=new AbortController();jobSearchRequest<{draft:Draft|null}>(binding,locale,`jobs/${encodeURIComponent(offer)}/application/draft`,'GET',undefined,controller.signal).then(result=>{if(!active)return;setDraft(result.draft);setTouched(untouched);setDraftLoaded(true);setDraftError(false);if(result.draft){setSelection(result.draft.profile_ref??'');if(result.draft.applicant)setApplicant(result.draft.applicant);setAnswers(result.draft.screening_answers??{});setChoices(restoreChoices(result.draft.document_selection));}}).catch(value=>{if(!active)return;if(value instanceof JobSearchError&&value.status===401)unauthorized.current();setDraftError(true);setDraftLoaded(true)});return()=>{active=false;controller.abort()}},[preview,binding,locale,offer,revision,supportsDraft,data?.application]);
+ useEffect(()=>{if(preview||!supportsDraft||data?.application)return;let active=true;const controller=new AbortController();jobSearchRequest<{draft:Draft|null}>(binding,locale,`jobs/${encodeURIComponent(offer)}/application/draft`,'GET',undefined,controller.signal).then(result=>{if(!active)return;setEdited(false);setDraft(result.draft);setTouched(untouched);setDraftLoaded(true);setDraftError(false);if(result.draft){setSelection(result.draft.profile_ref??'');if(result.draft.applicant)setApplicant(result.draft.applicant);setAnswers(result.draft.screening_answers??{});setChoices(restoreChoices(result.draft.document_selection));}}).catch(value=>{if(!active)return;if(value instanceof JobSearchError&&value.status===401)unauthorized.current();setDraftError(true);setDraftLoaded(true)});return()=>{active=false;controller.abort()}},[preview,binding,locale,offer,revision,supportsDraft,data?.application]);
  async function refresh(){return jobSearchRequest<Preflight>(binding,locale,`jobs/${encodeURIComponent(offer)}/application`)}
  const profile=standalone?undefined:data?.profiles.find(row=>row.reference===selection);
  const requirements=data?.job.document_requirements??legacyDocumentRequirements;
@@ -107,14 +109,32 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
     certificate:documentChoice('certificate',rules),other:documentChoice('other',rules),
    })};
  }
+ function markEdited(){setEdited(true);key.current=crypto.randomUUID();setDraftNotice('')}
+ async function continueApplication(latest:Preflight){
+  if(preview||!supportsDraft||!edited){go(next);return}
+  if(sending.current)return;
+  sending.current=true;
+  setBusy(true);setError('');
+  try{
+   await saveDraft(latest,profile);
+   if(alive.current){go(next);setDraftNotice(t.savedDraft)}
+  }catch(value){
+   if(!alive.current)return;
+   if(value instanceof JobSearchError&&value.status===401){unauthorized.current();return}
+   if(value instanceof JobSearchError&&value.status===409){setConflict(true);return}
+   const changed=value instanceof Error&&value.message==='document_changed';
+   if(changed&&step===0&&steps.includes(1))go(1);
+   setError(changed?t.changed:t.draftError);
+  }finally{sending.current=false;if(alive.current)setBusy(false)}
+ }
  function changeProfile(value:string){setPermission(undefined);setSelection(value);const next=data?.profiles.find(row=>row.reference===value);setChoices(data?.job.document_requirements===undefined?
   {...emptyChoices,cv:next?.documents?.cv?'profile':'none',cover_letter:next?.documents?.cover_letter?'profile':'none'}:emptyChoices);
-  setTouched(untouched);key.current=crypto.randomUUID();}
- function answerQuestion(question:string,value:ScreeningAnswer|undefined){setAnswers(previous=>{const next={...previous};if(value===undefined)delete next[question];else next[question]=value;return next;});setError('');key.current=crypto.randomUUID();}
+  setTouched(untouched);markEdited();}
+ function answerQuestion(question:string,value:ScreeningAnswer|undefined){setAnswers(previous=>{const next={...previous};if(value===undefined)delete next[question];else next[question]=value;return next;});setError('');markEdited();}
  async function saveDraft(latest:Preflight,current?:Profile){
   if(!standalone&&!current?.revision)throw Error('draft_unavailable');
   const result=await jobSearchRequest<{draft:Draft}>(binding,locale,`jobs/${encodeURIComponent(offer)}/application/draft`,'PUT',{expected_revision:draft?.revision??null,expected_job_revision:latest.job.revision,...identity(current),document_selection:documentSelection(latest),...(latest.job.screening_questions?.length?{screening_answers:answers}:{})});
-  setDraft(result.draft);setDraftError(false);return result.draft;
+  setEdited(false);setDraft(result.draft);setDraftError(false);return result.draft;
  }
  function reviewAgain(latest:Preflight){
   setData(latest);
@@ -155,7 +175,7 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
   finally{sending.current=false;if(alive.current)setBusy(false)}
  }
  const [deferred,setDeferred]=useState(false);
- const blocked=busy||uncertain||pending||!validIdentity||(step===1||step===3)&&missingDocument||step===3&&missingAnswer;
+ const blocked=conflict||busy||uncertain||pending||!validIdentity||(step===1||step===3)&&missingDocument||step===3&&missingAnswer;
  const review=reviewCopy[locale];
  const profiles=`${locale==='en'?'':`/${locale}`}/shida/space?view=job-search&section=profiles&job=${encodeURIComponent(offer)}`;
  return <section className="professional-apply" data-review={step===3&&!data?.application}>{!preview&&<a href={detail(locale,offer)}>{t.back}</a>}
@@ -176,18 +196,18 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
     :draft?.profile_ref&&!data.profiles.length?<><p role="alert">{t.changed}</p><a className="button button-primary" href={profiles}>{t.createProfile}</a></>
     :<form onSubmit={event=>{
       event.preventDefault();
-      if(busy||pending||uncertain||!validIdentity)return;
+      if(conflict||busy||pending||uncertain||!validIdentity)return;
       if(step===3){void submit();return;}
       if(step===1&&missingDocument){setError(documentCopy.missing);return;}
       if(step===1){try{documentSelection(data)}catch{setError(t.changed);return;}}
       if(step===2&&missingAnswer){setError(t.missingAnswer);return;}
-      go(next);
+      void continueApplication(data);
     }}>
       <ApplicationProgress steps={steps} step={step} locale={locale}/>
       <h2 tabIndex={-1} ref={heading}>{[labels[0],t.documents,t.questions,labels[4]][step]}</h2>
       {step===0&&(standalone?(['name','city'] as const).map(field=><label key={field}>{labels[field==='name'?1:2]}
        <input required autoComplete={field==='name'?'name':'address-level2'} disabled={Boolean(preview)||busy||pending} maxLength={field==='name'?100:80}
-        value={applicant[field]} onChange={event=>{setApplicant({...applicant,[field]:event.target.value});key.current=crypto.randomUUID();setDraftNotice('')}}/>
+        value={applicant[field]} onChange={event=>{setApplicant({...applicant,[field]:event.target.value});markEdited()}}/>
       </label>):<ApplicantProfilePicker locale={locale} profiles={data.profiles} selection={selection} disabled={Boolean(preview)||busy||pending} onChange={changeProfile}/>)}
       {draft&&<p role="status">{t.resumedDraft}</p>}
       {draftNotice&&<p role="status">{draftNotice}</p>}
@@ -200,9 +220,9 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
         onSaved={entry=>{
          setLibrary(rows=>[entry,...(rows??[]).filter(row=>row.reference!==entry.reference)]);
          setChoices(previous=>({...previous,[kind]:entry.reference}));setTouched(previous=>({...previous,[kind]:true}));
-         setDraftNotice(candidateLibraryCopy[locale].saved+' · '+entry.name);key.current=crypto.randomUUID();
+         markEdited();setDraftNotice(candidateLibraryCopy[locale].saved+' · '+entry.name);
         }}/>}
-       onChange={(kind,value)=>{setChoices(previous=>({...previous,[kind]:value}));setTouched(previous=>({...previous,[kind]:true}));setError('');key.current=crypto.randomUUID()}}>
+       onChange={(kind,value)=>{setChoices(previous=>({...previous,[kind]:value}));setTouched(previous=>({...previous,[kind]:true}));setError('');markEdited()}}>
        {libraryHasMore&&<button type="button" disabled={busy||libraryBusy||libraryOffset>=3000} onClick={()=>void moreFiles()}>{candidateLibraryCopy[locale].more}</button>}
        {libraryError&&<p role="alert">{t.libraryUnavailable}</p>}
        {!preview&&<p>{candidateLibraryCopy[locale].title} · {candidateLibraryCopy[locale].pdf}</p>}
@@ -239,12 +259,18 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProf
        </div>}
        <p className="professional-apply-privacy">{t.privacy}</p>
       </>}
+      {conflict&&<p role="alert">{t.changed} <a href={`?view=job-search&section=apply&kind=apply&offer=${encodeURIComponent(offer)}`} target="_blank" rel="noopener noreferrer">{{
+       fr:'Ouvrir le brouillon actuel dans un autre onglet pour comparer vos modifications',
+       en:'Open the current draft in another tab to compare your changes',
+       ln:'Fungolá brouillon ya sikoyo na onglet mosusu mpo na kokokanisa mbongwana',
+       sw:'Fungua rasimu ya sasa kwenye kichupo kingine ili kulinganisha mabadiliko',
+      }[locale]}</a></p>}
       {error&&<p role="alert">{error}</p>}
       {uncertain&&<p role="status">{t.checking} {!busy&&<button type="button" onClick={()=>void checkReceipt()}>{t.retry}</button>}</p>}
       <button key={step} type="submit" className="button button-primary" disabled={Boolean(preview&&step===3)||blocked}>
        {step===3?(busy?t.sending:t.submit):next===3?labels[4]:labels[3]}
       </button>
-      {supportsDraft&&<button type="button" onClick={()=>void manualSave()} disabled={Boolean(preview)||busy||uncertain||pending||!validIdentity}>{t.saveDraft}</button>}
+      {supportsDraft&&<button type="button" onClick={()=>void manualSave()} disabled={Boolean(preview)||conflict||busy||uncertain||pending||!validIdentity}>{t.saveDraft}</button>}
       {position>0&&<button type="button" disabled={busy||uncertain} onClick={()=>go(steps[position-1])}>{labels[6]}</button>}
       {!preview&&step===0&&!standalone&&<a href={profiles}>{t.createProfile}</a>}
       </div>
