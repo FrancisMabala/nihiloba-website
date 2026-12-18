@@ -5,7 +5,7 @@ import {jobSearchCopy,jobSearchPath,jobSearchSections,type JobSearchSection} fro
 import {jobSearchRequest,JobSearchError,type JobSearchList,type JobSearchItem} from '../../lib/job-search-api';
 import {loadApplicationPage,EmploymentBrowserError} from '../../services/shida/employment-browser-client';
 import {EmployerAlerts} from './employer-alerts';
-import {WorkspaceApplications,applicationsCopy} from './workspace-applications';
+import {EmptyApplications,WorkspaceApplications,applicationsCopy} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
 import {CandidatePrivacySettings} from './candidate-privacy-settings';
 import {CandidateDocumentWorkspace} from './candidate-document-workspace';
@@ -45,7 +45,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  const t=jobSearchCopy[locale],prefix=locale==='en'?'':`/${locale}`;
  const [privacyRevision,setPrivacyRevision]=useState(0),[profileRevision,setProfileRevision]=useState(0);
  const section:JobSearchSection=jobSearchSections.includes(initialSection as JobSearchSection)?initialSection as JobSearchSection:'overview';
- const [list,setList]=useState<JobSearchList|null>(null),[applications,setApplications]=useState<Awaited<ReturnType<typeof loadApplicationPage>>|null>(null);
+ const [list,setList]=useState<JobSearchList|null>(null),[applications,setApplications]=useState<(Awaited<ReturnType<typeof loadApplicationPage>>&{revision:number})|null>(null);
  const [page,setPage]=useState(1),[revision,setRevision]=useState(0),[error,setError]=useState(false),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  const [undoItem,setUndoItem]=useState<JobSearchItem|null>(null);
  const lock=useRef(false),alive=useRef(false),unauthorized=useRef(onUnauthorized);
@@ -60,7 +60,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
      const items=await jobSearchRequest<JobSearchList>(binding,locale,`${section}?page=${page}${section==='following'?'&cards=1':''}`,'GET',undefined,controller.signal);
      if(active){if(page>1&&!items.items.length){setPage(page-1);return;}setError(false);setList(items);}
     }else if(section==='applications'){
-     const items=await loadApplicationPage(controller.signal,page);if(active){setApplications(items);setError(false);}
+     const items=await loadApplicationPage(controller.signal,page);if(active){setApplications({...items,revision});setError(false);}
     }
    }catch(e){if(active){if((e instanceof JobSearchError||e instanceof EmploymentBrowserError)&&e.status===401)unauthorized.current();else {setList(null);setApplications(null);setError(true);}}}
   }
@@ -82,7 +82,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
  }
  function remove(item:JobSearchItem){confirm({title:section==='saved'?t.remove:t.unfollow,description:item.name||t.unavailable,confirmLabel:section==='saved'?t.remove:t.unfollow,cancelLabel:t.cancel,retryLabel:t.retry,onConfirm:async()=>{await mutate(`relations/${item.relation_ref}`,'DELETE',undefined,section==='saved'?savedCopy[locale].removed:item.name?followListCopy[locale].removed.replace('{name}',item.name):t.unfollowedAction);if(section==='saved'&&item.available&&item.reference&&alive.current)setUndoItem(item);}});}
  async function undoRemoval(){const reference=undoItem?.reference;if(!reference||busy)return;try{await mutate(`jobs/${encodeURIComponent(reference)}`,'PUT',{action:'save',enabled:true},savedCopy[locale].restored);if(alive.current)setUndoItem(null);}catch(e){if(alive.current&&!(e instanceof JobSearchError&&e.status===401))setNotice(savedCopy[locale].removed);}}
- const count=section==='applications'?applications?.total:list?.total;
+ const count=section==='applications'?(applications?.total||undefined):list?.total;
  const countLabel=count===undefined?'':section==='saved'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?savedCopy[locale].one:savedCopy[locale].many}`:section==='following'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?followListCopy[locale].countOne:followListCopy[locale].countMany}`:section==='applications'?`${new Intl.NumberFormat(locale).format(count)} ${count<=1?applicationsCopy[locale].countOne:applicationsCopy[locale].countMany}`:'';
  const destination=(item:JobSearchItem)=>item.kind==='job'
   ? prefix+'/shida/emplois/'+encodeURIComponent(item.reference!)
@@ -92,7 +92,9 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
   {confirmation}
   <JobSearchNavigation locale={locale} section={section}/>
   {(section==='saved'||section==='applications'||section==='following')&&<h2 className="workspace-heading">{countLabel||(section==='saved'?t.saved:section==='applications'?t.applications:t.following)}</h2>}
-  {section==='applications'&&<ApplicationDrafts locale={locale} binding={binding} unauthorized={onUnauthorized} key={revision}/>}
+  {section==='applications'&&<ApplicationDrafts locale={locale} binding={binding} unauthorized={onUnauthorized} key={revision}>
+   {applications?.revision===revision&&applications.total===0&&page===1&&!error&&<EmptyApplications refresh={revision} locale={locale} binding={binding} unauthorized={onUnauthorized}/>}
+  </ApplicationDrafts>}
   {notice&&<div className="workspace-toast" role="status"><span>{notice}</span>{undoItem&&<button type="button" disabled={busy} onClick={undoRemoval}>{savedCopy[locale].undo}</button>}</div>}
   {error&&<div role="alert"><p>{t.error}</p><button onClick={reload} disabled={busy}>{t.retry}</button></div>}
   {loading&&!error&&<p role="status">{t.loading}</p>}
@@ -101,7 +103,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
   {section==='cvs'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="builder"/>}
   {section==='documents'&&<CandidateDocumentWorkspace locale={locale} binding={binding} onUnauthorized={onUnauthorized} surface="library"/>}
   {section==='interviews'&&<CandidateInterviewList locale={locale}/>}
-  {section==='applications'&&applications&&<WorkspaceApplications refresh={revision} locale={locale} binding={binding} applications={applications.applications} unauthorized={onUnauthorized} showInterviews={false}/>}
+  {section==='applications'&&!!applications?.applications.length&&<WorkspaceApplications locale={locale} applications={applications.applications} showInterviews={false}/>}
   {section==='applications'&&applications&&(page>1||applications.has_more)&&<nav className="candidate-actions" aria-label={t.applications}>
     {page>1&&<button onClick={()=>{setApplications(null);setPage(page-1);}}>{t.previous}</button>}{applications.has_more&&<button onClick={()=>{setApplications(null);setPage(page+1);}}>{t.next}</button>}
    </nav>}

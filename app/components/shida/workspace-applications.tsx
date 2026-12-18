@@ -6,14 +6,15 @@ import type {CandidateApplication} from '../../types/shida-employment';
 import {listingText} from '../../lib/personal-missions-copy';
 import {candidateApplicationPath,candidateStatusLabel} from './candidate-employment';
 import {SpaceIcon} from './account-space-icon';
+import {marketplacePath} from './marketplace';
 import {CompactEmptyState} from './compact-empty-state';
 import {CandidateInterviewList} from './candidate-interview-list';
 
 export const applicationsCopy={
- fr:{empty:'Aucune candidature',scope:'Les candidatures externes ne sont pas ajoutées automatiquement.',many:'Voir mes offres enregistrées',open:'Voir ma candidature',sent:'Envoyée le',interview:'Entretien prévu',details:'Voir l’entretien',countOne:'candidature',countMany:'candidatures'},
- en:{empty:'No applications yet',scope:'External applications are not added automatically.',many:'View my saved jobs',open:'View my application',sent:'Submitted on',interview:'Interview scheduled',details:'View interview',countOne:'application',countMany:'applications'},
- ln:{empty:'Candidature ezali naino te',scope:'Bacandidature ya libándá ebakisamaka yango moko te.',many:'Talá misala nabombi',open:'Talá candidature na ngai',sent:'Etindami na',interview:'Entretien ebongisami',details:'Talá entretien',countOne:'candidature',countMany:'bacandidature'},
- sw:{empty:'Hakuna ombi bado',scope:'Maombi ya nje hayaongezwi moja kwa moja.',many:'Angalia kazi nilizohifadhi',open:'Angalia ombi langu',sent:'Limetumwa tarehe',interview:'Mahojiano yamepangwa',details:'Angalia mahojiano',countOne:'ombi',countMany:'maombi'}
+ fr:{empty:'Vous n’avez pas encore envoyé de candidature.',detailsEmpty:'Retrouvez ici toutes vos candidatures envoyées depuis SHIDA ou WhatsApp et suivez leur évolution.',scope:'Les candidatures externes ne sont pas ajoutées automatiquement.',many:'Voir mes offres enregistrées',open:'Voir ma candidature',sent:'Envoyée le',interview:'Entretien prévu',details:'Voir l’entretien',countOne:'candidature',countMany:'candidatures'},
+ en:{empty:'You haven’t submitted any applications yet.',detailsEmpty:'Track the progress of applications you send through SHIDA or WhatsApp here.',scope:'External applications are not added automatically.',many:'View my saved jobs',open:'View my application',sent:'Submitted on',interview:'Interview scheduled',details:'View interview',countOne:'application',countMany:'applications'},
+ ln:{empty:'Otindi naino candidature moko te.',detailsEmpty:'Talá awa ndenge ba candidatures oyo otindi na SHIDA to WhatsApp ezali kokende.',scope:'Bacandidature ya libándá ebakisamaka yango moko te.',many:'Talá misala nabombi',open:'Talá candidature na ngai',sent:'Etindami na',interview:'Entretien ebongisami',details:'Talá entretien',countOne:'candidature',countMany:'bacandidature'},
+ sw:{empty:'Bado hujatuma ombi la kazi.',detailsEmpty:'Fuatilia hapa maombi yote uliyotuma kupitia SHIDA au WhatsApp.',scope:'Maombi ya nje hayaongezwi moja kwa moja.',many:'Angalia kazi nilizohifadhi',open:'Angalia ombi langu',sent:'Limetumwa tarehe',interview:'Mahojiano yamepangwa',details:'Angalia mahojiano',countOne:'ombi',countMany:'maombi'}
 };
 type Locale=keyof typeof applicationsCopy;
 function SavedNextStep({locale,binding,refresh,unauthorized}:{refresh:number;locale:Locale;binding:string;unauthorized:()=>void}){
@@ -35,15 +36,21 @@ function upcoming(item:CandidateApplication){
  const date=new Date(d+'T'+t);
  return date.getDate()===Number(d.slice(-2))&&date.getTime()>Date.now()?date:null;
 }
-export function WorkspaceApplications({locale,binding,refresh,applications,unauthorized,showInterviews=true}:{refresh:number;locale:Locale;binding:string;applications:CandidateApplication[];unauthorized:()=>void;showInterviews?:boolean}){
+export function EmptyApplications({locale,binding,refresh,unauthorized}:{refresh:number;locale:Locale;binding:string;unauthorized:()=>void}){
+ const c=applicationsCopy[locale];
+ return <CompactEmptyState className="applications-empty" icon={<SpaceIcon name="send"/>} title={c.empty} description={c.detailsEmpty}
+  action={<><a className="button button-primary" href={marketplacePath(locale,'/shida/emplois')}>{jobSearchCopy[locale].browse}</a>
+   <SavedNextStep refresh={refresh} locale={locale} binding={binding} unauthorized={unauthorized}/></>}/>;
+}
+export function WorkspaceApplications({locale,applications,showInterviews=true}:{locale:Locale;applications:CandidateApplication[];showInterviews?:boolean}){
  const c=applicationsCopy[locale],dates=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
- return <>{applications.length?<div className="workspace-app-list">{[...applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).map(item=>{
+ return <><div className="workspace-app-list">{[...applications].sort((a,b)=>(b.created_at??'').localeCompare(a.created_at??'')).map(item=>{
   const interview=upcoming(item),created=item.created_at?new Date(item.created_at):null;
   return <article className="workspace-record" key={item.reference}><span className="workspace-record-icon app-tile"><SpaceIcon name="requests"/></span>
    <div className="workspace-record-body"><h3>{item.job_title}</h3>{item.offer_removed&&<strong>{listingText(locale,'gone')}</strong>}<p>{[item.employer_name,item.job_location].filter(Boolean).join(' · ')}</p>
     {created&&Number.isFinite(created.getTime())&&<small>{c.sent} <time dateTime={item.created_at!}>{dates.format(created)}</time></small>}</div>
    <div className="workspace-app-status"><span data-status={interview?'interview':item.status}>{interview?c.interview:candidateStatusLabel(locale,item.status)}</span>{interview&&<small>{new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(interview)}</small>}</div>
    <div className="workspace-record-actions"><a href={candidateApplicationPath(locale,item.reference)+(interview?'#interview':'')}>{interview?c.details:c.open}</a></div>
-  </article>;})}</div>:<CompactEmptyState icon={<SpaceIcon name="send"/>} title={c.empty} description={c.scope} action={<SavedNextStep refresh={refresh} locale={locale} binding={binding} unauthorized={unauthorized}/>}/>}
-  {!!applications.length&&<>{showInterviews&&<CandidateInterviewList locale={locale}/>}<p className="workspace-scope">{c.scope}</p></>}</>;
+  </article>;})}</div>
+  {showInterviews&&<CandidateInterviewList locale={locale}/>}<p className="workspace-scope">{c.scope}</p></>;
 }

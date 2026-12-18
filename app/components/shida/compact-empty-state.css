@@ -4,3 +4,6 @@
 .shida-compact-empty h3{margin:0;font:400 1.3rem/1.25 Georgia,serif}
 .shida-compact-empty p{margin:0;color:#52655d;font-size:.875rem}
 .shida-compact-empty-action :is(a,button){min-height:44px}
+.applications-empty h3{font-family:inherit;font-weight:700}
+.applications-empty p{max-width:48ch;line-height:1.5}
+.applications-empty .shida-compact-empty-action{display:grid;justify-items:center;gap:8px;margin-top:8px}

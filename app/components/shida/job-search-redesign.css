@@ -205,3 +205,5 @@
 .candidate-visibility-review>button{margin:8px 8px 0 0;min-height:44px}
 .candidate-visibility-review:focus-visible{outline:2px solid #006b38;outline-offset:3px}
 .candidate-visibility-review input[type=checkbox]{accent-color:#006b38}
+
+.job-search-workspace:has(.applications-empty) .search-tab-groups .search-browse-action{display:none}

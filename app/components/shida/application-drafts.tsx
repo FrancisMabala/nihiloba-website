@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {jobSearchRequest,JobSearchError} from '../../lib/job-search-api';
 import {jobSearchCopy} from '../../lib/job-search-copy';
 
@@ -10,9 +10,9 @@ const labels={
  sw:['Rasimu za maombi','Endelea','Rasimu za maombi hazikupakiwa.'],
 } as const;
 type Page={items:{reference:string;title:string}[];page:number;has_more:boolean};
-type Props={binding:string;locale:keyof typeof labels;unauthorized:()=>void};
+type Props={children?:ReactNode;binding:string;locale:keyof typeof labels;unauthorized:()=>void};
 
-export function ApplicationDrafts({binding,locale,unauthorized}:Props){
+export function ApplicationDrafts({binding,locale,unauthorized,children}:Props){
  const [title,resume,failure]=labels[locale],t=jobSearchCopy[locale];
  const [page,setPage]=useState(1),[attempt,retry]=useState(0);
  const [data,setData]=useState<Page|null>(null),[failed,setFailed]=useState(false);
@@ -34,7 +34,7 @@ export function ApplicationDrafts({binding,locale,unauthorized}:Props){
   return()=>{active=false;clearTimeout(timeout);controller.abort();};
  },[binding,locale,page,attempt]);
  function load(next:number){setFailed(false);setData(null);setPage(next);retry(n=>n+1);}
- if(data&&!data.items.length&&page===1)return null;
+ if(data&&!data.items.length&&page===1&&!data.has_more)return children??null;
  return <section id="application-drafts" className="search-panel application-drafts" aria-label={title}>
   <h3>{title}</h3>
   {failed?<p role="alert">{failure} <button type="button" onClick={()=>load(page)}>{t.retry}</button></p>:!data?<p role="status">{t.loading}</p>:<>

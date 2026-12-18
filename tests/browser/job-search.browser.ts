@@ -479,10 +479,14 @@ for(const width of [390,1440])test('application counts, empty next steps and rec
  await page.route('**/job-search/saved/?*',r=>r.fulfill({json:{total:n,items:n?[{relation_ref:'REL_saved',name:'Emploi',available,reference:available?'JOB_fixture':null,kind:'job'}]:[],page:1,has_more:false}}));
  await page.route('**/employment/applications/*',r=>r.fulfill({status:failed?503:200,json:{applications:Array.from({length:mode},(_,i)=>({reference:'APP_'+i,job_title:'Travail '+i,employer_name:'Bureau',job_location:'Gombe',status:['interview_confirmed','under_review','interview_confirmed'][i],created_at:'2026-10-05T12:00:00Z',interview:i===0?{date:'2099-12-01',time:'10:00'}:{},messages:[],status_history:[]}))}}));
  await page.goto(url);await expect(page.getByRole('alert')).toBeVisible();await expect(page.locator('.workspace-heading')).toHaveText('Mes candidatures');
- failed=false;await page.getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.workspace-heading')).toHaveText('0 candidature');
- await expect(page.getByText(applicationsCopy.fr.empty)).toBeVisible();await expect(page.locator('.shida-compact-empty a')).toHaveCount(0);
+ failed=false;await page.getByRole('button',{name:'Réessayer'}).click();await expect(page.locator('.workspace-heading')).toHaveText('Mes candidatures');
+ await expect(page.getByText(applicationsCopy.fr.empty)).toBeVisible();await expect(page.locator('.applications-empty').getByRole('link',{name:jobSearchCopy.fr.browse,exact:true})).toHaveAttribute('href','/fr/shida/emplois');
+ await expect(page.getByText(applicationsCopy.fr.detailsEmpty)).toBeVisible();
+ await expect(page.getByRole('link',{name:jobSearchCopy.fr.browse,exact:true})).toHaveCount(1);
+ const reject=page.getByRole('button',{name:'Tout refuser'});
+ if(await reject.isVisible())await reject.click();
  for(const [total,access,single] of [[1,true,true],[2,true,false],[1,false,false]] as const){
-  n=total;available=access;await page.reload();const link=page.locator('.shida-compact-empty a');await expect(link).toHaveAttribute('href','/fr/shida/space?view=job-search&section=saved');
+  n=total;available=access;await page.reload();const link=page.getByRole('link',{name:applicationsCopy.fr.many});await expect(link).toHaveAttribute('href','/fr/shida/space?view=job-search&section=saved');
   if(single)await page.screenshot({path:info.outputPath('applications-empty-'+width+'.png'),fullPage:true});
  }
  for(const total of [1,3]){
@@ -599,16 +603,18 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,390,7
  });
 }
 
-for(const locale of ['fr','en','ln','sw'])test(`application drafts resume safely after retry in ${locale}`,async({page})=>{
+for(const locale of ['fr','en','ln','sw'] as const)test(`application drafts resume safely after retry in ${locale}`,async({page})=>{
  await fixture(page);await page.setViewportSize({width:locale==='en'?1280:320,height:820});
  let count=0;
  await page.route('**/job-search/application-drafts/**',route=>++count===1?route.fulfill({status:503,json:{}}):route.fulfill({json:{items:[{reference:'JOB_resume',title:'Gestion administrative et comptable'}],page:1,has_more:false}}));
  const path=(locale==='en'?'':'/'+locale)+'/shida/space?view=job-search&section=';
+ await page.route('**/employment/applications/*',r=>r.fulfill({json:{applications:[],total:0,has_more:false}}));
  await page.goto(path+'applications#application-drafts');
  const panel=page.locator('#application-drafts');
  await panel.getByRole('alert').getByRole('button').click();
  await expect(panel.getByRole('link')).toHaveAttribute('href',path+'apply&kind=apply&offer=JOB_resume');
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBe(true);
+ await expect(page.getByText(applicationsCopy[locale].empty)).toHaveCount(0);
  await panel.getByRole('link').click();
  await expect(page).toHaveURL(new RegExp('section=apply&kind=apply&offer=JOB_resume'));
 });
@@ -813,3 +819,23 @@ for(const [locale,width] of [['fr',375],['en',1440],['ln',390],['sw',768]] as co
   expect(writes).toEqual([]);
  });
 }
+
+test('application counts, empty state waits for refreshed submissions',async({page})=>{
+ await fixture(page);
+ let wait=false,release!:()=>void;
+ const pending=new Promise<void>(resolve=>{release=resolve;});
+ await page.route('**/employment/applications/*',async r=>{
+  if(wait)await pending;
+  return r.fulfill({json:{applications:wait?[{reference:'APP_new',job_title:'New application',employer_name:'Bureau',status:'received',interview:{},messages:[],status_history:[]}]:[]}});
+ });
+ await page.goto('/fr/shida/space?view=job-search&section=applications');
+ await expect(page.locator('.applications-empty')).toBeVisible();
+ wait=true;
+ const refreshed=page.waitForResponse(response=>response.url().includes('/application-drafts'));
+ await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+ await refreshed;
+ await expect(page.locator('#application-drafts')).toHaveCount(0);
+ await expect(page.locator('.applications-empty')).toHaveCount(0);
+ release();
+ await expect(page.getByText('New application')).toBeVisible();
+});
