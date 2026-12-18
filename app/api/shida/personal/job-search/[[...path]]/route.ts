@@ -12,6 +12,18 @@ export const dynamic='force-dynamic';
 const fail=(status:number)=>Response.json({detail:'job_search_unavailable'},{status,headers:PRIVATE_HEADERS});
 const libraryRef=/^CLD_[a-f0-9]{32}$/;
 const draftRef=/^CAD_[a-f0-9]{32}$/;
+const externalRef=/^EXT_[0-9a-f]{32}$/;
+function validExternal(value:unknown,read=false){
+ if(!value||typeof value!=="object"||Array.isArray(value))return false;
+ const r=value as Record<string,unknown>;
+ const bounded=(v:unknown,n:number)=>typeof v==="string"&&v.trim().length>0&&[...v].length<=n;
+ if(read&&(!Number.isSafeInteger(r.revision)||Number(r.revision)<1||typeof r.reference!=="string"||!externalRef.test(r.reference)))return false;
+ return Object.keys(r).length===(read?8:6)&&bounded(r.title,180)&&bounded(r.organization,180)&&
+   typeof r.applied_on==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(r.applied_on)&&
+   typeof r.status==="string"&&["submitted","interview","offer","declined","withdrawn"].includes(r.status)&&
+   (r.job_url===null||(bounded(r.job_url,2048)&&/^https:\/\//i.test(String(r.job_url))))&&
+   (r.notes===null||r.notes===""||bounded(r.notes,2000));
+}
 const searchRef=/^ESS_[a-f0-9]{32}$/;
 const searchFields=['query','city','area','commune','category','contract'] as const;
 const alertFrequencies=new Set(['instant','daily','weekly','off']);
@@ -139,6 +151,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const path=(await context.params).path??[],query=new URL(request.url).searchParams,method=request.method;
  const profileSuggestions=method==='GET'&&path.length===4&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&path[3]==='profile-suggestions';
  const draft=path.length===4&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&path[3]==='draft';
+ const tracker=path.length===1&&path[0]==='external-records'&&['GET','PUT'].includes(method);
  const savedSearchList=path.length===1&&path[0]==='saved-searches';
  const savedSearchItem=path.length===2&&path[0]==='saved-searches'&&searchRef.test(path[1]);
  const savedSearchDelete=path.length===3&&path[0]==='saved-searches'&&searchRef.test(path[1])&&path[2]==='delete';
@@ -150,7 +163,7 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  const reference=/^[A-Za-z0-9_-]{1,100}$/;
  const allowed=(method==='GET'&&path.length===1&&['saved','following','alerts','application-drafts'].includes(path[0]))
   ||((recommendations||summary||privacy)&&method==='GET')||(privacyProfile&&method==='PUT')||(privacyOrganization&&method==='DELETE')||(savedSearchList&&['GET','POST'].includes(method))
-  ||(savedSearchItem&&method==='PUT')||(savedSearchDelete&&method==='POST')
+  ||tracker||(savedSearchItem&&method==='PUT')||(savedSearchDelete&&method==='POST')
   ||(path.length===3&&path[0]==='jobs'&&/^JOB_[A-Za-z0-9_-]{1,96}$/.test(path[1])&&path[2]==='application'&&['GET','POST'].includes(method))
   ||profileSuggestions
   ||(draft&&['GET','PUT'].includes(method))
@@ -173,9 +186,13 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
  if(method==='PUT'||method==='POST'&&(path[2]==='application'||savedSearchList||savedSearchDelete)){
   if(request.headers.get('content-type')?.split(';')[0]!=='application/json')return fail(415);
   const reader=request.body?.getReader(),chunks:Uint8Array[]=[];let size=0;
-  if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>(path[2]==='application'?49152:2048)){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
+  if(reader)for(;;){const chunk=await reader.read();if(chunk.done)break;size+=chunk.value.length;if(size>(path[2]==='application'?49152:tracker?24576:2048)){await reader.cancel();return fail(413);}chunks.push(chunk.value);}
   body=Buffer.concat(chunks).toString();
-  try{const value=JSON.parse(body);if(privacyProfile){
+  try{const value=JSON.parse(body);if(tracker){
+   if(!value||Object.keys(value).length!==3||typeof value.reference!=='string'||!externalRef.test(value.reference)||
+      !Number.isSafeInteger(value.expected_revision)||value.expected_revision<0||
+      (value.record===null?value.expected_revision===0:!validExternal(value.record)))return fail(422);
+  }else if(privacyProfile){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==3||Object.keys(value).some(key=>!['expected_version','show_availability','allow_invitations'].includes(key))||typeof value.expected_version!=='string'||value.expected_version.length<10||value.expected_version.length>64||typeof value.show_availability!=='boolean'||typeof value.allow_invitations!=='boolean')return fail(422);
   }else if(savedSearchDelete){
    if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==1||!Number.isSafeInteger(value.expected_revision)||value.expected_revision<1)return fail(422);
@@ -196,9 +213,13 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   if(base.protocol!=='https:'||base.username||base.password)return fail(503);
   const url=new URL(`/api/dashboard/employment/job-search/${path.map(encodeURIComponent).join('/')}`,base.origin);url.search=query.toString();
   const response=await fetch(url,{method,body,cache:'no-store',redirect:'manual',signal:AbortSignal.timeout(12000),headers:{Cookie:`shida_dashboard_session=${token}`,Accept:'application/json',...(origin?{Origin:origin}:{}),...(body?{'Content-Type':'application/json'}:{})}});
-  if(response.status===401&&!profileSuggestions)await clearEmploymentToken();
+  if(response.status===401&&!profileSuggestions&&!tracker)await clearEmploymentToken();
   if(!response.ok)return fail(response.status>=400&&response.status<600?response.status:502);
   const result=await response.json();
+  if(tracker){
+   if(!Array.isArray(result?.records)||result.records.length>100||!result.records.every((item:unknown)=>validExternal(item,true)))return fail(502);
+   return Response.json({records:result.records},{headers:PRIVATE_HEADERS});
+  }
   if(profileSuggestions){
    const fields=result?.suggestions;
    if(fields===null)return Response.json({suggestions:null},{headers:PRIVATE_HEADERS});

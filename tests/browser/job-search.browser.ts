@@ -846,3 +846,38 @@ test('application counts, empty state waits for refreshed submissions',async({pa
  release();
  await expect(page.getByText('New application')).toBeVisible();
 });
+for(const width of [390,1440])test('private external tracking '+width,async({page})=>{
+ await page.setViewportSize({width,height:900});await fixture(page);
+ let writes=0;
+ await page.route('**/employment/applications/*',r=>r.fulfill({json:{applications:[]}}));
+ await page.route('**/job-search/external-records/?*',r=>{
+  if(r.request().method()==='GET')return r.fulfill({json:{records:[]}});
+  const body=r.request().postDataJSON();writes++;
+  return r.fulfill({json:{records:body.record?[{...body.record,reference:body.reference,revision:1}]:[]}});
+ });
+ await page.goto(overview.replace('section=overview','section=applications'));
+ const decline=page.getByRole('button',{name:'Tout refuser'});
+ await page.addLocatorHandler(decline,async()=>{await decline.click();});
+ await page.getByRole('button',{name:'Candidatures externes',exact:true}).click();
+ await page.getByRole('button',{name:'Ajouter une candidature externe'}).click();
+ expect(writes).toBe(0);
+ await page.locator('input[name=title]').fill('Analyste');
+ await page.locator('input[name=organization]').fill('Demo');
+ await page.locator('input[name=applied_on]').fill('2026-10-10');
+ await page.locator('textarea[name=notes]').fill('Note privée');
+ await page.locator('form').filter({has:page.locator('input[name=applied_on]')}).getByRole('button',{name:'Enregistrer'}).click();
+ await expect(page.getByText('Analyste · Demo')).toBeVisible();
+ expect(writes).toBe(1);
+ await expect(page.getByText('Note privée')).toHaveCount(0);
+ await page.getByRole('button',{name:'Supprimer',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Supprimer'}).click();
+ await expect(page.getByText('Aucune candidature externe enregistrée.')).toBeVisible();
+ expect(writes).toBe(2);
+ await page.route('**/public-jobs/job-demo/full/?*',route=>route.fulfill({json:{item:{origin:'external',title:'Test emploi',employer:{name:'Demo'},external_source:{canonical_url:'https://example.org/job'}}}}));
+ await page.goto(overview);
+ await page.goto(overview.replace('section=overview','section=applications')+'#external=job-demo');
+ await expect(page.locator('input[name=title]')).toHaveValue('Test emploi');
+ await expect(page.locator('input[name=organization]')).toHaveValue('Demo');
+ await expect(page.locator('input[name=job_url]')).toHaveValue('https://example.org/job');
+ expect(writes).toBe(2);
+});

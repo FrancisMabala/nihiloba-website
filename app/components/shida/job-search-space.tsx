@@ -5,6 +5,7 @@ import {jobSearchCopy,jobSearchPath,jobSearchSections,type JobSearchSection} fro
 import {jobSearchRequest,JobSearchError,type JobSearchList,type JobSearchItem} from '../../lib/job-search-api';
 import {loadApplicationPage,EmploymentBrowserError} from '../../services/shida/employment-browser-client';
 import {EmployerAlerts} from './employer-alerts';
+import {ExternalRecords} from "./external-records";
 import {EmptyApplications,WorkspaceApplications,applicationsCopy} from './workspace-applications';
 import {CandidateProfileSpace} from './candidate-profile-space';
 import {CandidatePrivacySettings} from './candidate-privacy-settings';
@@ -107,6 +108,7 @@ function JobSearchContents({locale,binding,initialSection='overview',onUnauthori
   {section==='applications'&&applications&&(page>1||applications.has_more)&&<nav className="candidate-actions" aria-label={t.applications}>
     {page>1&&<button onClick={()=>{setApplications(null);setPage(page-1);}}>{t.previous}</button>}{applications.has_more&&<button onClick={()=>{setApplications(null);setPage(page+1);}}>{t.next}</button>}
    </nav>}
+  {section==='applications'&&<ExternalRecords binding={binding} locale={locale} unauthorized={onUnauthorized}/>}
   {section==='alerts'&&<EmployerAlerts locale={locale} binding={binding} unauthorized={onUnauthorized} revision={revision}/>}
   {list&&<>
    {section==='saved'?<SavedOffers locale={locale} list={list} remove={remove} busy={busy} destination={destination}/>:<FollowedEmployers locale={locale} list={list} remove={remove} busy={busy} destination={destination} retry={reload}/>}

@@ -1,0 +1,6 @@
+.tracker {margin-block:1.5rem;overflow-wrap:anywhere;max-width:42rem}
+.tracker article {padding-block:1rem}
+.tracker form,.tracker label {display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.tracker label {gap:.4rem;font-weight:600}
+.tracker :is(input,textarea,select) {border:1px solid #aeb8bf;border-radius:.65rem;min-height:44px;width:100%;padding:.65rem;font:inherit;font-weight:400;background:white;color:#101619}
+.tracker button {min-height:44px}

@@ -321,3 +321,27 @@ it('does not expire a later session when profile suggestions return 401',async()
  expect(result.status).toBe(401);
  expect(jar.get(PERSONAL_SESSION_COOKIE)).toBe('new_session');
 });
+
+it('bounds private manual entries and refuses extra fields in both directions',async()=>{
+ const path=context(['external-records']),reference='EXT_'+'a'.repeat(32);
+ const record={title:'Analyst',organization:'Demo',status:'submitted',job_url:null,notes:null,applied_on:'2026-01-02'};
+ const write={reference,expected_revision:0,record};
+ expect((await PUT(request('PUT',JSON.stringify({...write,owner:7})),path)).status).toBe(422);
+ expect((await PUT(request('PUT',JSON.stringify(write),{'X-Shida-Session':'stale'}),path)).status).toBe(401);
+ expect(upstream).not.toHaveBeenCalled();
+ const row={...record,notes:"",reference,revision:1};
+ upstream.mockResolvedValueOnce(Response.json({records:[row]}));
+ expect(await (await PUT(request('PUT',JSON.stringify(write)),path)).json()).toEqual({records:[row]});
+ upstream.mockResolvedValueOnce(Response.json({records:[{...row,owner:7}]}));
+ expect((await GET(request(),path)).status).toBe(502);
+});
+
+it('does not expire a later session when external records return 401',async()=>{
+ upstream.mockImplementationOnce(async()=>{
+  jar.set(PERSONAL_SESSION_COOKIE,'new_session');
+  return Response.json({},{status:401});
+ });
+ const result=await GET(request(),context(['external-records']));
+ expect(result.status).toBe(401);
+ expect(jar.get(PERSONAL_SESSION_COOKIE)).toBe('new_session');
+});
