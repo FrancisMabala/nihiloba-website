@@ -246,6 +246,14 @@ test('the private preview uses sample data without opening a Personal session',a
  await expect(form.getByText('Alex Test · Kinshasa')).toBeVisible();
  await expect(form.getByRole('button',{name:professionalApplicationCopy.en.submit})).toBeDisabled();
  await expect(form.getByRole('button',{name:professionalApplicationCopy.en.saveDraft})).toBeDisabled();
+ await frame.getByRole('button',{name:'With a candidate profile',exact:true}).click();
+ await expect(form.locator('select')).toBeDisabled();
+ await expect(form.getByRole('link')).toHaveCount(0);
+ for(let i=0;i<3;i++)await form.locator('button[type=submit]').click();
+ await expect(form.getByText('Alex Test',{exact:true})).toBeVisible();
+ await expect(form.getByRole('button',{name:professionalApplicationCopy.en.submit})).toBeDisabled();
+ await frame.getByRole('button',{name:'Without a candidate profile'}).click();
+ await expect(form.getByLabel('Full name')).toBeDisabled();
  expect(requests).toEqual([]);
 });
 

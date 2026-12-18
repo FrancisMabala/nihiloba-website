@@ -17,3 +17,8 @@
 .professional-apply button[type=button]{color:#006339;background:transparent;border:0;font-weight:650;cursor:pointer}
 .professional-apply .apply-review{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #dfe7e3;border-radius:12px;overflow-wrap:anywhere}
 .apply-review p{margin:4px 0 0}
+
+.application-preview-persona{display:flex;gap:6px;flex-wrap:wrap;margin:12px auto;max-width:42rem}
+.application-preview-persona button{flex:1 1 9rem;min-height:44px;border:0;border-radius:12px;padding:8px 12px;color:#304039;font:inherit;background:#f3f5f4;cursor:pointer}
+.application-preview-persona button[aria-pressed=true]{color:#005d30;background:#e0f7e6;font-weight:650}
+.application-preview-persona button:focus-visible{outline:3px solid #006339;outline-offset:2px}

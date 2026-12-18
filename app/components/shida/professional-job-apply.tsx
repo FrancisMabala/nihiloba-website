@@ -34,17 +34,29 @@ export function ProfessionalJobApply(props:ApplicationProps){
  return <ApplicationForm {...props}/>;
 }
 export function ApplicationPreviewForm({locale,job}:{locale:Locale;job:Preflight['job']}){
- return <ApplicationForm locale={locale} offer={job.reference} binding="" onUnauthorized={()=>{}} preview={job}/>;
+ const [existing,setExisting]=useState(false);
+ const [without,withProfile]={
+  fr:['Sans profil candidat','Avec un profil candidat'],en:['Without a candidate profile','With a candidate profile'],
+  ln:['Na profil te','Na profil ya mosɛngi'],sw:['Bila wasifu wa mwombaji','Na wasifu wa mwombaji'],
+ }[locale];
+ return <>
+  <div className="application-preview-persona" role="group" aria-label={professionalApplicationCopy[locale].profile}>
+   {[without,withProfile].map((label,index)=><button type="button" key={label} aria-pressed={existing===Boolean(index)}
+    onClick={()=>setExisting(Boolean(index))}>{label}</button>)}
+  </div>
+  <ApplicationForm key={String(existing)} locale={locale} offer={job.reference} binding="" onUnauthorized={()=>{}}
+   preview={job} sampleProfile={existing?{reference:'sample',name:'Alex Test',revision:'preview',documents:{cv:true,cover_letter:false}}:undefined}/>
+ </>;
 }
-function ApplicationForm({locale,binding,offer,onUnauthorized,preview}:ApplicationProps&{preview?:Preflight['job']}){
+function ApplicationForm({locale,binding,offer,onUnauthorized,preview,sampleProfile}:ApplicationProps&{preview?:Preflight['job'];sampleProfile?:Profile}){
  const labels=applicationSteps[locale];
  const [applicant,setApplicant]=useState(preview?{name:'Alex Test',city:'Kinshasa'}:{name:'',city:''});
  const [step,setStep]=useState(0);
  const heading=useRef<HTMLHeadingElement>(null);
  function go(next:number){setStep(next);setError('');setDraftNotice('');requestAnimationFrame(()=>heading.current?.focus());}
  const t=professionalApplicationCopy[locale],documentCopy=documentRuleCopy[locale];
- const [data,setData]=useState<Preflight|null>(preview?{job:preview,profiles:[],application:null}:null),[selection,setSelection]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[submitted,setSubmitted]=useState(false),[revision,setRevision]=useState(0);
- const [library,setLibrary]=useState<LibraryEntry[]|null>(()=>preview?documentKinds.map(category=>({category,name:category+'.pdf',reference:'CLD_demo_'+category,revision:1})):null),[libraryError,setLibraryError]=useState(false),[choices,setChoices]=useState(()=>preview?Object.fromEntries(documentKinds.map(kind=>[kind,preview.document_requirements?.[kind]? "CLD_demo_"+kind:"none"])) as typeof emptyChoices:emptyChoices);
+ const [data,setData]=useState<Preflight|null>(preview?{job:preview,profiles:sampleProfile?[sampleProfile]:[],application:null}:null),[selection,setSelection]=useState(sampleProfile?.reference??''),[error,setError]=useState(''),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[submitted,setSubmitted]=useState(false),[revision,setRevision]=useState(0);
+ const [library,setLibrary]=useState<LibraryEntry[]|null>(()=>preview?documentKinds.map(category=>({category,name:category+'.pdf',reference:'CLD_demo_'+category,revision:1})):null),[libraryError,setLibraryError]=useState(false),[choices,setChoices]=useState(()=>preview?Object.fromEntries(documentKinds.map(kind=>[kind,(preview.document_requirements??legacyDocumentRequirements)[kind]?(sampleProfile&&kind==='cv'?'profile':"CLD_demo_"+kind):"none"])) as typeof emptyChoices:emptyChoices);
  const [touched,setTouched]=useState(untouched);
  const [libraryOffset,setLibraryOffset]=useState(0),[libraryHasMore,setLibraryHasMore]=useState(false),[libraryBusy,setLibraryBusy]=useState(false);
  const [draft,setDraft]=useState<Draft|null>(null),[draftLoaded,setDraftLoaded]=useState(Boolean(preview)),[draftError,setDraftError]=useState(false),[draftNotice,setDraftNotice]=useState('');
@@ -161,7 +173,7 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview}:Applicati
       {step===0&&(standalone?(['name','city'] as const).map(field=><label key={field}>{labels[field==='name'?1:2]}
        <input required autoComplete={field==='name'?'name':'address-level2'} disabled={Boolean(preview)||busy||pending} maxLength={field==='name'?100:80}
         value={applicant[field]} onChange={event=>{setApplicant({...applicant,[field]:event.target.value});key.current=crypto.randomUUID();setDraftNotice('')}}/>
-      </label>):<ApplicantProfilePicker locale={locale} profiles={data.profiles} selection={selection} disabled={busy||pending} onChange={changeProfile}/>)}
+      </label>):<ApplicantProfilePicker locale={locale} profiles={data.profiles} selection={selection} disabled={Boolean(preview)||busy||pending} onChange={changeProfile}/>)}
       {draft&&<p role="status">{t.resumedDraft}</p>}
       {draftNotice&&<p role="status">{draftNotice}</p>}
       {draftError&&<p role="alert">{t.draftError} <button type="button" onClick={()=>setRevision(n=>n+1)}>{t.retry}</button></p>}
@@ -201,7 +213,7 @@ function ApplicationForm({locale,binding,offer,onUnauthorized,preview}:Applicati
       </button>
       {supportsDraft&&<button type="button" onClick={()=>void manualSave()} disabled={Boolean(preview)||busy||uncertain||pending||!validIdentity}>{t.saveDraft}</button>}
       {position>0&&<button type="button" disabled={busy||uncertain} onClick={()=>go(steps[position-1])}>{labels[6]}</button>}
-      {step===0&&!standalone&&<a href={profiles}>{t.createProfile}</a>}
+      {!preview&&step===0&&!standalone&&<a href={profiles}>{t.createProfile}</a>}
      </form>}
   </>}
  </section>;
