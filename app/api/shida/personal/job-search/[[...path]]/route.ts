@@ -33,6 +33,28 @@ function validDocumentChoice(value:unknown){
  if(choice.kind==='library')return keys.length===3&&typeof choice.reference==='string'&&libraryRef.test(choice.reference)&&Number.isInteger(choice.revision)&&Number(choice.revision)>=1;
  return (choice.kind==='none'||choice.kind==='profile')&&keys.length===1;
 }
+function validApplicant(value:unknown){
+ if(!value||typeof value!=='object'||Array.isArray(value)||Object.keys(value).length!==2)return false;
+ const {name,city}=value as Record<string,unknown>;
+ return typeof name==='string'&&typeof city==='string'&&
+  /^[\p{L} .’'-]{1,100}$/u.test(name)&&/\p{L}/u.test(name)&&
+  /^[\p{L}\p{Nd} .’'-]{1,80}$/u.test(city)&&/\p{L}/u.test(city);
+}
+function applicantDocuments(value:unknown){
+ return validDocumentSelection(value)&&Object.values(value as Record<string,{kind:string}>).every(item=>item.kind!=='profile');
+}
+function validApplicantWrite(value:Record<string,unknown>,draft:boolean){
+ const allowed=['applicant','expected_job_revision','document_selection','screening_answers',
+  ...(draft?['expected_revision']:['idempotency_key','confirmed','draft_reference','expected_draft_revision'])];
+ if(Object.keys(value).some(key=>!allowed.includes(key))||!validApplicant(value.applicant)||
+    typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||
+    !applicantDocuments(value.document_selection)||('screening_answers' in value&&!validScreeningAnswers(value.screening_answers)))return false;
+ const revision=draft?value.expected_revision:value.expected_draft_revision;
+ if(draft&&revision===null)return true;
+ if(typeof revision!=='number'||!Number.isSafeInteger(revision)||revision<1)return false;
+ return draft||value.confirmed===true&&typeof value.draft_reference==='string'&&draftRef.test(value.draft_reference)&&
+  typeof value.idempotency_key==='string'&&/^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key);
+}
 function validDocumentSelection(value:unknown){
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const slots=value as Record<string,unknown>;
@@ -162,7 +184,8 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
       !alertFrequencies.has(String(value.frequency))||savedSearchItem&&(!Number.isSafeInteger(value.expected_revision)||value.expected_revision<1))return fail(422);
   }else if(path[2]==='application'){
    const keys=Object.keys(value??{}),direct=keys.includes('direct_contact'),extended=keys.includes('document_selection')||keys.includes('expected_profile_revision'),sealed=keys.includes('draft_reference')||keys.includes('expected_draft_revision'),screening=keys.includes('screening_answers');
-   if(draft){if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==(screening?6:5)||keys.some(key=>!['expected_revision','expected_job_revision','profile_ref','expected_profile_revision','document_selection','screening_answers'].includes(key))||value.expected_revision!==null&&(!Number.isInteger(value.expected_revision)||value.expected_revision<1)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection)||screening&&!validScreeningAnswers(value.screening_answers))return fail(422);}
+   if(keys.includes('applicant')){if(!validApplicantWrite(value,draft))return fail(422);}
+   else if(draft){if(!value||typeof value!=='object'||Array.isArray(value)||keys.length!==(screening?6:5)||keys.some(key=>!['expected_revision','expected_job_revision','profile_ref','expected_profile_revision','document_selection','screening_answers'].includes(key))||value.expected_revision!==null&&(!Number.isInteger(value.expected_revision)||value.expected_revision<1)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection)||screening&&!validScreeningAnswers(value.screening_answers))return fail(422);}
    else if(!value||typeof value!=='object'||Array.isArray(value)||direct&&!validContact(value.direct_contact)||keys.length!==(extended?(sealed?8:6):4)+(screening?1:0)+(direct?1:0)||keys.some(key=>!['profile_ref','expected_job_revision','idempotency_key','confirmed','direct_contact',...(extended?['expected_profile_revision','document_selection']:[]),...(sealed?['draft_reference','expected_draft_revision']:[]),'screening_answers'].includes(key))||typeof value.profile_ref!=='string'||!/^CND_[A-Za-z0-9_-]{1,60}$/.test(value.profile_ref)||typeof value.expected_job_revision!=='string'||value.expected_job_revision.length<10||value.expected_job_revision.length>60||typeof value.idempotency_key!=='string'||!/^[A-Za-z0-9_-]{8,100}$/.test(value.idempotency_key)||value.confirmed!==true||extended&&(typeof value.expected_profile_revision!=='string'||value.expected_profile_revision.length<10||value.expected_profile_revision.length>60||!validDocumentSelection(value.document_selection))||sealed&&(!extended||typeof value.draft_reference!=='string'||!draftRef.test(value.draft_reference)||!Number.isInteger(value.expected_draft_revision)||value.expected_draft_revision<1)||screening&&!validScreeningAnswers(value.screening_answers))return fail(422);
   }else if(path[0]==='delivery-channel'){if(!value||Object.keys(value).length!==1||!['whatsapp','email'].includes(value.channel))return fail(422);}else if(!value||typeof value!=='object'||Array.isArray(value)||typeof value.enabled!=='boolean'||Object.keys(value).some(k=>!['enabled',...(path[0]==='jobs'?['action']:[])].includes(k))||path[0]==='jobs'&&!['save','follow'].includes(value.action))return fail(422);}catch{return fail(422);}
  }
@@ -182,9 +205,9 @@ async function handle(request:Request,context:{params:Promise<{path?:string[]}>}
   }
   if(privacyProfile){const profile=privacyProfileView(result?.profile);return profile?Response.json({profile},{headers:PRIVATE_HEADERS}):fail(502)}
   if(draft){
-   if(!result||typeof result!=='object'||!('draft' in result)||result.draft!==null&&(!result.draft||typeof result.draft.reference!=='string'||!draftRef.test(result.draft.reference)||!Number.isInteger(result.draft.revision)||typeof result.draft.job_revision!=='string'||typeof result.draft.profile_ref!=='string'||typeof result.draft.expected_profile_revision!=='string'||!validDocumentSelection(result.draft.document_selection)||result.draft.screening_answers!==undefined&&!validScreeningAnswers(result.draft.screening_answers)))return fail(502);
+   if(!result||typeof result!=='object'||!('draft' in result)||result.draft!==null&&(!result.draft||typeof result.draft.reference!=='string'||!draftRef.test(result.draft.reference)||!Number.isInteger(result.draft.revision)||typeof result.draft.job_revision!=='string'||('applicant' in result.draft?(!validApplicant(result.draft.applicant)||result.draft.profile_ref!==null||result.draft.expected_profile_revision!==null||!applicantDocuments(result.draft.document_selection)):(typeof result.draft.profile_ref!=='string'||typeof result.draft.expected_profile_revision!=='string'||!validDocumentSelection(result.draft.document_selection)))||result.draft.screening_answers!==undefined&&!validScreeningAnswers(result.draft.screening_answers)))return fail(502);
    const saved=result.draft;
-   return Response.json({draft:saved?{reference:saved.reference,revision:saved.revision,job_revision:saved.job_revision,profile_ref:saved.profile_ref,expected_profile_revision:saved.expected_profile_revision,document_selection:saved.document_selection,screening_answers:saved.screening_answers??{},...(typeof saved.updated_at==='string'?{updated_at:saved.updated_at}:{})}:null},{headers:PRIVATE_HEADERS});
+   return Response.json({draft:saved?{reference:saved.reference,revision:saved.revision,job_revision:saved.job_revision,...(saved.applicant?{applicant:{name:saved.applicant.name,city:saved.applicant.city}}:{}),profile_ref:saved.profile_ref,expected_profile_revision:saved.expected_profile_revision,document_selection:saved.document_selection,screening_answers:saved.screening_answers??{},...(typeof saved.updated_at==='string'?{updated_at:saved.updated_at}:{})}:null},{headers:PRIVATE_HEADERS});
   }
   if(method==='POST'&&path[2]==='application'){
    if(!result||typeof result!=='object'||!result.application||typeof result.application.reference!=='string'||!/^APP_[A-Za-z0-9_-]{1,96}$/.test(result.application.reference)||typeof result.application.status!=='string'||typeof result.replayed!=='boolean')return fail(502);

@@ -141,7 +141,7 @@ for(const [locale,width] of [['fr',320],['en',1440]] as const){
   await page.setViewportSize({width,height:900});const data=await fixture(page);
   const prefix=locale==='en'?'':`/${locale}`;
   await page.goto(`${prefix}/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture`);
-  await expect(page.getByRole('heading',{name:locale==='fr'?'Postuler à cette offre':'Apply for this job'})).toBeVisible();
+  await page.locator('.professional-apply button[type=submit]').click();
   await expect(page.getByText('Accountant',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:locale==='fr'?'Envoyer ma candidature':'Submit my application'}).click();
   await expect(page.getByRole('link',{name:locale==='fr'?'Voir ma candidature':'View my application'})).toHaveAttribute('href',`${prefix}/shida/${locale==='fr'?'mes-candidatures':'my-applications'}/APP_fixture`);
@@ -619,6 +619,7 @@ for(const [locale,width] of [['fr',390],['en',1440],['ln',768],['sw',375]] as co
   await page.setViewportSize({width,height:900});
   const data=await fixture(page,{direct:true});
   await page.goto(`${locale==='en'?'':'/'+locale}/shida/space?view=job-search&section=apply&kind=apply&offer=JOB_fixture`);
+  await page.locator('.professional-apply button[type=submit]').click();
   const options=page.locator('.application-contact');
   await expect(options).toContainText('Kivu Services');
   await expect(options.getByRole('checkbox')).toHaveCount(3);

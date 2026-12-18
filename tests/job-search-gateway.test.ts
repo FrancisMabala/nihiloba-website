@@ -277,3 +277,26 @@ it('rejects a stale overview interview binding before fetching another account',
  expect(response.status).toBe(200);
  expect(response.headers.get('cache-control')).toContain('no-store');
 });
+it('limits profile-free drafts to name, city and library documents and requires an explicit sealed submission',async()=>{
+ const draft=context(['jobs','JOB_offer','application','draft']),apply=context(['jobs','JOB_offer','application']);
+ const applicant={name:'Test User',city:'Kinshasa'};
+ const document_selection={cv:{kind:'none'},cover_letter:{kind:'none'}};
+ const base={applicant,document_selection,expected_job_revision:'revision-1'};
+ const saved={applicant,document_selection,reference:'CAD_'+'a'.repeat(32),revision:1,profile_ref:null,expected_profile_revision:null,job_revision:'revision-1'};
+ const submit={...base,idempotency_key:crypto.randomUUID(),confirmed:true,draft_reference:saved.reference,expected_draft_revision:1};
+ for(const extra of [{applicant:{...applicant,phone:'private'}},{profile_ref:'CND_owned'},{expected_profile_revision:'revision-1'},{applicant:{...applicant,name:'  '}},{document_selection:{...document_selection,cv:{kind:'profile'}}}]){
+  expect((await PUT(request('PUT',JSON.stringify({...base,expected_revision:null,...extra})),draft)).status).toBe(422);
+ }
+ for(const extra of [{confirmed:false},{draft_reference:undefined},{expected_draft_revision:0},{direct_contact:{}},{profile_ref:'CND_other'}]){
+  expect((await POST(request('POST',JSON.stringify({...submit,...extra})),apply)).status).toBe(422);
+ }
+ expect(upstream).not.toHaveBeenCalled();
+ upstream.mockResolvedValueOnce(Response.json({draft:{...saved,secret:'hidden'}}));
+ const response=await PUT(request('PUT',JSON.stringify({...base,expected_revision:null})),draft);
+ expect(await response.json()).toEqual({draft:{...saved,screening_answers:{}}});
+ upstream.mockResolvedValueOnce(Response.json({application:{reference:'APP_one',status:'received'},replayed:false}));
+ expect((await POST(request('POST',JSON.stringify(submit)),apply)).status).toBe(200);
+ expect(upstream.mock.calls[1][1]).toMatchObject({body:JSON.stringify(submit)});
+ upstream.mockResolvedValueOnce(Response.json({draft:{...saved,applicant:{...applicant,secret:'private'}}}));
+ expect((await PUT(request('PUT',JSON.stringify({...base,expected_revision:null})),draft)).status).toBe(502);
+});

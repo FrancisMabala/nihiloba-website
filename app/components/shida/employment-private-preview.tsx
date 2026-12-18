@@ -3,18 +3,17 @@
 import {useEffect,useState} from 'react';
 import type {ServiceLocale as Locale} from '../../lib/services-i18n';
 import type {PublicJob} from '../../types/shida-public';
-import {professionalApplicationCopy} from '../../lib/professional-application-copy';
-import {documentKinds,validDocumentRequirements,type DocumentKind,type DocumentRequirements} from '../../lib/professional-application-documents';
-import {ApplicantProfilePicker,ApplicationDocumentFields} from './professional-application-fields';
+import {validDocumentRequirements,type DocumentRequirements} from '../../lib/professional-application-documents';
+import {ApplicationPreviewForm} from './professional-job-apply';
 import {JobDetailContent} from './job-presentation';
-import {ProfessionalScreening,type ScreeningQuestion} from './professional-screening';
+import {type ScreeningQuestion} from './professional-screening';
 
 const businessOrigin='https://business.nihiloba.com';
 const copy={
- fr:{loading:'Chargement de l’aperçu…',demo:'Profil candidat fictif',note:'Les actions sont désactivées dans l’aperçu.',unavailable:'Le formulaire Web SHIDA est désactivé pour cette offre.'},
- en:{loading:'Loading preview…',demo:'Sample candidate profile',note:'Actions are disabled in the preview.',unavailable:'The SHIDA Web form is disabled for this offer.'},
- ln:{loading:'Botali ezali kofungwama…',demo:'Profil ya komeka',note:'Ba boutons esalaka te na botali.',unavailable:'Formulaire ya Web SHIDA efungwami te mpo na offre oyo.'},
- sw:{loading:'Inapakia onyesho…',demo:'Wasifu wa mfano',note:'Vitendo vimezimwa katika onyesho.',unavailable:'Fomu ya wavuti ya SHIDA imezimwa kwa nafasi hii.'},
+ fr:{loading:'Chargement de l’aperçu…',note:'Exemple fictif. Aucun envoi ni enregistrement.',unavailable:'Le formulaire Web SHIDA est désactivé pour cette offre.'},
+ en:{loading:'Loading preview…',note:'Sample data. Nothing is sent or saved.',unavailable:'The SHIDA Web form is disabled for this offer.'},
+ ln:{loading:'Botali ezali kofungwama…',note:'Ndakisa kaka. Eloko moko te ekotindama to ekobombama.',unavailable:'Formulaire ya Web SHIDA efungwami te mpo na offre oyo.'},
+ sw:{loading:'Inapakia onyesho…',note:'Mfano tu. Hakuna kitakachotumwa au kuhifadhiwa.',unavailable:'Fomu ya wavuti ya SHIDA imezimwa kwa nafasi hii.'},
 };
 type Preview={job:PublicJob;screening_questions:ScreeningQuestion[];document_requirements:DocumentRequirements};
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
@@ -35,20 +34,13 @@ function validPreview(value:unknown):value is Preview{
 }
 
 function ApplicationPreview({locale,preview}:{locale:Locale;preview:Preview}){
- const t=professionalApplicationCopy[locale],profile={reference:'sample',name:copy[locale].demo,documents:{cv:true,cover_letter:true}};
- const choices=Object.fromEntries(documentKinds.map(kind=>[kind,'none'])) as Record<DocumentKind,string>;
- return <section className="professional-apply">
-  <h2>{t.title}</h2><h3>{preview.job.title}</h3>
-  {preview.job.application.methods?.includes('web')?<form onSubmit={event=>event.preventDefault()}>
-   <ApplicantProfilePicker locale={locale} profiles={[profile]} selection={profile.reference} disabled/>
-   <ApplicationDocumentFields locale={locale} profile={profile} requirements={preview.document_requirements}
-    choices={choices} files={null} disabled/>
-   <ProfessionalScreening locale={locale} questions={preview.screening_questions} answers={{}} onChange={()=>{}} disabled/>
-   <p>{t.review}</p><p className="professional-apply-privacy">{t.privacy}</p>
-   <button type="button" disabled>{t.saveDraft}</button>
-   <button type="button" className="button button-primary" disabled>{t.submit}</button>
-  </form>:<p>{copy[locale].unavailable}</p>}
- </section>;
+ if(!preview.job.application.methods?.includes('web'))return <p>{copy[locale].unavailable}</p>;
+ return <ApplicationPreviewForm locale={locale} job={{
+  reference:preview.job.public_ref,title:preview.job.title,employer:preview.job.employer?.name,
+  status:'open',revision:'preview',document_requirements:preview.document_requirements,
+  screening_questions:preview.screening_questions
+ }}/>;
+
 }
 
 export function EmploymentPrivatePreview({locale}:{locale:Locale}){
@@ -72,7 +64,7 @@ export function EmploymentPrivatePreview({locale}:{locale:Locale}){
  return <div lang={locale}>
   {!active?<p role="status">{copy[locale].loading}</p>:<>
    <p className="container" role="note">{copy[locale].note}</p>
-   {active.view==='application'?<ApplicationPreview locale={locale} preview={active.preview}/>:
+   {active.view==='application'?<ApplicationPreview key={active.id} locale={locale} preview={active.preview}/>:
     <JobDetailContent locale={locale} item={active.preview.job} similar={[]} embedded preview/>}
   </>}
  </div>;

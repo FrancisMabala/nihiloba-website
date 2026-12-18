@@ -2,7 +2,7 @@
 
 import type {ReactNode} from 'react';
 import type {ServiceLocale as Locale} from '../../lib/services-i18n';
-import {professionalApplicationCopy} from '../../lib/professional-application-copy';
+import {applicationSteps,professionalApplicationCopy} from '../../lib/professional-application-copy';
 import {documentKinds,documentRuleCopy,profileDocumentKind,type DocumentKind,type DocumentRequirements} from '../../lib/professional-application-documents';
 import './professional-job-apply.css';
 
@@ -19,7 +19,7 @@ export function ApplicantProfilePicker({locale,profiles,selection,disabled,onCha
 }
 
 export function ApplicationDocumentFields({locale,profile,requirements,choices,files,disabled,onChange,children}:{
- locale:Locale;profile:ApplicationProfile;requirements:DocumentRequirements;choices:Record<DocumentKind,string>;
+ locale:Locale;profile?:ApplicationProfile;requirements:DocumentRequirements;choices:Record<DocumentKind,string>;
  files:ApplicationFile[]|null;disabled:boolean;onChange?:(kind:DocumentKind,value:string)=>void;children?:ReactNode;
 }){
  const t=professionalApplicationCopy[locale],rules=documentRuleCopy[locale];
@@ -33,7 +33,7 @@ export function ApplicationDocumentFields({locale,profile,requirements,choices,f
    <select value={choices[kind]} disabled={disabled} aria-required={requirements[kind]==='required'}
     onChange={event=>onChange?.(kind,event.target.value)}>
     <option value="none">{t.none}</option>
-    {profileDocumentKind(kind)&&profile.documents?.[kind]&&<option value="profile">{t.profileDocument}</option>}
+    {profileDocumentKind(kind)&&profile?.documents?.[kind]&&<option value="profile">{t.profileDocument}</option>}
     {files?.filter(row=>row.category===kind).map(row=><option key={row.reference} value={row.reference}>{row.name}</option>)}
     {choices[kind].startsWith('CLD_')&&!files?.some(row=>row.reference===choices[kind])&&<option value={choices[kind]}>{t.library}</option>}
    </select>
@@ -41,4 +41,15 @@ export function ApplicationDocumentFields({locale,profile,requirements,choices,f
   {children}
   <p>{t.documentReview}</p>
  </fieldset>;
+}
+
+export function applicationStages(documents:boolean,questions:boolean){
+ return [0,...(documents?[1]:[]),...(questions?[2]:[]),3];
+}
+export function ApplicationProgress({steps,step,locale}:{steps:number[];step:number;locale:Locale}){
+ const position=steps.indexOf(step);
+ return <>
+  <div className="apply-progress" aria-hidden="true">{steps.map((id,i)=><span key={id} data-complete={i<=position}/>)}</div>
+  <strong>{position+1} {applicationSteps[locale][8]} {steps.length}</strong>
+ </>;
 }
