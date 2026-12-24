@@ -15,6 +15,8 @@ import "./jobs-public.css";
 import "./management-segmented-control.css";
 import type {ServiceLocale as Locale} from "../../lib/services-i18n";
 import {safePublicImageUrl} from "../../lib/safe-public-url";
+import { notFound } from "next/navigation";
+import { outsideJobPages } from "../../lib/public-collection-metadata";
 import {getJobPreview, getJobs, getJobCategories, jobSearchQuery, ShidaApiError} from "../../services/shida/public-client";
 import type {JobCollection, JobSearch} from "../../types/shida-public";
 import {ButtonLink} from "../button-link";
@@ -63,6 +65,7 @@ export async function JobCollectionPage({locale,search,initialOffer}:{locale:Loc
   let collection:JobCollection|undefined;
   try { collection=await collectionRequest; }
   catch(error){if(!(error instanceof ShidaApiError)||error.kind==="not-found")throw error;}
+  if (collection && outsideJobPages(search.page ?? 1, collection.pagination.total_pages)) notFound();
   const categories=await categoriesRequest; // Optional discovery metadata starts alongside the job list.
   const activeItems=collection?.items??[];
   const filtered=Boolean(search.query||search.city||search.area||search.commune||search.contract||search.category||search.view||(search.page??1)>1);
