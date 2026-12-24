@@ -1,3 +1,5 @@
+import {Schema,business} from "./public-schema";
+import {testMarketplaceToken} from "../../services/shida/test-marketplace-server";
 import {compactMarketplaceCopy} from "../../lib/compact-marketplace-copy";
 import {MarketplaceSearchSubmit} from "./marketplace-search-submit";
 import {MarketplaceWelcome} from "./marketplace-welcome";
@@ -114,7 +116,9 @@ export async function HotelDetailPage({ locale, slug }: { locale: Locale; slug: 
     if (error instanceof ShidaApiError && error.kind === "not-found") notFound();
     if (!unavailable(error)) throw error;
   }
-  return listing ? <HotelDetail listing={listing} locale={locale}/> : <section className="section"><MarketplaceState>{marketplaceCopy[locale].unavailable}</MarketplaceState></section>;
+  return listing ? <>
+    {!await testMarketplaceToken().catch(()=>true)&&<Schema data={business("Hotel",listing,marketplacePath(locale,"/shida/hotels/"+listing.slug),listing.city,listing.country_code)}/>}
+    <HotelDetail listing={listing} locale={locale}/></> : <section className="section"><MarketplaceState>{marketplaceCopy[locale].unavailable}</MarketplaceState></section>;
 }
 
 export async function ApartmentOwnerPage({ locale, owner }: { locale: Locale; owner: string }) {
@@ -133,7 +137,7 @@ function detailMetadata(locale: Locale, path: string, title: string, description
   const frenchPath = `/fr${path}`;
   return {
     title, description: description ?? undefined,
-    alternates: { canonical, languages: { en: englishPath, fr: frenchPath, "x-default": englishPath } },
+    alternates: { canonical, languages: { en: englishPath, fr: frenchPath, ln: "/ln"+path, sw: "/sw"+path, "x-default": englishPath } },
     openGraph: { title, description: description ?? undefined, url: canonical, images: [{ url: image ?? "/NIHILOBA_logo.png", alt: title }] },
   };
 }

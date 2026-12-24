@@ -1,3 +1,4 @@
+import {Publisher} from "../shida/public-schema";
 import Image from "next/image";
 import Link from "next/link";
 import { OFFICIAL_CHANNELS } from "../../lib/brand";
@@ -24,7 +25,7 @@ export function HomePage({ locale }: { locale: Locale }) {
   const t = homeCopy[locale];
   const shida = localizedPath(locale, "/shida");
   const about = localizedPath(locale, "/about");
-  return <div className="home-editorial">
+  return <div className="home-editorial"><Publisher/>
     <section className="home-hero" aria-labelledby="home-title">
       <div className="container home-hero-grid">
         <div className="home-hero-copy"><p className="home-label">NIHILOBA</p><h1 id="home-title">{t.title}</h1><p className="home-body">{t.description}</p><div className="home-actions"><ButtonLink href={shida}>{t.discover}</ButtonLink><ButtonLink href={about} variant="secondary">{t.story}</ButtonLink></div></div>

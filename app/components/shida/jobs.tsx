@@ -25,7 +25,25 @@ import "./mission-management.css";
 import {marketplacePath, MarketplaceState} from "./marketplace";
 import {JobAccess} from "./job-access";
 import {copy, contractLabel} from "./job-presentation";
-export {JobDetailPage} from "./job-detail-reader";
+import {JobDetailPage} from "./job-detail-reader";
+import {openJob,currentJob} from "../../lib/public-discovery";
+export {JobDetailPage};
+
+export async function PublicJobPage({locale,slug}:{locale:Locale;slug:string}){
+  const job=await getJobPreview(slug,locale).catch((error:unknown)=>{
+    if(error instanceof ShidaApiError&&error.kind==="not-found")notFound();
+    throw error;
+  });
+  const list=marketplacePath(locale,"/shida/emplois/");
+  const preview=<section className="section container">
+    <Link href={list}>{copy[locale].jobs}</Link>
+    <h1>{job.title}</h1>
+    <p>{publicSummary(job.employer.name,job.location.city,job.professional_category)}</p>
+    <p>{job.summary_preview||job.short_summary||job.description_preview}</p>
+    {currentJob(job)?<Link href={list+"?offer="+encodeURIComponent(slug)} className="button button-primary">{copy[locale].details}</Link>:<p>{copy[locale].jobUnavailable}</p>}
+  </section>;
+  return <JobDetailPage locale={locale} slug={slug} preview={preview}/>;
+}
 function viewHref(locale:Locale,search:JobSearch,view:"professional"|"individual"){return `${marketplacePath(locale,"/shida/emplois")}${jobSearchQuery({...search,view,page:1})}`;}
 function pageHref(locale:Locale,search:JobSearch,page:number){return `${marketplacePath(locale,"/shida/emplois")}${jobSearchQuery({...search,page})}`;}
 function JobFilters({locale,search,categories}:{locale:Locale;search:JobSearch;categories:JobCategory[]}) {
@@ -100,6 +118,7 @@ export function jobsMetadata(locale:Locale):Metadata{const t=copy[locale];return
 export async function jobMetadata(locale:Locale,slug:string):Promise<Metadata>{
   try {
     const item=await getJobPreview(slug,locale);
+    if(!openJob(item))return {title:item.title,robots:{index:false,follow:true}};
     return metadataBase(locale,`/shida/emplois/${item.slug||item.public_ref}`,`${item.title}${item.location.city ? " · "+item.location.city : ""} — ${item.employer.name} | SHIDA`,publicSummary(item.summary_preview || item.short_summary || item.title,item.employer.name,item.location.city),safePublicImageUrl(item.employer.profile_image?.url));
   } catch {return {title:copy[locale].jobs,robots:{index:false,follow:false}};}
 }

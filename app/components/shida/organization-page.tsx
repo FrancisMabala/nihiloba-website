@@ -157,7 +157,7 @@ export async function organizationMetadata(locale: Locale, reference: string): P
     return {
       title,
       description,
-      alternates: { canonical, languages: Object.fromEntries(locales.map(lang => [lang, organizationPath(lang, key)])) },
+      alternates: { canonical, languages: {...Object.fromEntries(locales.map(lang => [lang, organizationPath(lang, key)])), "x-default":organizationPath("en",key)} },
       openGraph: { title, description, url: canonical, images: image ? [{ url: image }] : undefined },
       robots: { index: !businessReference.test(key), follow: true },
     };

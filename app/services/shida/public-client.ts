@@ -372,6 +372,12 @@ export async function getHotels(search:HotelSearch={}, audience: "current" | "pu
   return collection(await request(`/api/public/shida/hotels${hotelSearchQuery(search)?`?${hotelSearchQuery(search)}`:""}`, 60, undefined, audience), hotel);
 }
 
+export async function publicHotelPage(page:number){
+  const data=record(await request("/api/public/shida/hotels?limit=50&page="+page,false,undefined,"public"));
+  if(data.page!==page||typeof data.has_more!=="boolean")throw new ShidaApiError("malformed");
+  return {...collection(data,hotel),has_more:data.has_more};
+}
+
 export const getApartment = cache(async (slug: string): Promise<ApartmentListing> =>
   apartment(await request(`/api/public/shida/apartments/${encodeURIComponent(slug)}`, false)),
 );
@@ -395,10 +401,10 @@ export async function getWenzeStores(search:WenzeSearch={}, audience: "current" 
 
 export const getWenzeStore=cache(async(key:string)=>wenzeStore(await request(`/api/public/shida/wenze/stores/${encodeURIComponent(key)}`,false),true));
 export const getWenzeProduct=cache(async(key:string)=>wenzeProduct(await request(`/api/public/shida/wenze/products/${encodeURIComponent(key)}`,false)));
-export async function getWenzeProducts(search: WenzeDiscoverySearch, pageSize=20) {
+export async function getWenzeProducts(search: WenzeDiscoverySearch, pageSize=20, audience:"public"|"current"="current") {
   const boundedPageSize=Number.isInteger(pageSize)&&pageSize>=1&&pageSize<=20?pageSize:20;
   const params=wenzeDiscoveryQuery(search);
-  const data = record(await request(`/api/public/shida/wenze/products?${params?`${params}&`:""}page_size=${boundedPageSize}`,false));
+  const data = record(await request(`/api/public/shida/wenze/products?${params?`${params}&`:""}page_size=${boundedPageSize}`,false,undefined,audience));
   const base = collection(data,wenzeProduct);
   const next = text(data.next_cursor);
   if (flag(data.has_more) !== Boolean(next)) throw new ShidaApiError("malformed");

@@ -1,5 +1,8 @@
+import {Schema,business,productOffer} from "./public-schema";
+import {alternatives,genuine} from "../../lib/public-discovery";
+import {testMarketplaceToken} from "../../services/shida/test-marketplace-server";
 import { searchTitle, publicSummary } from "../../lib/marketplace-search";
-import {copy,label,storePath,wenzeStoreTypeLabel,wenzePrice,cardLocation,hasPhysicalStore,proposalTerms} from "./wenze-card-data";
+import {copy,label,storePath,productPath,wenzeStoreTypeLabel,wenzePrice,cardLocation,hasPhysicalStore,proposalTerms} from "./wenze-card-data";
 import {WenzeProductSeller,ProductCard,StoreCard} from "./wenze-cards";
 import {WenzeStoresLoadMore} from "./wenze-stores-load-more";
 import {WenzeShareAction} from "./wenze-share-action";
@@ -27,7 +30,7 @@ import Image from "next/image";
 import "./wenze-public.css";
 import {WenzeDiscoveryHero,WenzePublicTabs,wenzeRefinementCopy} from "./wenze-discovery-hero";
 import Link from "next/link"; import type{Metadata}from"next"; import{notFound}from"next/navigation";
-import type{ServiceLocale as Locale}from"../../lib/services-i18n"; import{safeWenzeBusinessContact,safePublicActionUrl,safePublicImageUrl,safePublicWebsiteUrl}from"../../lib/safe-public-url"; import{getWenzeProduct,getWenzeSeller,getWenzeStore,getWenzeStores,ShidaApiError}from"../../services/shida/public-client"; import type{WenzeProduct,WenzeSearch}from"../../types/shida-public"; import{ButtonLink}from"../button-link"; import{ImageGallery}from"./image-gallery"; import{marketplacePath,MarketplaceState}from"./marketplace"; import{MarketplaceImage}from"./marketplace-image";
+import type{ServiceLocale as Locale}from"../../lib/services-i18n"; import{safeWenzeBusinessContact,safePublicActionUrl,safePublicImageUrl}from"../../lib/safe-public-url"; import{getWenzeProduct,getWenzeSeller,getWenzeStore,getWenzeStores,ShidaApiError}from"../../services/shida/public-client"; import type{WenzeProduct,WenzeSearch}from"../../types/shida-public"; import{ButtonLink}from"../button-link"; import{ImageGallery}from"./image-gallery"; import{marketplacePath,MarketplaceState}from"./marketplace"; import{MarketplaceImage}from"./marketplace-image";
 import{WenzeInquiryEntry}from"./wenze-inquiry-actions";
 import{WenzeProposalEntry}from"./wenze-proposal-entry";
 import{WenzeVariantSelector}from"./wenze-variant-selector";
@@ -102,6 +105,7 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
   const catalog=marketplacePath(l,"/shida/wenze/catalog")+"?store="+encodeURIComponent(s.public_ref);
 
   return <WenzeBuyerProvider locale={l}><div className="wenze-public wzp-boutique container">
+    {!individual&&!await testMarketplaceToken().catch(()=>true)&&<Schema data={business("Store",s,storePath(l,s),s.city)}/>}
     <div className="wzp-topline">
       <Link href={marketplacePath(l,"/shida/wenze")+"?view=shops"}>← {u.back}</Link>
     </div>
@@ -173,6 +177,7 @@ export async function WenzeProductPage({l,id}:{l:Locale;id:string}){
   catch(error){if(error instanceof ShidaApiError&&error.kind==="not-found")notFound();}
   if(!p)return <MarketplaceState>{publicCopy[l].unavailable}</MarketplaceState>;
   const t=copy[l],detail=publicDetailCopy[l],discovery=marketplaceDiscoveryCopy[l];
+  const publicPage=genuine(p)&&(!p.store||genuine(p.store))&&!await testMarketplaceToken().catch(()=>true);
   const {store}=p,individual=store?.selling_mode==="individual";
   const profile=individual?p.seller_profile:null;
   const sellerCrumb=profile?{label:profile.display_name,href:wenzeSellerPath(l,profile.profile_ref)}
@@ -190,7 +195,8 @@ export async function WenzeProductPage({l,id}:{l:Locale;id:string}){
   const priceType=p.price_negotiable?t.neg:price?t.fixed:null;
 
   return <WenzeBuyerProvider locale={l}><div className="wzp-product wzp-product-detail container">
-    <MarketplaceBreadcrumb label={detail.bread} items={[{label:"Wenze",href:marketplacePath(l,"/shida/wenze")},...(sellerCrumb?[sellerCrumb]:[]),{label:p.name}]}/>
+    {publicPage&&<Schema data={productOffer(p,productPath(l,p))}/>}
+    <MarketplaceBreadcrumb structured={publicPage} label={detail.bread} items={[{label:"Wenze",href:marketplacePath(l,"/shida/wenze")},...(sellerCrumb?[sellerCrumb]:[]),{label:p.name}]}/>
     <div className="wzp-product-layout">
       <div className="wzp-product-gallery" data-image-count={images.length}>
         <ImageGallery key={p.public_ref} images={images} title={p.name} fallback={t.image} photosLabel={detail.photos}
@@ -278,20 +284,20 @@ async function RelatedWenzeProducts({l,product}:{l:Locale;product:WenzeProduct})
     </section>:browse&&<p className="wzp-related-products">{browse}</p>}
   </>;
 }
-export function wenzeMetadata(l:Locale,path="/shida/wenze",title:string=searchTitle(l,"wenze")):Metadata{return{title,description:copy[l].intro,alternates:{canonical:marketplacePath(l,path),languages:Object.fromEntries(["en","fr","ln","sw"].map(lang=>[lang,`${lang==="en"?"":`/${lang}`}${path}`]))},openGraph:{title,description:copy[l].intro,url:marketplacePath(l,path)}}}
+export function wenzeMetadata(l:Locale,path="/shida/wenze",title:string=searchTitle(l,"wenze")):Metadata{return{title,description:copy[l].intro,alternates:alternatives(l,path),openGraph:{title,description:copy[l].intro,url:marketplacePath(l,path)}}}
 export async function wenzeStoreMetadata(l:Locale,id:string):Promise<Metadata>{
   try{
     const store=await getWenzeStore(id);
-    const canonical=safePublicWebsiteUrl(store.public_detail_url)??storePath(l,store);
+    const canonical=storePath(l,store);
     const individual=store.selling_mode==="individual";
     const title=`${individual?quickSellCopy[l].individual:store.name} | Wenze by SHIDA`;
     const description=publicSummary(individual?quickSellCopy[l].individual:store.name,store.description||copy[l].intro);
     const image=!individual&&(safePublicImageUrl(store.cover_image?.url)||safePublicImageUrl(store.profile_image?.url));
-    return {title,description,alternates:{canonical},openGraph:{title,description,url:canonical,
+    return {title,description,robots:{index:!individual&&genuine(store),follow:true},alternates:alternatives(l,canonical),openGraph:{title,description,url:canonical,
       images:image?[{url:image,alt:store.name}]:undefined}};
   }catch{return {title:"Wenze",robots:{index:false,follow:false}};}
 }
-export async function wenzeProductMetadata(l:Locale,id:string):Promise<Metadata>{try{const p=await getWenzeProduct(id),fallback=marketplacePath(l,`/shida/wenze/${l==="fr"?"produits":"products"}/${encodeURIComponent(p.slug||p.public_ref)}`),canonical=safePublicWebsiteUrl(p.public_detail_url)??fallback,title=`${p.name}${p.store?` | ${p.store.selling_mode==="individual"?quickSellCopy[l].individual:p.store.name}`:""}`,description=publicSummary(p.name,p.description||copy[l].intro),image=p.images.map(i=>safePublicImageUrl(i.url)).find(Boolean);return{title,description,alternates:{canonical},openGraph:{title,description,url:canonical,images:image?[{url:image,alt:p.name}]:undefined}}}catch{return{title:"Wenze",robots:{index:false,follow:false}}}}
+export async function wenzeProductMetadata(l:Locale,id:string):Promise<Metadata>{try{const p=await getWenzeProduct(id),fallback=marketplacePath(l,`/shida/wenze/${l==="fr"?"produits":"products"}/${encodeURIComponent(p.slug||p.public_ref)}`),canonical=productPath(l,p)||fallback,title=`${p.name}${p.store?` | ${p.store.selling_mode==="individual"?quickSellCopy[l].individual:p.store.name}`:""}`,description=publicSummary(p.name,p.description||copy[l].intro),image=p.images.map(i=>safePublicImageUrl(i.url)).find(Boolean);return{title,description,robots:{index:genuine(p)&&(!p.store||genuine(p.store)),follow:true},alternates:alternatives(l,canonical),openGraph:{title,description,url:canonical,images:image?[{url:image,alt:p.name}]:undefined}}}catch{return{title:"Wenze",robots:{index:false,follow:false}}}}
 export async function sellerMetadata(l:Locale,id:string,cursor?:string|string[]):Promise<Metadata>{
   if(cursor!==undefined)return {robots:{index:false,follow:true}};
   try {

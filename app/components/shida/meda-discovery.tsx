@@ -70,7 +70,7 @@ export function MedaPublicCard({row,locale,onOpen}:{row:MedaPublicPreview;locale
  return <article className="meda-card meda-public-card" data-side={row.side}>
   <div className="meda-public-media" aria-hidden="true"><Image src={`/images/meda/categories/${row.category}.webp`} alt="" width={320} height={180}/></div>
   <p className="meda-eyebrow"><SpaceIcon name={medaCategoryIcon[row.category]}/>{c[row.side]} · {c[row.category]}</p>
-  <h2>{row.title}</h2>
+  <h2><Link prefetch={false} href={(locale==="en"?"":"/"+locale)+"/shida/meda/"+encodeURIComponent(row.reference)+"/"}>{row.title}</Link></h2>
    {row.publisher_profile&&<p className="meda-public-person">{photo&&<Image src={photo} alt="" width={40} height={40} unoptimized/>}<span>{row.publisher_profile.display_name}</span></p>}
   <p className="meda-route">{row.origin_city}, {row.origin_country} → {row.destination_city}, {row.destination_country}</p>
    <p>{medaDate(row.desired_date??row.departure_at,locale)}</p>

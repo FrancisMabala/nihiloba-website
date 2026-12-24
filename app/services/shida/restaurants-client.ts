@@ -90,10 +90,10 @@ function envelope<T>(value: unknown, parser: (value: unknown) => T) {
 }
 
 function query(locale: RestaurantLocale, params = new URLSearchParams()) { const result = new URLSearchParams(params); result.set("language", locale); return `?${result}`; }
-export async function getRestaurants(locale: RestaurantLocale, raw: RestaurantSearch, pageSize?: number) {
+export async function getRestaurants(locale: RestaurantLocale, raw: RestaurantSearch, pageSize?: number, audience:"current"|"public"="current") {
   const params = restaurantQuery(raw);
   if (pageSize !== undefined) params.set('page_size', String(Math.max(1, Math.min(50, pageSize))));
-  const data = object(await request(`${root}/restaurants${query(locale, params)}`, false));
+  const data = object(await request(`${root}/restaurants${query(locale, params)}`, false,undefined,audience));
   return { ...envelope(data, parseRestaurant), service_mode_options: array(data.service_mode_options ?? []).map(required) };
 }
 export async function getRestaurant(locale: RestaurantLocale, id: string) { return parseRestaurant(await request(`${root}/restaurants/${encodeURIComponent(id)}${query(locale)}`, false)); }

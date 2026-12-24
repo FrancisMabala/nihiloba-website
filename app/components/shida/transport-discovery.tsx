@@ -1,3 +1,4 @@
+import {alternatives} from "../../lib/public-discovery";
 import type { Metadata } from "next";
 import type { ServiceLocale } from "../../lib/services-i18n";
 import { OFFICIAL_CHANNELS } from "../../lib/brand";
@@ -10,7 +11,7 @@ const copy={
  sw:{title:"Wewa / Usafiri",intro:"Anza ombi la safari ya Wewa na SHIDA kwenye WhatsApp.",action:"Tafuta Wewa kwenye WhatsApp",send:"Tuma ujumbe ulioandaliwa ili kuanza. Kufungua WhatsApp pekee hakutengenezi ombi.",steps:["Eleza unapotoka na unakokwenda","Tuma ombi kwenye WhatsApp","Subiri dereva akubali"],heading:"Panga safari yako",note:"Maombi hutegemea upatikanaji na kukubali kwa dereva. Tovuti hii haionyeshi magari moja kwa moja, bei au nafasi zilizothibitishwa.",history:"Safari zangu za Wewa",back:"Gundua SHIDA"},
 } as const;
 function command(text:string){const url=new URL(OFFICIAL_CHANNELS.whatsapp);url.searchParams.set("text",text);return url.toString();}
-export function transportMetadata(locale:ServiceLocale):Metadata {const t=copy[locale],path="/shida/transport";return {title:t.title,description:t.intro,alternates:{canonical:`${locale==="en"?"":`/${locale}`}${path}`,languages:Object.fromEntries(["en","fr","ln","sw"].map(l=>[l,`${l==="en"?"":`/${l}`}${path}`]))}};}
+export function transportMetadata(locale:ServiceLocale):Metadata {const t=copy[locale],path="/shida/transport";return {title:t.title,description:t.intro,alternates:alternatives(locale,path)};}
 export function TransportDiscovery({locale}:{locale:ServiceLocale}){const t=copy[locale];return <section className="marketplace-public transport-discovery" lang={locale}><div className="container">
  <StayTravelHero kind="transport" title={t.title} locale={locale}/>
  <div className="st-transport-layout"><div className="transport-request"><h2>{t.heading}</h2><a className="button button-primary" href={command("wewa")} target="_blank" rel="noopener noreferrer">{t.action} ↗</a><p>{t.send}</p></div><details className="st-steps"><summary>{stayTravelCopy[locale].how}</summary><ol>{t.steps.map(step=><li key={step}>{step}</li>)}</ol></details></div><p className="st-transport-note">{t.note}</p><section className="st-ride-type"><h2>{stayTravelCopy[locale].rideTypes}</h2><span>{stayTravelCopy[locale].motorcycle}</span></section><StayTravelInvitation kind="transport" locale={locale}/>

@@ -180,7 +180,7 @@ describe("Employment Batch 5B structured public frontend",()=>{
 
   it("uses the backend label for external instructions and keeps unavailable applications off cards",()=>{const instructions=renderToStaticMarkup(<ExternalJobAction locale="en" jobReference="JOB_airtel" action={{mode:"instructions",action:"instructions",endpoint:"/api/public/shida/jobs/JOB_airtel/external-action"}} label="Backend application label"/>),disabled=renderToStaticMarkup(<JobCard item={{...external,application:{...external.application,available:false,capability:"none",external_action:null},application_available:false,external_application_action:null}} locale="en"/>);expect(instructions).toContain("Backend application label");expect(disabled).not.toContain("Apply on employer website");});
 
-  it("provides EN/FR collection, detail and accessible loading routes",()=>{for(const path of ["app/(default)/shida/emplois/page.tsx","app/(default)/shida/emplois/[job]/page.tsx","app/(default)/shida/emplois/loading.tsx","app/(localized)/[lang]/shida/emplois/page.tsx","app/(localized)/[lang]/shida/emplois/[job]/page.tsx","app/(localized)/[lang]/shida/emplois/loading.tsx"])expect(existsSync(resolve(path)),path).toBe(true);});
+  it("provides EN/FR collection, detail and accessible loading routes",()=>{for(const path of ["app/(default)/shida/emplois/page.tsx","app/(default)/shida/emplois/[job]/page.tsx","app/(default)/shida/emplois/feed-loading.tsx","app/(localized)/[lang]/shida/emplois/page.tsx","app/(localized)/[lang]/shida/emplois/[job]/page.tsx","app/(localized)/[lang]/shida/emplois/feed-loading.tsx"])expect(existsSync(resolve(path)),path).toBe(true);});
 });
 
 

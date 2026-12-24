@@ -1,3 +1,5 @@
+import {Schema} from "./public-schema";
+import {canonicalPath,origin} from "../../lib/public-discovery";
 import Link from "next/link";
 import type { ServiceLocale as Locale } from "../../lib/services-i18n";
 
@@ -21,9 +23,13 @@ export function AvailabilityBadge({ state, locale }: { state: string | null; loc
 
 export type BreadcrumbItem = { label: string; href?: string };
 
-export function MarketplaceBreadcrumb({ label, items, context='detail' }: { label: string; items: BreadcrumbItem[]; context?:'landing'|'detail' }) {
+export function MarketplaceBreadcrumb({ label, items, structured=false, context='detail' }: { label: string; items: BreadcrumbItem[]; structured?:boolean; context?:'landing'|'detail' }) {
   if(context==='landing')return null;
   return <nav className="marketplace-breadcrumb" aria-label={label}>
+    {structured && items.length>1&&items.slice(0,-1).every(item=>item.href?.startsWith("/")&&!/[?#]/.test(item.href))&&
+      <Schema data={{"@type":"BreadcrumbList",itemListElement:items.map(({label,href},i)=>({
+        "@type":"ListItem",position:i+1,name:label,...(href?{item:origin+canonicalPath(href)}:{})
+      }))}}/>}
     <ol>{items.map((item, index) => <li key={`${item.label}-${index}`}>
       {item.href ? <Link href={item.href}>{item.label}</Link> : <span aria-current={index === items.length - 1 ? "page" : undefined}>{item.label}</span>}
     </li>)}</ol>

@@ -1,3 +1,6 @@
+import {Schema,business} from "./public-schema";
+import {genuine,alternatives} from "../../lib/public-discovery";
+import {testMarketplaceToken} from "../../services/shida/test-marketplace-server";
 import { searchTitle, publicSummary } from "../../lib/marketplace-search";
 import { organizationHref } from "../../lib/organization-profile-path";
 import {soloCopy} from '../../lib/restaurant-solo-copy';
@@ -40,7 +43,7 @@ function Shell({ locale, title, children, suffix, search }: { locale: Restaurant
 export function restaurantMetadata(locale: RestaurantLocale, suffix = ""): Metadata {
   const path = restaurantPath(locale, suffix);
   const title = searchTitle(locale,"restaurants");
-  return { title, description: restaurantCopy[locale].intro, alternates: { canonical: path, languages: Object.fromEntries(restaurantLocales.map((lang) => [lang, restaurantPath(lang, suffix)])) }, openGraph: { url: path, title, description: restaurantCopy[locale].intro }, robots: suffix ? { index: false, follow: true } : { index: true, follow: true } };
+  return { title, description: restaurantCopy[locale].intro, alternates: alternatives(locale,path), openGraph: { url: path, title, description: restaurantCopy[locale].intro }, robots: suffix ? { index: false, follow: true } : { index: true, follow: true } };
 }
 export async function restaurantDetailMetadata(locale: RestaurantLocale, id: string, menuOnly = false): Promise<Metadata> {
   try {
@@ -48,7 +51,7 @@ export async function restaurantDetailMetadata(locale: RestaurantLocale, id: str
     const base = restaurantMetadata(locale, `/${establishment.public_ref}${menuOnly ? "/menu" : ""}`);
     const title = publicSummary(establishment.name, establishment.general_location, searchTitle(locale,"restaurants"));
     const description = publicSummary(establishment.name, establishment.type_label, establishment.general_location, establishment.description);
-    return { ...base, title, description, openGraph: { ...base.openGraph, title, description } };
+    return { ...base, title, description, robots:{index:!menuOnly&&!!establishment.name&&genuine(establishment),follow:true}, openGraph: { ...base.openGraph, title, description } };
   } catch {
     return { ...restaurantMetadata(locale), robots: { index: false, follow: false } };
   }
@@ -117,6 +120,7 @@ export async function RestaurantDetailPage({ locale, id, search = {}, menuOnly =
   const initialMenu=resolvedMenu&&selectedItem&&!resolvedMenu.items.some(item=>item.public_ref===selectedItem.public_ref)?{...resolvedMenu,items:[selectedItem,...resolvedMenu.items]}:resolvedMenu;
   const currentHours = menuResult.status === "fulfilled" ? menuResult.value.hours : establishment.hours;
   return <section className="restaurant-public restaurant-detail" lang={locale}><div className="container">
+    {!menuOnly&&!await testMarketplaceToken().catch(()=>true)&&<Schema data={business("Restaurant",establishment,detailPath)}/>}
     <RestaurantRevalidation/>
     <div className="restaurant-detail-top"><Internal href={`${restaurantPath(locale)}${back ? `?${back}` : ""}#restaurant-${establishment.public_ref}`}>← {t.back}</Internal></div>
     <RestaurantHeader locale={locale} establishment={establishment} hours={currentHours}/>
