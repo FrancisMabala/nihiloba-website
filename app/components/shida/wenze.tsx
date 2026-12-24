@@ -1,3 +1,4 @@
+import { searchTitle, publicSummary } from "../../lib/marketplace-search";
 import {copy,label,storePath,wenzeStoreTypeLabel,wenzePrice,cardLocation,hasPhysicalStore,proposalTerms} from "./wenze-card-data";
 import {WenzeProductSeller,ProductCard,StoreCard} from "./wenze-cards";
 import {WenzeStoresLoadMore} from "./wenze-stores-load-more";
@@ -277,20 +278,33 @@ async function RelatedWenzeProducts({l,product}:{l:Locale;product:WenzeProduct})
     </section>:browse&&<p className="wzp-related-products">{browse}</p>}
   </>;
 }
-export function wenzeMetadata(l:Locale,path="/shida/wenze",title="Wenze"):Metadata{return{title,description:copy[l].intro,alternates:{canonical:marketplacePath(l,path),languages:Object.fromEntries(["en","fr","ln","sw"].map(lang=>[lang,`${lang==="en"?"":`/${lang}`}${path}`]))},openGraph:{title,description:copy[l].intro,url:marketplacePath(l,path)}}}
+export function wenzeMetadata(l:Locale,path="/shida/wenze",title:string=searchTitle(l,"wenze")):Metadata{return{title,description:copy[l].intro,alternates:{canonical:marketplacePath(l,path),languages:Object.fromEntries(["en","fr","ln","sw"].map(lang=>[lang,`${lang==="en"?"":`/${lang}`}${path}`]))},openGraph:{title,description:copy[l].intro,url:marketplacePath(l,path)}}}
 export async function wenzeStoreMetadata(l:Locale,id:string):Promise<Metadata>{
   try{
     const store=await getWenzeStore(id);
     const canonical=safePublicWebsiteUrl(store.public_detail_url)??storePath(l,store);
     const individual=store.selling_mode==="individual";
     const title=`${individual?quickSellCopy[l].individual:store.name} | Wenze by SHIDA`;
-    const description=store.description||copy[l].intro;
+    const description=publicSummary(individual?quickSellCopy[l].individual:store.name,store.description||copy[l].intro);
     const image=!individual&&(safePublicImageUrl(store.cover_image?.url)||safePublicImageUrl(store.profile_image?.url));
     return {title,description,alternates:{canonical},openGraph:{title,description,url:canonical,
       images:image?[{url:image,alt:store.name}]:undefined}};
   }catch{return {title:"Wenze",robots:{index:false,follow:false}};}
 }
-export async function wenzeProductMetadata(l:Locale,id:string):Promise<Metadata>{try{const p=await getWenzeProduct(id),fallback=marketplacePath(l,`/shida/wenze/${l==="fr"?"produits":"products"}/${encodeURIComponent(p.slug||p.public_ref)}`),canonical=safePublicWebsiteUrl(p.public_detail_url)??fallback,title=`${p.name}${p.store?` | ${p.store.selling_mode==="individual"?quickSellCopy[l].individual:p.store.name}`:""}`,description=p.description||copy[l].intro,image=p.images.map(i=>safePublicImageUrl(i.url)).find(Boolean);return{title,description,alternates:{canonical},openGraph:{title,description,url:canonical,images:image?[{url:image,alt:p.name}]:undefined}}}catch{return{title:"Wenze",robots:{index:false,follow:false}}}}
+export async function wenzeProductMetadata(l:Locale,id:string):Promise<Metadata>{try{const p=await getWenzeProduct(id),fallback=marketplacePath(l,`/shida/wenze/${l==="fr"?"produits":"products"}/${encodeURIComponent(p.slug||p.public_ref)}`),canonical=safePublicWebsiteUrl(p.public_detail_url)??fallback,title=`${p.name}${p.store?` | ${p.store.selling_mode==="individual"?quickSellCopy[l].individual:p.store.name}`:""}`,description=publicSummary(p.name,p.description||copy[l].intro),image=p.images.map(i=>safePublicImageUrl(i.url)).find(Boolean);return{title,description,alternates:{canonical},openGraph:{title,description,url:canonical,images:image?[{url:image,alt:p.name}]:undefined}}}catch{return{title:"Wenze",robots:{index:false,follow:false}}}}
+export async function sellerMetadata(l:Locale,id:string,cursor?:string|string[]):Promise<Metadata>{
+  if(cursor!==undefined)return {robots:{index:false,follow:true}};
+  try {
+    const {profile,items}=await getWenzeSeller(id,undefined);
+    const path="/shida/wenze/sellers/"+encodeURIComponent(profile.profile_ref);
+    const title=publicSummary(profile.display_name,sharedProfileCopy[l].seller,"Wenze");
+    const description=publicSummary(title,items.slice(0,3).map(item=>item.name).join(", "));
+    const base=wenzeMetadata(l,path,title);
+    return {...base,description,openGraph:{...base.openGraph,description},
+      robots:{index:items.length>0,follow:true}};
+  }catch{return {robots:{index:false,follow:false}};}
+}
+
 export async function WenzeSellerPage({l,id,cursor}:{l:Locale;id:string;cursor?:string|string[]}) {
   if(cursor!==undefined&&(typeof cursor!=="string"||!cursor||cursor.length>512))notFound();
   let seller;

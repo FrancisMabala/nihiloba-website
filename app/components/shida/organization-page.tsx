@@ -153,11 +153,12 @@ export async function organizationMetadata(locale: Locale, reference: string): P
     const key = "business_ref" in profile && profile.business_ref ? profile.business_ref : profile.public_ref;
     const canonical = organizationPath(locale, key), title = `${profile.name || t.organization} | SHIDA`;
     const image = profile.cover_image?.url ?? profile.profile_image?.url;
+    const description = profile.description || [profile.name, t.organization, "SHIDA"].filter(Boolean).join(" · ");
     return {
       title,
-      description: profile.description ?? undefined,
+      description,
       alternates: { canonical, languages: Object.fromEntries(locales.map(lang => [lang, organizationPath(lang, key)])) },
-      openGraph: { title, url: canonical, images: image ? [{ url: image }] : undefined },
+      openGraph: { title, description, url: canonical, images: image ? [{ url: image }] : undefined },
       robots: { index: !businessReference.test(key), follow: true },
     };
   } catch {

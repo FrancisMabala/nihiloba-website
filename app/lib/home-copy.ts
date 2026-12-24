@@ -15,7 +15,7 @@ type HomeCopy = {
 
 export const homeCopy = {
   en: {
-    title: "Creating practical digital solutions with roots and purpose.",
+    title: "Connecting everyday life in the DRC.",
     description: "NIHILOBA develops practical digital products around real everyday needs. Our first platform, SHIDA, connects people, professionals and organisations to opportunities, services and tools through the web and WhatsApp.",
     discover: "Discover SHIDA", story: "Our story", learn: "Learn more",
     approachLabel: "Built around real life", approachTitle: "Technology should feel useful from the start.",
@@ -36,7 +36,7 @@ export const homeCopy = {
   },
   fr: {
     skillsAlt: "Illustration de livres sur les compétences, les opportunités, la communauté et un avenir meilleur, près d’une plante",
-    title: "Créer des solutions numériques utiles, ancrées dans une vision.",
+    title: "Le quotidien, connecté en RDC.",
     description: "NIHILOBA développe des produits numériques conçus autour de besoins concrets du quotidien. Notre première plateforme, SHIDA, relie particuliers, professionnels et organisations aux opportunités, aux services et aux outils grâce au web et à WhatsApp.",
     discover: "Découvrir SHIDA", story: "Notre histoire", learn: "En savoir plus",
     approachLabel: "Pensé pour la vie réelle", approachTitle: "La technologie doit être utile dès le départ.",

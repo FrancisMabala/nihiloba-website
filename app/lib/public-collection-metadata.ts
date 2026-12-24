@@ -5,7 +5,7 @@ export function outsideJobPages(page: number, last: number) {
   return page > 1 && page > last;
 }
 
-type Search = Record<string, string | string[] | undefined>;
+export type Search = Record<string, string | string[] | undefined>;
 export function jobCollectionMetadata(base: Metadata, locale: DiscoveryLocale, raw: Search): Metadata {
   const page = typeof raw.page === "string" && /^[1-9]\d{0,5}$/.test(raw.page) ? Number(raw.page) : 1;
   const filtered = Object.keys(raw).some(key => key !== "page" && !/^utm_(source|medium|campaign|content|term)$/.test(key));
@@ -20,4 +20,10 @@ export function jobCollectionMetadata(base: Metadata, locale: DiscoveryLocale, r
     alternates: { canonical, languages: { ...languages, "x-default": path("en") } },
     openGraph: { ...base.openGraph, url: canonical },
   };
+}
+
+export function collectionMetadata(base: Metadata, raw: Search): Metadata {
+  return Object.keys(raw).some(key => !/^utm_(source|medium|campaign|content|term)$/.test(key))
+    ? {...base, robots: {index: false, follow: true}}
+    : base;
 }

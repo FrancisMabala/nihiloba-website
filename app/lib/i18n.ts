@@ -13,13 +13,13 @@ export function localizedPath(locale: Locale, path = "") {
 }
 
 const pageTitles = {
-  en: { home: "Practical digital solutions with roots and purpose", about: "About", products: "Products", shida: "SHIDA", education: "Education", contact: "Contact", privacy: "Privacy Policy", terms: "Terms" },
-  fr: { home: "Des solutions numériques utiles, ancrées dans une vision", about: "À propos", products: "Produits", shida: "SHIDA", education: "Éducation", contact: "Contact", privacy: "Politique de confidentialité", terms: "Conditions" },
+  en: { home: "NIHILOBA | SHIDA – Jobs, services and shopping in the DRC", about: "About", products: "Products", shida: "SHIDA", education: "Education", contact: "Contact", privacy: "Privacy Policy", terms: "Terms" },
+  fr: { home: "NIHILOBA | SHIDA – Emplois, services et achats en RDC", about: "À propos", products: "Produits", shida: "SHIDA", education: "Éducation", contact: "Contact", privacy: "Politique de confidentialité", terms: "Conditions" },
 };
 
 const descriptions = {
   en: {
-    home: "NIHILOBA develops practical digital solutions rooted in everyday needs. Discover SHIDA’s opportunities, services and tools on the web and WhatsApp.",
+    home: "Explore jobs in the Democratic Republic of the Congo, find local professionals and browse Wenze shops with SHIDA by NIHILOBA.",
     about: "Discover NIHILOBA's purpose, its name and baobab-inspired identity, and founder Francis Mabala.",
     products: "Discover SHIDA, the planned NIHILOBA Education initiative, and our approach to practical digital products built around real needs.",
     shida: "Explore SHIDA’s WhatsApp marketplace for jobs, services, housing, hotels and Wenze local commerce, with direct-link and QR access.",
@@ -29,7 +29,7 @@ const descriptions = {
     terms: "Preliminary terms for using the NIHILOBA website.",
   },
   fr: {
-    home: "NIHILOBA développe des solutions numériques utiles au quotidien. Découvrez les opportunités, services et outils de SHIDA sur le web et WhatsApp.",
+    home: "Consultez les offres d’emploi en République démocratique du Congo, trouvez un professionnel et découvrez les boutiques Wenze sur SHIDA.",
     about: "Découvrez la mission de NIHILOBA, l'origine de son nom, le symbole du baobab et son fondateur Francis Mabala.",
     products: "Découvrez SHIDA, le projet d’apprentissage NIHILOBA Education et notre approche de produits numériques utiles, conçus autour de vrais besoins.",
     shida: "Découvrez le marché SHIDA sur WhatsApp pour l’emploi, les services, le logement, les hôtels et le commerce local Wenze, avec des liens directs et des QR codes.",

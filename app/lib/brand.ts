@@ -17,7 +17,7 @@ export const CONTACT_EMAILS = {
 export const SOCIAL_LINKS = [
   { label: "TikTok", href: "https://www.tiktok.com/@ShidaWhatsApp" },
   { label: "Instagram", href: "https://www.instagram.com/shidabynihiloba" },
-  { label: "Facebook", href: "https://www.facebook.com/profile.php?id=61590029634729" },
+  { label: "Facebook", href: "https://www.facebook.com/profile.php?id=61597349213178" },
   { label: "LinkedIn", href: "https://www.linkedin.com/company/nihiloba" },
 ] as const;
 

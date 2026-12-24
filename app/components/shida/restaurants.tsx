@@ -1,3 +1,4 @@
+import { searchTitle, publicSummary } from "../../lib/marketplace-search";
 import { organizationHref } from "../../lib/organization-profile-path";
 import {soloCopy} from '../../lib/restaurant-solo-copy';
 import type { Metadata } from "next";
@@ -38,13 +39,16 @@ function Shell({ locale, title, children, suffix, search }: { locale: Restaurant
 }
 export function restaurantMetadata(locale: RestaurantLocale, suffix = ""): Metadata {
   const path = restaurantPath(locale, suffix);
-  // Static metadata contains neither private fields nor stale establishment previews.
-  return { title: restaurantCopy[locale].title, description: restaurantCopy[locale].intro, alternates: { canonical: path, languages: Object.fromEntries(restaurantLocales.map((lang) => [lang, restaurantPath(lang, suffix)])) }, openGraph: { url: path, title: restaurantCopy[locale].title }, robots: suffix ? { index: false, follow: true } : { index: true, follow: true } };
+  const title = searchTitle(locale,"restaurants");
+  return { title, description: restaurantCopy[locale].intro, alternates: { canonical: path, languages: Object.fromEntries(restaurantLocales.map((lang) => [lang, restaurantPath(lang, suffix)])) }, openGraph: { url: path, title, description: restaurantCopy[locale].intro }, robots: suffix ? { index: false, follow: true } : { index: true, follow: true } };
 }
 export async function restaurantDetailMetadata(locale: RestaurantLocale, id: string, menuOnly = false): Promise<Metadata> {
   try {
     const establishment = await getRestaurant(locale, id);
-    return restaurantMetadata(locale, `/${establishment.public_ref}${menuOnly ? "/menu" : ""}`);
+    const base = restaurantMetadata(locale, `/${establishment.public_ref}${menuOnly ? "/menu" : ""}`);
+    const title = publicSummary(establishment.name, establishment.general_location, searchTitle(locale,"restaurants"));
+    const description = publicSummary(establishment.name, establishment.type_label, establishment.general_location, establishment.description);
+    return { ...base, title, description, openGraph: { ...base.openGraph, title, description } };
   } catch {
     return { ...restaurantMetadata(locale), robots: { index: false, follow: false } };
   }

@@ -21,11 +21,13 @@ import { ApartmentCard, ApartmentDetail, HotelCard, HotelDetail, marketplacePath
 import { marketplaceCopy } from "./marketplace-copy";
 import { firstHotelRoomImage } from "./hotel-room-images";
 
+import { searchTitle } from "../../lib/marketplace-search";
+
 function marketplaceMetadata(locale: Locale, kind: "apartments" | "hotels"): Metadata {
   const t = marketplaceCopy[locale];
   const isApartments = kind === "apartments";
   const path = isApartments ? "/shida/appartements" : "/shida/hotels";
-  const title = isApartments ? t.apartmentTitle : t.hotelTitle;
+  const title = searchTitle(locale,kind);
   const description = isApartments ? t.apartmentIntro : t.hotelIntro;
   return {
     title, description,
@@ -141,7 +143,7 @@ export async function apartmentDetailMetadata(locale: Locale, slug: string): Pro
     const listing = await getApartment(slug);
     const image = listing.images.map((item) => safePublicImageUrl(item.url)).find(Boolean) ?? null;
     const location = publicLocation(listing.commune, listing.city);
-    const title = location ? `${listing.title} ${locale === "fr" ? "à" : "in"} ${location}` : listing.title;
+    const title = location ? `${listing.title} ${({fr:"à",en:"in",ln:"na",sw:"katika"})[locale]} ${location}` : listing.title;
     return detailMetadata(locale, `/shida/appartements/${listing.slug}`, title, listing.description, image);
   } catch { return { title: marketplaceCopy[locale].notFound, robots: { index: false, follow: false } }; }
 }

@@ -51,6 +51,12 @@ const nextConfig: NextConfig = {
     imgOptConcurrency: 1,
     imgOptOperationCache: false,
   },
+  async redirects() {
+    return ["services", "wenze"].flatMap(market => [
+      {source: `/fr/${market}/`, destination: `/fr/shida/${market}/`, permanent: true},
+      {source: `/shida/fr/${market}/`, destination: `/fr/shida/${market}/`, permanent: true},
+    ]);
+  },
   async headers() {
     return [
       { source: "/shida/space/:path*", headers: privatePageHeaders },

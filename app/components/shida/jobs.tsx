@@ -1,3 +1,4 @@
+import { searchTitle, publicSummary } from "../../lib/marketplace-search";
 import {compactMarketplaceCopy} from "../../lib/compact-marketplace-copy";
 import {MarketplaceSearchSubmit} from "./marketplace-search-submit";
 import {MarketplaceWelcome} from "./marketplace-welcome";
@@ -95,11 +96,11 @@ export async function JobCollectionPage({locale,search,initialOffer}:{locale:Loc
 }
 
 function metadataBase(locale:Locale,path:string,title:string,description:string|undefined,image:string|null):Metadata{const canonical=marketplacePath(locale,path);return {title,description,alternates:{canonical,languages:{en:path,fr:`/fr${path}`,ln:`/ln${path}`,sw:`/sw${path}`,"x-default":path}},openGraph:{title,description,url:canonical,images:[{url:image||"/NIHILOBA_logo.png",alt:title}]}};}
-export function jobsMetadata(locale:Locale):Metadata{const t=copy[locale];return metadataBase(locale,"/shida/emplois",t.title,t.intro,null);}
+export function jobsMetadata(locale:Locale):Metadata{const t=copy[locale];return metadataBase(locale,"/shida/emplois",searchTitle(locale,"jobs"),t.intro,null);}
 export async function jobMetadata(locale:Locale,slug:string):Promise<Metadata>{
   try {
     const item=await getJobPreview(slug,locale);
-    return metadataBase(locale,`/shida/emplois/${item.slug||item.public_ref}`,`${item.title} — ${item.employer.name} | SHIDA`,item.summary_preview||undefined,safePublicImageUrl(item.employer.profile_image?.url));
+    return metadataBase(locale,`/shida/emplois/${item.slug||item.public_ref}`,`${item.title}${item.location.city ? " · "+item.location.city : ""} — ${item.employer.name} | SHIDA`,publicSummary(item.summary_preview || item.short_summary || item.title,item.employer.name,item.location.city),safePublicImageUrl(item.employer.profile_image?.url));
   } catch {return {title:copy[locale].jobs,robots:{index:false,follow:false}};}
 }
 
