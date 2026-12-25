@@ -4,7 +4,7 @@ import {useEffect, useRef, useState} from 'react';
 import {jobSearchRequest, JobSearchError} from '../../lib/job-search-api';
 import {LOGIN_EVENT} from '../../lib/personal-login-browser';
 import {PERSONAL_SESSION_EVENT, PersonalSessionError, restorePersonalSession} from '../../lib/personal-session-browser';
-import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
+import {PersonalWhatsAppLogin} from './defer-account-control';
 
 const labels = {
   fr: {apply:'Postuler auprès du recruteur', signIn:'Connectez-vous pour voir les coordonnées de recrutement.', email:'Postuler par e-mail', phone:'Appeler', busy:'Chargement…', closed:'Les coordonnées ne sont plus disponibles pour cette offre.', error:'Impossible de charger les coordonnées. Réessayez.'},

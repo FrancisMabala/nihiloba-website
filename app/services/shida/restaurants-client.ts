@@ -1,3 +1,4 @@
+import {cache} from "react";
 import {organizationProfileFields} from "../../lib/organization-profile-fields";
 import {restaurantQuery} from "../../lib/marketplace-query";
 export {restaurantQuery} from "../../lib/marketplace-query";
@@ -96,7 +97,10 @@ export async function getRestaurants(locale: RestaurantLocale, raw: RestaurantSe
   const data = object(await request(`${root}/restaurants${query(locale, params)}`, false,undefined,audience));
   return { ...envelope(data, parseRestaurant), service_mode_options: array(data.service_mode_options ?? []).map(required) };
 }
-export async function getRestaurant(locale: RestaurantLocale, id: string) { return parseRestaurant(await request(`${root}/restaurants/${encodeURIComponent(id)}${query(locale)}`, false)); }
+// Metadata and the detail body share this read only within one server render.
+export const getRestaurant=cache(async (locale: RestaurantLocale, id: string) =>
+  parseRestaurant(await request(`${root}/restaurants/${encodeURIComponent(id)}${query(locale)}`, false))
+);
 export async function getRestaurantReviews(id: string, page = "1") {
   const data = object(await request(`${root}/restaurants/${encodeURIComponent(id)}/reviews?page=${encodeURIComponent(page)}&page_size=5`, false));
   return envelope(data, (value) => {

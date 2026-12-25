@@ -6,7 +6,7 @@ import {jobSearchCopy,jobSearchPath} from '../../lib/job-search-copy';
 import {jobSearchRequest,JobSearchError,type JobRelationshipState} from '../../lib/job-search-api';
 import {restorePersonalSession,PersonalSessionError,PERSONAL_SESSION_EVENT,type PersonalSession} from '../../lib/personal-session-browser';
 import {LOGIN_EVENT} from '../../lib/personal-login-browser';
-import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
+import {PersonalWhatsAppLogin} from './defer-account-control';
 import {useConfirmation} from './confirmation-dialog';
 import {SpaceIcon} from './account-space-icon';
 // The detail header and its portal target mount together and keep the same DOM identity.

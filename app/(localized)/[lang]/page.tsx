@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { HomePage } from "../../components/pages/localized-pages";
+import { HomePage } from "../../components/pages/home-page";
 import { isLocale, pageMetadata } from "../../lib/i18n";
 import { discoveryPath } from "../../lib/discovery-copy";
 

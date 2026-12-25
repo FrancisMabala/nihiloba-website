@@ -2,7 +2,7 @@
 import {createContext, useContext, useEffect, useRef, useState, type ReactNode, type MouseEvent} from "react";
 import type {ServiceLocale} from "../../lib/services-i18n";
 import {restorePersonalSession, PersonalSessionError} from "../../lib/personal-session-browser";
-import {PersonalWhatsAppLogin} from "./personal-whatsapp-login";
+import {PersonalWhatsAppLogin} from "./defer-account-control";
 import {rememberJobResults,restoreJobResults} from '../../lib/job-results-return';
 
 const words = {

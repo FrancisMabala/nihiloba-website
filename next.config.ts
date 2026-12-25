@@ -112,6 +112,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    qualities: [60, 75],
     // Keep revocable account and marketplace photos out of Next's persistent optimizer cache.
     localPatterns: [
       {pathname: "/images/**"}, {pathname: "/shida/**"}, {pathname: "/product/**"},

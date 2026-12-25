@@ -1,4 +1,4 @@
-import { HomePage } from "../components/pages/localized-pages";
+import { HomePage } from "../components/pages/home-page";
 import { pageMetadata } from "../lib/i18n";
 
 export const metadata = pageMetadata("en", "home");

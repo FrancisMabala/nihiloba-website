@@ -4,7 +4,7 @@ import type {ServiceLocale as Locale} from '../../lib/services-i18n';
 import {restorePersonalSession,PERSONAL_SESSION_EVENT,type PersonalSession,PersonalSessionError} from '../../lib/personal-session-browser';
 import {LOGIN_EVENT,loginUnconfirmed} from '../../lib/personal-login-browser';
 import {PERSONAL_PROFILE_EVENT} from '../../lib/personal-profile-browser';
-import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
+import {PersonalWhatsAppLogin} from './defer-account-control';
 import {restaurantReviewCopy,restaurantReviewReasons} from '../../lib/restaurant-review-copy';
 import {ShidaHeartIcon} from './shida-heart-icon';
 

@@ -1,4 +1,4 @@
-import { ShidaPage } from "../../../components/pages/localized-pages";
+import { ShidaPage } from "../../../components/pages/shida-page";
 import { isRestaurantLocale } from "../../../lib/restaurant-i18n";
 import { discoveryMetadata } from "../../../lib/discovery-metadata";
 export const revalidate = 60;

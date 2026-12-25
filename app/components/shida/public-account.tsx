@@ -6,7 +6,7 @@ import {isServiceLocale} from "../../lib/services-i18n";
 import {usePathname} from "next/navigation";
 import {marketplaceLanguagePath} from "../../lib/marketplace-navigation";
 import {useCallback,useEffect,useId,useRef,useState} from 'react';
-import {PersonalWhatsAppLogin} from './personal-whatsapp-login';
+import {NotificationCenter,PersonalWhatsAppLogin} from './defer-account-control';
 import {PERSONAL_SESSION_EVENT,PersonalSessionError,restorePersonalSession,type PersonalSession} from '../../lib/personal-session-browser';
 import {PERSONAL_PROFILE_EVENT} from '../../lib/personal-profile-browser';
 import {LOGIN_EVENT,loginUnconfirmed} from '../../lib/personal-login-browser';
@@ -16,7 +16,6 @@ import {leaveWork} from '../../lib/restaurant-work';
 import {accountSpaceCopy} from "../../lib/account-space-copy";
 import {refinementCopy} from "../../lib/registration/refinement-copy";
 import './public-account.css';
-import NotificationCenter from './notification-center';
 import {testDataCopy} from '../../lib/test-data-copy';
 import {TestMarketplaceControl} from './test-marketplace-control';
 
@@ -77,6 +76,13 @@ export function PublicShidaAccount({locale}:{locale:keyof typeof publicAccountCo
     const timeout=setTimeout(()=>controller.abort(),12000);
     if(clear)setSession(null);
     try {
+      // Clear immediately, then let all session invalidation listeners finish
+      // before starting the replacement read for the new account.
+      if(clear){
+        // Native storage events may run microtasks between listeners.
+        await new Promise<void>(resolve=>setTimeout(resolve,0));
+        if(controller.signal.aborted)return;
+      }
       const value=await restorePersonalSession(controller.signal);
       if(alive.current&&current===generation.current){setSession(value);setFailed(false);}
     } catch(error) {

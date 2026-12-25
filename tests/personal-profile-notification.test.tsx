@@ -48,6 +48,17 @@ for(const component of ['buyer','account','public'] as const)describe(`${compone
   set.mockClear();
   return set;
  }
+ if(component==='public')it('clears immediately and starts the next read after session invalidation',async()=>{
+  const set=await mount();
+  const next={...session,binding:'b'.repeat(64)};
+  let invalidated=false;
+  harness.restore.mockImplementationOnce(async()=>invalidated?next:session);
+  target.addEventListener(PERSONAL_SESSION_EVENT,()=>{invalidated=true;},{once:true});
+  target.dispatchEvent(new Event(PERSONAL_SESSION_EVENT));
+  expect(set).toHaveBeenCalledWith(null);
+  await vi.waitFor(()=>expect(set).toHaveBeenCalledWith(next));
+  expect(set).not.toHaveBeenCalledWith(session);
+ });
  function signal(kind:'same-tab'|'cross-tab'){target.dispatchEvent(kind==='same-tab'?new Event(PERSONAL_PROFILE_EVENT):Object.assign(new Event('storage'),{key:PERSONAL_PROFILE_EVENT,newValue:'random-notification'}));}
  it.each(['same-tab','cross-tab'] as const)('keeps the same identity mounted while refreshing canonical labels (%s)',async kind=>{
   const set=await mount(),updated={...session,user:{display_name:'Updated synthetic'}};harness.restore.mockResolvedValueOnce(updated);signal(kind);expect(set).not.toHaveBeenCalledWith(null);await vi.waitFor(()=>expect(set).toHaveBeenCalledWith(updated));expect(set).not.toHaveBeenCalledWith(null);

@@ -104,7 +104,13 @@ export default function NotificationCenter({binding,apiBase,locale,inline=false,
   window.addEventListener('shida-notifications-changed',tick);window.addEventListener('focus',tick);window.addEventListener('online',tick);document.addEventListener('visibilitychange',tick);
   return()=>{live=false;epoch.current++;mutationCountListeners.delete(mutationChanged);clearInterval(timer);window.removeEventListener('shida-notifications-changed',tick);window.removeEventListener('focus',tick);window.removeEventListener('online',tick);document.removeEventListener('visibilitychange',tick);};
  },[apiBase,binding,refresh]);
- useEffect(()=>{const epoch=generation;const timer=open&&ready?setTimeout(()=>void load(),0):undefined;return()=>{clearTimeout(timer);epoch.current++;};},[open,ready,load]);
+ // Do not invalidate the initial badge request while a closed inbox becomes ready.
+ useEffect(()=>{
+  if(!open||!ready)return;
+  const epoch=generation;
+  const timer=setTimeout(()=>void load(),0);
+  return()=>{clearTimeout(timer);epoch.current++;};
+ },[open,ready,load]);
  useEffect(()=>{if(busy||restoreScroll.current===null)return;const y=restoreScroll.current;restoreScroll.current=null;const frame=requestAnimationFrame(()=>window.scrollTo(0,y));return()=>cancelAnimationFrame(frame);},[busy]);
  useEffect(()=>{if(!open||inline)return;const first=panel.current?.querySelector<HTMLButtonElement>('button');first?.focus();const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){setOpen(false);bell.current?.focus();}};document.addEventListener('keydown',key);return()=>document.removeEventListener('keydown',key);},[open,inline]);
  useEffect(()=>{if(!open||!market)return;let live=true;void call('/preferences').then(data=>{if(live)setBadge(data.preferences.find((p:{marketplace:string})=>p.marketplace===market)?.optional_badge??true);}).catch(()=>{if(live)setError(true);});return()=>{live=false;};},[call,open,market]);

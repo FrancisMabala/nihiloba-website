@@ -18,7 +18,7 @@ const markets = [
 function HomeImage({ name, alt, className = "", eager = false, sizes = "(max-width: 700px) calc(100vw - 32px), (max-width: 940px) calc(100vw - 48px), 560px" }: {
   name: string; alt: string; className?: string; eager?: boolean; sizes?: string;
 }) {
-  return <div className={`home-image ${className}`}><Image src={`/home/${name}.png`} alt={alt} fill sizes={sizes} loading={eager ? "eager" : "lazy"} fetchPriority={eager ? "high" : undefined} /></div>;
+  return <div className={`home-image ${className}`}><Image src={`/home/${name}.png`} alt={alt} fill sizes={sizes} quality={60} {...(eager ? {preload:true} : {loading:"lazy" as const})} /></div>;
 }
 
 export function HomePage({ locale }: { locale: Locale }) {
@@ -46,7 +46,7 @@ export function HomePage({ locale }: { locale: Locale }) {
       <ul className="home-markets">{markets.map(([image, path], i) => {
         const [label, description] = t.markets[i];
         const content = <><HomeImage name={image} alt={description} sizes="(max-width: 700px) 44vw, (max-width: 940px) 29vw, 210px" /><div className="home-market-title"><h3>{label}</h3><ArrowRightIcon /></div><p>{description}</p></>;
-        return <li key={image}>{path ? <Link href={localizedPath(locale, path)}>{content}</Link> : <a href={OFFICIAL_CHANNELS.whatsapp} target="_blank" rel="noopener noreferrer">{content}</a>}</li>;
+        return <li key={image}>{path ? <Link prefetch={false} href={localizedPath(locale, path)}>{content}</Link> : <a href={OFFICIAL_CHANNELS.whatsapp} target="_blank" rel="noopener noreferrer">{content}</a>}</li>;
       })}</ul>
     </div></section>
 

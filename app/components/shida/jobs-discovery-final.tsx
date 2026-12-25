@@ -16,7 +16,7 @@ export const jobsFinalCopy = {
 
 export function JobsDiscoveryHero({locale}:{locale:ServiceLocale}) {
  const t=jobsFinalCopy[locale];
- return <IllustratedMarketplaceHero title={marketName(locale,"emplois")} tone="jobs" slogan={JOBS_SLOGAN} intro={t.intro} sloganClassName="jobs-brand-slogan" art={<Image src="/images/marketplace-heroes/jobs.svg" width={360} height={190} alt=""/>}/>;
+ return <IllustratedMarketplaceHero title={marketName(locale,"emplois")} tone="jobs" slogan={JOBS_SLOGAN} intro={t.intro} sloganClassName="jobs-brand-slogan" art={<Image loading="eager" src="/images/marketplace-heroes/jobs.svg" width={360} height={190} alt=""/>}/>;
 
 }
 

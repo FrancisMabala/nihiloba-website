@@ -16,7 +16,7 @@ describe('image optimizer resource settings', () => {
     expect(effective.dangerouslyAllowLocalIP).toBe(false);
     expect(effective.unoptimized).toBe(false);
     expect(effective.deviceSizes).toEqual(defaultConfig.images.deviceSizes);
-    expect(effective.qualities).toEqual(defaultConfig.images.qualities);
+    expect(effective.qualities).toEqual([60, 75]); // Compressed hero and existing default only.
     expect(config.experimental?.imgOptMaxInputPixels).toBeUndefined();
     expect(config.experimental?.imgOptTimeoutInSeconds).toBeUndefined();
   });

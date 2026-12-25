@@ -1,4 +1,4 @@
-import { ShidaPage } from "../../components/pages/localized-pages";
+import { ShidaPage } from "../../components/pages/shida-page";
 import { discoveryMetadata } from "../../lib/discovery-metadata";
 
 export const metadata = discoveryMetadata("en");
