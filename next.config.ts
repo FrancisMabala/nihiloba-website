@@ -75,6 +75,7 @@ const nextConfig: NextConfig = {
       { source: "/en/shida/my-applications/:path*", headers: privatePageHeaders },
       { source: "/fr/shida/mes-candidatures/:path*", headers: privatePageHeaders },
       { source: "/:path*", headers: securityHeaders },
+      { source: "/shida/advice/:path*", headers: [...privatePageHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       ...["/shida/organisations/preview", "/:lang(en|fr|ln|sw)/shida/organisations/preview"].map(source => ({
         source,
         headers: [...privatePageHeaders,

@@ -1,0 +1,35 @@
+.private-advice{max-width:38rem;margin:3vh auto;padding:1rem;background:white;color:#15261d;overflow-wrap:anywhere}
+.private-advice select{float:right;min-height:44px}
+.private-advice form,.private-advice form>label,.advice-options{display:grid;gap:12px}
+.private-advice input:not([type=radio]),.private-advice textarea,.advice-options label{min-width:0;border:1px solid #d5ded8;border-radius:14px;padding:12px;font:inherit}
+.advice-options{grid-template-columns:repeat(2,minmax(0,1fr))}
+.advice-options label{cursor:pointer}
+.advice-options label:has(:checked){outline:2px solid #075534}
+.advice-options span{display:block;position:relative;aspect-ratio:1.2;overflow:hidden;border-radius:10px;margin:10px 0}
+.advice-options img{object-fit:contain}
+.private-advice button{min-height:48px;color:white;background:#075534;border-radius:14px}
+.private-advice button:disabled{opacity:.55}
+@media(max-width:350px){.advice-options{grid-template-columns:1fr}}
+body.shida-ui:has(.private-advice){background:#fff}
+.private-advice h1{font-size:1.75rem;font-weight:650;line-height:1.25;margin-bottom:1rem}
+.private-advice .advice-options label{display:block;width:auto}
+.private-advice .advice-options input{accent-color:#075534;margin-right:.4rem}
+.private-advice form{grid-template-columns:minmax(0,1fr)}
+.private-advice .marketplace-image-fallback{background:#edf3ef;color:#075534}
+.private-advice {font: 16px/1.45 system-ui,sans-serif; color:#15261d}
+.private-advice *, .private-advice {box-sizing:border-box}
+.private-advice .advice-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;color:#007038}
+.private-advice select {padding:0 12px;border-radius:12px;background:#f2f5f3;color:#075534}
+.private-advice h1 {font-family:inherit;font-weight:750;color:#14251b}
+.private-advice .advice-question {font-weight:600;font-size:1.12rem}
+.private-advice .advice-options b{color:#006b38}
+.private-advice form>label{gap:4px}
+.private-advice .advice-options label:has(input:disabled){cursor:default;color:#56625b;background:#f5f7f6}
+.private-advice .advice-options label:has(input:focus-visible),.private-advice :focus-visible{outline:3px solid #006b38;outline-offset:3px}
+.private-advice .advice-options input{width:18px;height:18px;vertical-align:middle}
+.private-advice .marketplace-image-fallback{height:100%;display:grid;place-items:center;font-weight:800}
+.private-advice textarea{min-height:84px;resize:vertical}
+.private-advice form>p:last-of-type{font-size:.92rem;color:#49584f}
+.private-advice button.button{background:#007539;border:none;cursor:pointer;font:inherit;font-weight:650}
+.private-advice button:disabled{cursor:default}
+.private-advice p[role=status]:empty{display:none}
