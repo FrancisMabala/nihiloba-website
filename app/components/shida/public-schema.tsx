@@ -1,3 +1,4 @@
+import {safePublicImageUrl} from "../../lib/safe-public-url";
 import {advertisedPriceCapability} from "../../lib/wenze-advertised-price";
 import type {PublicJob,WenzeProduct} from "../../types/shida-public";
 import {canonicalPath,genuine,openJob,origin} from "../../lib/public-discovery";
@@ -29,7 +30,13 @@ export function productOffer(item:WenzeProduct,path:string){
     !item.currency||!["CDF","USD"].includes(item.currency)||stock==null||!Number.isSafeInteger(stock)||stock<0||
     (item.store&&!genuine(item.store)))return null;
   const url=origin+canonicalPath(path);
-  return {"@type":"Product",name:item.name,url,offers:{"@type":"Offer",url,price:item.price,priceCurrency:item.currency,
+  // Only permanent public Wenze product photos shown in the gallery belong in Search.
+  const image=item.images.map(photo=>safePublicImageUrl(photo.url)).filter((src):src is string=>
+    !!src&&/^https:\/\/res\.cloudinary\.com\/dbrxpvmzp\/image\/upload\/(?:v\d+\/)?shida\/wenze-products\/(?:[\w-]+\/)*[\w-]+(?:\.[\w-]+)?$/.test(src));
+  return {"@type":"Product",name:item.name,url,
+    ...(image.length?{image}:{}),
+    ...(item.description?.trim()?{description:item.description.trim()}:{}),
+    offers:{"@type":"Offer",url,price:item.price,priceCurrency:item.currency,
     availability:"https://schema.org/"+(stock>0?"InStock":"OutOfStock")}};
 }
 
