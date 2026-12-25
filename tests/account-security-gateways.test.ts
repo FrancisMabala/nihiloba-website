@@ -129,3 +129,19 @@ it('installs a fresh HttpOnly cookie only after explicit bound cancellation',asy
  expect(saved).toHaveBeenCalledWith(PERSONAL_SESSION_COOKIE,fresh,expect.objectContaining({httpOnly:true,secure:true}));
  expect((await POST(req('personal/security/delete/cancel'),context('delete/cancel'))).status).toBe(401);
 });
+it("projects only dates from the fixed ended-session read",async()=>{
+ const path="sessions/ended";
+ const read=(suffix="",headers={})=>GET(req("personal/security/"+path+suffix,"GET",{},headers),context(path));
+ expect((await read("?include_ended=true")).status).toBe(404);
+ expect((await read("",{"x-shida-session":"replaced"})).status).toBe(401);
+ expect((await read("",{Origin:"https://outside.invalid"})).status).toBe(403);
+ expect(fetcher).not.toHaveBeenCalled();
+ const dates={created_at:"2026-01-03T11:00:00.000Z",ended_at:"2026-01-04T11:00:00.000Z"};
+ fetcher.mockResolvedValueOnce(Response.json({sessions:["private"],ended:[{...dates,reference:"secret"}]}));
+ const result=await read();
+ expect(await result.json()).toEqual({ended:[dates]});
+ expect(result.headers.get("cache-control")).toContain("no-store");
+ expect(String(fetcher.mock.calls[0][0])).toContain("/api/dashboard/personal/security/sessions?include_ended=true");
+ fetcher.mockResolvedValueOnce(Response.json({ended:new Array(21).fill(dates)}));
+ expect((await read()).status).toBe(502);
+});

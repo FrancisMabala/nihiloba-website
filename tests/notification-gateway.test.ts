@@ -39,3 +39,32 @@ it('uses the canonical personal delivery-preference endpoints for reads and writ
  expect(upstream.mock.calls[1][1]?.body).toBe(body);
  expect((await PUT(request('delivery-preferences','PUT',{'X-Shida-Session':'old'},body),context('delivery-preferences'))).status).toBe(401);
 });
+it("limits communication to the bound Personal session with exact consent changes",async()=>{
+ const root="communication/preferences";
+ const generation="a".repeat(64);
+ const choices={synthetic:false,email_available:true,preferences:[],generation,
+  marketing:{revision:0,enabled:false,policy:"inbox-offers-v1"}};
+ upstream.mockImplementation(async()=>Response.json({...choices,login_email:"never",other:"hidden"}));
+ expect((await GET(request(root,"GET",{"X-Shida-Session":"other"}),context(root))).status).toBe(401);
+ expect((await GET(request(root+"?language=en"),context(root))).status).toBe(404);
+ expect((await GET(request(root+"/device"),context(root+"/device"))).status).toBe(404);
+ expect((await GET(request(root),context(root))).status).toBe(200);
+ expect(await (await GET(request(root),context(root))).json()).toEqual(choices);
+ expect(String(upstream.mock.calls[0][0])).toBe("https://backend.test/api/dashboard/notifications/personal/"+root);
+ const put=(key:string,data:object,origin="https://nihiloba.com")=>PUT(request(root+"/"+key,"PUT",{Origin:origin},JSON.stringify(data)),context(root+"/"+key));
+ const email={category:"orders",revision:0,enabled:true,generation};
+ for(const value of [{...email,category:"security"},{...email,enabled:1},{...email,account_id:2},{...email,generation:null}])
+  expect((await put("email",value)).status).toBe(422);
+ expect((await put("offers",{...choices.marketing,policy:"other"})).status).toBe(422);
+ expect((await put("email",email,"https://outside.invalid")).status).toBe(403);
+ expect(upstream).toHaveBeenCalledTimes(2);
+ upstream.mockImplementation(async()=>Response.json({saved:true,secret:"hidden"}));
+ expect(await (await put("offers",choices.marketing)).json()).toEqual({saved:true});
+ expect(await (await put("email",email)).json()).toEqual({saved:true});
+ upstream.mockResolvedValueOnce(Response.json({private:"hidden"},{status:409}));
+ const conflict=await put("email",email);
+ expect(conflict.status).toBe(409);
+ expect(await conflict.json()).toEqual({detail:"notification_unavailable"});
+ upstream.mockResolvedValueOnce(Response.json({...choices,synthetic:true}));
+ expect((await GET(request(root),context(root))).status).toBe(503);
+});

@@ -7,9 +7,10 @@ type Context = { params: Promise<{ path?: string[] }> };
 const fail = (status: number) => Response.json({ detail: "security_unavailable" }, { status, headers: PRIVATE_HEADERS });
 async function handle(request: Request, context: Context) {
   const path = ((await context.params).path ?? []).join("/");
+  const history=request.method==="GET"&&path==="sessions/ended";
   const allowed = request.method === "GET" ? path === "" || path === "phone" || path === "delete" || path === "delete/reviews" || path === "delete/status" || path === "recovery" || path === "navigation" || path === "profile" || path === "sessions"
     : request.method === "POST" && /^(passkeys\/(revoke|register\/(options|verify)|verify\/(options|finish))|login-email\/(start|verify)|email\/(start|verify|proof\/(start|verify))|profile|recovery\/(set|remove|phone\/(start|verify))|delete(?:\/(?:cancel|reviews(?:\/cancel)?))?|sessions\/(revoke|revoke-one)|phone\/(start|verify|complete|cancel))$/.test(path);
-  if (!allowed || new URL(request.url).search) return fail(404);
+  if ((!allowed && !history) || new URL(request.url).search) return fail(404);
   if (request.headers.get("sec-fetch-site") === "cross-site") return fail(403);
   const origin = personalRequestOrigin(request, true);
   if (!origin) return fail(403);
@@ -32,7 +33,7 @@ async function handle(request: Request, context: Context) {
   try {
     const base = new URL(process.env.SHIDA_API_BASE_URL ?? "https://api.nihiloba.com");
     if (base.protocol !== "https:" || base.username || base.password) return fail(503);
-    const response = await fetch(new URL(`/api/dashboard/personal/security${path ? `/${path}` : ""}`, base.origin), {
+    const response = await fetch(new URL(`/api/dashboard/personal/security${history ? "/sessions?include_ended=true" : path ? `/${path}` : ""}`, base.origin), {
       method: request.method, body, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(12000),
       headers: { Accept: "application/json", "Content-Type": "application/json", Cookie: `shida_dashboard_session=${token}`, ...(origin ? {Origin: origin} : {}) },
     });
@@ -54,6 +55,17 @@ async function handle(request: Request, context: Context) {
       const fresh=cookie?.split(';')[0].slice('shida_dashboard_session='.length);
       if(!fresh||!/^[A-Za-z0-9_-]{32,128}$/.test(fresh))return fail(502);
       await setEmploymentToken(fresh);
+    }
+    if(history){
+      const {ended}=await response.json();
+      if(!Array.isArray(ended)||ended.length>20)return fail(502);
+      const dates=ended.map(({created_at,ended_at})=>{
+        for(const x of [created_at,ended_at]){
+          if(typeof x!=="string"||!/^\d{4}-\d\d-\d\dT/.test(x)||!Number.isFinite(Date.parse(x)))throw Error();
+        }
+        return {created_at:new Date(created_at).toISOString(),ended_at:new Date(ended_at).toISOString()};
+      });
+      return Response.json({ended:dates},{headers:PRIVATE_HEADERS});
     }
     return Response.json(await response.json(), {headers: PRIVATE_HEADERS});
   } catch { return fail(503); }

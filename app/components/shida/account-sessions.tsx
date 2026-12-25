@@ -29,5 +29,35 @@ export function AccountSessions({locale,api,authorize,run,onLogout,binding,disab
   <strong>{session.current?t.current:t.other}</strong><p>{t.seen}: {new Date(session.last_seen_at).toLocaleString(locale)}</p>
   <button type="button" onClick={()=>setSelected(session.reference)}>{t.end}</button>
   {selected===session.reference&&<div><button type="button" onClick={()=>void run(async()=>{const authorization=await authorize('sessions');const result=await api('sessions/revoke-one/',{reference:session.reference,authorization});setSelected(null);if(result.current)onLogout();else reload();})}>{t.confirm}</button><button type="button" onClick={()=>setSelected(null)}>{t.cancel}</button></div>}
- </li>)}</ul>}{sessions?.length===0&&<p>{t.empty}</p>}{sessions.some(session=>!session.current)&&<button onClick={()=>void run(async()=>{const authorization=await authorize('sessions');await api('sessions/revoke/',{authorization});reload();})}>{securityText(locale,'revoke')}</button>}</details></fieldset>;
+ </li>)}</ul>}{sessions?.length===0&&<p>{t.empty}</p>}{sessions.some(session=>!session.current)&&<button onClick={()=>void run(async()=>{const authorization=await authorize('sessions');await api('sessions/revoke/',{authorization});reload();})}>{securityText(locale,'revoke')}</button>}</details><EndedSessions key={binding} locale={locale} binding={binding}/></fieldset>;
+}
+
+const historyCopy={
+ fr:["Sessions terminées","Aucune session terminée récemment."],
+ en:["Ended sessions","No recently ended sessions."],
+ ln:["Ba session oyo esili","Session moko te esili kala mingi te."],
+ sw:["Vipindi vilivyoisha","Hakuna vipindi vilivyoisha hivi karibuni."],
+};
+function EndedSessions({locale,binding}:{locale:keyof typeof copy;binding:string}){
+ const [open,expand]=useState(false),[version,retry]=useState(0);
+ const [dates,show]=useState<{created_at:string;ended_at:string}[]>(),[failed,fail]=useState(false);
+ const t=historyCopy[locale];
+ useEffect(()=>{
+  if(!open)return;
+  const controller=new AbortController();
+  void readAccount("sessions/ended/",binding,controller.signal).then(result=>{
+   if(!Array.isArray(result.ended))throw Error();
+   if(!controller.signal.aborted)show(result.ended);
+  }).catch(()=>{if(!controller.signal.aborted)fail(true);});
+  return ()=>controller.abort();
+ },[binding,open,version]);
+ return <details className="personal-ended" onToggle={e=>{expand(e.currentTarget.open);show(undefined);fail(false);}}>
+  <summary>{t[0]}</summary>
+  {open&&(failed?<p role="alert">{mySpaceCopy[locale].loadError} <button type="button" onClick={()=>{fail(false);retry(v=>v+1);}}>{mySpaceCopy[locale].retry}</button></p>:
+    !dates?<p role="status">{securityText(locale,"loading")}</p>:
+    !dates.length?<p>{t[1]}</p>:<ul>{dates.map((d,i)=><li key={i}>
+      <time dateTime={d.created_at}>{new Date(d.created_at).toLocaleString(locale)}</time>
+      {" – "}<time dateTime={d.ended_at}>{new Date(d.ended_at).toLocaleString(locale)}</time>
+    </li>)}</ul>)}
+ </details>;
 }
