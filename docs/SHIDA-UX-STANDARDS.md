@@ -69,7 +69,7 @@ Use the [management skill](../.agents/skills/shida-management-ux/SKILL.md) and [
 | Services profile and activity | Shared identity editor, private preview, public sharing, reviews and preferences | First active or published offering reviews only. No portfolio or media mutation. Verify conflicts, full storefront parity and sharing end to end |
 | Services templates and settings | Capability-filtered library, appearance, target chooser and draft confirmation | Recheck eligibility in existing draft workflow, verify create, archive, apply and issued documents end to end |
 | Services work, services, calendar, counter, finance | Shared title, filters for conversations, catalogue, work, calendar, counter, report type and period | Check other nested editors, statistics and route restoration |
-| Wenze management, shop, conversations | Shared seller title, secondary navigation, seller search, unread and follow-up | Verify seller thread and provider switching against updated backend |
+| Wenze management, shop, conversations | Shared seller title, secondary navigation, seller search, unread and follow-up | A filtered page with a continuation shows More without an empty notice. Verified FR and EN at 320, 393, 430 enlarged and 1440. Verify seller thread and provider switching against updated backend |
 | Restaurant and Malewa seller | Shared title and local navigation | Audit nested forms and filters |
 | Meda owner and enquiries | Title and owner navigation | Audit remaining nested views |
 | Misala candidate, apartment owner, managed activities, individual article, saved stock and space selector | Shared title | Audit nested navigation and statistics |

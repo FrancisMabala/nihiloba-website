@@ -95,7 +95,7 @@ export function WenzeConversationList({binding,locale,role,product,store,section
   {role==="seller"&&<ClientToolbar locale={locale} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter}/>}
   {failure&&<p role="alert">{failure} <button type="button" onClick={()=>{setFailure('');setAttempt(n=>n+1);}}>{t.retry}</button></p>}
   {!page&&!failure&&<p role="status">{t.loading}</p>}
-  {page&&page.items.length===0&&<p>{t.empty}</p>}
+  {page&&!page.next&&!failure&&page.items.length===0&&<p>{t.empty}</p>}
   {!!page?.items.length&&<ol>{page.items.map(row=><li key={row.thread_ref} data-current={selected===row.thread_ref}>
    {link(row,<><SharedProfileIdentity value={row.counterparty_profile} fallback={participant(locale,role)} locale={locale}
       binding={binding} source={{kind:"wenze_thread",reference:row.thread_ref}}/>{!product&&row.product_title&&' · '+row.product_title}<time dateTime={row.last_activity_at}>{time(locale,row.last_activity_at)}</time>
