@@ -161,7 +161,16 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
  },[kind,missionTab,detail]);
  const pageSize=20;
  const scoped=(source:Kind)=>sources?.[source].filter(row=>(!offerings.length||offerings.some(item=>item.public_ref===row.offering_ref))&&(!service||row.offering_ref===service))??null;
- const filtered=(scoped(kind)||[]).filter(row=>workMatches(row,filter,kind)&&(!missionTab||workMatches(row,'jobs','reservations')||workMatches(row,'closed','reservations')));
+ const [clientQuery,searchClient]=useState(''),[clientFilter,chooseClient]=useState('all');
+ const linked=new Set(scoped('messages')?.map(r=>r.activity_ref));
+ const booked=new Set(scoped('reservations')?.map(r=>r.reservation_ref));
+ const writable=scoped('messages')?.some(r=>r.status==='writable');
+ const clients=[...scoped('messages')??[],...[...(scoped('requests')??[]).filter(r=>!r.reservation_ref||!booked.has(r.reservation_ref)),...scoped('reservations')??[]].filter(r=>!linked.has(r.request_ref??r.reservation_ref))]
+  .filter(r=>(clientFilter==='all'||clientFilter==='unread'&&Number(r.unread_count)>0||clientFilter==='new'&&r.thread_ref&&r.status==='writable'||
+   clientFilter==='active'&&['pending','submitted','in_review'].includes(String(r.booking_status??r.status).toLowerCase()))&&
+   ['requester','requester_name','title','preview','service_name','offering'].some(key=>str(r,key).toLowerCase().includes(clientQuery.trim().toLowerCase())))
+  .sort((a,b)=>(Date.parse(String(b.last_message_at||b.updated_at||b.created_at))||0)-(Date.parse(String(a.last_message_at||a.updated_at||a.created_at))||0));
+ const filtered=kind==='messages'?clients:(scoped(kind)||[]).filter(row=>workMatches(row,filter,kind)&&(!missionTab||workMatches(row,'jobs','reservations')||workMatches(row,'closed','reservations')));
  const start=Math.min(offset,Math.floor(Math.max(0,filtered.length-1)/pageSize)*pageSize);
  const visibleRows=filtered.slice(start,start+pageSize);
  const filteredEmpty=!!service||filter!=='all';
@@ -189,10 +198,24 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
   {command.status&&command.status!=='saved'&&<p role="status">{t(command.status)}</p>}
   {command.pending&&<button type="button" disabled={busy||command.busy} onClick={()=>void retry()}>{t('retry')}</button>}
   {!detail?(busy||command.busy?<ManagementLoadingState label={t('loading')}/>:<fieldset className="svc-work-list" disabled={!!command.pending}>
-   {!busy&&!readFailed&&sources&&!visibleRows.length&&<div className="svc-work-empty"><SellerWorkspaceIcon name={kind==='reservations'?'calendar':'work'}/><h3>{wt(filteredEmpty?(filter==='bookings'&&!service?'noPending':'noMatch'):kind==='requests'?'empty':kind==='messages'?'noMessages':missionTab?'noJobs':'noBookings')}</h3>{filteredEmpty?<button onClick={()=>{setFilter('all');setService('');setOffset(0);}}>{wt('reset')}</button>:kind==='requests'&&<><p>{wt('emptyHelp')}</p>{onNavigate&&<button className="svc-primary" onClick={()=>onNavigate('share')}>{wt('share')}</button>}</>}</div>}
-   {!!visibleRows.length&&<table className="svc-client-work"><thead><tr>{['client','service','status','date','action'].map(key=><th scope="col" key={key}>{wt(key)}</th>)}</tr></thead><tbody>{visibleRows.map(row=>{
-    const stage=requestStage(row),action=kind==='messages'?'viewThread':kind==='requests'?stage==='quotes'?'prepare':'viewRequest':missionTab?'viewJob':'viewBooking';
-    return <tr key={transactionRef(row)}><td>{str(row,'requester')||str(row,'requester_name')||'—'}</td><td>{title(row)}<small>{kind==='messages'?str(row,'activity_ref'):transactionRef(row)}</small></td><td><span className={`svc-work-status ${workTone(row)}`}>{kind==='requests'&&['new','quotes','sent'].includes(stage)?wt(stage):t(str(row,'status'))}</span></td><td>{str(row,'requested_datetime')||stamp(row.created_at||row.last_message_at)||'—'}</td><td><button type="button" onClick={()=>void open(row)}>{wt(action)}</button></td></tr>;
+   {kind==='messages'&&sources&&<section className="svc-client-inbox">
+    <h3>{locale==='en'?'Customers':'Clients'}</h3>
+    <div>{[['all','Tous','All'],['unread','Non lus','Unread'],['active','À suivre','Follow up'],...(writable?[['new','Nouveau message','New message']]:[])].map(([key,fr,en])=><button type="button" key={key} aria-pressed={key===clientFilter} onClick={()=>{chooseClient(key);setOffset(0);}}>{locale==='en'?en:fr}</button>)}</div>
+    <input type="search" aria-label={locale==='en'?'Find a customer':'Rechercher un client'} placeholder={locale==='en'?'Find a customer':'Rechercher un client'} value={clientQuery} onChange={e=>{searchClient(e.target.value);setOffset(0);}}/>
+    {!readFailed&&!visibleRows.length&&<p>{clientQuery||clientFilter!=='all'?wt('noMatch'):locale==='en'?'No conversations':'Aucune conversation'}</p>}
+    {visibleRows.map(row=>{
+      const dest:Kind=row.thread_ref?'messages':row.request_ref?'requests':'reservations';
+      const name=str(row,'requester_name')||str(row,'requester')||'—';
+      const ref=String(row.thread_ref||row.request_ref||row.reservation_ref);
+      return <button type="button" className="svc-client-preview" key={dest+ref} onClick={()=>{if(dest==='messages')void open(row);else{pendingLink.current={kind:dest,ref};void choose(dest);}}}>
+       <span>{name.split(' ').map(v=>v[0]).slice(0,2).join('')}</span>
+       <span><strong>{name}</strong><small>{title(row)||(locale==='en'?'First contact':'Premier contact')}</small>{str(row,'preview')}</span>
+       <span>{stamp(row.last_message_at||row.created_at)}{Number(row.unread_count)>0&&<b>{Number(row.unread_count)}</b>}</span></button>;})}
+   </section>}
+   {kind!=='messages'&&!busy&&!readFailed&&sources&&!visibleRows.length&&<div className="svc-work-empty"><SellerWorkspaceIcon name={kind==='reservations'?'calendar':'work'}/><h3>{wt(filteredEmpty?(filter==='bookings'&&!service?'noPending':'noMatch'):kind==='requests'?'empty':missionTab?'noJobs':'noBookings')}</h3>{filteredEmpty?<button onClick={()=>{setFilter('all');setService('');setOffset(0);}}>{wt('reset')}</button>:kind==='requests'&&<><p>{wt('emptyHelp')}</p>{onNavigate&&<button className="svc-primary" onClick={()=>onNavigate('share')}>{wt('share')}</button>}</>}</div>}
+   {kind!=='messages'&&!!visibleRows.length&&<table className="svc-client-work"><thead><tr>{['client','service','status','date','action'].map(key=><th scope="col" key={key}>{wt(key)}</th>)}</tr></thead><tbody>{visibleRows.map(row=>{
+    const stage=requestStage(row),action=kind==='requests'?stage==='quotes'?'prepare':'viewRequest':missionTab?'viewJob':'viewBooking';
+    return <tr key={transactionRef(row)}><td>{str(row,'requester')||str(row,'requester_name')||'—'}</td><td>{title(row)}<small>{transactionRef(row)}</small></td><td><span className={`svc-work-status ${workTone(row)}`}>{kind==='requests'&&['new','quotes','sent'].includes(stage)?wt(stage):t(str(row,'status'))}</span></td><td>{str(row,'requested_datetime')||stamp(row.created_at||row.last_message_at)||'—'}</td><td><button type="button" onClick={()=>void open(row)}>{wt(action)}</button></td></tr>;
    })}</tbody></table>}
    <div className="transaction-actions">{start>0&&<button onClick={()=>setOffset(start-pageSize)}>{t('previous')}</button>}{start+pageSize<filtered.length&&<button onClick={()=>setOffset(start+pageSize)}>{t('more')}</button>}</div></fieldset>):
    <fieldset className="svc-work-detail" disabled={busy||command.busy||!!command.pending}><button type="button" onClick={refresh}>{t('back')}</button><h3>{title(detail)}</h3><p>{t(str(detail,'status'))}</p><p>{str(detail,'description')}</p><ServiceReviewedBrief value={detail.reviewed_brief} locale={locale}/>{branchLabel(detail)&&<p>📍 {branchLabel(detail)}</p>}

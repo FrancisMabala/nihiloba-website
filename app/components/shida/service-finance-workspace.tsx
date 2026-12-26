@@ -4,7 +4,7 @@ import {financialRequest} from "@/app/lib/services-financial-state";
 import {leaveWork} from "@/app/lib/restaurant-work";
 import {financeLabel,type FinanceLocale} from "@/app/lib/service-finance-workspace-copy";
 import {counterCopy} from "@/app/lib/services-counter-copy";
-import {type Report,type Offering,type Draft,type FinanceTab,period,localToday,exportDays} from "@/app/lib/service-finance-workspace";
+import {type Report,type Offering,type Draft,type FinanceTab,period,localToday,exportDays,netFlow,formatServiceAmount} from "@/app/lib/service-finance-workspace";
 import {ServiceFinanceForm} from "./service-finance-form";
 import {ShopIcon} from "./wenze-shop-icons";
 import {ManagementSecondaryTabs} from "./management-secondary-tabs";
@@ -13,7 +13,7 @@ import "./service-finance-workspace.css";
 type Props={openJob:(ref:string)=>void;base:string;binding:string;locale:FinanceLocale;offerings:Offering[];initialTab:FinanceTab;manual:boolean;
   journal:ReactNode;counter:(doc?:{sale:string;receipt:string})=>ReactNode;openCounterHistory?:()=>void;mission:ReactNode;activity:ReactNode;reports:boolean;initialClose:boolean};
 export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,initialTab,manual,journal,counter,openCounterHistory,mission,activity,reports,initialClose}:Props){
-  const t=(k:string)=>financeLabel(locale,k), money=(v:unknown)=>new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(Number(v));
+  const t=(k:string)=>financeLabel(locale,k), money=(v:unknown)=>formatServiceAmount(v,locale);
   const date=(day:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(day))return day;const value=new Date(`${day}T12:00:00Z`);return Number.isNaN(value.getTime())?day:new Intl.DateTimeFormat(locale,{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"}).format(value);};
   const [tab,setTab]=useState(initialTab),[activityOpen,setActivityOpen]=useState(false);
   const [mobileFiltersOpen,setMobileFiltersOpen]=useState(false);
@@ -57,14 +57,14 @@ export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,i
     {preset==="custom"&&<div className="sf-date-fields">{(["start","end"] as const).map(k=><label key={k}>{t(k)}<input type="date" value={range[k]} max={k==="start"?range.end:localToday()} min={k==="end"?range.start:undefined} onChange={e=>setRange({...range,[k]:e.target.value,previous:""})}/></label>)}</div>}</div>
     <p className="sf-range-label">{range.start===range.end?date(range.start):date(range.start)+" – "+date(range.end)}</p>
     {!report?<p role="status">{failed===key?<>{t("error")} <button onClick={()=>setVersion(n=>n+1)}>{t("retry")}</button></>:t("loading")}</p>:<>
-    {tab==="overview"&&<><div className="sf-metrics">{["billed","received","spent","outstanding","flow"].map(k=><section key={k} className={`sf-metric-${k}`}><span>{t(k)}</span><strong>{money(k==="flow"?Number(report.totals.received)-Number(report.totals.spent):report.totals[k])} {currency}</strong>{k==="flow"&&<small>{t("cashflow")}</small>}</section>)}</div>
+    {tab==="overview"&&<><div className="sf-metrics">{["received","outstanding","spent","flow","billed"].map(k=><section key={k} className={`sf-metric-${k}`}><span>{t(k)}</span><strong>{money(k==="flow"?netFlow(report.totals.received,report.totals.spent):report.totals[k])} {currency}</strong>{k==="flow"&&<small>{t("cashflow")}</small>}</section>)}</div>
       {manual&&<div className="sf-actions"><button className="sf-primary" onClick={async()=>{if(await leaveWork()){setTab("expenses");setDraft({kind:"expense"});}}}>{t("newExpense")}</button><button onClick={()=>void close()}>{t("close")}</button></div>}
       <section className="sf-card sf-recent"><h2>{t("latest")}</h2>{recentEntries.length===0?<p>{t("emptyRecent")}</p>:<ul>{recentEntries.map(e=><li key={e.ref+e.kind}><div><strong>{e.label||t(e.source)}</strong><small>{date(e.day)} · {t(e.kind==="received"?"receipts":"expenses")}</small></div><strong>{money(e.amount)} {currency}</strong><button className="sf-link" onClick={()=>void change(e.kind==="received"?"receipts":"expenses")}>{t("viewAll")}</button></li>)}</ul>}</section>
       <div className="sf-grid">{breakdown("methods",report.methods,"receipts")}{breakdown("categories",report.categories,"expenses")}</div>
       {report.closes.length>0&&<section className="sf-card"><h2>{t("closes")}</h2>{report.closes.map(c=><details key={c.ref}><summary>{t(c.mode)} · {date(c.start)} – {date(c.day)}</summary><dl>{["billed","received","spent","outstanding",...(c.mode==="drawer"?["expected","difference"]:[])].map(k=>field(k,c.snapshot[k]))}</dl><p>{c.note}</p>{c.adjusted&&<strong>{t("adjusted")}</strong>}</details>)}</section>}
     </>}
     {tab==="reports"&&<section className="sf-card"><div className="sf-actions"><button className="sf-primary" onClick={()=>exportDays(report,dailyHeaders,t("total"))}>{t("csv")}</button></div><div className="sf-table-scroll"><table><thead><tr>{dailyHeaders.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{report.days.map(d=><tr key={d.day}><td>{date(d.day)}</td>{(["billed","received","spent"] as const).map(k=><td key={k} data-label={t(k)}>{money(d[k])}</td>)}</tr>)}</tbody><tfoot><tr><th>{t("total")}</th>{["billed","received","spent"].map(k=><td key={k} data-label={t(k)}>{money(report.totals[k])}</td>)}</tr></tfoot></table></div>
-    <div className="sf-grid"><section className="sf-card"><h3>{t("flow")}</h3><strong>{money(Number(report.totals.received)-Number(report.totals.spent))} {currency}</strong></section>
+    <div className="sf-grid"><section className="sf-card"><h3>{t("flow")}</h3><strong>{money(netFlow(report.totals.received,report.totals.spent))} {currency}</strong></section>
     <section className="sf-card"><h3>{t("comparison")}</h3><p>{date(report.previous)} – {date(report.previous_end)}</p><strong>{money(report.previous_received)} → {money(report.totals.received)} {currency}</strong><p>{Number(report.previous_received)!==0?money((Number(report.totals.received)-Number(report.previous_received))*100/Math.abs(Number(report.previous_received)))+" %":money(Number(report.totals.received)-Number(report.previous_received))+" "+currency}</p></section></div>
     {breakdown("categories",report.categories,"expenses")}<h3>{t("margin")}</h3>{report.jobs.map(j=><details key={j.ref}><summary>{j.name} · {money(j.margin)} {currency} · {t("partial")}</summary><dl>{field("billed",j.billed)}{field("outstanding",j.outstanding)}{Object.entries(j.costs).map(([k,v])=>field(k,v))}</dl></details>)}</section>}
     {(tab==="receipts"||tab==="expenses")&&<div className="sf-split"><div className="sf-ledger"><div className="sf-ledger-actions"><button className="sf-primary sf-add-entry" onClick={()=>void open({kind:tab==="receipts"?"receipt":"expense"})}><ShopIcon name="plus"/>{t(tab==="receipts"?"newReceipt":"newExpense")}</button>{filter&&<button onClick={()=>setFilter("")}>{t(filter)} ×</button>}</div><section className="sf-card sf-entry-list">
@@ -78,7 +78,7 @@ export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,i
     {tab==="receipts"&&report.advances.filter(a=>Number(a.remaining)>0).map(a=><p key={a.ref}>{t("advance")} · {a.label} · {money(a.remaining)} {currency} <button onClick={()=>void open({kind:"apply",source:a.ref,label:a.label})}>{t("apply")}</button></p>)}
     {tab==="receipts"&&openCounterHistory&&<button type="button" onClick={openCounterHistory}>{counterCopy[locale].history}</button>}
     </section><button className="sf-history-row" onClick={()=>setShowHistory(!showHistory)} aria-expanded={showHistory}><ShopIcon name="history"/><span>{t("history")}</span><ShopIcon name="chevronRight"/></button></div>
-    {manual&&draft&&<div className="sf-form-panel"><ServiceFinanceForm key={JSON.stringify(draft)+version} draft={draft} base={base} binding={binding} report={report} locale={locale} offerings={offerings} onSaved={()=>{setDraft(null);setVersion(n=>n+1);}} onCancel={()=>setDraft(null)}/></div>}</div>}
+    {manual&&draft&&<div className={"sf-form-panel"+(draft.kind==="expense"||draft.kind==="schedule_edit"?" sf-expense-panel":"")}><ServiceFinanceForm key={JSON.stringify(draft)+version} draft={draft} base={base} binding={binding} report={report} locale={locale} offerings={offerings} onSaved={()=>{setDraft(null);setVersion(n=>n+1);}} onCancel={()=>setDraft(null)}/></div>}</div>}
 
     {showHistory&&<>{journal}{counter(documentRef)}</>}{mission}
     </>}</>}

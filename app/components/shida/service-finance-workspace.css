@@ -319,3 +319,30 @@
  .sf-workspace tr>*{display:flex;justify-content:space-between;text-align:start!important;border:0;padding:.3rem;gap:.6rem}
  .sf-workspace tr>[data-label]::before{content:attr(data-label);font-weight:600}
 }
+
+.sf-workspace .sf-metrics .sf-metric-received{background:#e5f8ea;color:#006c37}
+.sf-workspace .sf-metrics .sf-metric-outstanding{background:#e2f1ff;color:#115eaf}
+.sf-workspace .sf-metrics .sf-metric-spent{background:#fff2d6;color:#985400}
+.sf-workspace .sf-metrics .sf-metric-flow{background:#eee9ff;color:#6b37ad}
+.sf-workspace .sf-metrics .sf-metric-billed{background:transparent}
+.sf-workspace .sf-expense-panel .sf-form :is(input,select){border:1px solid transparent;border-radius:14px;background-color:#f3f5f5;min-height:44px;padding:.75rem}
+.sf-workspace .sf-expense-panel .sf-form :focus-visible{outline:3px solid #006c37;outline-offset:3px}
+@media(min-width:760px){
+ .sf-workspace .sf-split>.sf-form-panel.sf-expense-panel{inset:0;width:100%;background:#f5f7f6ec;padding:7vh 3vw;overflow:auto}
+ .sf-workspace .sf-expense-panel .sf-form{margin:auto;max-width:56rem;padding:2rem;border-radius:24px;background:white}
+ .sf-workspace .sf-expense-panel fieldset{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.25rem}
+ .sf-workspace .sf-expense-panel fieldset button{min-height:48px}
+}
+@media(max-width:759px){
+ .sf-workspace .sf-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+ .sf-workspace .sf-metrics section{display:flex;flex-direction:column;border-radius:16px;padding:.8rem}
+ .sf-workspace .sf-metrics section strong{order:-1}
+ .sf-workspace .sf-metrics section.sf-metric-billed{grid-column:1/-1;flex-direction:row-reverse;justify-content:space-between}
+}
+
+.sf-workspace .sf-expense-panel .sf-form{border:0;color:#162721}
+.sf-workspace .sf-expense-panel .sf-form h2{line-height:1.2;font-family:inherit;font-weight:700;font-size:1.65rem;margin:0 0 1.5rem}
+.sf-workspace .sf-expense-panel .sf-form label{font-weight:600;color:#52655e}
+.sf-workspace .sf-expense-panel .sf-save-expense{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:1rem;grid-column:1/-1;margin-top:1rem}
+.sf-workspace .sf-save-expense button{background:white;border:0;color:#00733d;font-weight:700}
+.sf-workspace .sf-save-expense button.sf-primary{border-radius:14px;background:#00733d;color:white;padding-inline:2rem}
