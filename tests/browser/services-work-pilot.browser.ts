@@ -217,3 +217,27 @@ test.describe('adopted pilot',()=>{
   }
  });
 });
+
+test('Work history restores the selected personal Services pane',async({page})=>{
+ await workPilotFixture(page);
+ await page.setViewportSize({width:393,height:860});
+ await page.goto(route("fr","work&tab=messages"));
+ const messages=page.locator(".management-clients");
+ await expect(messages).toBeVisible();
+ await page.locator(".management-services-nav").getByRole("button",{name:"Plus",exact:true}).click();
+ await page.locator(".svc-plus button").filter({hasText:"Demandes et missions"}).click();
+ const requests=page.locator('.svc-work-toolbar [data-key="requests"]');
+ await expect(requests).toBeVisible();
+ await expect(messages).toBeHidden();
+ await page.goBack();
+ await expect(page.locator(".svc-plus")).toBeVisible();
+ await page.goBack();
+ await expect(messages).toBeVisible();
+ await page.goForward();
+ await expect(page.locator(".svc-plus")).toBeVisible();
+ await page.goForward();
+ await expect(requests).toBeVisible();
+ await expect(messages).toBeHidden();
+ await page.goto(route("fr","work&tab=reservations"));
+ await expect(page.locator('.svc-work-toolbar [data-key="reservations"][aria-selected="true"],.svc-work-toolbar [data-key="reservations"][aria-pressed="true"]')).toBeVisible();
+});

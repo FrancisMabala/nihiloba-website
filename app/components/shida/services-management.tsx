@@ -108,6 +108,10 @@ function draftFor(current:Offering|undefined):Record<string,string>{return curre
  coverage:(current.offer_terms?.delivery?.communes??(communes.includes(current.commune??"")?[current.commune!]:[])).join(","),venue:current.offer_terms?.delivery?.workplace??"",name:current.name,service_name:current.service_name,category:current.category,description:current.description??"",service_duration_minutes:String(current.service_duration_minutes??""),commune:current.commune??"",service_location_type:savedChoice(current.service_location_type,["public_place","private_home"]),home_service_available:savedChoice(current.home_service_available,["yes","no"]),booking_mode:savedChoice(current.booking_mode,["flexible","time_slots"]),availability:current.availability??""}:{};}
 const detailInputLimits:Record<string,number>={name:200,service_name:200,commune:200,availability:1000};
 const unavailable:Record<Locale,string>={en:"This saved service is no longer available in your Personal area.",fr:"Ce service enregistré n’est plus accessible dans votre espace personnel.",ln:"Mosala oyo ebombami ezali lisusu te na esika na yo moko.",sw:"Huduma hii iliyohifadhiwa haipatikani tena katika eneo lako binafsi."};
+function workTab(tab:string|null) {
+ return tab==="messages"||tab==="reservations" ? tab : "requests";
+}
+
 export function ServicesManagement({binding,locale,accountName="",offeringRef=null,onUnauthorized}:{binding:string;accountName?:string;locale:string;offeringRef?:string|null;onUnauthorized?:()=>void}) {
  const lang:Locale = locale in words ? locale as Locale : "fr", t=words[lang], ui=providerCopy[lang],lc=lifecycleCopy[lang],design=workspaceCopy[lang],pro=professionalCopy[lang];
  const {request:confirmAction,confirmation}=useConfirmation(lang);
@@ -137,7 +141,7 @@ export function ServicesManagement({binding,locale,accountName="",offeringRef=nu
  const [editorOpen,setEditorOpen]=useState(!!offeringRef),[editorStep,setEditorStep]=useState(1),[packageOpen,setPackageOpen]=useState(false);
  const [settingUp,setSettingUp]=useState(()=>typeof window!=="undefined"&&new URLSearchParams(window.location.search).get("intent")==="create");
  const entry=marketplaceEntryCopy[lang],setup=entry.services;
- useEffect(()=>{const url=new URL(window.location.href);let value=url.searchParams.get("view");if(value==="work"&&url.searchParams.get("tab")==="messages")setInitialKind("messages");if(value==="reports"){value="finance";setFinanceTab("reports");}else if(value==="finance"){const tab=url.searchParams.get("tab");if(tab&&["overview","receipts","expenses","reports"].includes(tab))setFinanceTab(tab as FinanceTab);setCloseOpen(url.searchParams.get("close")==="1");}else if(value==="documents"||value==="counter"&&url.searchParams.get("tab")==="history"){setCounterHistoryEntry(true);if(value==="documents"){value="counter";url.searchParams.set("view","counter");url.searchParams.set("tab","history");window.history.replaceState(null,"",url);}}if(value==="settings"){setDocumentTab("appearance");value="templates";url.searchParams.set("view",value);url.searchParams.set("tab","appearance");window.history.replaceState(null,"",url);}else if(value==="templates"){const tab=url.searchParams.get("tab");if(tab==="appearance"||tab==="bill")setDocumentTab(tab);}if(value==="share"){setShareTarget(url.searchParams.get("service")??url.searchParams.get("offering")??offeringRef??"");value="services";url.searchParams.set("view",value);window.history.replaceState(null,"",url);}if(value&&["plus","profile","activity","overview","available","proposals","services","calendar","work","finance","reports","templates","settings","share","counter"].includes(value)){setView(value as ProviderView);setVisited(new Set([value as ProviderView]));}},[]);
+ useEffect(()=>{const url=new URL(window.location.href);let value=url.searchParams.get("view");if(value==="work")setInitialKind(workTab(url.searchParams.get("tab")));if(value==="reports"){value="finance";setFinanceTab("reports");}else if(value==="finance"){const tab=url.searchParams.get("tab");if(tab&&["overview","receipts","expenses","reports"].includes(tab))setFinanceTab(tab as FinanceTab);setCloseOpen(url.searchParams.get("close")==="1");}else if(value==="documents"||value==="counter"&&url.searchParams.get("tab")==="history"){setCounterHistoryEntry(true);if(value==="documents"){value="counter";url.searchParams.set("view","counter");url.searchParams.set("tab","history");window.history.replaceState(null,"",url);}}if(value==="settings"){setDocumentTab("appearance");value="templates";url.searchParams.set("view",value);url.searchParams.set("tab","appearance");window.history.replaceState(null,"",url);}else if(value==="templates"){const tab=url.searchParams.get("tab");if(tab==="appearance"||tab==="bill")setDocumentTab(tab);}if(value==="share"){setShareTarget(url.searchParams.get("service")??url.searchParams.get("offering")??offeringRef??"");value="services";url.searchParams.set("view",value);window.history.replaceState(null,"",url);}if(value&&["plus","profile","activity","overview","available","proposals","services","calendar","work","finance","reports","templates","settings","share","counter"].includes(value)){setView(value as ProviderView);setVisited(new Set([value as ProviderView]));}},[]);
  async function navigate(next:ProviderView,kind?:"requests"|"reservations"|"messages",filter:WorkFilter="all"){
   if(next==="finance"&&view!=="counter"){setCloseOpen(false);}
   const reports=next==="reports",appearance=next==="settings";
@@ -158,6 +162,14 @@ export function ServicesManagement({binding,locale,accountName="",offeringRef=nu
   const back=async()=>{
    const url=new URL(window.location.href),next=url.searchParams.get("view"),tab=url.searchParams.get("tab");
    if(!await leaveWork()){window.history.forward();return;}
+   if(next==="work"&&tab){
+    setInitialKind(workTab(tab));
+    setInitialFilter("all");
+    setTodayTask(null);
+    setCalendarBooking(null);
+    setWorkVisit(value=>value+1);
+   }
+   if(next==="counter")setCounterHistoryEntry(tab==="history");
    if(next==="templates")setDocumentTab(tab==="bill"||tab==="appearance"?tab:"quote");
    if(next==="finance")setFinanceTab(tab==="reports"||tab==="receipts"||tab==="expenses"?tab:"overview");
    const key=(next||"overview") as ProviderView;
