@@ -162,7 +162,7 @@ export function ServicesManagement({binding,locale,accountName="",offeringRef=nu
   const back=async()=>{
    const url=new URL(window.location.href),next=url.searchParams.get("view"),tab=url.searchParams.get("tab");
    if(!await leaveWork()){window.history.forward();return;}
-   if(next==="work"&&tab){
+   if(next==="work"){
     setInitialKind(workTab(tab));
     setInitialFilter("all");
     setTodayTask(null);

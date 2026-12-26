@@ -238,6 +238,18 @@ test('Work history restores the selected personal Services pane',async({page})=>
  await page.goForward();
  await expect(requests).toBeVisible();
  await expect(messages).toBeHidden();
+ await page.goto(route("fr","work"));
+ await expect(requests).toBeVisible();
+ const menu=page.locator(".management-services-nav");
+ await menu.getByRole("button",{name:"Plus",exact:true}).click();
+ await expect(page.locator(".svc-plus")).toBeVisible();
+ await menu.getByRole("button",{name:"Clients",exact:true}).click();
+ await expect(messages).toBeVisible();
+ await page.goBack();
+ await expect(page.locator(".svc-plus")).toBeVisible();
+ await page.goBack();
+ await expect(requests).toBeVisible();
+ await expect(messages).toBeHidden();
  await page.goto(route("fr","work&tab=reservations"));
  await expect(page.locator('.svc-work-toolbar [data-key="reservations"][aria-selected="true"],.svc-work-toolbar [data-key="reservations"][aria-pressed="true"]')).toBeVisible();
 });
