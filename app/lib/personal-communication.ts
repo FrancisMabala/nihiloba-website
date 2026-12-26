@@ -4,7 +4,7 @@ type Group=typeof groups[number];
 type Row={enabled:boolean;revision:number};
 type Email=Row&{category:Group};
 type Offers=Row&{policy:"inbox-offers-v1"};
-type Choices={synthetic:false;email_available:boolean;generation:string|null;marketing:Offers;preferences:Email[]};
+type Choices={synthetic:false;email_available:boolean;email_delivery_configured?:true;generation:string|null;marketing:Offers;preferences:Email[]};
 
 function row(raw:unknown):Row{
  if(!raw||typeof raw!=="object")throw Error();
@@ -33,6 +33,7 @@ export function readChoices(raw:unknown):Choices{
  const preferences=data.preferences.map(email);
  if(new Set(preferences.map(x=>x.category)).size!==preferences.length)throw Error();
  return {synthetic:false,email_available:data.email_available,generation:data.email_available?version(data.generation):null,
+   ...(data.email_available&&data.email_delivery_configured===true?{email_delivery_configured:true as const}:{}),
    preferences,marketing:offers(data.marketing)};
 }
 export function editChoice(path:string,raw:unknown){

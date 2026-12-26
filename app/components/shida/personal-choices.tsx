@@ -5,6 +5,12 @@ import {mySpaceCopy} from "../../lib/my-space-refinement-copy";
 import {spaceSettingsCopy} from "../../lib/space-settings-copy";
 import {securityText} from "../../lib/account-security-copy";
 
+const configured={
+ fr:"Seules les alertes choisies sont envoyées à votre e-mail vérifié. Les alertes de sécurité restent séparées.",
+ en:"Only selected activity alerts go to your verified email. Security alerts stay separate.",
+ ln:"Mayebisi oyo oponi nde ekokóma na e-mail oyo endimami. Mayebisi ya bokengi etikali ndenge ezalaki.",
+ sw:"Arifa ulizochagua pekee ndizo zitatumwa kwa barua pepe yako iliyothibitishwa. Arifa za usalama zinabaki tofauti.",
+};
 const labels={
  fr:["E-mail et offres SHIDA","Offres dans ma boîte SHIDA uniquement","Recevoir les offres","Retirer mon accord","Préférences e-mail","Vérifiez votre e-mail de connexion pour choisir les catégories.","Enregistrer mon accord","Retirer mon accord","Ces choix ne changent pas les alertes de sécurité. L’envoi par e-mail n’est pas encore actif."],
  en:["Email and SHIDA offers","Offers in my SHIDA inbox only","Receive offers","Withdraw consent","Email preferences","Verify your sign-in email to choose categories.","Opt in","Opt out","These choices do not affect security alerts. Email delivery is not yet active."],
@@ -64,7 +70,7 @@ function Editor({binding,locale}:Props){
  return <fieldset disabled={busy}>
   <legend>{t[1]}</legend>
   <button type="button" onClick={()=>void save("offers",{...offer,enabled:!offer.enabled})}>{t[offer.enabled?3:2]}</button>
-  <p>{t[8]}</p>
+  {state.email_available&&<p>{state.email_delivery_configured?configured[locale]:t[8]}</p>}
   {state.email_available?<><label>{t[4]}<select value={index} onChange={event=>{select(Number(event.target.value));confirm(false);}}>
     {categories[locale].map((label,i)=><option value={i} key={groups[i]}>{label}</option>)}
    </select></label>

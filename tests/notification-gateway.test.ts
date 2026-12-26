@@ -67,4 +67,8 @@ it("limits communication to the bound Personal session with exact consent change
  expect(await conflict.json()).toEqual({detail:"notification_unavailable"});
  upstream.mockResolvedValueOnce(Response.json({...choices,synthetic:true}));
  expect((await GET(request(root),context(root))).status).toBe(503);
+ upstream.mockImplementationOnce(async()=>Response.json({...choices,email_delivery_configured:true,login_email:"never"}));
+ expect(await (await GET(request(root),context(root))).json()).toEqual({...choices,email_delivery_configured:true});
+ upstream.mockImplementationOnce(async()=>Response.json({...choices,email_delivery_configured:"true"}));
+ expect(await (await GET(request(root),context(root))).json()).toEqual(choices);
 });
