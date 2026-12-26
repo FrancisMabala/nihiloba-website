@@ -1,6 +1,7 @@
 "use client";
 import {ServicesRefreshIcon} from "./services-mobile-controls";
-import {ManagementLoadingState,ManagementTabs} from "./management-dashboard-controls";
+import {ManagementLoadingState} from "./management-dashboard-controls";
+import {ClientToolbar,FollowAction,HorizontalFilterBar} from "./management-ui";
 import {readWorkList} from "../../lib/services-work-list";
 import {ServicesWorkSummary} from './services-work-summary';
 import {workText} from '../../lib/services-work-copy';
@@ -23,7 +24,7 @@ import {DocumentEditor} from './service-document-editor';
 import {DocumentPaper} from './service-document-paper';
 import {docWords,type DocumentFields,type Paper} from '../../lib/service-document';
 import {ServicesBillPanel} from './services-bill-panel';
-import {ServicesTemplatePicker} from './services-template-library';
+import {ServicesTemplatePicker,type TemplateTarget} from './services-template-library';
 import {ServicesCustomerHistory} from './services-customer-history';
 import {TrustBlockControl} from './trust-block-control';
 import {TrustConversationReport} from './trust-conversation-report';
@@ -37,9 +38,10 @@ const actions=(row:Row)=>Array.isArray(row.actions)?row.actions as string[]:[];
 const branchLabel=(row:Row)=>{const branch=row.selected_branch as Row|undefined;return branch?String(branch.name??'')+' · '+String(branch.broad_area??''):'';};
 const inputDate=serviceLocalInput;
 
-type Props={activeView?:boolean;issuer?:string;accent?:string;base:string;binding:string;locale:ServicesLocale;initialKind?:Kind;initialReservationRef?:string|null;offeringRef?:string|null;offerings?:{public_ref:string;service_name:string}[];initialFilter?:WorkFilter;initialTask?:ServiceTaskLink|null;billAvailable:boolean;financeAvailable:boolean;onDenied:()=>void;onNavigate?:(view:ProviderView)=>void;calendarAvailable?:boolean;quotesAvailable?:boolean;refreshToken?:number;onBusy?:(busy:boolean)=>void};
+type Props={activeView?:boolean;issuer?:string;accent?:string;base:string;binding:string;locale:ServicesLocale;initialKind?:Kind;initialReservationRef?:string|null;offeringRef?:string|null;offerings?:{public_ref:string;service_name:string}[];initialFilter?:WorkFilter;initialTask?:ServiceTaskLink|TemplateTarget|null;quoteTemplates?:boolean;billTemplates?:boolean;billAvailable:boolean;financeAvailable:boolean;onDenied:()=>void;onNavigate?:(view:ProviderView)=>void;calendarAvailable?:boolean;quotesAvailable?:boolean;refreshToken?:number;onBusy?:(busy:boolean)=>void};
 export function ServicesTransactions(props:Props){return <BoundTransactions key={`${props.base}:${props.binding}`} {...props}/>;}
-function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,initialKind='requests',initialReservationRef=null,offerings=[],offeringRef,initialFilter="all",initialTask=null,billAvailable,financeAvailable,onDenied,onNavigate,refreshToken=0,onBusy}:Props) {
+function BoundTransactions({quoteTemplates=false,billTemplates=false,activeView=true,issuer,accent,base,binding,locale,initialKind='requests',initialReservationRef=null,offerings=[],offeringRef,initialFilter="all",initialTask=null,billAvailable,financeAvailable,onDenied,onNavigate,refreshToken=0,onBusy}:Props) {
+ const target=initialTask&&"template" in initialTask?initialTask:null;
  const visible=useRef(activeView);useEffect(()=>{visible.current=activeView;},[activeView]);
  const [filter,setFilter]=useState<WorkFilter>(initialFilter);
  const [missionTab,setMissionTab]=useState(initialFilter==='jobs'),[service,setService]=useState(offeringRef||''),[sources,setSources]=useState<Record<Kind,Row[]>|null>(null);
@@ -151,14 +153,7 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
   if(pendingCommand.current||!(await leaveWork()))return;
   clear();setFilter(nextFilter);setMissionTab(missions);setOffset(0);setKind(next);setNotice('');
  }
- const tabs=useRef<HTMLDivElement>(null);
- useEffect(()=>{
-  const strip=tabs.current,selected=strip?.querySelector<HTMLElement>('[aria-pressed=true]');
-  if(!strip||!selected||!strip.closest('.shida-responsive'))return;
-  const outer=strip.getBoundingClientRect(),inner=selected.getBoundingClientRect();
-  if(inner.left<outer.left+6)strip.scrollLeft-=outer.left+6-inner.left;
-  else if(inner.right>outer.right-6)strip.scrollLeft+=inner.right-outer.right+6;
- },[kind,missionTab,detail]);
+ const [clientOffset,setClientOffset]=useState(0);
  const pageSize=20;
  const scoped=(source:Kind)=>sources?.[source].filter(row=>(!offerings.length||offerings.some(item=>item.public_ref===row.offering_ref))&&(!service||row.offering_ref===service))??null;
  const [clientQuery,searchClient]=useState(''),[clientFilter,chooseClient]=useState('all');
@@ -167,7 +162,7 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
  const writable=scoped('messages')?.some(r=>r.status==='writable');
  const clients=[...scoped('messages')??[],...[...(scoped('requests')??[]).filter(r=>!r.reservation_ref||!booked.has(r.reservation_ref)),...scoped('reservations')??[]].filter(r=>!linked.has(r.request_ref??r.reservation_ref))]
   .filter(r=>(clientFilter==='all'||clientFilter==='unread'&&Number(r.unread_count)>0||clientFilter==='new'&&r.thread_ref&&r.status==='writable'||
-   clientFilter==='active'&&['pending','submitted','in_review'].includes(String(r.booking_status??r.status).toLowerCase()))&&
+   clientFilter==='follow'&&r.follow_up===true)&&
    ['requester','requester_name','title','preview','service_name','offering'].some(key=>str(r,key).toLowerCase().includes(clientQuery.trim().toLowerCase())))
   .sort((a,b)=>(Date.parse(String(b.last_message_at||b.updated_at||b.created_at))||0)-(Date.parse(String(a.last_message_at||a.updated_at||a.created_at))||0));
  const filtered=kind==='messages'?clients:(scoped(kind)||[]).filter(row=>workMatches(row,filter,kind)&&(!missionTab||workMatches(row,'jobs','reservations')||workMatches(row,'closed','reservations')));
@@ -191,7 +186,9 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
  if(command.status==='denied')return <p role="alert">{t('denied')}</p>;
  return <section className="services-transactions svc-financial-panel svc-work" aria-label={t('workspace')}>
   {!detail&&<><ServicesWorkSummary requests={scoped('requests')} reservations={scoped('reservations')} locale={locale} onSelect={choose} failed={readFailed&&!sources} disabled={busy||command.busy||!!command.pending}/>
-  <fieldset disabled={busy||command.busy||!!command.pending}><div className="svc-work-toolbar"><ManagementTabs tabRef={tabs} className="svc-work-tabs" label={t('workspace')}>{(['requests','reservations','missions','messages'] as const).map(tab=><button type="button" key={tab} aria-pressed={missionTab?tab==='missions':kind===tab} onClick={()=>choose(tab==='missions'?'reservations':tab,tab==='missions'?'jobs':'all',tab==='missions')}>{tab==='missions'?wt('missions'):tab==='requests'?wt('requestList'):t(tab)}</button>)}</ManagementTabs><div className="svc-work-mobile-actions">{(offerings.length>1||kind!=='messages')&&<button type="button" className="svc-work-mobile-filter-open" onClick={openFilters}><ShopIcon name="slidersHorizontal"/>{wt('filters')}{activeFilterCount>0&&` (${activeFilterCount})`}</button>}<button type="button" className="svc-icon-button" aria-label={t("refresh")} aria-busy={busy} disabled={busy||command.busy} onClick={()=>void refresh()}><ServicesRefreshIcon/></button></div></div>
+  <fieldset disabled={busy||command.busy||!!command.pending}><div className="svc-work-toolbar"><HorizontalFilterBar label={t("workspace")} value={missionTab?"missions":kind}
+    items={(['requests','reservations','missions','messages'] as const).map(key=>({key,label:key==='missions'?wt('missions'):key==='requests'?wt('requestList'):t(key)}))}
+    onChange={tab=>choose(tab==='missions'?'reservations':tab,tab==='missions'?'jobs':'all',tab==='missions')}/><div className="svc-work-mobile-actions">{(offerings.length>1||kind!=='messages')&&<button type="button" className="svc-work-mobile-filter-open" onClick={openFilters}><ShopIcon name="slidersHorizontal"/>{wt('filters')}{activeFilterCount>0&&` (${activeFilterCount})`}</button>}<button type="button" className="svc-icon-button" aria-label={t("refresh")} aria-busy={busy} disabled={busy||command.busy} onClick={()=>void refresh()}><ServicesRefreshIcon/></button></div></div>
   <div className="svc-work-filters">{offerings.length>1&&<label>{wt('service')}<select value={service} onChange={e=>{setService(e.target.value);setOffset(0);}}><option value="">{wt('allServices')}</option>{offerings.map(row=><option key={row.public_ref} value={row.public_ref}>{row.service_name}</option>)}</select></label>}
   {kind!=='messages'&&<label>{wt('status')}<select value={filter} onChange={e=>{setFilter(e.target.value as WorkFilter);setOffset(0);}}>{filterOptions.map(value=><option key={value} value={value}>{wt(value)}</option>)}</select></label>}</div></fieldset><dialog ref={filterDialog} className="svc-work-filter-dialog" aria-label={wt('filters')}><h3>{wt('filters')}</h3>{offerings.length>1&&<label>{wt('service')}<select value={draftService} onChange={event=>setDraftService(event.target.value)}><option value="">{wt('allServices')}</option>{offerings.map(row=><option key={row.public_ref} value={row.public_ref}>{row.service_name}</option>)}</select></label>}{kind!=='messages'&&<label>{wt('status')}<select value={draftFilter} onChange={event=>setDraftFilter(event.target.value as WorkFilter)}>{filterOptions.map(value=><option key={value} value={value}>{wt(value)}</option>)}</select></label>}<div className="svc-work-filter-actions"><button type="button" onClick={()=>filterDialog.current?.close()}>{wt('cancel')}</button><button type="button" onClick={()=>{setDraftFilter('all');setDraftService('');}}>{wt('reset')}</button><button type="button" onClick={applyFilters}>{wt('apply')}</button></div></dialog></>}
   {(busy||command.busy)&&detail&&<ManagementLoadingState label={t('loading')}/>}{notice&&<p role="status">{notice}</p>}
@@ -199,9 +196,7 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
   {command.pending&&<button type="button" disabled={busy||command.busy} onClick={()=>void retry()}>{t('retry')}</button>}
   {!detail?(busy||command.busy?<ManagementLoadingState label={t('loading')}/>:<fieldset className="svc-work-list" disabled={!!command.pending}>
    {kind==='messages'&&sources&&<section className="svc-client-inbox">
-    <h3>{locale==='en'?'Customers':'Clients'}</h3>
-    <div>{[['all','Tous','All'],['unread','Non lus','Unread'],['active','À suivre','Follow up'],...(writable?[['new','Nouveau message','New message']]:[])].map(([key,fr,en])=><button type="button" key={key} aria-pressed={key===clientFilter} onClick={()=>{chooseClient(key);setOffset(0);}}>{locale==='en'?en:fr}</button>)}</div>
-    <input type="search" aria-label={locale==='en'?'Find a customer':'Rechercher un client'} placeholder={locale==='en'?'Find a customer':'Rechercher un client'} value={clientQuery} onChange={e=>{searchClient(e.target.value);setOffset(0);}}/>
+    <ClientToolbar initialOffset={clientOffset} onOffset={setClientOffset} locale={locale} query={clientQuery} onQuery={q=>{searchClient(q);setOffset(0);}} filter={clientFilter} onFilter={key=>{chooseClient(key);setOffset(0);}} writable={!!writable}/>
     {!readFailed&&!visibleRows.length&&<p>{clientQuery||clientFilter!=='all'?wt('noMatch'):locale==='en'?'No conversations':'Aucune conversation'}</p>}
     {visibleRows.map(row=>{
       const dest:Kind=row.thread_ref?'messages':row.request_ref?'requests':'reservations';
@@ -220,7 +215,7 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
    <div className="transaction-actions">{start>0&&<button onClick={()=>setOffset(start-pageSize)}>{t('previous')}</button>}{start+pageSize<filtered.length&&<button onClick={()=>setOffset(start+pageSize)}>{t('more')}</button>}</div></fieldset>):
    <fieldset className="svc-work-detail" disabled={busy||command.busy||!!command.pending}><button type="button" onClick={refresh}>{t('back')}</button><h3>{title(detail)}</h3><p>{t(str(detail,'status'))}</p><p>{str(detail,'description')}</p><ServiceReviewedBrief value={detail.reviewed_brief} locale={locale}/>{branchLabel(detail)&&<p>📍 {branchLabel(detail)}</p>}
     {kind==='requests'&&<><p>{str(detail,'requester')} · {str(detail,'preferred_date')} {str(detail,'preferred_start_time')}</p><div className="transaction-actions">{actions(detail).filter(a=>['review','decline'].includes(a)).map(a=><button key={a} onClick={()=>begin(a)}>{t(a)}</button>)}{!!detail.can_create_quote&&!detail.draft_quote_ref&&<button onClick={()=>begin('create_quote')}>{docWords(locale).start}</button>}{!!detail.reservation_ref&&<button onClick={async ()=>{if(!(await leaveWork()))return;pendingBooking.current=str(detail,'reservation_ref');setKind('reservations');setOffset(0);}}>{t('view_reservation')}</button>}</div>
-     {!form&&(!!detail.can_create_quote&&!detail.draft_quote_ref||quote?.status==='DRAFT')&&<ServicesTemplatePicker key={`${transactionRef(detail)}:${quote?.quote_ref??'new'}`} base={base} binding={binding} locale={locale} kind="quote" targetRef={transactionRef(detail)} targetRevision={Number(quote?.status==='DRAFT'?quote.revision:detail.revision)} draftRef={quote?.status==='DRAFT'?str(quote,'quote_ref'):undefined} onApplied={value=>{void (async()=>{await open(detail);await openQuote({quote_ref:String(value.quote_ref)});})();}}/>}
+     {quoteTemplates&&!form&&(!!detail.can_create_quote&&!detail.draft_quote_ref||quote?.status==='DRAFT')&&<ServicesTemplatePicker initialTemplate={target?.ref===transactionRef(detail)?target.template:undefined} key={`${transactionRef(detail)}:${quote?.quote_ref??'new'}`} base={base} binding={binding} locale={locale} kind="quote" targetRef={transactionRef(detail)} targetRevision={Number(quote?.status==='DRAFT'?quote.revision:detail.revision)} draftRef={quote?.status==='DRAFT'?str(quote,'quote_ref'):undefined} onApplied={value=>{void (async()=>{await open(detail);await openQuote({quote_ref:String(value.quote_ref)});})();}}/>}
      <h4>{t('history')}</h4>{quotes.length===0&&<p>{t('empty')}</p>}{quotes.map(row=><button className="transaction-row" key={str(row,'quote_ref')} onClick={()=>void openQuote(row)}>{t('quote')} · {t(str(row,'status'))} · {str(row,'amount')} {str(row,'currency')}<span>{stamp(row.sent_at||row.created_at)}</span></button>)}<div className="transaction-actions">{quoteOffset>0&&<button onClick={()=>void historyPage(quoteOffset-10)}>{t('previous')}</button>}{quoteMore&&<button onClick={()=>void historyPage(quoteOffset+10)}>{t('more')}</button>}</div>
      {quote&&<article>{!form&&<DocumentPaper locale={locale} paper={quotePaper(false)}/>} {quote.status==='ACCEPTED'&&!!quote.reservation_ref&&billAvailable&&<button type='button' onClick={async()=>{if(!await leaveWork())return;setPrepareBill(str(quote,'reservation_ref'));pendingBooking.current=str(quote,'reservation_ref');setKind('reservations');setOffset(0);}}>{locale==='fr'?'Préparer la facture':docWords(locale).bill}</button>}{branchLabel(quote)&&<p>📍 {branchLabel(quote)}</p>}<h4>{t('quote')} · {t(str(quote,'status'))}</h4>{quote.status==='DRAFT'&&<p>{t('private')}</p>}<p>{str(quote,'amount')} {str(quote,'currency')} · {String(quote.duration_minutes??'')} {t('duration')}</p><p>{str(quote,'pricing_description')}</p><p>{str(quote,'terms')}</p><p>{t('scheduled')}: {stamp(quote.proposed_start)} — {stamp(quote.proposed_end)}</p><p>{t('expires')}: {stamp(quote.expires_at)}</p><p>{t('schedule_note')}</p><div className="transaction-actions">{actions(quote).filter(a=>['edit','send','withdraw'].includes(a)).map(a=><button key={a} onClick={()=>begin(a)}>{t(a)}</button>)}</div></article>}
     </>}
@@ -228,12 +223,22 @@ function BoundTransactions({activeView=true,issuer,accent,base,binding,locale,in
      <ServicesCustomerHistory key={transactionRef(detail)} reservationRef={transactionRef(detail)} onDenied={clearHistoryAccess} base={base} binding={binding} locale={locale} financeAvailable={financeAvailable} onOpen={async (target,ref,quoteRef)=>{if(!(await leaveWork()))return;pendingLink.current={kind:target,ref,quoteRef};if(kind===target&&offset===0)void load();else{setKind(target);setOffset(0);}}}/>
      <h4>{t('history')}</h4>{['confirmed_at','started_at','completed_at','cancelled_at','no_show_at'].filter(key=>lifecycle?.[key]).map(key=><p key={key}>{t(({confirmed_at:'confirmed',started_at:'in_progress',completed_at:'completed',cancelled_at:'cancelled',no_show_at:'no_show_reported'} as Record<string,string>)[key])} · {stamp(lifecycle![key])}</p>)}
      {!!lifecycle?.accepted_quote&&<p>{t('quote')} · {str(lifecycle.accepted_quote as Row,'amount')} {str(lifecycle.accepted_quote as Row,'currency')} · {str(lifecycle.accepted_quote as Row,'terms')}</p>}
-     {!form&&billAvailable&&<ServicesBillPanel key={transactionRef(detail)} base={base} binding={binding} locale={locale}
+     {!form&&billAvailable&&<ServicesBillPanel templates={billTemplates} initialTemplate={target?.ref===transactionRef(detail)?target.template:undefined} key={transactionRef(detail)} base={base} binding={binding} locale={locale}
       initialPrepare={prepareBill===transactionRef(detail)} mission={title(detail)} client={str(detail,"requester")||str(detail,"requester_name")} reservationRef={transactionRef(detail)} reservationRevision={Number(lifecycle?.revision??detail.revision)}
       status={str(lifecycle??detail,'status')} blocked={!!lifecycle?.no_show_at||['OPEN','UNDER_REVIEW'].includes(str((lifecycle?.dispute??{}) as Row,'status'))}/>}
      {proposal&&<article><p>{t('propose')} · {t(str(proposal,'status'))} · Kinshasa</p><p>{stamp(proposal.proposed_start)} {stamp(proposal.proposed_start_at)} — {stamp(proposal.proposed_end)} {stamp(proposal.proposed_end_at)}</p><p>{str(proposal,'description')}</p>{!!proposal.actionable&&actions(proposal).map(a=><button key={a} onClick={()=>begin(`reschedule_${a}`)}>{t(a==='accept'?'confirm':'reject')}</button>)}</article>}
     </>}
-    {kind==='messages'&&<><TrustBlockControl locale={locale} binding={binding} marketplace="services" contextRef={str(detail,'thread_ref')}/><TrustConversationReport locale={locale} binding={binding} marketplace="services" threadRef={str(detail,'thread_ref')}/><WenzeConversationSafety locale={locale} threadRef={str(detail,'thread_ref')} body={fields.body||''}/><h4>{t('history')}</h4>{list(detail,'messages').map((row,index)=><p key={index}><strong>{str(row,'sender_name')||t(str(row,'sender'))}</strong> · {stamp(row.created_at)}<br/><span>{str(row,'body')}</span></p>)}<div className="transaction-actions">{messageOffset>0&&<button onClick={()=>void messagePage(Math.max(0,messageOffset-20))}>{t('previous')}</button>}{!!detail.has_more&&<button onClick={()=>void messagePage(messageOffset+20)}>{t('more')}</button>}{actions(detail).filter(a=>a!=='read').map(a=><button key={a} onClick={()=>begin(a==='send'?'reply':a)}>{t(a==='send'?'reply':a)}</button>)}</div></>}
+    {kind==='messages'&&<>{typeof detail.follow_up==="boolean"&&typeof detail.offering_ref==="string"&&<FollowAction key={str(detail,"thread_ref")} locale={locale} value={detail.follow_up} failed={t("load_failed")} save={async follow_up=>{
+      const ref=str(detail,"thread_ref");
+      try{
+       const result=await financialRequest<Row>(binding,`${base}/transactions/messages/${ref}/follow-up/`,"POST",JSON.stringify({workspace_ref:detail.offering_ref,follow_up}));
+       if(result.follow_up!==follow_up)throw Error();
+       if(!alive.current||revoked.current)return;
+       setDetail(old=>old?.thread_ref===ref?{...old,follow_up}:old);
+       const cached=sourceCache.current;
+       if(cached){const next={...cached,messages:cached.messages.map(r=>r.thread_ref===ref?{...r,follow_up}:r)};sourceCache.current=next;setSources(next);}
+      }catch(e){if(e instanceof Error&&["401","403","404"].includes(e.message))revoke();throw e;}
+     }}/>}<TrustBlockControl locale={locale} binding={binding} marketplace="services" contextRef={str(detail,'thread_ref')}/><TrustConversationReport locale={locale} binding={binding} marketplace="services" threadRef={str(detail,'thread_ref')}/><WenzeConversationSafety locale={locale} threadRef={str(detail,'thread_ref')} body={fields.body||''}/><h4>{t('history')}</h4>{list(detail,'messages').map((row,index)=><p key={index}><strong>{str(row,'sender_name')||t(str(row,'sender'))}</strong> · {stamp(row.created_at)}<br/><span>{str(row,'body')}</span></p>)}<div className="transaction-actions">{messageOffset>0&&<button onClick={()=>void messagePage(Math.max(0,messageOffset-20))}>{t('previous')}</button>}{!!detail.has_more&&<button onClick={()=>void messagePage(messageOffset+20)}>{t('more')}</button>}{actions(detail).filter(a=>a!=='read').map(a=><button key={a} onClick={()=>begin(a==='send'?'reply':a)}>{t(a==='send'?'reply':a)}</button>)}</div></>}
     {form&&<form onSubmit={submit}><h4>{quoteForm&&locale==='fr'?'Préparer un devis':t(quoteForm?form==='edit'?'edit':'create_quote':form.startsWith('reschedule_')?'confirm':form)}</h4>
      <fieldset disabled={stale||command.status==='stale'}>{quoteForm&&<><p>{t('private')}</p><DocumentEditor locale={locale} paper={quotePaper(true)} change={setQuoteDoc} currency={v=>setFields(old=>({...old,currency:v}))} amount={v=>setFields(old=>({...old,amount:v}))}/>{field('duration_minutes','duration','number',true)}{field('proposed_start','scheduled','datetime-local',true)}{field('proposed_end','end_time','datetime-local')}{field('expires_at','expires','datetime-local')}</>}
      {reasonChoices.length>0&&<label>{t('reason')}<select required value={fields.reason||''} onChange={e=>setFields(old=>({...old,reason:e.target.value}))}><option value=""></option>{reasonChoices.map(value=><option key={value} value={value}>{t(value==='OTHER'||value==='other'?'other_reason':value==='UNAVAILABLE'?'not_available':value)}</option>)}</select></label>}

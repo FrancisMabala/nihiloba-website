@@ -1,0 +1,42 @@
+.svc-plus,.svc-page-manager{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;align-items:start}
+.svc-plus section{display:grid;gap:12px;min-width:0}
+.svc-plus h2,.svc-page-manager h2,.svc-page-manager h3{font:600 1.0625rem/1.353 system-ui,sans-serif;margin:12px 0}
+.svc-workspace .svc-plus section button{display:grid;gap:4px 16px;align-items:center;text-align:left;grid-template-columns:44px minmax(0,1fr);background:white;border:1px solid #ecf1ee;border-radius:16px;padding:20px;min-height:100px;color:#101c18;font:400 .9375rem/1.4 system-ui,sans-serif;overflow-wrap:anywhere;cursor:pointer}
+.svc-plus button>span{display:grid;place-items:center;grid-row:span 2;width:44px;height:44px;border-radius:12px;background:#e4f2ff;color:#0069bf}
+.svc-plus section+section button>span{color:#007637;background:#e4f8e9}
+.svc-plus button small{font-size:.8125rem;color:#48605b}
+.svc-workspace .svc-plus button:hover{border-color:#008544}
+.svc-workspace:is([data-services-view="plus"],[data-services-view="profile"],[data-services-view="templates"]) .svc-content{background:#f5f8f6;padding:24px}
+.svc-page-manager>section,.svc-page-manager>form{min-width:0;background:#fff;border-radius:18px;padding:24px;overflow-wrap:anywhere}
+.svc-page-manager .svc-profile-form{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:0}
+.svc-page-manager .svc-professional-summary{display:flex;gap:14px;align-items:center;background:#edf7f0;padding:16px;border-radius:16px}
+.svc-page-manager .svc-professional-photo{width:60px;height:60px;flex:none;border-radius:50%;display:grid;place-items:center;background:#07583e;color:white}
+.svc-page-manager .svc-professional-photo img{width:60px;height:60px}
+.svc-page-manager .svc-profile-service{display:flex;gap:8px;justify-content:space-between;border-bottom:1px solid #edf2ef;padding:14px 0;flex-wrap:wrap}
+.svc-page-manager button{min-height:44px}
+@media(max-width:900px){
+ .svc-plus,.svc-page-manager{grid-template-columns:minmax(0,1fr);gap:8px}
+ .svc-workspace:is([data-services-view="plus"],[data-services-view="profile"],[data-services-view="templates"]) .svc-content{background:white;padding:0 0 24px}
+ .svc-workspace .svc-plus section button{padding:10px 0;min-height:72px;border:0}
+ .svc-plus section{gap:4px}.svc-page-manager>section,.svc-page-manager>form{padding:12px 0}
+}
+.svc-notifications{display:grid;place-items:center;min-height:44px;min-width:44px;color:#007538;position:relative;z-index:2}
+.svc-notifications svg{width:22px;height:22px}
+.svc-workspace .svc-page-manager .professional-avatar{display:grid;place-items:center;width:60px;height:60px}
+
+.svc-workspace .svc-templates :is(.svc-template-toolbar h2,.svc-branding-controls h3,.svc-template-list h3){font:600 1.0625rem/1.35 system-ui,sans-serif}
+.svc-workspace .svc-template-library,.svc-workspace .svc-branding-controls{border:0;border-radius:16px;background:white}
+.svc-workspace .svc-template-library form{background:white!important}
+.svc-workspace .svc-profile-form :is(input,textarea,select){background:#f3f5f6;border:0;border-radius:10px;padding:12px;min-height:44px}
+.svc-workspace .svc-panel-stack .management-clients form.management-search-field{display:flex;padding:0 12px;border:0;border-block:4px solid transparent;margin:0;background:#f3f5f6;background-clip:padding-box}
+.svc-workspace .svc-panel-stack .management-clients form.management-search-field input{margin-block:-4px;min-height:44px}
+.svc-workspace .svc-content .management-strip>button{padding:0!important;border:0!important;background:transparent!important;min-height:44px;min-width:44px}
+.svc-workspace .svc-work-toolbar{min-width:0}
+.svc-workspace .svc-work-toolbar .management-strip{flex:1}
+.svc-workspace .svc-plus section button small{color:#48605b}
+.svc-workspace .seller-navigation button[aria-current=page]{background:#e4f8e9;color:#006b38}
+.svc-workspace .svc-content .svc-primary{background:#007339;color:white;border:0}
+@media(max-width:1023px){
+ .svc-workspace .management-mobile-nav.management-mobile-nav button>span{overflow-wrap:anywhere;white-space:normal}
+ .svc-workspace .management-mobile-nav.management-mobile-nav button{min-width:0}
+}

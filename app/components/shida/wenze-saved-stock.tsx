@@ -1,4 +1,5 @@
 "use client";
+import {ManagementTitle} from "./management-ui";
 import {useLayoutEffect,useRef,useState} from 'react';
 import Image from 'next/image';
 import {useWenzeApi,DashboardApiError} from '@/app/lib/wenze-seller-api';
@@ -85,7 +86,7 @@ export function SavedStock({initialFocus="",locale,product,path,onDone,onUpdate,
   }catch{setMessage(t('failed'));}finally{lock.current=false;setBusy(false);}
  }
  const total=rows.filter(r=>!r.archive).reduce((n,r)=>n+(r.tracked?Number(r.q)||0:0),0);
- return <div className="wd-editor">{confirmation}<button disabled={busy} className="wd-back" onClick={()=>void leaveWork().then(ok=>{if(ok)onDone();})}>← {t('backProduct')}</button><h1>{t('editStock')}</h1><div className="wd-product-line">{product.photos?.[0]&&<Image unoptimized src={product.photos[0].url} width={90} height={96} alt=""/>}<h2>{product.name}</h2></div>
+ return <div className="wd-editor">{confirmation}<button disabled={busy} className="wd-back" onClick={()=>void leaveWork().then(ok=>{if(ok)onDone();})}>← {t('backProduct')}</button><ManagementTitle>{t('editStock')}</ManagementTitle><div className="wd-product-line">{product.photos?.[0]&&<Image unoptimized src={product.photos[0].url} width={90} height={96} alt=""/>}<h2>{product.name}</h2></div>
  <fieldset className="wc-card" disabled={busy}><legend className="wz-visually-hidden">{t('editStock')}</legend><h3>{rows.some(r=>!r.tracked&&!r.archive)?v.untracked:t('count',total)}</h3><table className="wd-stock-table"><thead><tr>{axes.length?axes.map(k=><th key={k}>{attr(k)}</th>):<th>{t('version')}</th>}<th>{t('saleable')}</th><th>{t('reserved')}</th><th/></tr></thead><tbody>{rows.map(r=><tr key={r.key} data-new={highlight===r.key} data-archived={r.archive}>
  {axes.length?axes.map((k,i)=><td key={k} data-label={attr(k)}>{r.option_attributes?.[k]??(!i&&!r.option_attributes?r.label:'—')}</td>):<td>{r.label}</td>}
  <td data-label={t('saleable')}><input type="number" min="0" step="1" aria-label={t('saleable')+' · '+r.label} ref={el=>{if(el)fields.current.set(r.key,el);else fields.current.delete(r.key);}} value={r.q} disabled={!r.tracked||!!r.archive} onChange={e=>patch(r.key,{q:e.target.value})}/>{!r.tracked&&<small>{v.untracked}</small>}

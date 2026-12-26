@@ -36,7 +36,7 @@
 .svc-workday.svc-workday .svc-workday-nav .svc-mobile-more,.svc-workday.svc-workday .svc-workday-nav .svc-mobile-close{display:none}
 .svc-workday.svc-workday .svc-heading-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .svc-workday.svc-workday .svc-sidebar-share{width:100%;margin-top:24px;min-height:44px;border:1px solid var(--workday-line);border-radius:10px;background:var(--workday-paper);padding:12px;color:var(--workday-ink)}
-.svc-workday.svc-workday .svc-view-heading{border-bottom:1px solid var(--workday-line);padding-bottom:22px;margin-bottom:28px}
+.svc-workday.svc-workday .svc-view-heading{border-bottom:0;padding-bottom:0;margin-bottom:16px}
 .svc-workday.svc-workday .svc-view-heading h1{margin:0 0 12px}
 .svc-workday.svc-workday .svc-overview{margin-top:28px}.svc-workday.svc-workday .svc-summary{background:var(--workday-paper)}
 .svc-workday.svc-workday .svc-sharing{padding:24px;background:var(--workday-paper);border:1px solid var(--workday-line);border-radius:16px}

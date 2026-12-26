@@ -25,9 +25,9 @@ const words={
 } as const;
 
 
-type Props={initialPrepare?:boolean;mission?:string;client?:string;base:string;binding:string;locale:Locale;reservationRef:string;reservationRevision:number;status:string;blocked?:boolean};
+type Props={templates?:boolean;initialTemplate?:{ref:string;revision:number};initialPrepare?:boolean;mission?:string;client?:string;base:string;binding:string;locale:Locale;reservationRef:string;reservationRevision:number;status:string;blocked?:boolean};
 type Action="create"|"edit"|"issue"|"replace"|"void";
-function BoundBillPanel({base,binding,locale,reservationRef,reservationRevision,status,blocked=false,initialPrepare=false,mission="",client=""}:Props){
+function BoundBillPanel({templates,initialTemplate,base,binding,locale,reservationRef,reservationRevision,status,blocked=false,initialPrepare=false,mission="",client=""}:Props){
  const {discard,confirmation}=useDiscardChanges(locale);
  const t=words[locale],c=billReviewCopy[locale],command=useFinancialCommand(binding);
  const [current,setCurrent]=useState<Version|null>(null),[history,setHistory]=useState<Version[]>([]),[selectedVersion,setSelectedVersion]=useState("");
@@ -145,7 +145,7 @@ function BoundBillPanel({base,binding,locale,reservationRef,reservationRevision,
    </section>}
    {command.pending&&<button type="button" disabled={command.busy} onClick={()=>void confirm()}>{c.retry}</button>}
    {form&&<button type="button" disabled={locked} onClick={()=>discard(()=>{setForm(null);setReview(null);setOrigin(null);setNotice("");command.clear();})}>{back[locale]}</button>}
-   {!form&&!error&&workable&&(!current||current.status==="private_draft")&&<ServicesTemplatePicker base={base} binding={binding} locale={locale} kind="bill" targetRef={reservationRef} targetRevision={current?.revision??reservationRevision} draftRef={current?.status==="private_draft"?current.bill_ref:undefined} onApplied={()=>void reload()}/>}
+   {templates&&!form&&!error&&workable&&(!current||current.status==="private_draft")&&<ServicesTemplatePicker initialTemplate={initialTemplate} base={base} binding={binding} locale={locale} kind="bill" targetRef={reservationRef} targetRevision={current?.revision??reservationRevision} draftRef={current?.status==="private_draft"?current.bill_ref:undefined} onApplied={()=>void reload()}/>}
    {history.length>0&&<details style={{marginTop:20}}><summary>{t.history}</summary><p>{c.history}</p>
     <div style={{display:"flex",gap:8,flexWrap:"wrap",margin:"1rem 0"}}>{history.map(version=><button type="button" key={version.version_ref} aria-pressed={selectedVersion===version.version_ref} onClick={()=>setSelectedVersion(version.version_ref)}>{t.revision} {version.revision} · {version.status==="private_draft"?t.draft:version.status==="void"?t.void:t.issued}</button>)}</div>
     {history.filter(version=>version.version_ref===selectedVersion).map(version=><div key={version.version_ref}><ServiceBillStatement version={version} locale={locale} draft={version.status==="private_draft"} current={version.version_ref===current?.version_ref}/>{version.reason&&<p>{t.reason}: {version.reason}</p>}</div>)}

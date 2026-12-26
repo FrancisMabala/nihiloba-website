@@ -1,4 +1,5 @@
 'use client';
+import {ManagementTitle} from "./management-ui";
 import {SharedProfileIdentity} from "./shared-public-profile";
 import {profileOrderSource} from "../../lib/shared-public-profile";
 
@@ -186,7 +187,7 @@ export function IndividualArticleManager({item,storeRef,activityPath,locale,publ
   <header className="iam-header">
    <div className="iam-image">{photo&&photo!==brokenPhoto?<Image unoptimized src={photo} width={116} height={92} alt="" referrerPolicy="no-referrer" onError={()=>setBrokenPhoto(photo)}/>:<SpaceIcon name="orders"/>}</div>
    <div className="iam-identity">
-    <h1 ref={heading} tabIndex={-1} id="iam-title">{item.name}</h1>
+    <ManagementTitle ref={heading} tabIndex={-1} id="iam-title">{item.name}</ManagementTitle>
     <strong>{item.price} {item.currency}</strong>
     <p>{[sell[item.condition as 'used']||sell.other,location].filter(Boolean).join(' · ')}</p>
     <ArticleStatus item={item} locale={locale}/>

@@ -12,6 +12,8 @@ import {conversationBody,isConversationDetail,isConversationPage,isConversationR
 import {wenzeTransactionHref} from '../../lib/wenze-individual-transaction-copy';
 import {r6Text} from '../../lib/wenze-r6-copy';
 import {transactionStatusText} from '../../lib/transactions-copy';
+import {ClientToolbar,FollowAction} from "./management-ui";
+import {useDebouncedSearch} from "./management-search-field";
 import {DashboardApiError} from '../../lib/wenze-seller-api';
 import {PERSONAL_SESSION_EVENT} from '../../lib/personal-session-browser';
 import {LOGIN_EVENT} from '../../lib/personal-login-browser';
@@ -50,41 +52,47 @@ export function conversationStatus(locale:WenzeLocale,status:string){
 
 export function WenzeConversationList({binding,locale,role,product,store,section,bucket,selected,changed,link}:{section:ConversationSection;bucket:ConversationBucket;selected?:string|null;changed:number;link:(row:ConversationSummary,content:ReactNode)=>ReactNode}&Base){
  const t=words(locale);
- const scope=JSON.stringify({binding,locale,role,product,store,section,bucket});
+ const [query,setQuery]=useState(""),[filter,setFilter]=useState("all");
+ const q=useDebouncedSearch(query.trim().slice(0,180));
+ const listRequest=useRef<AbortController|null>(null);
+ const scope=JSON.stringify({binding,locale,role,product,store,section,bucket,q,filter});
  const [loaded,setLoaded]=useState<{scope:string;items:ConversationSummary[];next:string|null;extended:boolean}|null>(null);
  const [failure,setFailure]=useState(''),[attempt,setAttempt]=useState(0),[moreBusy,setMoreBusy]=useState(false);
  const live=useRef(true),generation=useRef(0);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  const page=loaded?.scope===scope?loaded:null;
  const get=useCallback(async(before?:string,signal?:AbortSignal)=>{
-  const value=await requestConversation(binding,locale,'',{role,section,bucket,...(product?{product_ref:product}:{}),...(before?{before}:{})},undefined,signal);
+  const value=await requestConversation(binding,locale,'',{role,section,bucket,
+   ...(role==="seller"&&q?{q}:{}),...(role==="seller"&&filter==="unread"?{unread:"true"}:{}),
+   ...(role==="seller"&&filter==="follow"?{follow_up:"true"}:{}),...(product?{product_ref:product}:{}),...(before?{before}:{})},undefined,signal);
   if(!isConversationPage(value,{role,product,store},section)||before&&value.next_cursor===before)throw Error('conversation_list');
   return value;
- },[binding,locale,role,product,store,section,bucket]);
+ },[binding,locale,role,product,store,section,bucket,q,filter]);
  useEffect(()=>{
   const epoch=++generation.current,controller=new AbortController();
-  let listening=true;
+  let listening=true;listRequest.current=controller;
   void get(undefined,AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])).then(result=>{
    if(listening&&generation.current===epoch){setLoaded(current=>{
-    if(current?.scope!==scope||!current.extended)return {scope,items:result.items,next:result.next_cursor,extended:false};
+    if(filter!=="all"||q||current?.scope!==scope||!current.extended)return {scope,items:result.items,next:result.next_cursor,extended:false};
     const first=result.items.map(row=>row.thread_ref);
     return {...current,items:[...result.items,...current.items.filter(row=>!first.includes(row.thread_ref))]};
    });setFailure('');}
   }).catch(error=>{if(listening&&generation.current===epoch){if(denied(error))setLoaded(null);setFailure(denied(error)?t.unavailable:t.failed);}});
   return()=>{listening=false;controller.abort();};
- },[scope,get,t,attempt,changed]);
+ },[scope,get,t,attempt,changed,filter,q]);
  async function more(){
   if(!page?.next||moreBusy)return;
   const before=page.next,epoch=generation.current;
   setMoreBusy(true);
   try{
-   const result=await get(before);
+   const result=await get(before,AbortSignal.any([listRequest.current!.signal,AbortSignal.timeout(15000)]));
    if(live.current&&epoch===generation.current)setLoaded(current=>current?.scope===scope&&current.next===before
     ?{scope,items:[...current.items,...result.items.filter(item=>!current.items.some(row=>row.thread_ref===item.thread_ref))],next:result.next_cursor,extended:true}:current);
   }catch{if(live.current&&epoch===generation.current)setFailure(t.failed);}
   finally{if(live.current)setMoreBusy(false);}
  }
  return <>
+  {role==="seller"&&<ClientToolbar locale={locale} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter}/>}
   {failure&&<p role="alert">{failure} <button type="button" onClick={()=>{setFailure('');setAttempt(n=>n+1);}}>{t.retry}</button></p>}
   {!page&&!failure&&<p role="status">{t.loading}</p>}
   {page&&page.items.length===0&&<p>{t.empty}</p>}
@@ -337,6 +345,15 @@ export function WenzeConversationView({binding,locale,role,product,store,thread,
   {failure&&<p role="alert">{failure} <button type="button" onClick={refresh}>{t.retry}</button></p>}
   {!failure&&!detail&&<p role="status">{t.loading}</p>}
   {detail&&<>
+   {role==="seller"&&typeof detail.follow_up==="boolean"&&<FollowAction key={detail.thread_ref} locale={locale} value={detail.follow_up} failed={t.failed} save={async follow_up=>{
+    const ref=detail.thread_ref;
+    try{
+     const updated=await requestConversation(binding,locale,ref+"/follow-up",{},{workspace_ref:detail.store_ref,follow_up});
+     if(!updated||typeof updated!=="object"||!("follow_up" in updated)||updated.follow_up!==follow_up)throw Error();
+     if(!active.current)return;
+     setDetail(row=>row?.thread_ref===ref?{...row,follow_up}:row);readNotice.current?.();
+    }catch(error){if(denied(error)){setDetail(null);setFailure(t.unavailable);}throw error;}
+   }}/>}
    {controls?.(detail,refresh)}
    <WenzeConversationSafety key={detail.thread_ref} locale={locale} threadRef={detail.thread_ref} body={body}/>
    <div className="wzc-detail-actions">

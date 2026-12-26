@@ -15,8 +15,8 @@ export async function requestConversationWhatsApp(binding:string,thread:string,s
 }
 
 export async function requestConversation(binding:string,locale:WenzeLocale,path:string,query:Record<string,string>={},body?:object,signal?:AbortSignal):Promise<unknown>{
- const params=new URLSearchParams({...query,language:locale});
- const response=await fetch('/api/shida/personal/wenze-conversations/'+(path?path+'/':'')+'?'+params,{
+ const params=path.endsWith("/follow-up")?"":"?"+new URLSearchParams({...query,language:locale});
+ const response=await fetch('/api/shida/personal/wenze-conversations/'+(path?path+'/':'') + params,{
   method:body?'POST':'GET',cache:'no-store',credentials:'same-origin',signal:signal??AbortSignal.timeout(15000),
   headers:{Accept:'application/json','X-Shida-Session':binding,...(body?{'Content-Type':'application/json'}:{})},
   ...(body?{body:JSON.stringify(body)}:{}),

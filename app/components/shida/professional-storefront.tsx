@@ -1,3 +1,4 @@
+import {ProfessionalAvatar} from "./professional-avatar";
 import {offerPrice,catalogCopy} from "../../lib/service-catalog";
 import Link from 'next/link';
 import type {PublicServiceProvider,PublicServiceSummary,ServiceReviewCollection} from '../../types/shida-public';
@@ -22,7 +23,7 @@ export function ProfessionalStorefront({profile,reviews,locale,labels}:{profile:
   <Link className="professional-return" href={servicesLocalizedPath(locale,'/shida/services?mode=professionals')}>← {t.back}</Link>
   <header className="professional-hero" data-category={category}>
    <div className="professional-identity service-provider-header">
-    <div className="professional-avatar"><MarketplaceImage src={safePublicImageUrl(profile.profile_image?.url)} alt={profile.name} fallback={profile.name.split(/\s+/).slice(0,2).map(s=>s[0]).join('').toUpperCase()} sizes="(max-width:600px) 76px, 132px"/></div>
+    <ProfessionalAvatar name={profile.name} photo={profile.profile_image?.url}/>
     <div className="professional-name"><p className="professional-category">{profile.categories.map(labels.category).join(' · ')}</p><h1>{profile.name}</h1>{base&&<p className="professional-base">{t.base}: {base}</p>}<div className="professional-modes">{modes.map(mode=><span key={mode}>{mode}</span>)}</div></div>
     {!safePublicImageUrl(profile.profile_image?.url)&&<ProfessionalCategoryArt category={category} title={profile.services[0]?.service_name||profile.name}/>}
    </div>

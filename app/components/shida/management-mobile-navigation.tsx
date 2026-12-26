@@ -7,6 +7,7 @@ import "./management-mobile-navigation.css";
 export type MobileDestination={key:string;label:string;shortLabel?:string;href?:string;active?:boolean};
 const words={fr:{more:"Plus",close:"Fermer",navigation:"Navigation de l’activité"},en:{more:"More",close:"Close",navigation:"Activity navigation"},ln:{more:"Mosusu",close:"Kanga",navigation:"Navigation ya mosala"},sw:{more:"Zaidi",close:"Funga",navigation:"Urambazaji wa shughuli"}};
 function DestinationIcon({name}:{name:string}) {
+ if(name==='plus')return <MoreHorizontal/>;
  if(name==='available')return <ShopIcon name="search"/>;
  if(name==='services')return <SellerWorkspaceIcon name="catalog"/>;
  if(name==='pos'||name==='counter')return <ShopIcon name="shop"/>;
@@ -23,7 +24,7 @@ export function ManagementMobileNavigation({locale,items,current,primary,onNavig
  const [keyboard,setKeyboard]=useState(false),[busy,setBusy]=useState(false),[open,setOpen]=useState(false);
  const available=primary.map(key=>items.find(item=>item.key===key)).filter((item):item is MobileDestination=>!!item);
  const needsMore=!!extra||items.some(item=>!primary.includes(item.key));
- const capacity=variant==="services"?4:slots;
+ const capacity=variant==="services"?5:slots;
  const main=available.slice(0,needsMore||available.length>capacity?capacity-1:capacity),remaining=items.filter(item=>!main.some(p=>p.key===item.key));
  const more=!!extra||remaining.length>0;
  const sizingLabels=available.map(item=>item.shortLabel??item.label).concat(copy.more).join(' ');
@@ -59,7 +60,7 @@ export function ManagementMobileNavigation({locale,items,current,primary,onNavig
  const selected=(item:MobileDestination)=>item.active||current===item.key;
  if(!items.length&&!extra)return null;
  return <>
-   <nav ref={nav} className={`management-mobile-nav ${variant==="services"?"management-services-nav":""}`} data-keyboard={keyboard||undefined} aria-label={copy.navigation} style={{gridTemplateColumns:`repeat(${variant==="services"&&slots<4?2:main.length+(more?1:0)},minmax(0,1fr))`}}>
+   <nav ref={nav} className={`management-mobile-nav ${variant==="services"?"management-services-nav":""}`} data-keyboard={keyboard||undefined} aria-label={copy.navigation} style={{gridTemplateColumns:`repeat(${main.length+(more?1:0)},minmax(0,1fr))`}}>
      {main.map(item=><button type="button" key={item.key} disabled={disabled||busy} aria-label={item.label} aria-current={selected(item)?"page":undefined} onClick={()=>void choose(item.key)}><DestinationIcon name={item.key}/><span>{item.shortLabel??item.label}</span></button>)}
      {more&&<button ref={trigger} type="button" disabled={disabled||busy} aria-haspopup="dialog" aria-controls={id} aria-current={remaining.some(selected)?"page":undefined} onClick={()=>{dialog.current?.showModal();setOpen(true);}}><MoreHorizontal/><span>{copy.more}</span></button>}
    </nav>

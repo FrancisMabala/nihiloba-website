@@ -11,7 +11,7 @@ export type ConversationSummary={
  counterparty_profile?:SharedPublicProfile|null;
  thread_ref:string;role:ConversationRole;kind:'inquiry'|'negotiation'|'order';product_ref:string|null;product_title:string|null;store_ref:string;
  inquiry_ref:string|null;proposal_ref:string|null;order_ref:string|null;status:string;can_send:boolean;last_activity_at:string;preview:string|null;
- unread_count:number;current_amount:ProposalMoney|null;can_handoff?:boolean;
+ follow_up?:boolean;unread_count:number;current_amount:ProposalMoney|null;can_handoff?:boolean;
 };
 export type ConversationItem={
  reference:string;type:'message'|'proposal_event'|'order_event';actor_role:ConversationRole|'system';created_at:string;
@@ -45,7 +45,7 @@ export function isConversationSummary(v:unknown,scope:ConversationScope):v is Co
   :v.order_ref===null&&isProposalProduct(v.product_ref)
    &&(v.kind==='negotiation'?isProposalRef(v.proposal_ref)&&text(v.status)&&proposalStatuses.includes(v.status)&&proposalMoney(v.current_amount):v.kind==='inquiry'&&isInquiryRef(v.inquiry_ref)&&v.proposal_ref===null&&v.status==='open'&&v.current_amount===null);
  return sourceShape&&text(v.status)&&date(v.last_activity_at)&&typeof v.can_send==='boolean'
-  &&(v.can_handoff===undefined||typeof v.can_handoff==='boolean')&&nullableText(v.preview)&&count(v.unread_count);
+  &&(v.can_handoff===undefined||typeof v.can_handoff==='boolean')&&(v.follow_up===undefined||typeof v.follow_up==="boolean")&&nullableText(v.preview)&&count(v.unread_count);
 }
 function compareTimes(first:string,second:string){
  const millisecond=Date.parse(first)-Date.parse(second);
@@ -106,6 +106,7 @@ export function exactQueryRef(query:Pick<URLSearchParams,'has'|'get'|'getAll'>,k
 export function conversationRouteAllowed(path:string,method:string,query:URLSearchParams){
  const [name,operation,...rest]=path.split('/');
  if(rest.length||path!==''&&path.split('/').some(part=>!part))return false;
+ if(operation==='follow-up')return method==='POST'&&isConversationRef(name)&&query.size===0;
  if(operation==='whatsapp')return method==='POST'&&isConversationRef(name)&&query.size===0;
  const mode=method==='GET'
   ?name===''?'list':name==='resolve'?'resolve':isConversationRef(name)&&!operation?'detail':null
@@ -121,6 +122,10 @@ export function conversationRouteAllowed(path:string,method:string,query:URLSear
    if(field==='limit')return /^[0-9]{1,2}$/.test(value)&&Number(value)>0&&Number(value)<=50;
   }
   if(mode==='list'){
+   if(query.get('role')==='seller'){
+    if(field==='q')return value.trim().length>0&&value.length<=180;
+    if(field==='unread'||field==='follow_up')return value==='true';
+   }
    if(field==='role')return value==='buyer'||value==='seller';
    if(field==='section')return ['all','inquiries','orders'].includes(value);
    if(field==='bucket')return ['all','pending','processed'].includes(value);

@@ -1,4 +1,5 @@
 const paths = {
+ plus:"M4 12h.2 M12 12h.2 M20 12h.2",
  overview: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z",
  catalog: "M4 7h16v14H4z M8 7V4h8v3 M4 12h16 M10 12v3h4v-3",
  work: "M5 5h14v16H5z M9 3h6v4H9z M8 12h8 M8 16h5",

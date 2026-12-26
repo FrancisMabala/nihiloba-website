@@ -22,10 +22,16 @@ async function fixture(page:Page,count=2){
 }
 for(const [locale,width] of [['en',1440],['fr',390],['ln',768],['sw',360]] as const)test(`shared profile and focused editor ${locale} ${width}`,async({page})=>{
  const state=await fixture(page),t=professionalCopy[locale];await page.setViewportSize({width,height:1000});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/services?view=services`);
- await expect(page.locator('.svc-professional-summary h2')).toHaveText('Cabinet Horizon');await expect(page.locator('.svc-professional-service')).toHaveCount(2);await expect(page.locator('.svc-service-editor')).toHaveCount(0);await page.locator(".svc-provider-options summary").click();await expect(page.getByText(t.notice)).toBeVisible();
- await page.screenshot({path:`test-results/services-professional/overview-${locale}-${width}.png`,fullPage:true});
- await page.getByRole('button',{name:t.edit,exact:true}).click();await page.screenshot({path:`test-results/services-professional/profile-editor-${locale}-${width}.png`,fullPage:true});await page.getByLabel(t.name,{exact:true}).fill('Horizon Advisory');await page.locator('.svc-profile-form select').selectOption('education_training');await page.getByRole('button',{name:t.save,exact:true}).click();
- await expect(page.locator('.svc-professional-summary h2')).toHaveText('Horizon Advisory');expect(state.rows.every(row=>row.name==='Horizon Advisory')).toBe(true);
+ await expect(page.locator('.svc-professional-service')).toHaveCount(2);await expect(page.locator('.svc-service-editor')).toHaveCount(0);
+ await page.goto(`${locale==='en'?'':'/'+locale}/shida/seller/services?view=profile`);
+ await expect(page.locator('.svc-professional-summary strong')).toHaveText('Cabinet Horizon');await expect(page.getByText(t.notice)).toBeVisible();
+ await expect(page.locator('.svc-page-manager')).toBeVisible();
+ await page.screenshot({path:`test-results/services-professional/profile-editor-${locale}-${width}.png`,fullPage:true});
+ await page.getByLabel(t.name,{exact:true}).fill('Horizon Advisory');await page.locator('.svc-profile-form select').selectOption('education_training');
+ await expect(page.locator('.svc-professional-summary strong')).toHaveText('Horizon Advisory');
+ await page.getByRole('button',{name:t.save,exact:true}).click();
+ await expect.poll(()=>state.rows.every(row=>row.name==='Horizon Advisory')).toBe(true);
+ await page.locator('.svc-area-link').click();
  await page.locator('.svc-professional-service button').first().click();await expect(page.locator('#svc-field-name')).toHaveCount(0);
  for(const category of ['beauty_wellness','professional_services','home_housing','education_training']){await page.locator('#svc-field-category').selectOption(category);await expect(page.locator('#svc-category-help')).toHaveText(serviceCategoryExperience(category,locale)!.description);}
  await page.locator('#svc-field-category').selectOption('professional_services');

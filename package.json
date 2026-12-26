@@ -11,7 +11,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:management": "vitest run tests/management-ux.test.tsx tests/management-mobile-navigation.test.tsx tests/services-work-inbox-gateway.test.ts tests/wenze-conversation.test.ts"
   },
   "dependencies": {
     "@zxing/browser": "0.1.5",

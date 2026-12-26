@@ -57,7 +57,7 @@ export function transactionPath(parts: string[], method: string): string | null 
   if (parts.length === 4) {
     const permitted = kind === 'requests' ? action === 'quotes' ? ['GET','POST'].includes(method) : ['review','decline'].includes(action) && method === 'POST'
       : kind === 'quotes' ? ['send','withdraw'].includes(action) && method === 'POST'
-      : kind === 'messages' ? action === 'actions' && method === 'POST'
+      : kind === 'messages' ? ['actions','follow-up'].includes(action) && method === 'POST'
       : action === 'lifecycle' ? method === 'GET' : ['decision','reschedule-proposals'].includes(action) && method === 'POST';
     return permitted ? `${root}/${ref}/${action}` : null;
   }

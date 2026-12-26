@@ -16,6 +16,6 @@ it.each(["fr","en","ln","sw"] as const)("separates workplace and residence wordi
  expect(workplace).not.toContain('name="public_address"');
 });
 it("labels legacy profile coverage as service areas and exposes the existing services destination",()=>{
- const html=renderToStaticMarkup(<ServicesProfessionalProfile profile={{name:"Cabinet Horizon",bio:"",photo:null,social_link:null}} locale="fr" providerRef="SVI_demo" publicAvailable={false} area="Limete, Lemba, Matete" busy={false} onSave={async()=>true} linkLabel="Site" onServices={()=>{}}/>);
+ const html=renderToStaticMarkup(<ServicesProfessionalProfile profile={{name:"Cabinet Horizon",bio:"",photo:null,social_link:null}} locale="fr" publicAvailable={false} area="Limete, Lemba, Matete" busy={false} onSave={async()=>true} linkLabel="Site" onServices={()=>{}}/>);
  expect(html).toContain("Zones de service");expect(html).toContain("Limete, Lemba, Matete");expect(html).toContain("Définies dans Mes services");expect(html).not.toContain("Pays de résidence");
 });

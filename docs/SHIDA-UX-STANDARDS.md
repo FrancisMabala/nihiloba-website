@@ -57,3 +57,21 @@ Include a **Legacy cleanup** section in every implementation report. List each i
 ## WhatsApp verification
 
 Use [WhatsAppVerification](../app/components/shida/whatsapp-verification.tsx) for Personal sign-in and registration. Show the official number and message from the same challenge, with immediate code input and explicit WhatsApp launch. Keep paste local. See [visual checks](../tests/browser/personal-whatsapp-login.browser.ts).
+## Management pattern v1, 26 December 2026
+
+Use the [management skill](../.agents/skills/shida-management-ux/SKILL.md) and [shared components](../app/components/shida/management-ui.tsx). The [manifest](../management.tokens.json) defines the shared scale. ManagementTitle uses 22/28 at weight 700, relative to user text scaling. Use a single title and no divider below the workspace heading. Use HorizontalFilterBar, preserve the owning route’s selection and scroll state, and keep search compact. Run npm run check:management. For public pages retain existing typography.
+
+### Website migration checklist
+
+| Area and destination | Implemented | Further acceptance |
+| --- | --- | --- |
+| Services seller, view=plus | Grouped capability-aware destinations, provider control, notifications | Retail eligibility depends on the existing counter preference |
+| Services profile and activity | Shared identity editor, private preview, public sharing, reviews and preferences | First active or published offering reviews only. No portfolio or media mutation. Verify conflicts, full storefront parity and sharing end to end |
+| Services templates and settings | Capability-filtered library, appearance, target chooser and draft confirmation | Recheck eligibility in existing draft workflow, verify create, archive, apply and issued documents end to end |
+| Services work, services, calendar, counter, finance | Shared title, filters for conversations, catalogue, work, calendar, counter, report type and period | Check other nested editors, statistics and route restoration |
+| Wenze management, shop, conversations | Shared seller title, secondary navigation, seller search, unread and follow-up | Verify seller thread and provider switching against updated backend |
+| Restaurant and Malewa seller | Shared title and local navigation | Audit nested forms and filters |
+| Meda owner and enquiries | Title and owner navigation | Audit remaining nested views |
+| Misala candidate, apartment owner, managed activities, individual article, saved stock and space selector | Shared title | Audit nested navigation and statistics |
+
+Status remains partial. Services Plus, profile, quote and bill libraries, appearance, clients and catalogue received synthetic browser checks. Other marketplace renders, full back restoration, visual regression baselines and discovery in a fresh agent session remain unverified. No hosted runs are required to execute the local command.

@@ -1,4 +1,5 @@
 "use client";
+import {ManagementTitle} from "./management-ui";
 import {useEffect, useImperativeHandle, useRef, type Ref, type ReactNode} from "react";
 import "./seller-workspace.css";
 
@@ -28,5 +29,5 @@ export function SellerWorkspaceHeading({eyebrow,title,children,actions,headingRe
  useImperativeHandle(headingRef,()=>localHeading.current!,[]);
  const previousTitle=useRef(title);
  useEffect(()=>{if(previousTitle.current!==title&&visibility==="accessible")localHeading.current?.focus({preventScroll:true});previousTitle.current=title;},[title,visibility]);
- return <header className="seller-heading"><div data-heading-visibility={visibility}><p className="seller-eyebrow">{eyebrow}</p><h1 ref={localHeading} tabIndex={-1}>{title}</h1>{children}</div>{actions&&<div className="seller-heading-actions">{actions}</div>}</header>;
+ return <header className="seller-heading"><div data-heading-visibility={visibility}><p className="seller-eyebrow">{eyebrow}</p><ManagementTitle ref={localHeading} tabIndex={-1}>{title}</ManagementTitle>{children}</div>{actions&&<div className="seller-heading-actions">{actions}</div>}</header>;
 }

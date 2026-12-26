@@ -1,4 +1,5 @@
 "use client";
+import {HorizontalFilterBar} from "./management-ui";
 import {useEffect,useState,type ReactNode} from "react";
 import {financialRequest} from "@/app/lib/services-financial-state";
 import {leaveWork} from "@/app/lib/restaurant-work";
@@ -47,9 +48,9 @@ export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,i
   const close=async()=>{if(!(await leaveWork()))return;setService("");setPreset("today");setRange(period("today"));setDraft({kind:"close"});};
   return <section className="sf-workspace">
     <ManagementSecondaryTabs label={t("financial")} tabs={(["overview",...(manual?["receipts","expenses"]:[]),...(reports?["reports"]:[])] as FinanceTab[]).map(k=>({key:k,label:t(k)}))} active={tab} onNavigate={k=>void change(k)}/>
-    {tab==="reports"&&<div className="sf-tabs sf-report-types" role="group" aria-label={t("reports")}><button aria-pressed={activityOpen} onClick={()=>setActivityOpen(true)}>{t("activity")}</button><button aria-pressed={!activityOpen} onClick={()=>setActivityOpen(false)}>{t("financial")}</button></div>}
+    {tab==="reports"&&<HorizontalFilterBar label={t("reports")} value={activityOpen?"activity":"financial"} onChange={k=>setActivityOpen(k==="activity")} items={["activity","financial"].map(key=>({key,label:t(key)}))}/>}
     {tab==="reports"&&activityOpen?activity:<>
-    <div className="sf-toolbar"><div className="sf-tabs sf-period-buttons">{["today","week","month","custom"].map(k=><button key={k} aria-pressed={preset===k} onClick={async()=>{if(!(await leaveWork()))return;setDraft(null);setPreset(k);if(k!=="custom")setRange(period(k));}}>{t(k)}</button>)}</div>
+    <div className="sf-toolbar"><HorizontalFilterBar label={t("filters")} value={preset} items={["today","week","month","custom"].map(key=>({key,label:t(key)}))} onChange={async k=>{if(!(await leaveWork()))return;setDraft(null);setPreset(k);if(k!=="custom")setRange(period(k));}}/>
     <label className="sf-period-mobile">{t("period")}<select value={preset} onChange={async e=>{const next=e.target.value;if(!(await leaveWork()))return;setDraft(null);setPreset(next);if(next!=="custom")setRange(period(next));}}>{["today","week","month","custom"].map(k=><option key={k} value={k}>{t(k)}</option>)}</select></label>
     <button className="sf-filter-toggle" type="button" aria-expanded={mobileFiltersOpen} aria-controls="sf-finance-filters" onClick={()=>setMobileFiltersOpen(v=>!v)}>{t("filters")}</button>
     <div id="sf-finance-filters" className={`sf-filter-fields${mobileFiltersOpen?" sf-filter-fields-open":""}`}><label>{t("service")}<select value={service} disabled={!!draft} onChange={e=>setService(e.target.value)}><option value="">{t("all")}</option>{offerings.map(o=><option key={o.public_ref} value={o.public_ref}>{o.service_name}</option>)}</select></label>

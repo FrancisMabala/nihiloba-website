@@ -109,3 +109,8 @@ and distinguish planned behavior from implemented and deployed behavior.
 Before any user-facing feature, change or bug fix, read [SHIDA UX standards](docs/SHIDA-UX-STANDARDS.md) and inspect the nearest approved modern interface and its shared components. Apply this definition of done even without a mockup. The latest approved Apple-inspired SHIDA design replaces earlier designs.
 
 Maintain one implementation per pattern in this app. Migrate consumers and delete superseded presentation, redirects and tests for obsolete UI while preserving functional coverage. Never keep a parallel legacy screen, fallback or design flag. Verify cleanup, navigation, all states, supported locales and rendered desktop and mobile layouts. Update the standard and visual references when the approved design changes. Include the five legacy cleanup items from the standard in every implementation report.
+
+## SHIDA management UX
+For any marketplace management UI change, first read and apply .agents/skills/shida-management-ux/SKILL.md, including for new modules. Use the shared ManagementTitle, management shell and toolbar primitives. Run focused UX checks and inspect rendered evidence before completing the task. Fix regressions in shared components. Record any unverified checks explicitly.
+Use HorizontalFilterBar across every marketplace for management filters, tabs, statuses, periods, categories and compact statistics. Follow the skill’s single-row scrolling and restoration checks.
+Run npm run check:management during normal local verification.

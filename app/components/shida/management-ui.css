@@ -1,0 +1,23 @@
+h1.management-title {
+ font:700 1.375rem/1.272727 system-ui,sans-serif!important;
+ color:#101c18;overflow-wrap:anywhere;white-space:normal;min-width:0;margin:0;
+}
+.management-clients {display:grid;min-width:0;grid-template-columns:minmax(0,1fr)}
+.management-strip.management-strip {
+ display:flex;flex-flow:row nowrap;align-items:center;min-width:0;max-width:100%;
+ gap:8px;overflow-x:auto;scrollbar-width:none;position:relative;border:0;padding:0;
+}
+.management-strip::-webkit-scrollbar {display:none}
+.management-strip.management-strip>* {flex:none;white-space:nowrap;min-width:44px}
+.management-strip.management-strip>button {
+ display:grid;place-items:center;min-height:44px;min-width:44px;padding:0;background:transparent;
+ border:0;font:600 .875rem/1.428571 system-ui,sans-serif;cursor:pointer;outline-offset:-2px;
+}
+.management-strip.management-strip>button>span {
+ display:block;background:#f3f5f6;color:#41514a;border-radius:20px;padding:6px 14px;min-height:32px;
+}
+.management-strip.management-strip>button:is([aria-current],[aria-pressed=true],[aria-selected=true])>span {
+ background:#e4f8e9;color:#006b38;
+}
+.management-strip.management-strip>button:focus-visible {outline:2px solid #006b38}
+.management-strip>button:disabled {opacity:.55}

@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,390,430,820,1440])test(`Services ${locale} ${width}`,async({page})=>{
+for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,390,393,430,820,1440])test(`Services ${locale} ${width}`,async({page})=>{
  let row={public_ref:'SVC_personal',provider_ref:'SVI_personal',name:'Solo provider',service_name:'Home repair',category:'repair_maintenance',description:'Careful repairs',service_duration_minutes:60,commune:'Gombe',service_location_type:'private_home',home_service_available:'yes',booking_mode:'flexible',availability:'Weekdays',publication_origin:'unclassified',visible_to_customers:false,requests_enabled:false,is_active:'yes',revision:1,missing_fields:[],packages:[],rating:{average:null,count:0}};
  const writes:{path:string;body:Record<string,unknown>}[]=[];
  await page.route('**/api/shida/**',async route=>{
@@ -27,7 +27,14 @@ for(const locale of ['fr','en','ln','sw'] as const)for(const width of [320,375,3
  await page.setViewportSize({width,height:900});await page.goto(`${locale==='en'?'':`/${locale}`}/shida/seller/services?offering=SVC_personal`);
  const cookieNotice=page.locator('.website-statistics-notice');await expect(cookieNotice).toBeVisible();await cookieNotice.locator('.website-statistics-actions button').nth(1).click();await expect(cookieNotice).toBeHidden();
  const nav=page.locator('.management-mobile-nav');await expect(nav).toHaveCount(1);
- if(width<1024){await expect(nav).toBeVisible();const more=nav.locator('[aria-haspopup=dialog]');await more.click();const sheet=page.locator('.management-more-sheet');await expect(sheet).toBeVisible();if(locale==='fr'&&width===390){await expect(sheet.locator('nav button').first()).toHaveCSS('border-top-width','0px');await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-services-more-390.png`});}await page.keyboard.press('Escape');await expect(more).toBeFocused();
+ if(width<1024){await expect(nav).toBeVisible();const more=nav.locator('button').last();await more.click();
+  await expect(page.locator('.svc-plus')).toBeVisible();
+  await expect(more).toHaveAttribute('aria-current','page');
+  await expect(page.locator('.management-title')).toHaveCount(1);
+  await expect(page.locator('.management-title')).toHaveCSS('font-size','22px');
+  await expect(page.locator('.management-title')).toHaveCSS('font-weight','700');
+  await expect(page.locator('.svc-view-heading')).toHaveCSS('border-bottom-width','0px');
+  if(locale==='fr'&&width===390)await page.screenshot({path:`${process.env.SHIDA_MOBILE_EVIDENCE_DIR||'test-results/management-mobile/evidence'}/web-services-more-390.png`});
   for(const index of Array.from({length:await nav.locator('button:not([aria-haspopup])').count()},(_,i)=>i)){await nav.locator('button').nth(index).click();await expect(nav.locator('button').nth(index)).toHaveAttribute('aria-current','page');}
  } else await expect(nav).toBeHidden();
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);expect(writes).toEqual([]);
