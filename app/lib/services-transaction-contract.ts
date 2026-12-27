@@ -18,6 +18,11 @@ export function transactionPath(parts: string[], method: string): string | null 
     return null;
   }
   if (parts[1] === 'finance') {
+    if(parts[2]==='retail'&&/^SVC_[A-Za-z0-9_-]+$/.test(parts[3]??'')){
+      if(parts.length===4&&['GET','POST'].includes(method))return 'services/finance/retail/'+parts[3];
+      if(parts.length===5&&method==='GET'&&['appointments','wenze-targets'].includes(parts[4]))return 'services/finance/retail/'+parts[3]+'/'+parts[4];
+    }
+    if(parts[2]==='counter'&&parts.length===5&&/^SCS_[A-Za-z0-9_-]+$/.test(parts[3])&&parts[4]==='reversal'&&method==='POST')return 'services/finance/counter/'+parts[3]+'/reversal';
     if(parts.length===3 && parts[2]==='workspace' && ['GET','POST'].includes(method))return 'services/finance/workspace';
     if(parts[2]==='counter'&&parts.length===5&&/^SCS_[A-Za-z0-9_-]+$/.test(parts[3])&&parts[4]==='document.pdf'&&method==='GET')return `services/finance/counter/${parts[3]}/document.pdf`;
     if(parts[2]==='counter'&&parts.length===4&&/^SCS_[A-Za-z0-9_-]+$/.test(parts[3])&&method==='GET')return 'services/finance/counter/'+parts[3];
@@ -71,6 +76,12 @@ export function transactionPath(parts: string[], method: string): string | null 
   return null;
 }
 export function transactionQuery(parts:string[], query:URLSearchParams, method:string): boolean {
+  if(parts[1]==='finance'&&parts[2]==='retail'){
+    if(parts.length!==5||method!=='GET')return ![...query].length;
+    const booking=parts[4]==='appointments';
+    return (!booking||query.has('currency'))&&[...query].every(([k,v])=>query.getAll(k).length===1&&(
+      k==='offset'?/^\d{1,6}$/.test(v):booking&&k==='currency'&&['CDF','USD'].includes(v)));
+  }
   if(parts[1]==='competition')return proposalQuery(parts.slice(2),query,method);
   if(parts[1]==='customer'&&parts[2]==='bill-notices'&&parts.length===3&&method==='GET')return [...query].every(([key,value])=>key==='offset'&&query.getAll(key).length===1&&/^\d{1,6}$/.test(value));
   if (parts[1] === 'reports' && parts[3] === 'local') {

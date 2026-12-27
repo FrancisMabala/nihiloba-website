@@ -1,4 +1,5 @@
 "use client";
+import {RetailDesk} from "./services-retail-desk";
 import {HorizontalFilterBar} from "./management-ui";
 import {CheckoutDialog} from "./wenze-checkout-dialog";
 import {downloadReceipt} from "../../lib/download-receipt";
@@ -19,7 +20,7 @@ import {useWorkDraft} from "../../lib/restaurant-work";
 import {serviceLocalInput} from "../../lib/service-time";
 import "./services-counter.css";
 
-export type Offering={offer_terms?:import("../../lib/service-catalog").OfferTerms;name?:string;public_ref:string;service_name:string;is_active:string;category?:string;images?:{url:string;alt?:string}[];service_duration_minutes?:number|null;packages:{public_ref:string;name:string;price:string|null;currency:string|null;duration_minutes?:number|null}[]};
+export type Offering={retail_eligible?:boolean;offer_terms?:import("../../lib/service-catalog").OfferTerms;name?:string;public_ref:string;service_name:string;is_active:string;category?:string;images?:{url:string;alt?:string}[];service_duration_minutes?:number|null;packages:{public_ref:string;name:string;price:string|null;currency:string|null;duration_minutes?:number|null}[]};
 export type Line={offering_ref:string;package_ref:string|null;quantity:number;unit_price:string;service_name:string;package_name:string|null;amount:string};
 type CounterSnapshot={sale_ref:string;customer_name:string|null;presentation:{display_name:string;cash_tendered?:string;cash_change?:string};lines:Line[];currency:string;total:string;received:string;outstanding:string;effective_date:string;refund_due?:string;revision?:number};
 type Payment={receipt_ref:string;amount:string;method:"cash"|"mobile_money"|"bank"|"other";effective_date:string;reversed?:boolean;document?:CounterSnapshot};
@@ -144,6 +145,7 @@ function BoundCounter({base,binding,locale,offerings,onDenied,historyOnly=false,
  const shareText=doc?[doc.presentation.display_name,adjustment?(adjustment.kind==="refund"?a.refundReceipt:adjustment.kind==="payment_reversal"?a.reversalReceipt:a.correctionReceipt):payment?t.receipt:t.bill,adjustment?.adjustment_ref??payment?.receipt_ref??doc.sale_ref,...doc.lines.map(l=>`${l.service_name}${l.package_name?` — ${l.package_name}`:""}: ${l.quantity} × ${l.unit_price} ${doc.currency}`),`${t.total}: ${doc.total} ${doc.currency}`,payment?`${t.paid}: ${payment.amount} ${doc.currency}`:"",adjustment?`${a[adjustment.kind]}: ${adjustment.kind==="bill_correction"?adjustment.bill_delta:adjustment.amount} ${doc.currency}`:"",adjustment?`${a.reason}: ${a[adjustment.reason_code]}`:"",payment?.reversed?a.reversed:"",payment?t.note:adjustment?.kind==="refund"?a.note:""].filter(Boolean).join("\n"):"";
 
  return <section className="svc-counter svc-financial-panel" data-print={printing} data-format={format}>
+  {!historyOnly&&tab==="sale"&&!lines.length&&<RetailDesk base={base} binding={binding} locale={locale} personal={offerings.filter(o=>o.retail_eligible===true).map(o=>({public_ref:o.public_ref,service_name:o.service_name,enabled:true}))}/>}
   {!historyOnly&&<HorizontalFilterBar label={w.newSale} value={tab} onChange={setTab} items={[{key:"sale",label:w.newSale,disabled:locked},{key:"history",label:t.archive,disabled:locked}] as const}/>}
 
   {!historyOnly&&tab==="sale"&&composing&&<><div className="svc-counter-mobile-switch"><button type="button" aria-pressed={!mobileSale} onClick={()=>setMobileSale(false)}>{mobileText.choose}</button><button type="button" aria-pressed={mobileSale} onClick={()=>setMobileSale(true)}>{mobileText.view} · {lines.reduce((n,line)=>n+line.quantity,0)} · {displayMoney(money(total),locale)} {currency}</button></div><fieldset disabled={locked} className="svc-counter-form svc-counter-sale" data-mobile-sale={mobileSale}><CounterPicker key={editing??"new"} offerings={offerings} locale={locale} currency={currency} hasLines={lines.length>0} editLine={editing===null?undefined:lines[editing]} onCancel={()=>setEditing(null)} onAdd={add}/>

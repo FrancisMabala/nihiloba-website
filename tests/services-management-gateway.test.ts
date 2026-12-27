@@ -231,3 +231,20 @@ it('keeps onboarding private and rejects unsupported methods and scope selectors
  expect((await POST(request('onboarding','POST',body,{'X-Shida-Session':'stale'}),context('onboarding'))).status).toBe(401);
  expect(fetcher).not.toHaveBeenCalled();
 });
+
+it('keeps Services product and appointment checkouts in the current session scope',async()=>{
+ const finance='transactions/finance';
+ const retail=finance+'/retail/SVC_one';
+ const appointments=retail+'/appointments';
+ const codes={'Idempotency-Key':'fixture-single-charge'};
+ expect((await GET(request(appointments+'?currency=CDF&offset=0'),context(appointments))).status).toBe(200);
+ expect(String(fetcher.mock.calls.at(-1)?.[0])).toBe('https://backend.test/api/dashboard/services/finance/retail/SVC_one/appointments?currency=CDF&offset=0');
+ expect((await GET(request(retail+'/wenze-targets?offset=20'),context(retail+'/wenze-targets'))).status).toBe(200);
+ expect((await POST(request(retail,'POST',{name:'Huile'},codes),context(retail))).status).toBe(200);
+ expect((await POST(request(finance+'/counter','POST',{currency:'CDF'},codes),context(finance+'/counter'))).status).toBe(200);
+ fetcher.mockClear();
+ for(const q of ['?currency=CDF&organization_ref=BUS_other','?currency=USD&currency=CDF','?currency=GBP','?currency=USD&offset=-1']){
+  expect((await GET(request(appointments+q),context(appointments))).status).toBeGreaterThanOrEqual(400);
+ }
+ expect(fetcher).not.toHaveBeenCalled();
+});
