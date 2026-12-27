@@ -3,6 +3,9 @@ import {proposalPath, proposalQuery} from "./services-proposal-routing";
 export function transactionPath(parts: string[], method: string): string | null {
   if (parts[0] !== 'transactions') return null;
   if (parts[1] === 'competition') return proposalPath(parts.slice(2), method);
+  if (parts[1] === 'reports' && parts.length === 5 && parts[3] === 'local' && method === 'GET'
+      && ['financial','operational'].includes(parts[2]) && ['pdf','xlsx','csv'].includes(parts[4]))
+    return 'services/reports/' + parts.slice(2).join('/');
   if (parts[1] === 'reports' && parts.length === 3 && method === 'GET' && /^(operational|financial)(\.csv)?$/.test(parts[2])) return `services/reports/${parts[2]}`;
   if (parts[1] === 'bill-presentation' && parts.length === 2 && ['GET', 'PATCH'].includes(method)) return 'services/bill-presentation';
   if (parts[1] === 'templates') {
@@ -70,6 +73,17 @@ export function transactionPath(parts: string[], method: string): string | null 
 export function transactionQuery(parts:string[], query:URLSearchParams, method:string): boolean {
   if(parts[1]==='competition')return proposalQuery(parts.slice(2),query,method);
   if(parts[1]==='customer'&&parts[2]==='bill-notices'&&parts.length===3&&method==='GET')return [...query].every(([key,value])=>key==='offset'&&query.getAll(key).length===1&&/^\d{1,6}$/.test(value));
+  if (parts[1] === 'reports' && parts[3] === 'local') {
+    const money = parts[2] === 'financial', day = /^\d{4}-\d{2}-\d{2}$/;
+    return !!transactionPath(parts,method) && query.has('start_date') && query.has('end_date')
+      && query.has('currency') === money && [...query].every(([key,v]) => query.getAll(key).length===1 && (
+        (key==='start_date'||key==='end_date'||money&&key==='previous') && day.test(v)
+        || key==='currency' && ['CDF','USD'].includes(v)
+        || key==='offering_ref' && /^SVC_[A-Za-z0-9_-]{1,28}$/.test(v)
+        || key==='language' && ['fr','en'].includes(v)
+        || key==='separator' && parts[4]==='csv' && ['semicolon','comma'].includes(v)
+      ));
+  }
   if(parts[1]==='reports'&&parts.length===3&&method==='GET')return ['start_date','end_date'].every(key=>query.getAll(key).length===1&&/^\d{4}-\d{2}-\d{2}$/.test(query.get(key)??''))&&[...query].every(([key,value])=>query.getAll(key).length===1&&(['start_date','end_date'].includes(key)||key==='offering_ref'&&parts[2].startsWith('operational')&&/^SVC_[A-Za-z0-9_-]+$/.test(value)||key==='currency'&&parts[2].startsWith('financial')&&['CDF','USD'].includes(value)));
   if(parts[1]==='templates'&&parts.length===2&&method==='GET')
     return [...query].every(([key,value])=>key==='kind'&&['quote','bill'].includes(value)&&query.getAll(key).length===1);

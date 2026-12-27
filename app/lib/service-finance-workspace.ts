@@ -18,15 +18,6 @@ export function period(value:string, today=localToday()){
   const prevMonth=shiftDay(start,-1).slice(0,7)+"-01";
   return {start,end:today,previous:value==="month"?prevMonth:value==="week"?shiftDay(start,-7):shiftDay(start,-1)};
 }
-export function exportDays(report:Report,labels:string[],total:string){
-  // All exported cells contain dates, translations or canonical numeric amounts.
-  const lines=[labels,...report.days.map(d=>[d.day,d.billed,d.received,d.spent]),
-    [total,...["billed","received","spent"].map(k=>report.totals[k])]];
-  const blob=new Blob(["\uFEFF"+lines.map(row=>row.map(v=>'"'+v.replaceAll('"','""')+'"').join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"});
-  const url=URL.createObjectURL(blob), a=document.createElement("a");
-  a.href=url;a.download="services-"+report.start+"-"+report.end+"-"+report.currency+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-}
-
 // Service workspace amounts arrive as exact decimal strings.
 export function serviceAmount(raw: string){
  const value=raw.trim().replace(",",".");

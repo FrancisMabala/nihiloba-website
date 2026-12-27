@@ -1,11 +1,12 @@
 "use client";
+import {ServicesReportExports} from "./services-report-exports";
 import {HorizontalFilterBar} from "./management-ui";
 import {useEffect,useState,type ReactNode} from "react";
 import {financialRequest} from "@/app/lib/services-financial-state";
 import {leaveWork} from "@/app/lib/restaurant-work";
 import {financeLabel,type FinanceLocale} from "@/app/lib/service-finance-workspace-copy";
 import {counterCopy} from "@/app/lib/services-counter-copy";
-import {type Report,type Offering,type Draft,type FinanceTab,period,localToday,exportDays,netFlow,formatServiceAmount} from "@/app/lib/service-finance-workspace";
+import {type Report,type Offering,type Draft,type FinanceTab,period,localToday,netFlow,formatServiceAmount} from "@/app/lib/service-finance-workspace";
 import {ServiceFinanceForm} from "./service-finance-form";
 import {ShopIcon} from "./wenze-shop-icons";
 import {ManagementSecondaryTabs} from "./management-secondary-tabs";
@@ -64,7 +65,7 @@ export function ServiceFinanceWorkspace({openJob,base,binding,locale,offerings,i
       <div className="sf-grid">{breakdown("methods",report.methods,"receipts")}{breakdown("categories",report.categories,"expenses")}</div>
       {report.closes.length>0&&<section className="sf-card"><h2>{t("closes")}</h2>{report.closes.map(c=><details key={c.ref}><summary>{t(c.mode)} · {date(c.start)} – {date(c.day)}</summary><dl>{["billed","received","spent","outstanding",...(c.mode==="drawer"?["expected","difference"]:[])].map(k=>field(k,c.snapshot[k]))}</dl><p>{c.note}</p>{c.adjusted&&<strong>{t("adjusted")}</strong>}</details>)}</section>}
     </>}
-    {tab==="reports"&&<section className="sf-card"><div className="sf-actions"><button className="sf-primary" onClick={()=>exportDays(report,dailyHeaders,t("total"))}>{t("csv")}</button></div><div className="sf-table-scroll"><table><thead><tr>{dailyHeaders.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{report.days.map(d=><tr key={d.day}><td>{date(d.day)}</td>{(["billed","received","spent"] as const).map(k=><td key={k} data-label={t(k)}>{money(d[k])}</td>)}</tr>)}</tbody><tfoot><tr><th>{t("total")}</th>{["billed","received","spent"].map(k=><td key={k} data-label={t(k)}>{money(report.totals[k])}</td>)}</tr></tfoot></table></div>
+    {tab==="reports"&&<section className="sf-card"><div className="sf-actions"><ServicesReportExports base={base} binding={binding} locale={locale} kind="financial" start={report.start} end={report.end} currency={currency} service={service} previous={report.previous}/></div><div className="sf-table-scroll"><table><thead><tr>{dailyHeaders.map(h=><th key={h}>{h}</th>)}</tr></thead><tbody>{report.days.map(d=><tr key={d.day}><td>{date(d.day)}</td>{(["billed","received","spent"] as const).map(k=><td key={k} data-label={t(k)}>{money(d[k])}</td>)}</tr>)}</tbody><tfoot><tr><th>{t("total")}</th>{["billed","received","spent"].map(k=><td key={k} data-label={t(k)}>{money(report.totals[k])}</td>)}</tr></tfoot></table></div>
     <div className="sf-grid"><section className="sf-card"><h3>{t("flow")}</h3><strong>{money(netFlow(report.totals.received,report.totals.spent))} {currency}</strong></section>
     <section className="sf-card"><h3>{t("comparison")}</h3><p>{date(report.previous)} – {date(report.previous_end)}</p><strong>{money(report.previous_received)} → {money(report.totals.received)} {currency}</strong><p>{Number(report.previous_received)!==0?money((Number(report.totals.received)-Number(report.previous_received))*100/Math.abs(Number(report.previous_received)))+" %":money(Number(report.totals.received)-Number(report.previous_received))+" "+currency}</p></section></div>
     {breakdown("categories",report.categories,"expenses")}<h3>{t("margin")}</h3>{report.jobs.map(j=><details key={j.ref}><summary>{j.name} · {money(j.margin)} {currency} · {t("partial")}</summary><dl>{field("billed",j.billed)}{field("outstanding",j.outstanding)}{Object.entries(j.costs).map(([k,v])=>field(k,v))}</dl></details>)}</section>}
