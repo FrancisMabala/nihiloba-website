@@ -5,11 +5,11 @@ export function restaurantSection(key:string){
  if(['daily','recovery'].includes(key))return 'daily';
  if(['profile','settings','hours','intake','sharing','photos','preview','paymentMethods'].includes(key))return 'profile';
  if(['pos','counter','service'].includes(key))return 'pos';
- if(['kitchen','routing'].includes(key))return 'orders';
+ if(['kitchen','bar','preparation','routing'].includes(key))return 'orders';
  return key;
 }
 export function restaurantDestination(key:string){
- const aliases:Record<string,string>={menu:'items',finances:'daily',establishment:'profile',kitchen:'orders',routing:'orders'};
+ const aliases:Record<string,string>={menu:'items',finances:'daily',establishment:'profile',kitchen:'orders',bar:'orders',preparation:'orders',routing:'orders'};
  const valid=['today','pos','counter','orders','items','offerings','categories','batch','inventory','reservations','daily','recovery','activity','reviews','profile','settings','hours','intake','sharing','photos','preview','paymentMethods','service'];
  return aliases[key]??(valid.includes(key)?key:'today');
 }

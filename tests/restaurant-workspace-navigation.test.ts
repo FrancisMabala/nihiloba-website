@@ -5,5 +5,10 @@ it('keeps every operational destination in exactly one group',()=>{for(const loc
 it('keeps legacy routes under the correct flat destination',()=>{
  for(const key of ['items','categories','batch','offerings'])expect(restaurantSection(key)).toBe('items');
  for(const key of ['profile','hours','settings','intake','sharing','photos','preview','paymentMethods'])expect(restaurantSection(key)).toBe('profile');
- expect(restaurantSection('recovery')).toBe('daily');expect(restaurantDestination('kitchen')).toBe('orders');expect(restaurantDestination('hours')).toBe('hours');expect(restaurantDestination('unrecognized')).toBe('today');
+ expect(restaurantSection('recovery')).toBe('daily');
+ for(const legacy of ['kitchen','bar','preparation','routing']){
+  expect(restaurantDestination(legacy)).toBe('orders');
+  expect(restaurantSection(legacy)).toBe('orders');
+ }
+ expect(restaurantDestination('hours')).toBe('hours');expect(restaurantDestination('unrecognized')).toBe('today');
 });
