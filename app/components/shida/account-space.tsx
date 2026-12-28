@@ -32,6 +32,8 @@ import './personal-space-mobile.css';
 import './account-settings-design.css';
 import './activities-design.css';
 import './personal-workspace.css';
+import {familyText} from '../../lib/children-copy';
+const ChildrenSpace=lazy(()=>import('./children-space').then(module=>({default:module.ChildrenSpace})));
 const AccountRecovery=lazy(()=>import('./account-recovery').then(module=>({default:module.AccountRecovery})));
 import {securityText} from '../../lib/account-security-copy';
 import {publicProfileCopy} from '../../lib/public-profile-copy';
@@ -127,8 +129,11 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
   }}/>}
   <div className="space-content">
    {view==='manage'&&(checking?<p role="status">{t.loading}</p>:session?<ManagementSpaceSelector locale={locale} data={activityData} onRetry={()=>setActivityRevision(v=>v+1)}/>:<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/>)}
-   {view!=='manage'&&((view!=='management'&&view!=='listings'&&view!=='support'&&(view!=='job-offer'||apply))||checking||!session)&&<h1 className="space-page-title" data-navigation-title={['overview','profiles','customer-activity','favourites','transactions','messages','settings','job-search'].includes(view)&&!apply||undefined}>{view==='job-offer'?(apply?individualApplicationCopy[locale].title:missionText(locale,'title')):(view==='candidate'||view==='job-search')?jobSearchCopy[locale].title:view==='listings'?listingCopy[locale].title:view==='overview'?universalSpaceCopy[locale].overview:view==='management'?n.activities:view==='customer-activity'?n.customerActivity:view==='favourites'?n.favourites:view==='transactions'?n.transactions:view==='settings'?n.account:view==='questions'?helpText(locale,'title'):view==='support'?accountSupportCopy[locale].title:view==='recovery'?securityText(locale,'report'):view==='profiles'?myProfilesCopy[locale].title:t[view]}</h1>}
+   {view!=='manage'&&((view!=='children'&&view!=='management'&&view!=='listings'&&view!=='support'&&(view!=='job-offer'||apply))||checking||!session)&&<h1 className="space-page-title" data-navigation-title={['overview','profiles','customer-activity','favourites','transactions','messages','settings','job-search'].includes(view)&&!apply||undefined}>{view==='job-offer'?(apply?individualApplicationCopy[locale].title:missionText(locale,'title')):(view==='candidate'||view==='job-search')?jobSearchCopy[locale].title:view==='listings'?listingCopy[locale].title:view==='overview'?universalSpaceCopy[locale].overview:view==='management'?n.activities:view==='customer-activity'?n.customerActivity:view==='favourites'?n.favourites:view==='transactions'?n.transactions:view==='settings'?n.account:view==='questions'?helpText(locale,'title'):view==='support'?accountSupportCopy[locale].title:view==='recovery'?securityText(locale,'report'):view==='profiles'?myProfilesCopy[locale].title:view==='children'?familyText(locale)('title'):t[view]}</h1>}
    <Suspense fallback={<p role="status">{t.loading}</p>}>
+   {view==='children'&&(checking?<p role="status">{t.loading}</p>:session?
+     <ChildrenSpace key={session.binding+locale} locale={locale} binding={session.binding} onUnauthorized={()=>setSession(null)}/>:
+     <PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/>)}
    {view==='favourites'&&(checking?<p role="status">{t.loading}</p>:session?<SavedItemsSpace key={session.binding} locale={locale} binding={session.binding}/>:<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/>) }
    {view==='job-offer'&&(checking?<p role="status">{t.loading}</p>:session?apply?<MissionApply key={session.binding+apply} locale={locale} binding={session.binding} offer={apply}/>:<PersonalOfferSpace key={session.binding} locale={locale} binding={session.binding} onUnauthorized={()=>setSession(null)}/>:<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/>)}
    {view==='listings'&&(checking?<p role="status">{t.loading}</p>:session?<WenzeApiProvider key={session.binding} binding={session.binding} onUnauthorized={()=>setSession(null)}><PersonalListings locale={locale} binding={session.binding}/></WenzeApiProvider>:<section className="space-sign-in"><p>{t.login}</p><PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(n=>n+1)}/></section>)}

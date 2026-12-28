@@ -1,0 +1,125 @@
+import {afterEach,beforeEach,expect,it,vi} from "vitest";
+import {POST} from "../app/api/shida/personal/children/route";
+import {PERSONAL_SESSION_COOKIE,personalSessionBinding} from "../app/api/shida/employment/route-utils";
+import {closeFamily,mayResumeFamily,familySnapshot} from "../app/lib/children-browser";
+import {guardianWarning} from "../app/lib/children-access";
+
+const token="synthetic_only_personal_session_",device="a".repeat(43);
+const personal=PERSONAL_SESSION_COOKIE+"="+token;
+const pair=personal+"; __Host-shida_children="+device;
+const fetcher=vi.fn<typeof fetch>();
+const post=(body:unknown,headers:Record<string,string>={},suffix="")=>POST(new Request(
+  "https://nihiloba.com/api/shida/personal/children/"+suffix,{method:"POST",
+    headers:{Origin:"https://nihiloba.com",Cookie:pair,"Content-Type":"application/json",
+      "X-Shida-Session":personalSessionBinding(token),...headers},body:typeof body==="string"?body:JSON.stringify(body)}));
+
+beforeEach(()=>{
+  vi.stubEnv("SHIDA_API_BASE_URL","https://backend.test");
+  vi.stubGlobal("fetch",fetcher);
+  fetcher.mockReset();
+});
+afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
+
+it("bootstraps only from the bound Personal session and ignores caller device/auth headers",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json({state:"locked",child_name:"Private"}));
+  const result=await post({action:"status"},{Cookie:personal,"X-Shida-Space-Device":"fake",Authorization:"fake"});
+  expect(result.headers.get("set-cookie")).toMatch(/^__Host-shida_children=[a-zA-Z0-9_-]{43}; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual({state:"locked"});
+  const [url,init]=fetcher.mock.calls[0];
+  expect(String(url)).toBe("https://backend.test/api/dashboard/guardian-links/sensitive-access");
+  expect(init).toMatchObject({method:"POST",cache:"no-store",redirect:"manual"});
+  const headers=new Headers(init?.headers);
+  expect(headers.get("cookie")).toBe("shida_dashboard_session="+token);
+  expect(headers.has("authorization")).toBe(false);
+  expect(headers.get("x-shida-space-device")).toHaveLength(43);
+});
+
+it.each<Record<string,string>>([{Cookie:pair+"; "+personal},{Cookie:pair+"; __Host-shida_children="+device},{Cookie:personal},
+  {Cookie:""},{Origin:"https://business.nihiloba.com"},{"Sec-Fetch-Site":"same-site"},{"X-Shida-Session":"other"}])(
+  "denies ambiguous, missing or stale context %#",async headers=>{
+    const result=await post({action:"links"},headers);
+    expect([401,403]).toContain(result.status);
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+it.each([{action:"options",minutes:121},{action:"status",account_id:2},{action:"activity",event:"poll"},
+  {action:"summary",page:1,link_ref:"SGL_../secret"},{action:"disable_options",confirmed:true,warning:guardianWarning+" "},
+  {action:"disable_options",confirmed:1,warning:guardianWarning},{action:"verify",credential:{},reference:"SEC_x"},
+  '{"action":"status","action":"lock"}',{action:"ask",body:"x".repeat(21000)}])("rejects malformed command %#",async body=>{
+  expect((await post(body)).status).toBe(422);
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("rejects unsafe backend, redirects, untrusted RP and upstream private errors",async()=>{
+  expect((await post({action:"links"},{},"?school=1")).status).toBe(403);
+  vi.stubEnv("SHIDA_API_BASE_URL","http://backend.test");
+  expect((await post({action:"links"})).status).toBe(503);
+  expect(fetcher).not.toHaveBeenCalled();
+  vi.stubEnv("SHIDA_API_BASE_URL","https://backend.test");
+  for(const response of [new Response(null,{status:302,headers:{location:"https://other.invalid"}}),
+    Response.json({reference:"SEC_1",options:{rpId:"business.nihiloba.com",challenge:"c".repeat(32),
+      userVerification:"required",allowCredentials:[{type:"public-key",id:"Private"}]}}),
+    Response.json({detail:"Private"},{status:403})]){
+    fetcher.mockResolvedValueOnce(response);
+    const result=await post({action:"options",minutes:60});
+    expect(result.ok).toBe(false);
+    expect(await result.text()).not.toContain("Private");
+  }
+});
+
+it("never projects child hints on unconfirmed invitations",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json({links:[{link_ref:"SGL_one",revision:1,school_name:"Test",
+    status:"invited",child_name:"Private",phone:"Private"}]}));
+  const result=await post({action:"links"});
+  expect(await result.json()).toEqual({links:[{link_ref:"SGL_one",revision:1,school_name:"Test",status:"invited",child_name:null}]});
+  expect(fetcher.mock.calls[0][1]?.method).toBe("GET");
+});
+it("maps exact relationship, request and summary inputs without forwarding any browser URL",async()=>{
+  const operation_key=crypto.randomUUID(),link_ref="SGL_one";
+  fetcher.mockResolvedValueOnce(Response.json({saved:true}));
+  expect((await post({action:"respond",decision:"confirm",expected_revision:2,operation_key,link_ref})).ok).toBe(true);
+  expect(String(fetcher.mock.calls[0][0])).toBe("https://backend.test/api/dashboard/guardian-links/SGL_one/commands");
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({action:"confirm",expected_revision:2,operation_key});
+  const thread={request_ref:"PSR_one",status:"open",child_name:"Test",school_name:"Test",messages:[{from:"guardian",body:"test"}]};
+  fetcher.mockResolvedValueOnce(Response.json(thread));
+  expect(await (await post({action:"ask",operation_key,link_ref,body:"test"})).json()).toEqual({saved:true});
+  fetcher.mockResolvedValueOnce(Response.json({requests:[{...thread,phone:"Private"}]}));
+  expect(await (await post({action:"requests"})).json()).toEqual({requests:[thread]});
+  fetcher.mockResolvedValueOnce(Response.json({page:1,has_next:false,balances:[],payments:[{status:"recorded_by_school",
+    child_amount_minor:300,currency:"CDF",receipt_number:"SYN",other_child:"Private"}]}));
+  const summary=await post({action:"summary",link_ref,page:1});
+  expect(await summary.json()).toEqual({page:1,has_next:false,balances:[],payments:[{status:"recorded_by_school",
+    minor:300,currency:"CDF",receipt:"SYN"}]});
+});
+
+it("remembers a failed restoration from an opted-out account after a quota failure and reload",async()=>{
+  const keys=new Map<string,string>();
+  let quota=false;
+  vi.stubGlobal("localStorage",{
+    setItem:(name:string,value:string)=>{if(quota)throw Error();keys.set(name,value);},
+    getItem:(name:string)=>keys.get(name)??null,
+    removeItem:(name:string)=>keys.delete(name)
+  });
+  const key="synthetic-quota";
+  expect(mayResumeFamily(key,true,false)).toBe(true);
+  quota=true;
+  fetcher.mockRejectedValueOnce(Error("offline"));
+  expect(await closeFamily(key,"synthetic")).toBe(false);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  expect(keys.has(key+".resume")).toBe(false);
+  quota=false;
+  expect(mayResumeFamily(key,true,false)).toBe(false);
+  expect(mayResumeFamily(key,false,false)).toBe(false);
+  expect(mayResumeFamily(key,false,true)).toBe(true);
+});
+
+it("discards the first view if staff revoke a child while the inbox is loading",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json({links:[{link_ref:"SGL_one",revision:2,
+    school_name:"Synthetic school",status:"verified",child_name:"Synthetic child"}]}))
+    .mockResolvedValueOnce(Response.json({requests:[]}))
+    .mockResolvedValueOnce(Response.json({links:[]}));
+  await expect(familySnapshot("synthetic",new AbortController().signal)).rejects.toThrow("changed");
+  expect(fetcher).toHaveBeenCalledTimes(3);
+});
