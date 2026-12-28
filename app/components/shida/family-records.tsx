@@ -3,6 +3,7 @@
 import {useEffect,useEffectEvent,useRef,useState} from "react";
 import {familyLinks,familyRequests,guardianWarning,record,type Relationship,type PaymentState} from "../../lib/children-access";
 import {familyCall,familySnapshot} from "../../lib/children-browser";
+import {FamilyAdmissions} from "./family-admissions";
 import {familyText} from "../../lib/children-copy";
 import type {MarketplaceLocale} from "./marketplace-account-copy";
 import {useConfirmation} from "./confirmation-dialog";
@@ -108,6 +109,8 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
   }
   if(!links)return <p role="status">{t("busy")}</p>;
   return <>
+    <FamilyAdmissions locale={locale} binding={binding}
+      onDenied={onDenied} onActivity={onActivity}/>
     {notice&&<p role={notice==="sent"?"status":"alert"}>{t(notice)}</p>}
     {!links.length&&<p>{t("empty")}</p>}
     {links.map(row=>{

@@ -1,5 +1,6 @@
 import {randomBytes} from "node:crypto";
 import {personalRequestOrigin} from "../../../../lib/personal-request-origin";
+import {admissionsPlan} from "../../../../lib/family-admissions";
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding} from "../../employment/route-utils";
 import {accessStatus,assertionOptions,familyLinks,familyRequests,familySummary,guardianWarning,idleOptions,
   linkRef,record,reference,relationships} from "../../../../lib/children-access";
@@ -52,6 +53,7 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
+    case "intake":case "applications":case "apply":case "withdraw":return admissionsPlan(data);
     case "status":case "lock":case "enable":if(count===1)return {...gate,project:accessStatus};break;
     case "options":if(count===2&&typeof data.minutes==="number"&&idleOptions.includes(data.minutes))
       return {...gate,project:assertionOptions};break;
@@ -105,6 +107,15 @@ export async function POST(request:Request){
         Cookie:"shida_dashboard_session="+token,"X-Shida-Space-Device":id},
       cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(12000)
     });
+    if(response.status===409&&target.path.startsWith("parent-school-requests/admissions")){
+      // Some account denials (such as pending deletion) also use 409.
+      // Only a recognized school write conflict can keep the review open.
+      const problem:unknown=await response.json().catch(()=>null);
+      const reason=record(problem)&&record(problem.detail)?problem.detail.code:null;
+      const canEdit=target.body&&["school_stale_revision","school_operation_conflict","school_enrollment_conflict"]
+        .some(code=>code===reason);
+      return fail(canEdit?409:403);
+    }
     if(response.status!==200)return fail(response.status>=400?response.status:502);
     const result=target.project(await response.json());
     const headers=new Headers(PRIVATE_HEADERS);

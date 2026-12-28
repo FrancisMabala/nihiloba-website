@@ -18,7 +18,7 @@ export function useConfirmation(locale:ConfirmationLocale){
  const current=useRef<ConfirmationOptions|null>(null);
  const request=useCallback((next:ConfirmationOptions)=>{if(current.current)return;current.current=next;setOptions(next);},[]);
  const close=useCallback(()=>{current.current=null;setOptions(null);},[]);
- return {request,confirmation:options?<ConfirmationDialog locale={locale} options={options} onClose={close}/>:null};
+ return {request,close,confirmation:options?<ConfirmationDialog locale={locale} options={options} onClose={close}/>:null};
 }
 
 export function ConfirmationDialog({locale,options,onClose}:{locale:ConfirmationLocale;options:ConfirmationOptions;onClose:()=>void}){

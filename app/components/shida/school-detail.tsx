@@ -12,12 +12,16 @@ const copy = {
 
 export function SchoolDetail({locale,result}:{locale:SchoolEntryLocale;result:SchoolResult}) {
   const t=copy[locale],back=locale==='en'?'/shida/ecole':`/${locale}/shida/ecole`;
+  const apply={fr:"Consulter les admissions",en:"Check admissions",ln:"Talá ndenge ya kokomisa mwana",sw:"Angalia nafasi za kujiunga"}[locale];
   return <main className="school-entry"><div className="container">
     <nav aria-label="SHIDA" className="school-entry-breadcrumb"><Link href={back}>{t.back}</Link></nav>
     {result.kind==='found'?<><header className="school-entry-hero"><p className="school-entry-label">SHIDA ÉCOLE</p>
       <h1>{result.school.name}</h1><p>{result.school.school_type_label} · {result.school.commune}, {result.school.city}</p>
       <p>{result.school.verification_label}</p></header>
       <section className="school-entry-preparation"><h2>{t.about}</h2><p style={{whiteSpace:'pre-wrap'}}>{result.school.description}</p></section>
-      <p className="school-entry-note">{t.note}</p></>:<section className="school-entry-status"><h1>{t.unavailable}</h1></section>}
+      <p className="school-entry-note">{t.note}</p>
+      <Link prefetch={false} className="button button-primary"
+        href={(locale==="en"?"":"/"+locale)+"/shida/space?view=children&section="+encodeURIComponent(result.school.school_ref)}>{apply}</Link>
+      </>:<section className="school-entry-status"><h1>{t.unavailable}</h1></section>}
   </div></main>;
 }

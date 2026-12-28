@@ -8,13 +8,14 @@ import {familyText} from "../../lib/children-copy";
 import type {MarketplaceLocale} from "./marketplace-account-copy";
 import {ManagementTitle} from "./management-ui";
 import {FamilyRecords} from "./family-records";
+import {FamilyAdmissions} from "./family-admissions";
 import styles from "./children-space.module.css";
 
 type View=Access|{state:"busy"|"error"|"unsafe"|"failed"|"closing"};
 type Action="unlock"|"disable"|"status"|"close"|"activity";
 
-export function ChildrenSpace({locale,binding,onUnauthorized}:{
-  locale:MarketplaceLocale;binding:string;onUnauthorized:()=>void;
+export function ChildrenSpace({locale,binding,onUnauthorized,school}:{
+  locale:MarketplaceLocale;binding:string;onUnauthorized:()=>void;school?:string;
 }){
   const t=familyText(locale);
   const [view,setView]=useState<View>({state:"busy"});
@@ -154,8 +155,9 @@ export function ChildrenSpace({locale,binding,onUnauthorized}:{
         {t(view.state==="protection_off"?"enable":"lock")}</button></header>
     {view.state==="protection_off"&&<p role="status">{t("off")}</p>}
     {saved&&<p role="status">{t("saved")}</p>}
-    <FamilyRecords locale={locale} binding={binding} onChanged={changed} onDenied={denied} onActivity={activity}
-      disable={view.state==="unlocked"?()=>send("disable"):undefined}/>
+    {school?<FamilyAdmissions key={school} locale={locale} binding={binding} school={school} onDenied={denied} onActivity={activity}/>:
+      <FamilyRecords locale={locale} binding={binding} onChanged={changed} onDenied={denied} onActivity={activity}
+        disable={view.state==="unlocked"?()=>send("disable"):undefined}/>}
   </div>;
 
   const waiting=view.state==="busy"||view.state==="closing";

@@ -42,6 +42,20 @@
 .row textarea {box-sizing:border-box;font:inherit;width:100%;padding:.75rem;border-radius:.8rem;border:1px solid #809188;margin:.5rem 0}
 .row form {margin:1rem 0}
 .code {font-weight:750;letter-spacing:.08em}
+.conditions summary {cursor:pointer;color:#006c42;font-weight:650;padding:.75rem 0;text-decoration:underline}
+.application {display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
+.application label {font-weight:650}
+.application select,.application input:not([type=checkbox]) {
+  box-sizing:border-box;display:block;width:100%;margin-top:.35rem;min-height:46px;
+  padding:.6rem .75rem;border-radius:.65rem;background:white;border:1px solid #809188;
+  color:#141a16;font:inherit;font-weight:400;
+}
+.application .consent {display:flex;align-items:flex-start;gap:.65rem;min-height:44px}
+.consent input {flex:none;width:1.35rem;height:1.35rem;margin:0;accent-color:#007305}
+.application p {color:#36453b;margin:0}
+.application p[role=alert] {color:#8f2f17}
+.checklist {display:grid;gap:.5rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+.checklist dd {margin:0;font-weight:600}
 @media (max-width:600px){
   .gate {gap:.8rem;padding-top:clamp(1.25rem,5vh,3rem)}
   .gate .foot {margin-top:.65rem}
