@@ -75,6 +75,25 @@ const nextConfig: NextConfig = {
       { source: "/en/shida/my-applications/:path*", headers: privatePageHeaders },
       { source: "/fr/shida/mes-candidatures/:path*", headers: privatePageHeaders },
       { source: "/:path*", headers: securityHeaders },
+      {
+        source: "/((?!_next/static/).*)",
+        headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }],
+      },
+      // Next owns hashed /_next/static assets. Only these mutable public files
+      // may override the private default. Never allowlist by extension.
+      ...[
+        "/shida-logo\\.png",
+        "/NIHILOBA_logo\\.png",
+        "/about/about-baobab\\.png",
+        "/about/about-hero-kinshasa\\.png",
+        "/about/about-opportunity-city\\.png",
+        "/about/about-river-sunset\\.png",
+        "/candidate-print/DejaVuSans-Bold\\.ttf",
+        "/candidate-print/NotoSans-Regular\\.ttf",
+      ].map(source => ({
+        source,
+        headers: [{ key: "Cache-Control", value: "public, max-age=3600, must-revalidate" }],
+      })),
       { source: "/shida/advice/:path*", headers: [...privatePageHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
       ...["/shida/organisations/preview", "/:lang(en|fr|ln|sw)/shida/organisations/preview"].map(source => ({
         source,
