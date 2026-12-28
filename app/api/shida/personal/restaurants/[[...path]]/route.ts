@@ -1,4 +1,4 @@
-import { isPhotoPath, isPhotoUpload, PHOTO_MAX_BYTES, PHOTO_TYPES, validPhotoEnvelope } from '../../../../../lib/restaurant-photo-contract';
+import { isPhotoPath, isPhotoUpload, PHOTO_MAX_BYTES, PHOTO_TYPES, validCoverRemoval, validPhotoEnvelope } from '../../../../../lib/restaurant-photo-contract';
 import {isPreparationPath,validPreparationResponse} from '../../../../../lib/restaurant-preparation-contract';
 import { validMenuPreview, validOrderProjections } from "../../../../../lib/restaurant-projections";
 import {validTodayOrders} from '../../../../../lib/restaurant-today-contract';
@@ -29,11 +29,11 @@ async function handle(request: Request, context: Context) {
   if (!token || !/^[A-Za-z0-9_-]{20,256}$/.test(token)) return fail(401);
   // A stale tab cannot execute creation or an edit after another login replaces its cookie.
   if (request.headers.get("x-shida-session") !== personalSessionBinding(token)) return fail(401);
-  const upload = isPhotoUpload(path), photo = isPhotoPath(path), preview = photo && path.endsWith('/preview');
+  const upload = isPhotoUpload(path), photo = isPhotoPath(path), preview = photo && (path.endsWith('/preview')||path.includes('/cover/RPH_'));
   let body: string | Uint8Array<ArrayBuffer> | undefined;
   const contentType = request.headers.get('content-type')?.split(';')[0] ?? '';
   const limit = upload ? PHOTO_MAX_BYTES : 65536;
-  if (request.method !== "GET") {
+  if (request.method !== "GET" && request.method !== "DELETE") {
     if (Number(request.headers.get("content-length")) > limit) return fail(413, upload ? "restaurant_photo_too_large" : "restaurant_invalid_input");
     // Bound actual streamed bytes, not only a caller-supplied Content-Length.
     const reader = request.body?.getReader(); const chunks: Uint8Array[] = []; let size = 0;
@@ -58,6 +58,7 @@ async function handle(request: Request, context: Context) {
     target.search = query.toString();
     const response = await fetch(target, { method: request.method, cache: "no-store", redirect: "manual", signal: AbortSignal.timeout(photo ? 45000 : 12000), headers: { Accept: preview ? "image/jpeg" : "application/json", Cookie: `shida_dashboard_session=${token}`, ...(publicOrigin ? { Origin: publicOrigin } : {}), ...(body ? { "Content-Type": upload ? contentType : "application/json" } : {}) }, body });
     if (response.status === 401) await clearEmploymentToken();
+    if(request.method==='DELETE' && response.ok)return response.status===204?new Response(null,{status:204,headers:PRIVATE_HEADERS}):fail(502);
     if (preview && response.ok) {
       if (response.headers.get('content-type')?.split(';')[0] !== 'image/jpeg') return fail(502);
       const reader = response.body?.getReader(); const chunks: Uint8Array[] = []; let size = 0;
@@ -78,6 +79,7 @@ async function handle(request: Request, context: Context) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return fail(502);
     if(path.endsWith('/location')){const location=projectLocation(value);return location?Response.json(location,{headers:PRIVATE_HEADERS}):fail(502);}
     if (path.endsWith('/today-orders') && !validTodayOrders(value)) return fail(502);
+    if(path.endsWith('/cover/remove')) return validCoverRemoval(value,true)?Response.json({revision:value.revision},{headers:PRIVATE_HEADERS}):fail(502);
     if (photo && !validPhotoEnvelope(value)) return fail(502);
     if (photo) return Response.json({ upload_ref: value.upload_ref, target: value.target, item_ref: value.item_ref, status: value.status, expires_at: value.expires_at, revision: value.revision }, { headers: PRIVATE_HEADERS });
     if (isPreparationPath(path) && !validPreparationResponse(path,request.method,value)) return fail(502);
@@ -95,6 +97,6 @@ export const POST = handle;
 export const PATCH = handle;
 export const PUT = handle;
 
-export const DELETE = () => fail(405);
-export const HEAD = DELETE;
-export const OPTIONS = DELETE;
+export const DELETE = handle;
+export const HEAD = () => fail(405);
+export const OPTIONS = HEAD;

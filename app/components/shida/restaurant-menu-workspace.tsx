@@ -21,7 +21,7 @@ import './restaurant-menu-workspace.css';
 type Item=Row&{counter_options?:{portions:{key:string;label:string;amount:string}[];extras:{key:string;label:string;amount:string}[]}|null;menu_state?:string;enable_blocker?:string|null;preparation_station?:string|null};
 type Draft={ref?:string;revision:string;fields:Record<string,string>;changed:string[];route:string;oldRoute:string;categoryName:string;separate:boolean;file:File|null};
 type Pending={url:string;method:string;body:string};
-type Journey={intent:'later'|'available'|'save';stage:'item'|'route'|'enable'|'done';ref?:string;revision:string;pending?:Pending;draft:Draft};
+type Journey={intent:'later'|'available'|'save';stage:'item'|'enable'|'done';ref?:string;revision:string;pending?:Pending;draft:Draft};
 const keys=['name','category_ref','description','pricing_model','currency','sale_unit_label','unit_price','allowed_amounts','minimum_amount','amount_mode','amount_step','visible','availability','permanent','presentation'];
 const priceKeys=['pricing_model','currency','sale_unit_label','unit_price','allowed_amounts','minimum_amount','amount_mode','amount_step'];
 const newCategory='__new__';
@@ -86,11 +86,7 @@ export function RestaurantMenuWorkspace({path,binding,locale,establishmentName,o
     const fields=itemFields(j.draft,j.intent);
     if(j.ref){if(Object.keys(fields).length){const v=await command<Envelope<Item>>(`${path}/menu/items/${j.ref}?language=${locale}`,'PATCH',{operation_key:crypto.randomUUID(),expected_updated_at:j.revision,fields});j.revision=v.revision;}}
     else{const v=await command<{revision:string;operation_outcome:{items:{item_ref:string}[]}}>(`${path}/menu-batches?language=${locale}`,'POST',{operation_key:crypto.randomUUID(),expected_updated_at:j.revision,...(j.draft.fields.category_ref!==newCategory?{category_ref:j.draft.fields.category_ref}:{category_name:j.draft.categoryName}),rows:[{key:'item',fields,separate:j.draft.separate}]});j.ref=v.operation_outcome.items[0].item_ref;j.revision=v.revision;}
-    j.stage='route';setDraft(old=>old?{...old,ref:j.ref,revision:j.revision,changed:[]}:null);
-   }
-   if(j.stage==='route'){
-    if(j.draft.route!==j.draft.oldRoute){const v=await command<{revision:string}>(`${path}/preparation-routing/${j.ref}`,'PUT',{operation_key:crypto.randomUUID(),expected_updated_at:j.revision,station:j.draft.route});j.revision=v.revision;}
-    j.stage='enable';
+    j.stage='enable';setDraft(old=>old?{...old,ref:j.ref,revision:j.revision,changed:[]}:null);
    }
    if(j.stage==='enable'){
     if(j.intent==='available'){
@@ -155,7 +151,6 @@ export function RestaurantMenuWorkspace({path,binding,locale,establishmentName,o
  <p className="rst-menu-help">{m(draft.fields.pricing_model==='UNIT_PRICED'?'fixedHelp':draft.fields.pricing_model==='AMOUNT_PRICED'?'amountHelp':'unknownHelp')}</p>
  {draft.fields.pricing_model==='UNIT_PRICED'&&<div className="rst-menu-price-fields">{input('unit_price',m('price'),true)}<label>{m('unit')}<input required list="restaurant-common-units" value={draft.fields.sale_unit_label} onChange={e=>change('sale_unit_label',e.target.value)}/><datalist id="restaurant-common-units">{commonUnits[locale].map(unit=><option key={unit} value={unit}/>)}</datalist></label></div>}
  {draft.fields.pricing_model==='AMOUNT_PRICED'&&<><label>{t('amount_mode')}<select value={draft.fields.amount_mode} onChange={e=>change('amount_mode',e.target.value)}><option value="configured">{t('configured')}</option><option value="flexible">{t('flexible')}</option></select></label>{draft.fields.amount_mode==='flexible'?<>{input('minimum_amount',t('minimum_amount'),true)}{input('amount_step',t('amount_step'))}</>:<>{input('allowed_amounts',t('allowed_amounts'),true)}{input('minimum_amount',t('minimum_amount'))}</>}</>}
- <fieldset className="rst-menu-preparation"><legend>{m('preparation')}</legend>{['serve','kitchen',...(draft.oldRoute==='bar'?['bar']:[])].map(value=><label key={value}><input type="radio" name="menu-preparation" checked={draft.route===value} onChange={()=>setDraft({...draft,route:value})}/>{m(value as 'serve'|'kitchen'|'bar')}</label>)}<p>{m('preparationHelp')}</p></fieldset>
  <details><summary>{m('extras')}</summary><label>{t('presentation')}<select value={draft.fields.presentation} onChange={e=>change('presentation',e.target.value)}><option value="fixed_dish">{t('fixed_dish')}</option><option value="component">{t('component')}</option></select></label><label className="rst-menu-check"><input type="checkbox" checked={draft.fields.permanent==='true'} onChange={e=>change('permanent',String(e.target.checked))}/>{t('permanent')}</label>{draft.ref&&<><label className="rst-menu-check"><input type="checkbox" checked={draft.fields.visible==='true'} onChange={e=>change('visible',String(e.target.checked))}/>{t('visible')}</label><label>{m('status')}<select value={draft.fields.availability} onChange={e=>change('availability',e.target.value)}>{['available','temporarily_unavailable','sold_out'].map(s=><option key={s} value={s}>{t(s)}</option>)}</select></label></>}</details>
 
  {duplicate&&!draft.ref&&<label className="rst-menu-check"><input type="checkbox" checked={draft.separate} onChange={e=>{setDraft({...draft,separate:e.target.checked});journey.current=null;}}/>{m('separate')}</label>}

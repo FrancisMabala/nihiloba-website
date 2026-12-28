@@ -1,3 +1,4 @@
+import { RestaurantCover } from './restaurant-photo';
 import {Schema,business} from "./public-schema";
 import {genuine,alternatives} from "../../lib/public-discovery";
 import {testMarketplaceToken} from "../../services/shida/test-marketplace-server";
@@ -89,11 +90,9 @@ export function RestaurantMenu({ items, locale }: { items: RestaurantMenuItem[];
 export { RestaurantDiscovery as RestaurantListPage } from "./restaurant-discovery";
 function RestaurantHeader({ locale, establishment, hours }: { locale: RestaurantLocale; establishment: Restaurant; hours: Restaurant["hours"] }) {
   const t = restaurantCopy[locale];
-  const photo = establishment.establishment_photo?.url ?? establishment.images[0]?.url;
-  return <header className={`restaurant-detail-header${photo ? " has-photo" : ""}`}>
+  return <header style={{display:'block',overflowWrap:'anywhere'}}>
+    <RestaurantCover name={establishment.name || t.title} source={establishment.cover} legacy={establishment.establishment_photo?.url}/>
     <div className="restaurant-header-identity"><p className="eyebrow">{establishment.type_label}</p><h1>{establishment.name || t.title}</h1><p>{[establishment.type_label, establishment.location].filter(Boolean).join(" · ")}</p><span className={`restaurant-current-status status-${hours.status}`}>{t[hours.status]}</span>{establishment.review_summary&&<p>{establishment.review_summary.count ? `${establishment.review_summary.average} ★ · ${establishment.review_summary.count} ${restaurantReviewCopy[locale].reviews}` : restaurantReviewCopy[locale].noReviews}</p>}<details className="restaurant-hours-disclosure"><summary>{t.hours}</summary><RestaurantHours locale={locale} hours={hours}/></details></div>
-    {photo && <div className="restaurant-header-art restaurant-establishment-photo"><RestaurantPhoto src={photo} alt={establishment.establishment_photo?.alt || establishment.images[0]?.alt || establishment.name || t.title} establishment/></div>}
-    <div className="restaurant-approved-art" aria-hidden="true"/>
   </header>;
 }
 export async function RestaurantDetailPage({ locale, id, search = {}, menuOnly = false }: { locale: RestaurantLocale; id: string; search?: RestaurantSearch; menuOnly?: boolean }) {

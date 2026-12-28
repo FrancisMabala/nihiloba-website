@@ -1,6 +1,6 @@
 import {validReservationWorkspaceQuery} from './restaurant-reservation-workspace-contract';
 import {validInventoryQuery,validInventoryBody} from './restaurant-inventory-contract';
-import { photoRoutes, isPhotoPath, validPhotoQuery, validPhotoAttachment } from './restaurant-photo-contract';
+import { photoRoutes, isPhotoPath, validPhotoQuery, validPhotoAttachment, validCoverRemoval } from './restaurant-photo-contract';
 import { onboardingBody } from './restaurant-onboarding-contract';
 import { isOrderPath, orderRoutes, validOrderBody, validOrderQuery } from './restaurant-orders-contract';
 import {serviceRoutes,isServicePath,validServiceBody,validServiceQuery} from './restaurant-service-contract';
@@ -53,9 +53,11 @@ function inventoryPath(path: string): boolean { return /^RST_[A-Za-z0-9_-]+\/inv
 export const profileKeys = ["name", "description", "food_business_type", "city", "commune", "quartier", "public_address", "landmark", "address_visibility", "timezone_name", "opening_information", "service_modes", "logo_url", "logo_secure_url"];
 export const itemKeys = ["name", "description", "image_url", "category_ref", "presentation", "pricing_model", "currency", "sale_unit_label", "unit_price", "allowed_amounts", "minimum_amount", "amount_mode", "amount_step", "visible", "availability", "permanent", "counter_options"];
 export function allowedSellerRoute(path: string, method: string): boolean {
+  if (/^RST_[A-Za-z0-9_-]+\/(?:kitchen|preparation|preparation-routing)(?:\/|$)/.test(path)) return false;
   return !path.includes('/stations/') && path.length < 400 && sellerRoutes.some(([pattern, methods]) => pattern.test(path) && methods.includes(method));
 }
 export function validSellerQuery(path: string, method: string, query: URLSearchParams): boolean {
+  if (path.includes("/kitchen/")) return false;
   if(path.endsWith('/today-orders'))return method==='GET'&&query.size===0;
   if (/\/menu\/items(?:\/RMI_[A-Za-z0-9_-]+)?$/.test(path) && method === 'GET') {
     const list=path.endsWith('/items');
@@ -88,8 +90,10 @@ export function validSellerQuery(path: string, method: string, query: URLSearchP
 }
 function object(value: unknown): value is Record<string, unknown> { return !!value && typeof value === "object" && !Array.isArray(value); }
 export function validSellerBody(path: string, method: string, value: unknown): boolean {
+  if (path.includes("/kitchen/")) return false;
   if(/^RST_[A-Za-z0-9_-]+\/location$/.test(path))return method==='PATCH'&&validLocationBody(value);
   if (path === 'onboarding' || path.startsWith('onboarding/')) return onboardingBody(path, method, value);
+  if (path.endsWith('/cover/remove')) return method==='POST' && validCoverRemoval(value);
   if (isPhotoPath(path)) return method === "POST" && path.endsWith("/attach") && validPhotoAttachment(value);
   if (path.includes('/reservations')) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return false;

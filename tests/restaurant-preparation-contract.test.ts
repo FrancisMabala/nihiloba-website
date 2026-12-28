@@ -52,14 +52,14 @@ describe('10B3 preparation contract', () => {
   expect(validPreparationResponse(worker+'/orders','GET',{items:[order]})).toBe(true);
   expect(validPreparationResponse(worker+'/orders','GET',{items:[{...order,receipt_terms:{}}]})).toBe(false);
  });
- it('keeps legacy Kitchen usable while routed orders cannot use whole-order preparation', () => {
+ it('rejects dedicated personal stations and retains order-level preparation', () => {
   expect(validStationOrder({...order,station:'kitchen',station_state:'preparing',stations:{},legacy_whole_order:true})).toBe(true);
   expect(validStationOrder({...order,stations:{},legacy_whole_order:true})).toBe(false);
   const original={order_ref:'ROD_one',state:'preparing',revision:3,entry_source:'assisted',fulfillment_method:'assisted',submitted_at:order.submitted_at,cancellation_pending:false};
   expect(actionsFor(original)).toContain('ready');expect(actionsFor({...original,preparation:{kitchen:'ready',bar:'preparing'}})).not.toContain('ready');expect(actionsFor({...original,state:'ready',preparation:{bar:'ready'}})).toContain('assisted_handover');
  });
- it('exposes Personal paid preparation and Free individual recovery without worker scope', () => {
-  expect(allowedSellerRoute(owner+'/orders','GET')).toBe(true);expect(allowedSellerRoute(worker+'/orders','GET')).toBe(false);expect(allowedSellerRoute(root+'/orders/ROD_one/preparation/bar/recover','POST')).toBe(true);
+ it('blocks Personal station access while retaining individual recovery without worker scope', () => {
+  expect(allowedSellerRoute(owner+'/orders','GET')).toBe(false);expect(allowedSellerRoute(worker+'/orders','GET')).toBe(false);expect(allowedSellerRoute(root+'/orders/ROD_one/preparation/bar/recover','POST')).toBe(true);
   expect(validSellerQuery(owner+'/orders','GET',new URLSearchParams('language=en&page_size=20'))).toBe(true);expect(validSellerBody(root+'/orders/ROD_one/preparation/bar/actions/start','POST',{operation_key:'one',expected_revision:3})).toBe(true);
  });
  it.each(['fr','en','ln','sw'] as const)('has matching localized station/recovery/routing labels in %s', locale => {

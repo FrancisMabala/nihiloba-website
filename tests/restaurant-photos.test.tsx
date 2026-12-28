@@ -35,7 +35,12 @@ it('has complete nonempty copy for all four interface languages', () => {
 it('allows only documented upload, recovery, preview and explicit attachment', () => {
  expect(allowedSellerRoute('RST_a/photo-uploads','POST')).toBe(true);
  expect(allowedSellerRoute('RST_a/photo-uploads/RPH_photo/preview','GET')).toBe(true);
- expect(allowedSellerRoute('RST_a/photo-uploads/RPH_photo','DELETE')).toBe(false);
+ expect(allowedSellerRoute('RST_a/photo-uploads/RPH_photo','DELETE')).toBe(true);
+ expect(allowedSellerRoute('RST_a/photo-uploads','DELETE')).toBe(false);
+ expect(allowedSellerRoute('RST_a/cover/RPH_photo','GET')).toBe(true);
+ expect(allowedSellerRoute('RST_a/cover/remove','POST')).toBe(true);
+ expect(allowedSellerRoute('RST_a/cover/RPH_photo','DELETE')).toBe(false);
+ expect(validSellerQuery('RST_a/photo-uploads','POST',new URLSearchParams(query+'&focal_x=0.25'))).toBe(false);
  expect(validSellerQuery('RST_a/photo-uploads','POST',query)).toBe(true);
  for(const extra of ['&target=item','&owner=1','&url=https://evil.test'])expect(validSellerQuery('RST_a/photo-uploads','POST',new URLSearchParams(query+extra))).toBe(false);
  const body={target:'item',item_ref:'RMI_food',expected_updated_at:revision,confirm:true};

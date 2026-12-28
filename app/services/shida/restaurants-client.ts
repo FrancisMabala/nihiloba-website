@@ -44,6 +44,7 @@ export function parseRestaurant(value: unknown) {
   const data = object(value), location = object(data.location);
   const summary = data.menu_summary == null ? null : object(data.menu_summary);
   const reviewSummary = data.review_summary == null ? null : object(data.review_summary);
+  const cover = data.cover == null ? null : object(data.cover);
   const photo = data.establishment_photo == null ? null : object(data.establishment_photo);
   const logo = data.logo == null ? null : object(data.logo);
   return {
@@ -54,6 +55,7 @@ export function parseRestaurant(value: unknown) {
     hours: hours(data.hours), opening_information: text(data.opening_information),
     service_modes: array(data.service_modes ?? []).map(required),
     images: array(data.images ?? []).map((value) => { const row = object(value); return { url: safePublicImageUrl(text(row.url)), alt: text(row.alt) }; }).filter((image) => image.url),
+    cover: cover ? {url:restaurantPhotoUrl(text(cover.url)),focal_x:cover.focal_x,focal_y:cover.focal_y} : null,
     establishment_photo: photo ? { url: restaurantPhotoUrl(text(photo.url)), alt: text(photo.alt) } : null,
     logo: logo ? { url: safePublicImageUrl(text(logo.url)), alt: text(logo.alt) } : null,
     menu_summary: summary ? { available: integer(summary.available_count), sold_out: integer(summary.sold_out_count), temporarily_unavailable: integer(summary.temporarily_unavailable_count) } : null,

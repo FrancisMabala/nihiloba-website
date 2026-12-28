@@ -12,8 +12,12 @@ export async function photoRequest(path: string, binding: string, signal: AbortS
   if (!validPhotoEnvelope(value)) failure(502, null);
   return value;
 }
-export async function photoPreview(path: string, binding: string, signal: AbortSignal): Promise<Blob> {
-  const r = await fetch(url(`${path}/preview`), { credentials: 'same-origin', cache: 'no-store', signal, headers: { 'X-Shida-Session': binding } });
+export async function discardCover(path:string,binding:string,signal:AbortSignal){
+  const r=await fetch(url(path),{method:'DELETE',credentials:'same-origin',cache:'no-store',signal,headers:{'X-Shida-Session':binding}});
+  if(r.status!==204) failure(r.status,null);
+}
+export async function photoPreview(path: string, binding: string, signal: AbortSignal, saved=false): Promise<Blob> {
+  const r = await fetch(url(saved?path:`${path}/preview`), { credentials: 'same-origin', cache: 'no-store', signal, headers: { 'X-Shida-Session': binding } });
   if (!r.ok) failure(r.status, await r.json().catch(() => null));
   if (r.headers.get('content-type')?.split(';')[0] !== 'image/jpeg') failure(502, null);
   return r.blob();
