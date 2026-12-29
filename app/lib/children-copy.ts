@@ -2,6 +2,14 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  statement:["Attestation de scolarité","Enrollment statement","Mokanda ya bokomisi na kelasi","Uthibitisho wa usajili"],
+  noStatement:["Aucune inscription active.","No active enrollment.","Bokomisi ezali te.","Hakuna usajili hai."],
+  askStatement:["Demander une attestation","Request a statement","Sɛngá mokanda","Omba uthibitisho"],
+  pendingStatement:["L’école examine votre demande.","The school is reviewing your request.","Eteyelo ezali kotala bosɛngi na yo.","Shule inakagua ombi lako."],
+  refusedStatement:["L’école a refusé la demande.","The school declined the request.","Eteyelo eboyi bosɛngi.","Shule imekataa ombi."],
+  revokedStatement:["Cette attestation n’est plus valable.","This statement is no longer valid.","Mokanda oyo esilá ngala.","Uthibitisho huu si halali tena."],
+  downloadStatement:["Télécharger le PDF","Download PDF","Zwá PDF","Pakua PDF"],
+  statementNotice:["L’école doit approuver votre demande. Gardez le PDF privé, surtout sur un appareil partagé.","The school must approve your request. Keep the PDF private, especially on a shared device.","Eteyelo esengeli kondima bosɛngi na yo. Bomba PDF na esika ya sekele, mingimingi soki bosalelaka aparɛyi moko.","Shule lazima iidhinishe ombi lako. Hifadhi PDF kwa faragha, hasa kwenye kifaa cha pamoja."],
   activities:["Activités facultatives","Optional activities","Misala ya kopona","Shughuli za hiari"],
   noActivities:["Aucune activité prévue pour cet enfant.","No upcoming activities for this child.","Mosala moko te ebongisami mpo na mwana oyo.","Hakuna shughuli zinazokuja kwa mtoto huyu."],
   activityNotice:["Votre réponse concerne cet enfant uniquement. Seuls vous et le personnel autorisé pouvez la voir. Aucun paiement automatique. Les données identifiantes sont supprimées 30 jours après la fin ou l’annulation, sauf litige ou obligation de conservation.","Only you and authorized staff can see your response for this child. No automatic charge. Identifying details are removed 30 days after the activity ends or is cancelled, except for disputes or holds.","Kaka yo ná basali oyo bazwi ndingisa bokoki komona eyano na yo mpo na mwana oyo. Bakokata mbongo te. Bakolongola makambo oyo eyebisaka moto nsima ya mikolo 30 soki mosala esili to elongolami, longola soki matata ezali to esengeli kobatela yango.","Ni wewe na wafanyakazi walioidhinishwa tu mnaoweza kuona jibu lako kwa mtoto huyu. Hakuna malipo ya moja kwa moja. Taarifa za utambulisho huondolewa siku 30 baada ya shughuli kuisha au kufutwa isipokuwa kuna mgogoro au sababu ya kuzihifadhi."],

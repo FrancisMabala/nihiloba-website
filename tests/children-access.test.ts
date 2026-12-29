@@ -2,6 +2,7 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {POST} from "../app/api/shida/personal/children/route";
 import {PERSONAL_SESSION_COOKIE,personalSessionBinding} from "../app/api/shida/employment/route-utils";
 import {closeFamily,mayResumeFamily,familySnapshot} from "../app/lib/children-browser";
+import {statementLabel} from "../app/lib/family-statements";
 import {familyText} from "../app/lib/children-copy";
 import {guardianWarning} from "../app/lib/children-access";
 
@@ -116,6 +117,15 @@ it("remembers a failed restoration from an opted-out account after a quota failu
   expect(mayResumeFamily(key,false,true)).toBe(true);
 });
 
+it("keeps a full length pupil name in both the link and inbox",async()=>{
+  const child_name=String.fromCodePoint(0x10437).repeat(160),school_name="Test";
+  const links=[{link_ref:"SGL_one",revision:2,school_name,status:"verified",child_name}];
+  const threads=[{request_ref:"PSR_one",child_name,school_name,status:"open",messages:[]}];
+  fetcher.mockResolvedValueOnce(Response.json({links}))
+    .mockResolvedValueOnce(Response.json({requests:threads})).mockResolvedValueOnce(Response.json({links}));
+  expect(await familySnapshot("synthetic",new AbortController().signal)).toEqual({links,threads});
+});
+
 it("discards the first view if staff revoke a child while the inbox is loading",async()=>{
   fetcher.mockResolvedValueOnce(Response.json({links:[{link_ref:"SGL_one",revision:2,
     school_name:"Synthetic school",status:"verified",child_name:"Synthetic child"}]}))
@@ -156,4 +166,42 @@ it.each([{notice:false},{event_ref:"SCEV_../"},{response_revision:-1},{decision:
   {enrollment_ref:"SEN_bad?"},{link_revision:0},{fee:10}])("blocks invalid activity command %#",async edit=>{
   expect((await post({...participate,...edit})).status).toBe(422);
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("keeps the guardian binding across legacy display controls",()=>{
+  expect(statementLabel("A\u0000B\u200dC\u202e")).toBe("A B\u200dC");
+});
+
+it("projects only the current enrollment and sends exact version fields",async()=>{
+  const keys={enrollment_ref:"SEN_test",enrollment_revision:1,class_revision:2,student_revision:3,year_revision:4};
+  const link_ref="SGL_test",link_revision=2;
+  const enrollment={...keys,name:"Test",student_number:"EL-test",year_name:"2026",class_name:"A"};
+  fetcher.mockResolvedValueOnce(Response.json({link_revision,enrollment:{...enrollment,phone:"hidden"},
+    statement:{statement_ref:"SEST_a",revision:2,status:"issued",qr_ref:"hidden"}}));
+  const result=await post({action:"statement",link_ref});
+  expect(await result.json()).toEqual({link_revision,enrollment,statement:{statement_ref:"SEST_a",revision:2,status:"issued"}});
+  const body={...keys,link_revision,operation_key:crypto.randomUUID()};
+  fetcher.mockResolvedValueOnce(Response.json({saved:true,qr_ref:"hidden"}));
+  expect(await (await post({action:"requestStatement",link_ref,...body})).json()).toEqual({saved:true});
+  expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual(body);
+  expect((await post({action:"requestStatement",link_ref,...body,student_revision:false})).status).toBe(422);
+});
+
+it("limits PDF delivery to the protected statement route",async()=>{
+  const input={action:"printStatement",link_ref:"SGL_test",statement_ref:"SEST_a",expected_revision:2,
+    language:"fr",operation_key:crypto.randomUUID()};
+  const pdf=(bytes:string)=>new Response(bytes,{headers:{"Content-Type":"application/pdf","X-Private":"hidden"}});
+  const content="%PDF-1.7 synthetic %%EOF";
+  fetcher.mockResolvedValueOnce(pdf(content));
+  const result=await post(input);
+  expect(await result.text()).toBe(content);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(result.headers.get("x-private")).toBeNull();
+  expect(String(fetcher.mock.calls[0][0])).toMatch(/statements\/print$/);
+  for(const response of [pdf("html"),pdf(content.repeat(50000)),Response.json({error:"private"})]){
+    fetcher.mockResolvedValueOnce(response);
+    expect((await post(input)).status).toBe(503);
+  }
+  expect((await post({...input,language:"xx"})).status).toBe(422);
+  expect((await post({...input,qr_ref:"forbidden"})).status).toBe(422);
 });
