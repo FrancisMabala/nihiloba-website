@@ -1,3 +1,4 @@
+import {lessonPlan} from "../../../../lib/family-lessons";
 import {publishedResults} from "../../../../lib/family-results";
 import {randomBytes} from "node:crypto";
 import {personalRequestOrigin} from "../../../../lib/personal-request-origin";
@@ -58,6 +59,7 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
+    case "lessons":return lessonPlan(data);
     case "assessments":
       if(count===2&&linkRef(link_ref))return {path:links+"/"+link_ref+"/assessments",project:publishedResults};
       break;

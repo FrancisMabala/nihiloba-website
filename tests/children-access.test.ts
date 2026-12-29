@@ -1,3 +1,4 @@
+import {lessonSnapshot} from "../app/lib/lesson-browser";
 import {showMark} from "../app/lib/family-results";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {POST} from "../app/api/shida/personal/children/route";
@@ -297,4 +298,43 @@ it("localizes exact averages and preserves non-terminating fractions",()=>{
   expect(showMark({numerator:"55",denominator:"4"},"en")).toBe("13.75");
   expect(showMark({numerator:"0",denominator:"1"},"ln")).toBe("0");
   expect(showMark({numerator:"40",denominator:"3"},"sw")).toBe("(40 / 3)");
+});
+
+it("requires the lesson notice and returns reviewed class content only",async()=>{
+  const request={action:"lessons",link_ref:"SGL_one",notice:true,after:null};
+  for(const invalid of [{...request,notice:false},{...request,student:"other"},{...request,after:"invalid"},
+    {...request,link_ref:"SGL_one/../other"}])expect((await post(invalid)).ok).toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+  const entry={kind:"homework",subject:"Calcul",lesson_on:"2026-09-01",due_on:"2026-09-03",body:"Exercice"};
+  const data={entries:[entry,{...entry,kind:"summary",due_on:null,subject:"Cal\u00adcul"}],next_ref:null};
+  fetcher.mockResolvedValueOnce(Response.json(data));
+  const result=await post(request);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual({...data,entries:[entry,{...entry,kind:"summary",due_on:null}]});
+  expect(String(fetcher.mock.calls[0][0])).toBe("https://backend.test/api/dashboard/guardian-links/SGL_one/lesson-book");
+  expect(fetcher.mock.calls[0][1]?.method).toBe("POST");
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({notice:true,after:null});
+  for(const bad of [{...entry,kind:"preparation",due_on:null},{...entry,state:"draft"},{...entry,body:"SEN_secret"},
+    {...entry,body:"teacher@example.test"},{...entry,author:"private"},{...entry,due_on:"2026-08-31"}]){
+    fetcher.mockResolvedValueOnce(Response.json({entries:[bad],next_ref:null}));
+    const denied=await post(request);
+    expect(denied.status).toBe(503);
+    expect(await denied.text()).not.toContain("private");
+  }
+});
+
+it("allows a lesson retry only after confirming the same verified relationship",async()=>{
+  const read=()=>lessonSnapshot("binding","SGL_one",2,"Child",null,new AbortController().signal);
+  const links=(revision:number)=>Response.json({links:[{link_ref:"SGL_one",revision,school_name:"School",
+    status:"verified",child_name:"Child"}]});
+  for(const status of [403,409,500,502,503,504]){
+    fetcher.mockResolvedValueOnce(new Response(null,{status})).mockResolvedValueOnce(links(2));
+    expect(await read()).toBeNull();
+    fetcher.mockResolvedValueOnce(new Response(null,{status})).mockResolvedValueOnce(links(3));
+    await expect(read()).rejects.toThrow("changed");
+  }
+  fetcher.mockResolvedValueOnce(Response.json({entries:[],next_ref:null})).mockResolvedValueOnce(links(3));
+  await expect(read()).rejects.toThrow("changed");
+  fetcher.mockResolvedValueOnce(new Response(null,{status:401}));
+  await expect(read()).rejects.toThrow("401");
 });

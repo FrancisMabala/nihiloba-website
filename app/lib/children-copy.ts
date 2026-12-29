@@ -2,6 +2,13 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  lessons:["Cahier de textes","Lesson book","Buku ya mateya","Daftari la masomo"],
+  lessonNotice:["Vous allez consulter les résumés et devoirs validés pour la classe de cet enfant. Gardez ces informations privées.","You are opening reviewed summaries and homework for this child’s class. Keep this information private.","Okotala mateya na mokuse mpe misala ya ndako oyo endimami mpo na kelasi ya mwana oyo. Bomba makambo yango na nkuku.","Utaona muhtasari na kazi za nyumbani zilizoidhinishwa kwa darasa la mtoto huyu. Weka taarifa hizi kwa faragha."],
+  readLessons:["J’ai lu, afficher les cours","I’ve read this, show lessons","Natángi, lakisá mateya","Nimesoma, onyesha masomo"],
+  lessonSummary:["Résumé du cours","Lesson summary","Liteya na mokuse","Muhtasari wa somo"],
+  homework:["Devoir","Homework","Mosala ya ndako","Kazi ya nyumbani"],
+  homeworkDue:["À remettre le","Due date","Zongisa mokolo ya","Tarehe ya mwisho"],
+  noLessons:["Aucun texte publié pour le moment.","No lessons published yet.","Liteya moko te ebimi naino.","Hakuna masomo yaliyochapishwa bado."],
   grades:["Résultats publiés","Published results","Bilembo oyo ebimi","Matokeo yaliyotolewa"],
   refreshGrades:["Actualiser les résultats","Refresh results","Tala bilembo lisusu","Onyesha matokeo tena"],
   noGrades:["Aucun résultat publié pour le moment.","No results have been published yet.","Bilembo ebimi naino te.","Hakuna matokeo yaliyotolewa bado."],

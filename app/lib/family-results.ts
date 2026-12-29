@@ -8,7 +8,7 @@ function label(v:unknown){
   return v;
 }
 
-function heading(v:unknown){
+export function heading(v:unknown){
   if(typeof v!=="string"||!v.length||v.length>160)throw Error();
   // School labels may have been pasted from a formatted document.
   return v.replace(/[\p{Cc}\p{Cf}]/gu,"").trim()||"—";
