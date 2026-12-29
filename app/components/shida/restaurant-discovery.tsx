@@ -1,7 +1,7 @@
 import Image from "next/image";
 import {compactMarketplaceCopy} from "../../lib/compact-marketplace-copy";
 import {MarketplaceSearchSubmit} from "./marketplace-search-submit";
-import {MarketplaceWelcome} from "./marketplace-welcome";
+
 import {Suspense} from "react";
 import {RestaurantDiscoveryHero} from "./restaurant-discovery-hero";
 import {restaurantDiscoveryFinalCopy} from "../../lib/restaurant-discovery-final-copy";
@@ -49,7 +49,7 @@ export async function RestaurantDiscovery({ locale, search = {} }: { locale: Res
    <details className="rd-advanced" open={advanced>0||undefined}><summary><SpaceIcon name="filters"/>{d.filters}{advanced > 0 ? ` (${advanced})` : ""}</summary><div className="rd-fields"><label><span className="rd-primary-label">{d.dish}</span><input name="dish" defaultValue={params.get("dish")??""} maxLength={200}/></label>{(["name", "area"] as const).map(key => <label key={key}>{t[key]}<input name={key} defaultValue={params.get(key) ?? ""} maxLength={200}/></label>)}<label>{t.mode}<select name="service_mode" defaultValue={params.get("service_mode") ?? ""}><option value="">{t.all}</option>{modes.map(mode => <option key={mode} value={mode}>{mode}</option>)}</select></label><fieldset><legend>{t.type}</legend>{(["fast_food", "catering"] as const).map(type => <label className="rd-chip" key={type}><input type="radio" name="food_type" value={type} defaultChecked={params.get("food_type") === type}/><span>{t[type]}</span></label>)}</fieldset><p className="rd-filter-explanation">{c.filterHelp}</p></div></details>
    <ActiveSearchFilters locale={locale} path={path} query={params.toString()} labels={{query:t.search,city:t.city,dish:d.dish,name:t.name,area:t.area,food_type:t.type,open_now:t.openOnly.split(" — ")[0],service_mode:t.mode}} values={{food_type:{malewa:t.malewa,restaurant:t.restaurant,cafe:t.cafe,fast_food:t.fast_food,catering:t.catering},open_now:{true:t.openOnly.split(" — ")[0]}}}/>
   </form>
-  {bothEmpty?welcome?<MarketplaceWelcome market="restaurants" locale={locale}>{null}</MarketplaceWelcome>:<div className="rd-empty"><p>{t.empty}</p><a href={path}>{t.reset}</a></div>:<>
+  {bothEmpty?welcome?<MenuLaunch locale={locale}/>:<div className="rd-empty"><p>{t.empty}</p><a href={path}>{t.reset}</a></div>:<>
   <Suspense fallback={<section id="dishes" aria-busy="true" aria-label={c.dishes}><h2>{c.dishes}</h2><div className="rd-dish-loading" aria-hidden="true"/></section>}>
    <DiscoveryDishes locale={locale} params={params} dishesPromise={dishesPromise}/>
   </Suspense>
@@ -99,4 +99,19 @@ async function DiscoveryDishes({locale, params, dishesPromise}: {
   {dishes&&dishes.total>dishes.page_size&&<nav className="restaurant-pagination" aria-label={c.dishes}>{dishes.page>1&&<a href={link({dish_page:String(dishes.page-1)},"#dishes")}>{t.previous}</a>}<span>{t.page} {dishes.page}</span>{dishes.page*dishes.page_size<dishes.total&&<a href={link({dish_page:String(dishes.page+1)},"#dishes")}>{t.next}</a>}</nav>}
   </section>
  );
+}
+
+function MenuLaunch({locale}:{locale:"fr"|"en"|"ln"|"sw"}){
+ const [title,description]={
+  fr:["Aucun menu publié pour le moment","Les premiers plats apparaîtront ici."],
+  en:["No menus published yet","The first dishes will appear here."],
+  ln:["Menu moko te ebimisami naino","Bilei ya liboso ekomonana awa."],
+  sw:["Bado hakuna menyu iliyochapishwa","Vyakula vya kwanza vitaonekana hapa."],
+ }[locale];
+ return <section className="market-welcome welcome-restaurants">
+  <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+   <path d="M2 12h20a10 10 0 0 1-20 0ZM7 22h10M6 8c-3-3 3-3 0-6m6 6c-3-3 3-3 0-6m6 6c-3-3 3-3 0-6"/>
+  </svg>
+  <h2>{title}</h2><p role="status">{description}</p>
+ </section>;
 }

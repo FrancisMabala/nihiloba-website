@@ -88,6 +88,7 @@ it("welcomes only after both feeds confirm an empty first page",async()=>{
  vi.stubGlobal("fetch",fetcher);
  const empty=await renderDiscovery("sw");
  expect(empty.match(/class="market-welcome welcome-restaurants"/g)).toHaveLength(1);
+ expect(empty).toContain("Vyakula vya kwanza vitaonekana hapa.");
  expect(empty.match(/create=restaurant/g)).toHaveLength(1);
  expect(empty).not.toContain("restaurant-pagination");expect(fetcher).toHaveBeenCalledTimes(2);
  expect(await renderDiscovery("sw",{city:"Goma"})).not.toContain("welcome-restaurants");

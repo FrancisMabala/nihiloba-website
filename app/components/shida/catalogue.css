@@ -1,5 +1,5 @@
 /* Catalogue routes opt in explicitly. Keep detail and management screens independent. */
-.market-surface[data-public-marketplace=restaurants] {--theme:#a53d10;--wash:#fff3d9}
+.market-surface[data-public-marketplace=restaurants] {--theme:#9b4308;--wash:#fff2df}
 .market-surface[data-public-marketplace=services] {--theme:#1764ab;--wash:#e8f2ff}
 .market-surface[data-public-marketplace=appartements] {--theme:#057971;--wash:#ddf6f2}
 .market-surface[data-public-marketplace=hotels] {--theme:#5348be;--wash:#eeecff}
@@ -279,5 +279,21 @@ body .market-surface[data-public-marketplace=wenze] #main-content .wenze-public:
   & [aria-labelledby=wenze-discover-shops] .wenze-store-card:nth-child(n+5){display:none}
   & .wzp-selling-grid {grid-template-columns:1fr}
   & .wzp-selling-grid a {width:100%;justify-content:center}
+ }
+}
+
+body .market-surface[data-public-marketplace=restaurants] {
+ & .market-header .market-primary-nav a[aria-current=page][href] {color:#131c17;border-color:#00733e}
+ & #main-content .rd-owner-invite.market-invite img {border-radius:0}
+ & #main-content .rd-types .rd-chip input:checked+span {background:#00733e;border-color:#00733e;color:white}
+ & #main-content .rd-types .rd-chip span svg,& #main-content .mp-search details summary svg {color:currentColor}
+ & #main-content .welcome-restaurants {display:block;text-align:center;padding:24px 0;margin:0 auto;border:0;background:white;max-width:none}
+ & #main-content .welcome-restaurants svg {display:block;margin:auto;width:60px;height:60px;border-radius:50%;padding:15px;background:var(--wash);color:var(--theme)}
+ & #main-content .welcome-restaurants h2 {display:block;line-height:1.35;margin:14px auto 10px;font-size:clamp(1.15rem,2vw,1.5rem)}
+ & #main-content .welcome-restaurants p {color:#52625b;font-size:1rem;margin:0 auto}
+ & #main-content .rd-owner-invite.market-invite {padding:0;gap:0;background:#e8f7ef;--theme:#00733e}
+ @media(max-width:767px){
+  & #main-content .illustrated-marketplace-hero .marketplace-hero-description {display:none}
+  & #main-content .rd-owner-invite.market-invite {margin-top:8px}
  }
 }
