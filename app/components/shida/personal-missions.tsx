@@ -145,7 +145,7 @@ function Manager({locale,binding,offer,kind}:Props&{offer:string;kind:string}){
  {notice&&!actions&&<p role="status">{t(notice)}</p>}
  {!actions&&error&&<p role="alert">{t('error')}</p>}
  {uncertain&&!actions&&<p role="status">{t('missionUncertain')} <button disabled={busy} onClick={()=>void checkStatus()}>{t('checkStatus')}</button></p>}
- {edit?<MissionWizard locations={data.locations} locale={locale} values={form} change={change} busy={busy} pending={false} editLabel={t('save')} preview={v=>api({action:'preview_edit',version:data.version,language:locale,values:v})} cancel={()=>void stopEdit()} publish={()=>void send('edit')}/>:<>
+ {edit?<MissionWizard binding={binding} locations={data.locations} locale={locale} values={form} change={change} busy={busy} pending={false} editLabel={t('save')} preview={v=>api({action:'preview_edit',version:data.version,language:locale,values:v})} cancel={()=>void stopEdit()} publish={()=>void send('edit')}/>:<>
  <div className="mission-toolbar"><div><span className="mission-status">{t(data.status)}</span> {data.location}</div><div className="mission-actions">
  {allowed('edit',open)&&<button disabled={busy||uncertain} className="button button-primary" onClick={()=>{change(data.values);editing(true);fail('')}}>{mt('editTitle')}</button>}{open&&<a className="button" href={(locale==='en'?'':'/'+locale)+'/shida/emplois/'+encodeURIComponent(offer)}>{t('view')}</a>}
  <button type="button" aria-haspopup="dialog" aria-expanded={actions} onClick={()=>showActions(true)}>{mt('more')}</button></div></div>
