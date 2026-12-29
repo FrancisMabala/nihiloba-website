@@ -87,9 +87,14 @@ it("renders only an approved boutique cover and leaves uncovered and individual 
   const covered=renderToStaticMarkup(await WenzeStorePage({l:"fr",id:"covered-store-fixture"}));
   expect(covered).toContain('class="wzp-public-store-cover"');
   expect(covered).toContain('alt="Fixture product display"');
+  expect(covered).not.toContain('data-compact-shop');
   for(const id of ["unsafe-cover-fixture","individual-cover-fixture"]){
     const markup=renderToStaticMarkup(await WenzeStorePage({l:"fr",id}));
     expect(markup).toContain("wzp-compact-store");
+    if(id.startsWith("unsafe")){
+      expect(markup).toContain('data-compact-shop="true"');
+      expect(markup.indexOf('href="#reviews"')).toBeLessThan(markup.indexOf('href="#about"'));
+    }else expect(markup).not.toContain('data-compact-shop');
     expect(markup).not.toContain("wzp-public-store-cover");
   }
 });
