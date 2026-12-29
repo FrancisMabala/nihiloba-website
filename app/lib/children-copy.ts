@@ -8,6 +8,8 @@ const phrases={
   followMeeting:["L’école vous propose un entretien au sujet de votre enfant.","The school would like to meet with you about your child.","Eteyelo elingi kokutana na yo mpo na mwana na yo.","Shule ingependa kukutana nawe kuhusu mtoto wako."],
   followSupport:["L’école accompagne votre enfant. Contactez-la pour en parler.","The school is supporting your child. Contact the school to discuss the next steps.","Eteyelo ezali kosunga mwana na yo. Komelá yango mpo na kosolola.","Shule inamsaidia mtoto wako. Wasiliana na shule kujadili hatua zinazofuata."],
   followResolved:["Le suivi de votre enfant est terminé.","Your child’s follow-up is complete.","Bolandi ya mwana na yo esili.","Ufuatiliaji wa mtoto wako umekamilika."],
+  showSchoolPhone:["Urgence · Voir le numéro de l’école","Urgent · Show school number","Likambo ya lombangu · Talá nimero ya eteyelo","Dharura · Onyesha namba ya shule"],
+  urgentSchoolCall:["Urgence · Appeler l’école","Urgent · Call school","Likambo ya lombangu · Bengá eteyelo","Dharura · Piga simu shuleni"],
   followContactSchool:["Écrire à l’école pour cet enfant","Message school about this child","Komelá eteyelo mpo na mwana oyo","Andikia shule kuhusu mtoto huyu"],
   statement:["Attestation de scolarité","Enrollment statement","Mokanda ya bokomisi na kelasi","Uthibitisho wa usajili"],
   noStatement:["Aucune inscription active.","No active enrollment.","Bokomisi ezali te.","Hakuna usajili hai."],

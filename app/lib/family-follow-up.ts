@@ -11,7 +11,9 @@ export function familyFollowUp(value:unknown){
       new Date(item.date+"T00:00:00Z").toISOString().slice(0,10)!==item.date)throw Error();
     const message=messages.find(key=>item.message===key);
     if(!message)throw Error();
-    return {date:item.date,message};
+    const phone=item.official_phone;
+    if(phone!==undefined&&(typeof phone!=="string"||!/^\+[1-9][0-9]{7,14}$/.test(phone)))throw Error();
+    return {date:item.date,message,...(phone?{official_phone:phone}:{})};
   });
   return {link_revision:value.link_revision,page:value.page,has_next:value.has_next,summaries};
 }

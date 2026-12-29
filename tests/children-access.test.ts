@@ -213,7 +213,13 @@ it("projects only child support choices without private contact data",async()=>{
   fetcher.mockResolvedValueOnce(Response.json({...state,official_phone:"+243700000100",summaries:[{...item,facts:"private",support:"private"}]}));
   expect(await (await post(body)).json()).toEqual(state);
   expect(String(fetcher.mock.calls[0][0])).toContain("/guardian-links/SGL_one/follow-up?page=1");
-  for(const change of [{page:2},{summaries:[{...item,message:"private"}]}]){
+  const approved={...item,official_phone:"+243700000100"};
+  fetcher.mockResolvedValueOnce(Response.json({...state,summaries:[{...approved,facts:"private"},item]}));
+  const result=await post(body);
+  expect(await result.json()).toEqual({...state,summaries:[approved,item]});
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  for(const change of [{page:2},{summaries:[{...item,message:"private"}]},
+    ...["tel:+243700000100","+243700000100;123","123",false].map(official_phone=>({summaries:[{...item,official_phone}]}))]){
     fetcher.mockResolvedValueOnce(Response.json({...state,...change}));
     expect((await post(body)).ok).toBe(false);
   }
