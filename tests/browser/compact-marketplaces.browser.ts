@@ -33,9 +33,18 @@ for(const width of [320,375,390,430,768,1440])test(`seven marketplaces: usable c
    if(await form.count()){
     const query=await form.locator('[name=query]').boundingBox(),bounds=await form.boundingBox(),city=await form.locator('[name=city]').boundingBox(),filters=await form.locator('details:not(.mp-inventory-help)>summary').first().boundingBox();
     expect(query!.width).toBeGreaterThanOrEqual(bounds!.width-2);
+    if(['restaurants','services','appartements','hotels'].includes(market)){
+     const submit=await form.locator('.marketplace-search-submit').boundingBox();
+     expect(city!.width).toBeGreaterThanOrEqual(bounds!.width-2);
+     expect(city!.y+city!.height).toBeLessThanOrEqual(submit!.y);
+     expect(Math.abs(submit!.y-filters!.y)).toBeLessThanOrEqual(2);
+     expect(submit!.x+submit!.width).toBeLessThanOrEqual(filters!.x-7);
+     expect(Math.abs(submit!.height-filters!.height)).toBeLessThanOrEqual(2);
+    }else{
     expect(Math.abs(city!.y-filters!.y)).toBeLessThanOrEqual(2);
     expect(city!.x+city!.width).toBeLessThanOrEqual(filters!.x-7);
     expect(Math.abs(city!.height-filters!.height)).toBeLessThanOrEqual(2);
+    }
    }
   }
   if(width===390&&['wenze','emplois'].includes(market)){

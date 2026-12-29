@@ -3,8 +3,7 @@ import {testMarketplaceToken} from "../../services/shida/test-marketplace-server
 import {compactMarketplaceCopy} from "../../lib/compact-marketplace-copy";
 import {MarketplaceSearchSubmit} from "./marketplace-search-submit";
 import {MarketplaceWelcome} from "./marketplace-welcome";
-import {stayTravelOnboarding} from "../../lib/stay-travel-onboarding";
-import {stayTravelCommand} from "./stay-travel-discovery";
+import {SpaceIcon} from "./account-space-icon";
 import {ActiveSearchFilters} from "./active-search-filters";
 import {marketplaceDiscoveryCopy} from "../../lib/marketplace-discovery-copy";
 import { StayTravelHero, StayTravelInvitation, stayTravelCopy } from "./stay-travel-discovery";
@@ -79,23 +78,38 @@ export async function HotelCollectionPage({ locale, search = {} }: { locale: Loc
   const items = listings?.items ?? [];
   return <div className="marketplace-public hotel-public"><div className="container">
     <StayTravelHero kind="hotels" title={t.hotels} locale={locale}/>
-    <section id="hotel-discovery" aria-labelledby="hotel-results-title">
+    <section id="hotel-discovery" aria-label={d.results}>
       <form className="mp-search" action={path} method="get" role="search" aria-label={d.search}>
         <div className="mp-search-primary"><label><span>{d.search}</span><input type="search" name="query" defaultValue={search.query} placeholder={compactMarketplaceCopy[locale].hotelSearch} maxLength={120}/></label><label><span>{t.city}</span><input name="city" defaultValue={search.city} placeholder={t.city} maxLength={120}/></label><MarketplaceSearchSubmit label={t.search}/></div>
-        <details open={Boolean(search.area||search.rooms||search.rental_period)||undefined}><summary>{compactMarketplaceCopy[locale].filters}</summary><div className="marketplace-filter-grid">
+        <details open={Boolean(search.area||search.rooms||search.rental_period)||undefined}><summary><SpaceIcon name="filters"/>{compactMarketplaceCopy[locale].filters}</summary><div className="marketplace-filter-grid">
           <label>{t.area}<input name="area" defaultValue={search.area} maxLength={120}/></label>
           <label>{words.rooms}<input type="number" name="rooms" min="1" max="100" defaultValue={search.rooms}/></label>
           <label>{words.period}<select name="rental_period" defaultValue={search.rental_period||""}><option value="">{t.any}</option><option value="night">{words.night}</option><option value="day">{words.day}</option><option value="hourly">{words.hourly}</option></select></label>
-        </div><button className="button button-secondary" type="submit">{t.applyFilters}</button></details><details className="mp-inventory-help"><summary>{compactMarketplaceCopy[locale].inventory}</summary><p>{words.inventory}</p></details>
+        </div><button className="button button-secondary" type="submit">{t.applyFilters}</button></details>
         <ActiveSearchFilters locale={locale} path={path} query={hotelSearchQuery(search)} labels={{query:d.search,city:t.city,area:t.area,rooms:words.rooms,rental_period:words.period}} values={{rental_period:{night:words.night,day:words.day,hourly:words.hourly}}}/>
       </form>
 
-      <div className="mp-results-heading"><h2 id="hotel-results-title">{d.results}</h2>{listings&&<p role="status">{items.length} {items.length===1?d.one:d.many}</p>}</div>
-      {listings ? items.length>0 ? <div className="marketplace-grid">{items.map(listing=><HotelCard key={listing.public_ref} listing={listing} locale={locale}/>)}</div>
-        : hotelSearchQuery(search) ? <MarketplaceState>{d.empty} <Link href={path}>{t.resetFilters}</Link></MarketplaceState> : <MarketplaceWelcome market="hotels" locale={locale}><a className="button button-primary" href={stayTravelCommand(stayTravelOnboarding.hotels[locale])} target="_blank" rel="noopener noreferrer">{stayTravelCopy[locale].hotels.action} · {stayTravelCopy[locale].whatsapp}</a></MarketplaceWelcome>
-        : <><MarketplaceState>{t.unavailable}</MarketplaceState><div className="st-retry"><Link className="button button-secondary" href={`${path}?${hotelSearchQuery(search)}`}>{stayTravelCopy[locale].retry}</Link></div></>}
+      <nav className="mp-chips" aria-label={words.period}>
+        {(["", "night", "day", "hourly"] as const).map(period=>{
+          const query=hotelSearchQuery({...search,rental_period:period||undefined});
+          return <Link key={period} href={query ? path+"?"+query : path} aria-current={(search.rental_period||"")===period?"page":undefined}>
+            {period?words[period]:t.any}
+          </Link>;
+        })}
+      </nav>
+      <p className="hotel-availability">{words.inventory}</p>
+      {listings && (items.length>0 || !!hotelSearchQuery(search)) && <div className="mp-results-heading"><h2 id="hotel-results-title">{d.results}</h2><p role="status">{items.length} {items.length===1?d.one:d.many}</p></div>}
+      {listings ? items.length>0 ? <>
+        <div className="marketplace-grid">{items.map(listing=><HotelCard key={listing.public_ref} listing={listing} locale={locale}/>)}</div>
+      </> : hotelSearchQuery(search) ? <MarketplaceState>{d.empty} <Link href={path}>{t.resetFilters}</Link></MarketplaceState> :
+        <section className="welcome-hotels" role="status">
+          <SpaceIcon name="business"/>
+          <h2>{stayTravelCopy[locale].emptyHotelText}</h2>
+          <p>{stayTravelCopy[locale].emptyHotel}</p>
+        </section>
+        : <><MarketplaceState>{t.unavailable}</MarketplaceState><div className="st-retry"><Link className="button button-secondary" href={path+(hotelSearchQuery(search)?"?"+hotelSearchQuery(search):"")}>{stayTravelCopy[locale].retry}</Link></div></>}
     </section>
-    {(!listings||items.length>0||!!hotelSearchQuery(search))&&<StayTravelInvitation kind="hotels" locale={locale}/>}
+    {listings && (items.length>0||!hotelSearchQuery(search)) && <StayTravelInvitation kind="hotels" locale={locale}/>}
   </div></div>;
 }
 

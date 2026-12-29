@@ -204,13 +204,13 @@ export function HotelCard({ listing, locale }: { listing: HotelListing; locale: 
   const t = marketplaceCopy[locale];
   const location = publicLocation(listing.quartier, listing.commune, listing.area, listing.city, listing.country_code);
   // Compare only like currencies and rental periods, never USD against CDF.
-  const rates=new Map<string,{price:number;currency:string|null;period:string|null}>();
-  for(const room of listing.room_types){if(room.price==null)continue;const key=`${room.currency}|${room.rental_period}`;if(!rates.has(key)||rates.get(key)!.price>room.price)rates.set(key,{price:room.price,currency:room.currency,period:room.rental_period});}
+  const rates=new Map<string,{name:string;price:number;currency:string|null;period:string|null}>();
+  for(const room of listing.room_types){if(room.price==null)continue;const key=`${room.currency}|${room.rental_period}`;if(!rates.has(key)||rates.get(key)!.price>room.price)rates.set(key,{name:room.name,price:room.price,currency:room.currency,period:room.rental_period});}
   return <article className="marketplace-card">
     <Link className="marketplace-card-image" href={marketplacePath(locale, `/shida/hotels/${listing.slug}`)}><MarketplaceImage src={hotelImage(listing)} alt={listing.name} fallback={t.imageUnavailable}/></Link>
     <div className="marketplace-card-body"><h2><Link href={marketplacePath(locale, `/shida/hotels/${listing.slug}`)}>{listing.name}</Link></h2>
       {location && <p className="marketplace-location">{location}</p>}
-      {rates.size>0&&<div className="hotel-prices">{[...rates].map(([key,rate])=><p key={key}>{t.from} <strong>{formatPrice(rate.price,rate.currency,locale)}</strong>{rentalPeriodLabel(rate.period,locale)&&<> / {rentalPeriodLabel(rate.period,locale)}</>}</p>)}</div>}{listing.room_types.length>0&&<p>{listing.room_types.length} {({en:"room options",fr:"types de chambre",ln:"lolenge ya bashambre",sw:"aina za vyumba"})[locale]}</p>}
+      {rates.size>0&&<div className="hotel-prices">{[...rates].map(([key,rate])=><p key={key}>{rate.name} · {t.from} <strong>{formatPrice(rate.price,rate.currency,locale)}</strong>{rentalPeriodLabel(rate.period,locale)&&<> / {rentalPeriodLabel(rate.period,locale)}</>}</p>)}</div>}{listing.room_types.length>0&&<p>{listing.room_types.length} {({en:"room options",fr:"types de chambre",ln:"lolenge ya bashambre",sw:"aina za vyumba"})[locale]}</p>}
       {listing.description && <p className="marketplace-description">{listing.description}</p>}
       <ButtonLink href={marketplacePath(locale, `/shida/hotels/${listing.slug}`)} variant="text">{t.details}</ButtonLink>
     </div>

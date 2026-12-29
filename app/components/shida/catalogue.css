@@ -2,8 +2,9 @@
 .market-surface[data-public-marketplace=restaurants] {--theme:#a53d10;--wash:#fff3d9}
 .market-surface[data-public-marketplace=services] {--theme:#1764ab;--wash:#e8f2ff}
 .market-surface[data-public-marketplace=appartements] {--theme:#057971;--wash:#ddf6f2}
+.market-surface[data-public-marketplace=hotels] {--theme:#5348be;--wash:#eeecff}
 @media screen {
- body .market-surface:is([data-public-marketplace=appartements],[data-public-marketplace=restaurants],[data-public-marketplace=services]) {
+ body .market-surface:is([data-public-marketplace=hotels],[data-public-marketplace=appartements],[data-public-marketplace=restaurants],[data-public-marketplace=services]) {
   --public-canvas:white;
   --public-ink:#131c17;
   --public-max-width:1280px;
@@ -128,4 +129,16 @@ body [data-public-marketplace=appartements] #main-content {
  & .st-invitation .button {background:var(--theme);color:white;min-height:46px;border:0;border-radius:14px}
  @media(max-width:980px){ & #apartment-discovery>.marketplace-grid {grid-template-columns:repeat(2,minmax(0,1fr))} }
  @media(max-width:650px){ & #apartment-discovery>.marketplace-grid {grid-template-columns:minmax(0,1fr)} }
+}
+
+body [data-public-marketplace=hotels] #main-content {
+ & .hotel-availability {color:#52625b;font-size:.94rem}
+ & .welcome-hotels {text-align:center;padding:24px 0}
+ & .welcome-hotels svg {display:block;margin:auto;width:60px;height:60px;padding:14px;border-radius:50%;background:var(--wash);color:var(--theme)}
+ & .welcome-hotels h2 {margin:12px auto;font-size:clamp(1.25rem,2vw,1.5rem)}
+ @media(max-width:767px){ & .st-hotels .button {width:100%;text-align:center;white-space:normal} }
+ & .st-hotels small {display:block;margin-top:8px;color:#52625b}
+ & .marketplace-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+ & .marketplace-card {display:flex;flex-direction:column;min-width:0;background:white;overflow-wrap:anywhere;border-radius:18px}
+ & .marketplace-card-image {display:block;width:100%;height:auto;aspect-ratio:1.6}
 }

@@ -8,13 +8,13 @@ import {APARTMENTS_SLOGAN,HOTELS_SLOGAN,TRANSPORT_SLOGAN} from '../app/lib/brand
 import type {HotelListing} from '../app/types/shida-public';
 afterEach(()=>vi.unstubAllGlobals());
 it('keeps the exact Lingala slogans and approved decorative artwork in every locale',()=>{
- for(const locale of ['en','fr','ln','sw'] as const)for(const [kind,slogan] of [['apartments',APARTMENTS_SLOGAN],['hotels',HOTELS_SLOGAN],['transport',TRANSPORT_SLOGAN]] as const){const html=renderToStaticMarkup(<StayTravelHero kind={kind} title={kind} locale={locale}/>);expect(html).toContain(`lang="ln">${slogan}`);expect(html).toContain(kind==="apartments"?"/shida/immeuble.svg":`/images/marketplace-heroes/${kind}.webp`);expect(html).toContain('alt=""');}
+ for(const locale of ['en','fr','ln','sw'] as const)for(const [kind,slogan] of [['apartments',APARTMENTS_SLOGAN],['hotels',HOTELS_SLOGAN],['transport',TRANSPORT_SLOGAN]] as const){const html=renderToStaticMarkup(<StayTravelHero kind={kind} title={kind} locale={locale}/>);expect(html).toContain(`lang="ln">${slogan}`);expect(html).toContain(kind==="hotels"?"/shida/hotel.svg":kind==="apartments"?"/shida/immeuble.svg":`/images/marketplace-heroes/${kind}.webp`);expect(html).toContain('alt=""');}
 });
 it('distinguishes an unpublished hotel collection from a failed request',async()=>{
  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json({items:[],count:0})));
- const empty=renderToStaticMarkup(await HotelCollectionPage({locale:'fr'}));expect(empty).toContain('Bienvenue sur Hôtels !');expect(empty).toContain('Ajouter mon établissement');expect(empty).not.toContain('Découvrir les appartements');
+ const empty=renderToStaticMarkup(await HotelCollectionPage({locale:'fr'}));expect(empty).toContain('Aucun hébergement publié pour le moment');expect(empty).toContain('Ajouter mon établissement');expect(empty).toContain('rental_period=night');expect(empty).toContain('rental_period=hourly');expect(empty).not.toContain('Découvrir les appartements');
  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json({detail:'unavailable'},{status:503})));
- const failed=renderToStaticMarkup(await HotelCollectionPage({locale:'fr',search:{query:'error-test'}}));expect(failed).not.toContain('Bienvenue sur Hôtels !');expect(failed).toContain('Réessayer');expect(failed).toContain('?query=error-test');
+ const failed=renderToStaticMarkup(await HotelCollectionPage({locale:'fr',search:{query:'error-test'}}));expect(failed).not.toContain('Aucun hébergement publié pour le moment');expect(failed).toContain('Réessayer');expect(failed).toContain('?query=error-test');
 });
 it('retains property filters, errors and publishing without creating synthetic records',async()=>{
  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json({items:[],count:0,total:0,page:1,page_size:12,filters:{property_types:['apartment','house']}})));
@@ -26,5 +26,5 @@ it('keeps Wewa request and driver onboarding distinct and promises no live vehic
 });
 it('keeps hotel prices separated by currency and period, including hourly rates',()=>{
  const hotel:HotelListing={public_ref:'test',slug:'test',name:'Controlled hotel',description:null,country_code:'CD',city:'Goma',area:null,commune:null,quartier:null,address_line:null,landmark:null,public_detail_url:'',booking_url:null,room_types:[{name:'Day room',price:10,currency:'USD',rental_period:'hourly',capacity:2,total_rooms:1,image_reference:null,image_references:[],description:null},{name:'Night',price:50000,currency:'CDF',rental_period:'night',capacity:2,total_rooms:1,image_reference:null,image_references:[],description:null}]};
- const html=renderToStaticMarkup(<HotelCard listing={hotel} locale="fr"/>);expect(html).toContain('/ heure');expect(html).toContain('/ nuit');expect(html).toContain('CDF');expect(html).not.toContain('rating');
+ const html=renderToStaticMarkup(<HotelCard listing={hotel} locale="fr"/>);expect(html).toContain('Day room');expect(html).toContain('Night');expect(html).toContain('/ heure');expect(html).toContain('/ nuit');expect(html).toContain('CDF');expect(html).not.toContain('rating');
 });
