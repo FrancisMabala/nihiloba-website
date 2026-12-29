@@ -75,3 +75,12 @@ Use the [management skill](../.agents/skills/shida-management-ux/SKILL.md) and [
 | Misala candidate, apartment owner, managed activities, individual article, saved stock and space selector | Shared title | Audit nested navigation and statistics |
 
 Status remains partial. Services Plus, profile, quote and bill libraries, appearance, clients and catalogue received synthetic browser checks. Other marketplace renders, full back restoration, visual regression baselines and discovery in a fresh agent session remain unverified. No hosted runs are required to execute the local command.
+
+### Public discovery, December 2026
+
+Restaurants & Malewa and Services use the shared illustrated hero at every
+width. Keep the Lingala slogan as text, the artwork transparent, and the search
+action green. Use a single scrollable category row, visible keyboard focus and
+responsive results in catalogue order. Use compact service cards without a
+blank photo area. The public browser contract is in
+[public-standard](../tests/browser/public-standard.browser.ts).

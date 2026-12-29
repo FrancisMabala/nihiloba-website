@@ -64,7 +64,7 @@ for(const width of [320,375,390,430,768,1440])test(`seven public markets preserv
  await page.setViewportSize({width,height:850});await page.route('**/api/**',route=>route.fulfill({status:401,json:{}}));
  for(const market of ['wenze','restaurants','services','emplois','appartements','hotels','transport']){
   await page.goto('/fr/shida/'+market+'/');await expect(page.locator('.illustrated-marketplace-hero:visible h1')).toBeVisible();await expect(page.locator('.marketplace-permanent-slogan:visible')).toHaveAttribute('lang','ln');
-  if(width<=760)await expect(page.locator('.marketplace-hero-art')).toBeHidden();else await expect(page.locator('.marketplace-hero-art')).toBeVisible();
+  if(width<=760&&!['restaurants','services'].includes(market))await expect(page.locator('.marketplace-hero-art')).toBeHidden();else await expect(page.locator('.marketplace-hero-art')).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),market).toBe(true);
   if(process.env.SHIDA_EVIDENCE&&[320,390,1440].includes(width))await page.screenshot({path:process.env.SHIDA_EVIDENCE+'/market-'+market+'-'+width+'.png',fullPage:true});
   const form=page.locator('.mp-search').first();if(await form.count()){

@@ -33,14 +33,22 @@ for(const market of markets)test(`public contract ${market}`,async({context})=>{
   await expect(page.locator('[data-public-marketplace]')).toHaveAttribute('data-public-marketplace',market);
   const hero=page.locator('.illustrated-marketplace-hero'),nav=page.locator('.shida-navigation');
   expect(await hero.evaluate(e=>getComputedStyle(e).backgroundImage)).toBe('none');
-  await expect(hero.locator('h1')).toHaveCSS('font-family','Georgia, serif');
-  if(width<768){
-   await expect(hero).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
-   await expect(hero.locator('h1')).toHaveCSS('font-size','28px');
-   await expect(hero.locator('.marketplace-permanent-slogan')).toHaveCSS('font-size','15px');
-   await expect(hero.locator('.marketplace-permanent-slogan')).toHaveCSS('font-family','Arial, sans-serif');
-   await expect(hero.locator('.marketplace-hero-art')).toBeHidden();
-  }else await expect(hero).toHaveCSS('background-color','rgb(250, 245, 239)');
+  const palette:Record<string,string>={restaurants:'rgb(255, 243, 217)',services:'rgb(232, 242, 255)'};
+  if(palette[market]){
+   await expect(hero).toHaveCSS('background-color',palette[market]);
+   await expect(hero.locator('h1')).toHaveCSS('font-family','Arial, sans-serif');
+   await expect(hero.locator('.marketplace-hero-art img')).toBeVisible();
+   await expect(hero.locator('.marketplace-permanent-slogan')).toHaveAttribute('lang','ln');
+  }else{
+   await expect(hero.locator('h1')).toHaveCSS('font-family','Georgia, serif');
+   if(width<768){
+    await expect(hero).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
+    await expect(hero.locator('h1')).toHaveCSS('font-size','28px');
+    await expect(hero.locator('.marketplace-permanent-slogan')).toHaveCSS('font-size','15px');
+    await expect(hero.locator('.marketplace-permanent-slogan')).toHaveCSS('font-family','Arial, sans-serif');
+    await expect(hero.locator('.marketplace-hero-art')).toBeHidden();
+   }else await expect(hero).toHaveCSS('background-color','rgb(250, 245, 239)');
+  }
   if(width<1024){await expect(nav).toBeVisible();await expect(nav.locator('[aria-current]')).toContainText('Marchés');await expect(nav.locator('[aria-current]')).toHaveCSS('background-color','rgb(224, 235, 209)');}
   else await expect(nav).toBeHidden();
   await page.close();

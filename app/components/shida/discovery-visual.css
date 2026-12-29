@@ -4,16 +4,16 @@
   --discovery-sage-surface: #f0f3eb;
   --accent-terracotta: #f6e6df;
   --accent-terracotta-ink: #8b432c;
-  --accent-blue: #e5eff3;
-  --accent-blue-ink: #315f78;
+  --accent-blue: #e8f2ff;
+  --accent-blue-ink: #1764ab;
   --accent-gold: #f5ebd6;
   --accent-gold-ink: #775719;
   --accent-sage: #e4ede1;
   --accent-sage-ink: #315f45;
   --accent-lavender: #ece8f4;
   --accent-lavender-ink: #655080;
-  --accent-peach: #fce5dc;
-  --accent-peach-ink: #86442c;
+  --accent-peach: #fff3d9;
+  --accent-peach-ink: #a53d10;
 }
 .market-surface :is(.discovery,.marketplace-public) {
   --accent-soft: var(--accent-sage);

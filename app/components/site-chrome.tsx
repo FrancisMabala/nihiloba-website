@@ -11,6 +11,7 @@ import { CartProvider } from "./shida/cart-provider";
 import "./shida/marketplace-surfaces.css";
 import "./shida/discovery-visual.css";
 import "./shida/public-marketplace-standard.css";
+import "./shida/catalogue.css";
 
 export function SiteChrome({ children, locale }: { children: ReactNode; locale: Locale }) {
   const pathname = usePathname();
