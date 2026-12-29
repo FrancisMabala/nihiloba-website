@@ -4,7 +4,7 @@ for(const locale of ['en','fr','ln','sw'])for(const width of [360,390,768,1024,1
  await page.setViewportSize({width,height:1000});
  for(const path of ['appartements','hotels','transport']){
   await page.goto(`${locale==='en'?'':`/${locale}`}/shida/${path}`);
-  const main=page.locator('#main-content');await expect(main.locator('.illustrated-marketplace-hero')).toBeVisible();await expect(main.locator('.marketplace-permanent-slogan')).toHaveAttribute('lang','ln');await expect(main.locator(path==='hotels'?'.welcome-hotels':'.st-invitation')).toBeVisible();
+  const main=page.locator('#main-content');await expect(main.locator('.illustrated-marketplace-hero')).toBeVisible();await expect(main.locator('.marketplace-permanent-slogan')).toHaveAttribute('lang','ln');await expect(main.locator(path==='hotels'?'.welcome-hotels':path==='transport'?'.market-invite.st-transport':'.st-invitation')).toBeVisible();
   await expect(main.locator('.marketplace-hero-art img')).toBeVisible();expect(await main.locator('.marketplace-hero-art img').evaluate((el:HTMLImageElement)=>el.complete&&el.naturalWidth>0)).toBe(true);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1)).toBe(true);
   if(path!=='transport')await assertSearchLayout(page,width);

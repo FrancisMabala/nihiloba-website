@@ -35,5 +35,5 @@ it("keeps hotel price currencies and periods separate",()=>{
  const html=renderToStaticMarkup(<HotelCard listing={hotel} locale="en"/>);expect(html).toContain("80.00");expect(html).toContain("20,000");expect(html).toContain("30.00");expect(html).toContain("night");expect(html).toContain("day");
 });
 it("hands Wewa requests to the implemented command without claiming a booking",()=>{
- const html=renderToStaticMarkup(<TransportDiscovery locale="en"/>);expect(html).toContain("text=wewa");expect(html).toContain("Send the prepared message");expect(html).not.toContain('<form');expect(html).toContain('/images/marketplace-heroes/transport.webp');expect(html).toContain('does not show live vehicles, fares or confirmed bookings');
+ const html=renderToStaticMarkup(<TransportDiscovery locale="en"/>);expect(html).toContain("text=wewa");expect(html).toContain("Send the prepared message");expect(html).not.toContain('<form');expect(html).toContain('/shida/wewa.svg');expect(html).toContain('does not show live vehicles, fares or confirmed bookings');
 });

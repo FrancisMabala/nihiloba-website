@@ -37,19 +37,18 @@ export const stayTravelCopy = {
 type Kind = "apartments" | "hotels" | "transport";
 const slogans = {apartments:APARTMENTS_SLOGAN,hotels:HOTELS_SLOGAN,transport:TRANSPORT_SLOGAN};
 export function StayTravelHero({kind,locale}:{kind:Kind;title:string;locale:ServiceLocale}) {
-  return <IllustratedMarketplaceHero tone={kind} title={marketName(locale,kind==="apartments"?"appartements":kind)} slogan={slogans[kind]} intro={stayTravelCopy[locale][kind].intro} art={kind==="hotels"?<MarketArtwork file="hotel"/>:kind==="apartments"?<MarketArtwork file="immeuble"/>:<Image loading="eager" src={`/images/marketplace-heroes/${kind}.webp`} alt="" width={159} height={79} unoptimized/>}/>;
+  return <IllustratedMarketplaceHero tone={kind} title={marketName(locale,kind==="apartments"?"appartements":kind)} slogan={slogans[kind]} intro={stayTravelCopy[locale][kind].intro} art={<MarketArtwork file={{hotels:"hotel",apartments:"immeuble",transport:"wewa"}[kind]}/>}/>;
 
 }
 export function stayTravelCommand(command:string) {const url=new URL(OFFICIAL_CHANNELS.whatsapp);url.searchParams.set("text",command);return url.toString();}
 export function StayTravelInvitation({kind,locale}:{kind:Kind;locale:ServiceLocale}) {
   const t=stayTravelCopy[locale],c=t[kind];
   if(kind === 'apartments') return <aside className="st-invitation st-apartments"><span className="st-invitation-icon" aria-hidden="true"><SpaceIcon name="home"/></span><div><h2>{c.invitation}</h2><p>{c.description}</p></div><Link className="button button-primary" href={`${locale === 'en' ? '' : '/'+locale}/shida/appartements/publier/`}>{c.action} →</Link></aside>;
-  if(kind==="hotels")return <aside className="market-invite st-hotels">
+  return <aside className={`market-invite st-${kind}`}>
     <div><h2>{c.invitation}</h2><p>{c.description}</p>
-      <a className="button" href={stayTravelCommand(stayTravelOnboarding.hotels[locale])} target="_blank" rel="noopener noreferrer">{c.action}</a>
+      <a className="button" href={stayTravelCommand(stayTravelOnboarding[kind][locale])} target="_blank" rel="noopener noreferrer">{c.action}</a>
       <small>{t.whatsapp}</small>
     </div>
-    <Image src="/shida/shida-hotel.png" width={640} height={400} alt="" sizes="(max-width:767px) 100vw, 440px"/>
+    <Image src={kind==="hotels"?"/shida/shida-hotel.png":"/shida/chauffeur.webp"} width={640} height={400} alt="" sizes="(max-width:767px) 100vw, 440px"/>
   </aside>;
-  return <aside className={`st-invitation st-${kind}`}><span className="st-invitation-icon" aria-hidden="true"><SpaceIcon name="people"/></span><div><h2>{c.invitation}</h2><p>{c.description}</p></div><a className="button button-primary" href={stayTravelCommand(stayTravelOnboarding[kind][locale])} target="_blank" rel="noopener noreferrer">{c.action} <span aria-hidden="true">→</span><small>{t.whatsapp}</small></a></aside>;
 }

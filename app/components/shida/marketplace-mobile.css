@@ -114,7 +114,6 @@
  body .market-surface .marketplace-public .jobs-invitation{border:1px solid var(--mp-line);margin:0}
  body .market-surface .marketplace-public .st-transport-layout{display:block;margin:12px 0;padding:0}
  body .market-surface .marketplace-public .transport-request{padding:0;background:transparent;border:0}
- body .market-surface .marketplace-public .transport-request>h2{display:none}
  body .market-surface .marketplace-public .st-steps{padding:10px 0;margin:8px 0}
  body .market-surface .marketplace-public .jobs-invitation{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
  body .market-surface .marketplace-public .jobs-invitation :is(h2,p,small){margin:0;max-width:100%;width:auto}

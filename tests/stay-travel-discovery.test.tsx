@@ -8,7 +8,7 @@ import {APARTMENTS_SLOGAN,HOTELS_SLOGAN,TRANSPORT_SLOGAN} from '../app/lib/brand
 import type {HotelListing} from '../app/types/shida-public';
 afterEach(()=>vi.unstubAllGlobals());
 it('keeps the exact Lingala slogans and approved decorative artwork in every locale',()=>{
- for(const locale of ['en','fr','ln','sw'] as const)for(const [kind,slogan] of [['apartments',APARTMENTS_SLOGAN],['hotels',HOTELS_SLOGAN],['transport',TRANSPORT_SLOGAN]] as const){const html=renderToStaticMarkup(<StayTravelHero kind={kind} title={kind} locale={locale}/>);expect(html).toContain(`lang="ln">${slogan}`);expect(html).toContain(kind==="hotels"?"/shida/hotel.svg":kind==="apartments"?"/shida/immeuble.svg":`/images/marketplace-heroes/${kind}.webp`);expect(html).toContain('alt=""');}
+ for(const locale of ['en','fr','ln','sw'] as const)for(const [kind,slogan] of [['apartments',APARTMENTS_SLOGAN],['hotels',HOTELS_SLOGAN],['transport',TRANSPORT_SLOGAN]] as const){const html=renderToStaticMarkup(<StayTravelHero kind={kind} title={kind} locale={locale}/>);expect(html).toContain(`lang="ln">${slogan}`);expect(html).toContain(kind==="hotels"?"/shida/hotel.svg":kind==="apartments"?"/shida/immeuble.svg":"/shida/wewa.svg");expect(html).toContain('alt=""');}
 });
 it('distinguishes an unpublished hotel collection from a failed request',async()=>{
  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json({items:[],count:0})));
@@ -21,7 +21,7 @@ it('retains property filters, errors and publishing without creating synthetic r
  const html=renderToStaticMarkup(await ApartmentCollectionPage({locale:'en',search:{city:'Goma',property_type:'house'}}));expect(html).toContain('value="Goma"');expect(html).toContain('Publish a property');expect(html).toContain('href="/shida/appartements/publier"');expect(html).not.toContain('Browse hotels');expect(html).not.toContain('marketplace-card-image');
 });
 it('keeps Wewa request and driver onboarding distinct and promises no live vehicles',()=>{
- for(const locale of ['en','fr','ln','sw'] as const){const html=renderToStaticMarkup(<TransportDiscovery locale={locale}/>);expect(html).toContain('text=wewa');expect(html).toContain('st-invitation');expect(html).not.toContain('Minibus');expect(html).not.toContain('mp-topline');}
+ for(const locale of ['en','fr','ln','sw'] as const){const html=renderToStaticMarkup(<TransportDiscovery locale={locale}/>);expect(html).toContain('text=wewa');expect(html).toContain('market-invite st-transport');expect(html.match(/<li>/g)).toHaveLength(3);expect(html).not.toContain('Minibus');expect(html).not.toContain('mp-topline');}
  const html=renderToStaticMarkup(<TransportDiscovery locale="en"/>);expect(html).toContain('Opening WhatsApp alone does not create a request');expect(html).toContain('text=wewa+on');expect(html).toContain('does not show live vehicles');
 });
 it('keeps hotel prices separated by currency and period, including hourly rates',()=>{

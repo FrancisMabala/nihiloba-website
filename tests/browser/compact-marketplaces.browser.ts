@@ -101,7 +101,7 @@ test('other market searches and Transport handoff preserve their canonical seman
   await expect(form.locator('[name=city]')).toHaveValue('Goma');expect(new URL(page.url()).searchParams.get('query')).toBe('Exemple');
   await form.locator('details:not(.mp-inventory-help)>summary').first().tap();await noOverflow(page);
  }
- await page.goto('/fr/shida/transport/');await ready(page);await expect(page.locator('.st-steps')).not.toHaveAttribute('open','');await page.locator('.st-steps summary').tap();await expect(page.locator('.st-steps li')).toHaveCount(3);
+ await page.goto('/fr/shida/transport/');await ready(page);await expect(page.locator('.st-steps li:visible')).toHaveCount(3);await expect(page.locator('.transport-mode')).toContainText('Moto / Wewa');
  const action=page.locator('.transport-request a');expect(new URL((await action.getAttribute('href'))!).searchParams.get('text')).toBe('wewa');await expect(page.locator('.transport-request')).toContainText('Envoyez le message préparé');
 });
 for(const locale of ['fr','en','ln','sw'])test(`long labels and enlarged text ${locale}`,async({page})=>{
