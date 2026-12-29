@@ -33,7 +33,7 @@ for(const market of markets)test(`public contract ${market}`,async({context})=>{
   await expect(page.locator('[data-public-marketplace]')).toHaveAttribute('data-public-marketplace',market);
   const hero=page.locator('.illustrated-marketplace-hero'),nav=page.locator('.shida-navigation');
   expect(await hero.evaluate(e=>getComputedStyle(e).backgroundImage)).toBe('none');
-  const palette:Record<string,string>={restaurants:'rgb(255, 243, 217)',services:'rgb(232, 242, 255)'};
+  const palette:Record<string,string>={appartements:'rgb(221, 246, 242)',restaurants:'rgb(255, 243, 217)',services:'rgb(232, 242, 255)'};
   if(palette[market]){
    await expect(hero).toHaveCSS('background-color',palette[market]);
    await expect(hero.locator('h1')).toHaveCSS('font-family','Arial, sans-serif');

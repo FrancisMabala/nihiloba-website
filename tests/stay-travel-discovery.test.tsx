@@ -7,8 +7,8 @@ import {StayTravelHero} from '../app/components/shida/stay-travel-discovery';
 import {APARTMENTS_SLOGAN,HOTELS_SLOGAN,TRANSPORT_SLOGAN} from '../app/lib/brand';
 import type {HotelListing} from '../app/types/shida-public';
 afterEach(()=>vi.unstubAllGlobals());
-it('keeps the exact Lingala slogans and original decorative artwork in every locale',()=>{
- for(const locale of ['en','fr','ln','sw'] as const)for(const [kind,slogan] of [['apartments',APARTMENTS_SLOGAN],['hotels',HOTELS_SLOGAN],['transport',TRANSPORT_SLOGAN]] as const){const html=renderToStaticMarkup(<StayTravelHero kind={kind} title={kind} locale={locale}/>);expect(html).toContain(`lang="ln">${slogan}`);expect(html).toContain(`/images/marketplace-heroes/${kind}.webp`);expect(html).toContain('alt=""');}
+it('keeps the exact Lingala slogans and approved decorative artwork in every locale',()=>{
+ for(const locale of ['en','fr','ln','sw'] as const)for(const [kind,slogan] of [['apartments',APARTMENTS_SLOGAN],['hotels',HOTELS_SLOGAN],['transport',TRANSPORT_SLOGAN]] as const){const html=renderToStaticMarkup(<StayTravelHero kind={kind} title={kind} locale={locale}/>);expect(html).toContain(`lang="ln">${slogan}`);expect(html).toContain(kind==="apartments"?"/shida/immeuble.svg":`/images/marketplace-heroes/${kind}.webp`);expect(html).toContain('alt=""');}
 });
 it('distinguishes an unpublished hotel collection from a failed request',async()=>{
  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(Response.json({items:[],count:0})));

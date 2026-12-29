@@ -1,3 +1,4 @@
+import {SpaceIcon} from "./account-space-icon";
 import {compactMarketplaceCopy} from "../../lib/compact-marketplace-copy";
 import {MarketplaceSearchSubmit} from "./marketplace-search-submit";
 import {apartmentSearchQuery} from "../../services/shida/public-client";
@@ -40,7 +41,7 @@ export function ApartmentFilters({ locale, search, propertyTypes }: {
       <MarketplaceSearchSubmit label={t.search}/>
     </div>
     <details className="marketplace-advanced-filters" open={hasAdvancedFilters(search) || undefined}>
-      <summary>{compactMarketplaceCopy[locale].filters}</summary>
+      <summary><SpaceIcon name="filters"/>{compactMarketplaceCopy[locale].filters}</summary>
       <div className="marketplace-filter-grid">
         <label><span>{t.area}</span><input name="area" defaultValue={search.area} maxLength={120}/></label>
         <label><span>{t.propertyType}</span><select name="property_type" defaultValue={search.property_type ?? ""}>

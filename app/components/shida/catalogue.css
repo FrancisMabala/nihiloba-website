@@ -1,8 +1,9 @@
 /* Catalogue routes opt in explicitly. Keep detail and management screens independent. */
 .market-surface[data-public-marketplace=restaurants] {--theme:#a53d10;--wash:#fff3d9}
 .market-surface[data-public-marketplace=services] {--theme:#1764ab;--wash:#e8f2ff}
+.market-surface[data-public-marketplace=appartements] {--theme:#057971;--wash:#ddf6f2}
 @media screen {
- body .market-surface:is([data-public-marketplace=restaurants],[data-public-marketplace=services]) {
+ body .market-surface:is([data-public-marketplace=appartements],[data-public-marketplace=restaurants],[data-public-marketplace=services]) {
   --public-canvas:white;
   --public-ink:#131c17;
   --public-max-width:1280px;
@@ -107,4 +108,24 @@
    }
   }
  }
+}
+
+body [data-public-marketplace=appartements] #main-content {
+ & #apartment-discovery>.marketplace-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}
+ & .apt-card {display:flex;flex-direction:column;border:0;background:white;box-shadow:none;overflow-wrap:anywhere;min-width:0}
+ & .apt-card .marketplace-card-image {display:block;width:100%;height:auto;aspect-ratio:1.55;border-radius:18px;overflow:hidden}
+ & .apt-card .marketplace-card-body {display:flex;flex-direction:column;gap:8px;padding:12px 0}
+ & .apt-rate {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:1.3rem}
+ & .apt-rate small {font-size:.94rem;font-weight:400}
+ & .apt-card .marketplace-card-facts {display:flex;gap:8px;flex-wrap:wrap}
+ & .apt-card :is(h2,p) {margin:0}
+ & .apt-card .button {align-self:flex-start;color:var(--theme);min-height:44px;border:0;font:700 1rem Arial,sans-serif}
+ & .apt-card .marketplace-status {border-radius:24px;padding:5px 10px;border:0}
+ & .apt-card .marketplace-card-facts {font-size:1rem}
+ & .apt-card .marketplace-card-facts span+span::before {content:"· ";color:var(--theme)}
+ & .st-invitation {display:flex;flex-wrap:wrap;align-items:center;gap:16px;background:var(--wash);padding:24px;border:0;border-radius:20px}
+ & .st-invitation>div {display:block;flex:1 1 240px}
+ & .st-invitation .button {background:var(--theme);color:white;min-height:46px;border:0;border-radius:14px}
+ @media(max-width:980px){ & #apartment-discovery>.marketplace-grid {grid-template-columns:repeat(2,minmax(0,1fr))} }
+ @media(max-width:650px){ & #apartment-discovery>.marketplace-grid {grid-template-columns:minmax(0,1fr)} }
 }

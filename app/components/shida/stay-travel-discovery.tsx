@@ -1,4 +1,4 @@
-import {IllustratedMarketplaceHero} from "./illustrated-marketplace-hero";
+import {IllustratedMarketplaceHero,MarketArtwork} from "./illustrated-marketplace-hero";
 import {marketName} from "../../lib/public-markets";
 import {stayTravelOnboarding} from "../../lib/stay-travel-onboarding";
 import Image from "next/image";
@@ -37,7 +37,7 @@ export const stayTravelCopy = {
 type Kind = "apartments" | "hotels" | "transport";
 const slogans = {apartments:APARTMENTS_SLOGAN,hotels:HOTELS_SLOGAN,transport:TRANSPORT_SLOGAN};
 export function StayTravelHero({kind,locale}:{kind:Kind;title:string;locale:ServiceLocale}) {
-  return <IllustratedMarketplaceHero tone={kind} title={marketName(locale,kind==="apartments"?"appartements":kind)} slogan={slogans[kind]} intro={stayTravelCopy[locale][kind].intro} art={<Image loading="eager" src={`/images/marketplace-heroes/${kind}.webp`} alt="" width={kind==="transport"?159:kind==="hotels"?117:131} height={kind==="transport"?79:kind==="hotels"?78:76} unoptimized/>}/>;
+  return <IllustratedMarketplaceHero tone={kind} title={marketName(locale,kind==="apartments"?"appartements":kind)} slogan={slogans[kind]} intro={stayTravelCopy[locale][kind].intro} art={kind==="apartments"?<MarketArtwork file="immeuble"/>:<Image loading="eager" src={`/images/marketplace-heroes/${kind}.webp`} alt="" width={kind==="transport"?159:kind==="hotels"?117:131} height={kind==="transport"?79:kind==="hotels"?78:76} unoptimized/>}/>;
 
 }
 export function stayTravelCommand(command:string) {const url=new URL(OFFICIAL_CHANNELS.whatsapp);url.searchParams.set("text",command);return url.toString();}

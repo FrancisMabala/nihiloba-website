@@ -70,9 +70,13 @@ function apartmentTitle(listing: ApartmentListing, locale: Locale): string {
 
 export function ApartmentCard({ listing, locale }: { listing: ApartmentListing; locale: Locale }) {
   const t = marketplaceCopy[locale];
-  const title = apartmentTitle(listing, locale);
-  const location = publicLocation(listing.quartier, listing.commune, listing.area, listing.city);
-  const price = formatPrice(listing.rent, listing.currency, locale);
+  const title = listing.title.trim() || apartmentTitle(listing, locale);
+  const location = publicLocation(listing.quartier, listing.commune || listing.area, listing.city);
+  const rooms = listing.number_of_rooms;
+  const roomLabel = rooms === 1 ? {en:"room",fr:"pièce",ln:"shambre",sw:"chumba"}[locale] : t.rooms;
+  const bedrooms = listing.bedroom_count;
+  const detail = apartmentDetailCopy[locale];
+  const price = listing.rent == null ? null : [new Intl.NumberFormat(locale).format(listing.rent), listing.currency].filter(Boolean).join(" ");
   const type = propertyTypeLabel(listing.property_type, locale);
   const image = listing.images.map((item) => ({ ...item, safeUrl: safePublicImageUrl(item.url) })).find((item) => item.safeUrl);
   const href = marketplacePath(locale, `/shida/appartements/${encodeURIComponent(listing.slug)}`);
@@ -81,14 +85,17 @@ export function ApartmentCard({ listing, locale }: { listing: ApartmentListing; 
       <MarketplaceImage src={image?.safeUrl ?? null} alt={image?.alt || title} fallback={t.imageUnavailable} />
     </Link>
     <div className="marketplace-card-body">
-      <AvailabilityBadge state={listing.availability_state} locale={locale}/>
-      <h2><Link href={href}>{title}</Link></h2>
-      {location && <p className="marketplace-location">{location}</p>}
-      <div className="marketplace-card-facts">
-        {price && <strong>{price} <small>/ {t.perMonth}</small></strong>}
-        {type && <span>{type}</span>}
-        {listing.bedroom_count == null && listing.number_of_rooms != null && <span>{listing.number_of_rooms} {t.rooms}</span>}
+      <div className="apt-rate">
+        {price && <strong>{price} <small>{t.perMonth}</small></strong>}
+        <AvailabilityBadge state={listing.availability_state} locale={locale}/>
       </div>
+      <h2><Link href={href}>{title}</Link></h2>
+      <div className="marketplace-card-facts">
+        {type && title !== type && <span>{type}</span>}
+        {rooms != null && <span>{rooms} {roomLabel}</span>}
+        {bedrooms != null && <span>{bedrooms} {bedrooms === 1 ? detail.bedroom : detail.bedrooms}</span>}
+      </div>
+      {location && <p className="marketplace-location">{location}</p>}
       <ButtonLink href={href} variant="text">{t.details}</ButtonLink>
       {listing.owner && <ApartmentOwnerSummary owner={listing.owner} locale={locale}/>}
     </div>

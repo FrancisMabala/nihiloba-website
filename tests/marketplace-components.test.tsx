@@ -172,6 +172,15 @@ const owner = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("marketplace presentation", () => {
+  it("retains a distinct title and separates total rooms from bedrooms and locality",()=>{
+    const card=renderToStaticMarkup(<ApartmentCard listing={{...apartment,number_of_rooms:1,area:"Conflicting area"}} locale="fr"/>);
+    expect(card).toContain("Bright flat");
+    expect(card).toContain("1 pièce");
+    expect(card).not.toContain("1 chambre");
+    expect(card).not.toContain("Conflicting area");
+    expect(card.match(/500 USD/g)).toHaveLength(1);
+  });
+
   it("keeps bedroom counts distinct, omits invented amenities and suppresses unavailable visits",()=>{
     const actual={...apartment,bedroom_count:1,number_of_rooms:2,amenities:{water:true,electricity:false},size_sqm:65};
     const html=renderToStaticMarkup(<ApartmentDetail listing={actual} locale="en"/>);
