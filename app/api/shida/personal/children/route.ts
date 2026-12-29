@@ -1,5 +1,8 @@
 import {randomBytes} from "node:crypto";
 import {personalRequestOrigin} from "../../../../lib/personal-request-origin";
+import {followUpPlan} from "../../../../lib/family-follow-up";
+import {statementPlan,statementBytes} from "../../../../lib/family-statements";
+import {activityPlan} from "../../../../lib/family-activities";
 import {admissionsPlan} from "../../../../lib/family-admissions";
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding} from "../../employment/route-utils";
 import {accessStatus,assertionOptions,familyLinks,familyRequests,familySummary,guardianWarning,idleOptions,
@@ -44,7 +47,7 @@ function proof(value:unknown){
     Object.keys(r).length===4&&binary(r.clientDataJSON)&&binary(r.authenticatorData)&&binary(r.signature)&&
     (r.userHandle===null||binary(r.userHandle));
 }
-type Plan={path:string;body?:object;project:(value:unknown)=>unknown};
+type Plan={path:string;pdf?:boolean;body?:object;project:(value:unknown)=>unknown};
 function plan(data:Record<string,unknown>):Plan{
   const {action,link_ref,operation_key,expected_revision,decision,body,page}=data;
   const count=Object.keys(data).length;
@@ -53,6 +56,9 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
+    case "followUp":return followUpPlan(data);
+    case "statement":case "printStatement":case "requestStatement":return statementPlan(data);
+    case "activities":case "participate":return activityPlan(data);
     case "intake":case "applications":case "apply":case "withdraw":return admissionsPlan(data);
     case "status":case "lock":case "enable":if(count===1)return {...gate,project:accessStatus};break;
     case "options":if(count===2&&typeof data.minutes==="number"&&idleOptions.includes(data.minutes))
@@ -103,7 +109,7 @@ export async function POST(request:Request){
     const id=device??randomBytes(32).toString("base64url");
     const response=await fetch(new URL("/api/dashboard/"+target.path,base.origin),{
       method:target.body?"POST":"GET",body:target.body?JSON.stringify(target.body):undefined,
-      headers:{"Content-Type":"application/json",Accept:"application/json",Origin:origin,
+      headers:{"Content-Type":"application/json",Accept:target.pdf?"application/pdf":"application/json",Origin:origin,
         Cookie:"shida_dashboard_session="+token,"X-Shida-Space-Device":id},
       cache:"no-store",redirect:"manual",signal:AbortSignal.timeout(12000)
     });
@@ -117,6 +123,13 @@ export async function POST(request:Request){
       return fail(canEdit?409:403);
     }
     if(response.status!==200)return fail(response.status>=400?response.status:502);
+    if(target.pdf){
+      const headers=new Headers(PRIVATE_HEADERS);
+      headers.set("Content-Type","application/pdf");
+      headers.set("X-Content-Type-Options","nosniff");
+      headers.set("Content-Disposition",'attachment; filename="enrollment-statement.pdf"');
+      return new Response(await statementBytes(response),{headers});
+    }
     const result=target.project(await response.json());
     const headers=new Headers(PRIVATE_HEADERS);
     if(!device)headers.set("Set-Cookie",deviceName+"="+id+"; Path=/; Secure; HttpOnly; SameSite=Strict");

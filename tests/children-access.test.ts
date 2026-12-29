@@ -2,6 +2,8 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {POST} from "../app/api/shida/personal/children/route";
 import {PERSONAL_SESSION_COOKIE,personalSessionBinding} from "../app/api/shida/employment/route-utils";
 import {closeFamily,mayResumeFamily,familySnapshot} from "../app/lib/children-browser";
+import {statementLabel} from "../app/lib/family-statements";
+import {familyText} from "../app/lib/children-copy";
 import {guardianWarning} from "../app/lib/children-access";
 
 const token="synthetic_only_personal_session_",device="a".repeat(43);
@@ -115,6 +117,15 @@ it("remembers a failed restoration from an opted-out account after a quota failu
   expect(mayResumeFamily(key,false,true)).toBe(true);
 });
 
+it("keeps a full length pupil name in both the link and inbox",async()=>{
+  const child_name=String.fromCodePoint(0x10437).repeat(160),school_name="Test";
+  const links=[{link_ref:"SGL_one",revision:2,school_name,status:"verified",child_name}];
+  const threads=[{request_ref:"PSR_one",child_name,school_name,status:"open",messages:[]}];
+  fetcher.mockResolvedValueOnce(Response.json({links}))
+    .mockResolvedValueOnce(Response.json({requests:threads})).mockResolvedValueOnce(Response.json({links}));
+  expect(await familySnapshot("synthetic",new AbortController().signal)).toEqual({links,threads});
+});
+
 it("discards the first view if staff revoke a child while the inbox is loading",async()=>{
   fetcher.mockResolvedValueOnce(Response.json({links:[{link_ref:"SGL_one",revision:2,
     school_name:"Synthetic school",status:"verified",child_name:"Synthetic child"}]}))
@@ -122,4 +133,95 @@ it("discards the first view if staff revoke a child while the inbox is loading",
     .mockResolvedValueOnce(Response.json({links:[]}));
   await expect(familySnapshot("synthetic",new AbortController().signal)).rejects.toThrow("changed");
   expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it.each(["fr","en","ln","sw"] as const)("distinguishes withdrawal from revoking child access in %s",locale=>{
+  const t=familyText(locale);
+  expect(t("withdrawActivity")).not.toBe(t("revoke"));
+});
+
+const activityTarget={event_ref:"SCEV_a",enrollment_ref:"SEN_b",event_revision:2,
+  enrollment_revision:1,response_revision:0};
+const participate={action:"participate",link_ref:"SGL_me",link_revision:3,notice:true,
+  decision:"consent",...activityTarget};
+
+it("projects only the guardian activity and binds consent to one enrollment",async()=>{
+  const entry={...activityTarget,title:"Sport",start_date:"2026-12-01",end_date:"2026-12-02",
+    start_time:"09:30",decision:null};
+  fetcher.mockResolvedValueOnce(Response.json({link_revision:3,page:1,has_next:false,
+    activities:[{...entry,other_guardian:"private"}]}));
+  const result=await post({action:"activities",link_ref:"SGL_me",page:1});
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual({link_revision:3,page:1,has_next:false,activities:[entry]});
+  fetcher.mockResolvedValueOnce(Response.json({decision:"consent",response_revision:1}));
+  expect(await (await post(participate)).json()).toEqual({saved:true});
+  const [url,init]=fetcher.mock.calls[1];
+  expect(String(url)).toBe("https://backend.test/api/dashboard/guardian-links/SGL_me/activities");
+  expect(JSON.parse(String(init?.body))).toEqual({...activityTarget,link_revision:3,notice:true,decision:"consent"});
+  fetcher.mockResolvedValueOnce(Response.json({decision:"withdrawn",response_revision:2}));
+  expect(await (await post({...participate,decision:"withdrawn",response_revision:1})).json()).toEqual({saved:true});
+});
+
+it.each([{notice:false},{event_ref:"SCEV_../"},{response_revision:-1},{decision:"pay"},
+  {enrollment_ref:"SEN_bad?"},{link_revision:0},{fee:10}])("blocks invalid activity command %#",async edit=>{
+  expect((await post({...participate,...edit})).status).toBe(422);
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+it("keeps the guardian binding across legacy display controls",()=>{
+  expect(statementLabel("A\u0000B\u200dC\u202e")).toBe("A B\u200dC");
+});
+
+it("projects only the current enrollment and sends exact version fields",async()=>{
+  const keys={enrollment_ref:"SEN_test",enrollment_revision:1,class_revision:2,student_revision:3,year_revision:4};
+  const link_ref="SGL_test",link_revision=2;
+  const enrollment={...keys,name:"Test",student_number:"EL-test",year_name:"2026",class_name:"A"};
+  fetcher.mockResolvedValueOnce(Response.json({link_revision,enrollment:{...enrollment,phone:"hidden"},
+    statement:{statement_ref:"SEST_a",revision:2,status:"issued",qr_ref:"hidden"}}));
+  const result=await post({action:"statement",link_ref});
+  expect(await result.json()).toEqual({link_revision,enrollment,statement:{statement_ref:"SEST_a",revision:2,status:"issued"}});
+  const body={...keys,link_revision,operation_key:crypto.randomUUID()};
+  fetcher.mockResolvedValueOnce(Response.json({saved:true,qr_ref:"hidden"}));
+  expect(await (await post({action:"requestStatement",link_ref,...body})).json()).toEqual({saved:true});
+  expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual(body);
+  expect((await post({action:"requestStatement",link_ref,...body,student_revision:false})).status).toBe(422);
+});
+
+it("limits PDF delivery to the protected statement route",async()=>{
+  const input={action:"printStatement",link_ref:"SGL_test",statement_ref:"SEST_a",expected_revision:2,
+    language:"fr",operation_key:crypto.randomUUID()};
+  const pdf=(bytes:string)=>new Response(bytes,{headers:{"Content-Type":"application/pdf","X-Private":"hidden"}});
+  const content="%PDF-1.7 synthetic %%EOF";
+  fetcher.mockResolvedValueOnce(pdf(content));
+  const result=await post(input);
+  expect(await result.text()).toBe(content);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(result.headers.get("x-private")).toBeNull();
+  expect(String(fetcher.mock.calls[0][0])).toMatch(/statements\/print$/);
+  for(const response of [pdf("html"),pdf(content.repeat(50000)),Response.json({error:"private"})]){
+    fetcher.mockResolvedValueOnce(response);
+    expect((await post(input)).status).toBe(503);
+  }
+  expect((await post({...input,language:"xx"})).status).toBe(422);
+  expect((await post({...input,qr_ref:"forbidden"})).status).toBe(422);
+});
+
+it("projects only child support choices without private contact data",async()=>{
+  const body={action:"followUp",page:1,link_ref:"SGL_one"};
+  const item={date:"2026-12-01",message:"meeting"};
+  const state={link_revision:3,page:1,has_next:false,summaries:[item]};
+  fetcher.mockResolvedValueOnce(Response.json({...state,official_phone:"+243700000100",summaries:[{...item,facts:"private",support:"private"}]}));
+  expect(await (await post(body)).json()).toEqual(state);
+  expect(String(fetcher.mock.calls[0][0])).toContain("/guardian-links/SGL_one/follow-up?page=1");
+  const approved={...item,official_phone:"+243700000100"};
+  fetcher.mockResolvedValueOnce(Response.json({...state,summaries:[{...approved,facts:"private"},item]}));
+  const result=await post(body);
+  expect(await result.json()).toEqual({...state,summaries:[approved,item]});
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  for(const change of [{page:2},{summaries:[{...item,message:"private"}]},
+    ...["tel:+243700000100","+243700000100;123","123",false].map(official_phone=>({summaries:[{...item,official_phone}]}))]){
+    fetcher.mockResolvedValueOnce(Response.json({...state,...change}));
+    expect((await post(body)).ok).toBe(false);
+  }
+  expect((await post({...body,student_ref:"SST_other"})).status).toBe(422);
 });

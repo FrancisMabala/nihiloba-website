@@ -54,7 +54,7 @@ export function familyLinks(value:unknown){
     const status=row.status;
     if(status!=="verified"&&status!=="invited"&&status!=="disputed")throw Error();
     return {link_ref:row.link_ref,school_name:label(row.school_name),revision:row.revision,
-      status,child_name:status==="verified"?label(row.child_name):null};
+      status,child_name:status==="verified"?label(row.child_name,320):null};
   });
 }
 export function familyRequests(value:unknown){
@@ -62,7 +62,7 @@ export function familyRequests(value:unknown){
   return list(value.requests,50).map(row=>{
     if(!record(row)||typeof row.request_ref!=="string"||!/^PSR_[A-Za-z0-9_-]{1,76}$/.test(row.request_ref)||
        (row.status!=="open"&&row.status!=="answered"&&row.status!=="closed"))throw Error();
-    return {request_ref:row.request_ref,child_name:label(row.child_name),school_name:label(row.school_name),
+    return {request_ref:row.request_ref,child_name:label(row.child_name,320),school_name:label(row.school_name),
       status:row.status,messages:list(row.messages,100).map(message=>{
         if(!record(message)||(message.from!=="guardian"&&message.from!=="school"))throw Error();
         return {from:message.from,body:label(message.body,4000)};

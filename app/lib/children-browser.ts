@@ -1,6 +1,6 @@
 import {accessStatus,familyLinks,familyRequests} from "./children-access";
 
-export async function familyCall(binding:string,body:object,signal?:AbortSignal,keepalive=false){
+async function callResponse(binding:string,body:object,signal?:AbortSignal,keepalive=false){
   const timeout=AbortSignal.timeout(15000);
   const response=await fetch("/api/shida/personal/children/",{
     method:"POST",body:JSON.stringify(body),cache:"no-store",credentials:"same-origin",redirect:"error",keepalive,
@@ -8,6 +8,20 @@ export async function familyCall(binding:string,body:object,signal?:AbortSignal,
     signal:signal?AbortSignal.any([signal,timeout]):timeout
   });
   if(!response.ok)throw Error(String(response.status));
+  signal?.throwIfAborted();
+  return response;
+}
+
+export async function familyDocument(binding:string,body:object,signal:AbortSignal){
+  const response=await callResponse(binding,body,signal);
+  if(response.headers.get("content-type")!=="application/pdf")throw Error();
+  const file=await response.blob();
+  signal.throwIfAborted();
+  return file;
+}
+
+export async function familyCall(binding:string,body:object,signal?:AbortSignal,keepalive=false){
+  const response=await callResponse(binding,body,signal,keepalive);
   const result:unknown=await response.json();
   signal?.throwIfAborted();
   return result;
