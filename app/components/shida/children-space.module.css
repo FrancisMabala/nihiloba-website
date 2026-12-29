@@ -61,3 +61,10 @@
   .gate .foot {margin-top:.65rem}
   .actions button {width:100%}
 }
+
+.results {min-width:0;overflow-wrap:anywhere;margin-block:1rem}
+.results article {border-top:1px solid #dfe6e2;padding-block:.9rem}
+.results h4,.results dl {margin:0 0 .65rem}
+.results dl>div {display:flex;justify-content:space-between;align-items:baseline;gap:.45rem 1rem;flex-wrap:wrap;padding:.35rem 0}
+.results dd {margin:0;font-weight:650;font-variant-numeric:tabular-nums}
+.results strong {color:#135337;font-variant-numeric:tabular-nums}

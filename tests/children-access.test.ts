@@ -1,3 +1,4 @@
+import {showMark} from "../app/lib/family-results";
 import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {POST} from "../app/api/shida/personal/children/route";
 import {PERSONAL_SESSION_COOKIE,personalSessionBinding} from "../app/api/shida/employment/route-utils";
@@ -257,4 +258,43 @@ it("blocks diagnosis, unbound declarations and conflicting acknowledgements",asy
   expect(fetcher).not.toHaveBeenCalled();
   fetcher.mockResolvedValueOnce(Response.json({report_revision:5}));
   expect((await post(declaration)).status).toBe(503);
+});
+
+it("returns only complete results through the exact guardian link",async()=>{
+  const request={action:"assessments",link_ref:"SGL_one"};
+  const result={period:"P1",subject:"Calcul",policy:"weighted_normalized",
+    items:[{name:"Quiz",maximum:20,weight:1}],values:[{index:0,status:"graded",points:0}],
+    preview:{complete:true,incomplete:[],exempt:[],scale:20,total:{numerator:"0",denominator:"1"}}};
+  const skills={period:"P2",subject:"Motricité",policy:"qualitative",
+    items:[{name:"Courir"}],values:[{index:0,status:"not_observed"}],
+    preview:{complete:true,skills:[{name:"Courir",status:"not_observed"}]}};
+  fetcher.mockResolvedValueOnce(Response.json({results:[result,skills]}));
+  const response=await post(request);
+  expect(await response.json()).toEqual({results:[result,skills]});
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(String(fetcher.mock.calls[0][0])).toBe("https://backend.test/api/dashboard/guardian-links/SGL_one/assessments");
+  expect(fetcher.mock.calls[0][1]?.method).toBe("GET");
+  fetcher.mockResolvedValueOnce(Response.json({results:[result,{...skills,subject:"Motri\u00adcité"}]}));
+  expect(await (await post(request)).json()).toEqual({results:[result,skills]});
+  fetcher.mockResolvedValueOnce(Response.json({results:[{...skills,period:"\ufeff"}]}));
+  expect(await (await post(request)).json()).toEqual({results:[{...skills,period:"—"}]});
+  const contradicted={...result,preview:{...result.preview,total:{numerator:"20",denominator:"1"}}};
+  for(const entry of [contradicted,{...result,author:"private"},{...result,preview:{...result.preview,complete:false}},
+    {...result,values:[{index:0,status:"absent",points:0}]},{...result,values:[{index:0,status:"graded",points:21}]},
+    {...skills,values:[{index:0,status:"acquired"}]},{...skills,items:[{name:"Courir",record:"private"}]}]){
+    fetcher.mockResolvedValueOnce(Response.json({results:[entry]}));
+    expect((await post(request)).status).toBe(503);
+  }
+  const count=fetcher.mock.calls.length;
+  for(const invalid of [{...request,action:"publish"},{...request,child:"other"},{...request,link_ref:"SGL_one/../other"}]){
+    expect((await post(invalid)).ok).toBe(false);
+  }
+  expect(fetcher.mock.calls).toHaveLength(count);
+});
+
+it("localizes exact averages and preserves non-terminating fractions",()=>{
+  expect(showMark({numerator:"55",denominator:"4"},"fr")).toBe("13,75");
+  expect(showMark({numerator:"55",denominator:"4"},"en")).toBe("13.75");
+  expect(showMark({numerator:"0",denominator:"1"},"ln")).toBe("0");
+  expect(showMark({numerator:"40",denominator:"3"},"sw")).toBe("(40 / 3)");
 });

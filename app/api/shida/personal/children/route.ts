@@ -1,3 +1,4 @@
+import {publishedResults} from "../../../../lib/family-results";
 import {randomBytes} from "node:crypto";
 import {personalRequestOrigin} from "../../../../lib/personal-request-origin";
 import {attendancePlan} from "../../../../lib/family-attendance";
@@ -57,6 +58,9 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
+    case "assessments":
+      if(count===2&&linkRef(link_ref))return {path:links+"/"+link_ref+"/assessments",project:publishedResults};
+      break;
     case "attendance":case "declareAttendance":return attendancePlan(data);
     case "followUp":return followUpPlan(data);
     case "statement":case "printStatement":case "requestStatement":return statementPlan(data);

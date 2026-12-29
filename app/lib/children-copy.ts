@@ -2,6 +2,15 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  grades:["Résultats publiés","Published results","Bilembo oyo ebimi","Matokeo yaliyotolewa"],
+  refreshGrades:["Actualiser les résultats","Refresh results","Tala bilembo lisusu","Onyesha matokeo tena"],
+  noGrades:["Aucun résultat publié pour le moment.","No results have been published yet.","Bilembo ebimi naino te.","Hakuna matokeo yaliyotolewa bado."],
+  weightedResult:["Moyenne pondérée","Weighted average","Mwayene na kilo ya liteya","Wastani kwa uzito"],
+  acquired:["Acquis","Achieved","Ayebi yango","Ameweza"],
+  in_progress:["En cours d’acquisition","Developing","Azali koyekola","Anaendelea kujifunza"],
+  needs_support:["À renforcer","Needs support","Asengeli na lisalisi","Anahitaji msaada"],
+  not_observed:["Non observé","Not observed","Emonani naino te","Bado haijaonekana"],
+  exempt:["Dispense","Exempt","Asengeli kosala yango te","Amesamehewa"],
   attendanceUnavailable:["Les présences ont changé ou sont indisponibles pour cet enfant.","Attendance changed or is unavailable for this child.","Bozali ya mwana oyo ebongwani to ezali komonana te.","Mahudhurio ya mtoto huyu yamebadilika au hayapatikani."],
   attendanceVerify:["Vérifiez votre signalement avant de le renvoyer.","Check your report before sending it again.","Talá sango na yo liboso ya kotinda lisusu.","Angalia taarifa yako kabla ya kuituma tena."],
   attendanceRefresh:["Actualiser les présences","Refresh attendance","Tala bozali lisusu","Onyesha mahudhurio tena"],

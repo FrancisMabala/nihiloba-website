@@ -1,0 +1,68 @@
+"use client";
+
+import {useEffect,useEffectEvent,useState} from "react";
+import {publishedResults,showMark} from "../../lib/family-results";
+import {familyLinks} from "../../lib/children-access";
+import {familyCall} from "../../lib/children-browser";
+import {familyText} from "../../lib/children-copy";
+import type {MarketplaceLocale} from "./marketplace-account-copy";
+import styles from "./children-space.module.css";
+
+type Props={locale:MarketplaceLocale;binding:string;link:string;revision:number;child:string;
+  onDenied:(error:unknown)=>void;onActivity:(event:"select"|"submit")=>void};
+
+export function FamilyResults(props:Props){
+  const [open,setOpen]=useState(true);
+  if(!open)return <button type="button" className="button button-secondary"
+    onClick={event=>{if(event.isTrusted)props.onActivity("select");setOpen(true);}}>
+    {familyText(props.locale)("refreshGrades")}</button>;
+  return <Snapshot {...props} expire={()=>setOpen(false)}/>;
+}
+
+function Snapshot({binding,link,revision,child,locale,onDenied,expire}:Props&{expire:()=>void}){
+  const [state,setState]=useState<ReturnType<typeof publishedResults>|null>(null);
+  const t=familyText(locale);
+  const failed=useEffectEvent((error:unknown)=>onDenied(error));
+  const mask=useEffectEvent(()=>expire());
+  useEffect(()=>{
+    const controller=new AbortController();
+    const {signal}=controller;
+    const close=()=>{controller.abort();mask();};
+    const hide=()=>{if(document.hidden)close();};
+    const timer=setTimeout(close,30000);
+    document.addEventListener("visibilitychange",hide);
+    window.addEventListener("pagehide",close);
+    async function read(){
+      if(document.hidden)return close();
+      const data=publishedResults(await familyCall(binding,{action:"assessments",link_ref:link},signal));
+      const links=familyLinks(await familyCall(binding,{action:"links"},signal));
+      if(!links.some(row=>row.link_ref===link&&row.revision===revision&&row.status==="verified"&&row.child_name===child))
+        throw Error("changed");
+      if(!signal.aborted&&!document.hidden)setState(data);
+    }
+    void read().catch(error=>{if(!signal.aborted)failed(error);});
+    return ()=>{
+      controller.abort();clearTimeout(timer);
+      document.removeEventListener("visibilitychange",hide);
+      window.removeEventListener("pagehide",close);
+    };
+  },[binding,link,revision,child]);
+
+  if(!state)return <p role="status">{t("busy")}</p>;
+  return <section className={styles.results}>
+    <h3>{t("grades")}<br/>{child}</h3>
+    {!state.results.length&&<p role="status">{t("noGrades")}</p>}
+    {state.results.map((entry,i)=><article key={i}>
+      <h4>{entry.subject} · {entry.period}</h4>
+      <dl>{entry.policy==="qualitative"?entry.preview.skills.map(skill=>
+        <div key={skill.name}><dt>{skill.name}</dt><dd>{t(skill.status)}</dd></div>):
+        entry.values.map(({index,points})=><div key={index}>
+          <dt>{entry.items[index].name}</dt>
+          <dd>{points===null?t("exempt"):points+" / "+entry.items[index].maximum}</dd>
+        </div>)}</dl>
+      {entry.policy==="weighted_normalized"&&entry.preview.total&&<strong>
+        {t("weightedResult")} · {showMark(entry.preview.total,locale)} / {entry.preview.scale}
+      </strong>}
+    </article>)}
+  </section>;
+}
