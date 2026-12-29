@@ -43,3 +43,94 @@
 .discovery-job-footer{border:0}
 .discovery-listings>p{display:none}
 @media(max-width:700px){.discovery-search{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:0}.discovery-query{grid-column:1/-1;grid-row:1}.discovery-search button{grid-column:1/-1;min-height:44px}.discovery-job{padding:12px}.discovery-loading{min-height:160px}}
+
+body:has(.discovery-welcome) {
+ background:white;
+ & .market-surface,& .market-header,& .market-footer {background:white}
+ & .market-header .market-cart {display:flex;color:#b64700}
+ & .market-brand {font-family:Arial,sans-serif;color:#00733e}
+}
+body #main-content .discovery {
+ font:1rem/1.4 Arial,sans-serif;color:#131c17;max-width:1324px;background:white;
+ & :is(h1,h2,h3,h4) {font-family:Arial,sans-serif;font-weight:700;letter-spacing:-.04em;color:#131c17}
+ & .discovery-hero::before {content:none}
+ & .discovery-hero {padding:8px 0 0;text-align:left}
+ & .discovery-welcome {display:grid;grid-template-columns:minmax(0,1fr) 32%;align-items:center;min-height:110px}
+ & h1 {font-size:clamp(1.7rem,3.8vw,3.45rem);overflow-wrap:anywhere;letter-spacing:-.055em}
+ & .guest-slogan strong {display:block;color:#00733e}
+ &:has(#personal-welcome:not(:empty)) :is(.guest-slogan,.discovery-account-note) {display:none}
+ &:has(#personal-welcome:empty) #welcome-city {display:none}
+ & #welcome-city button {display:flex;align-items:center;gap:8px;background:none;border:0;padding:0;min-height:44px;font:inherit;font-size:clamp(1rem,1.6vw,1.4rem);cursor:pointer;overflow-wrap:anywhere;text-align:left}
+ & #welcome-city svg {color:#00733e}
+ & .okapi {display:block;width:100%;height:auto;max-height:270px;object-fit:contain;object-position:right}
+ & .discovery-search {background:none;border:0;padding:0;gap:10px;margin:16px 0 24px;align-items:stretch}
+ & .discovery-search label span,& #discovery-listings-title,& .discovery-categories small {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+ & .discovery-search :is(input:not([type=hidden]),select,button) {min-height:52px;background:#f3f5f4;border:0;border-radius:14px;padding:10px 14px;font:1rem Arial}
+ & .discovery-search button[type=submit] {background:#00733e;color:white;font-weight:700}
+ & .discovery-search button span:last-child {display:none}
+ & .directory-heading,& .discovery-group-heading {display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
+ & :is(.directory-heading h2,.discovery-group-heading h3) {font-size:clamp(1.28rem,2.1vw,1.8rem);margin:0}
+ & .directory-heading button {display:none}
+ & .discovery-categories {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:12px}
+ & .discovery-categories a {padding:0;border:0;align-items:center;text-align:center;background:none;gap:8px;color:#131c17;overflow-wrap:anywhere}
+ & .discovery-categories strong {font-size:.92rem;letter-spacing:-.025em}
+ & .discovery-icon {width:100%;height:84px;border-radius:17px;color:#00733e;background:#e6f8ed}
+ & [data-market=wenze] .discovery-icon {color:#b24a09;background:#ffebdb}
+ & [data-market=meda] .discovery-icon {color:#7323af;background:#f3e7ff}
+ & [data-market=services] .discovery-icon {color:#1764ab;background:#e8f2ff}
+ & [data-market=appartements] .discovery-icon {color:#057971;background:#ddf6f2}
+ & [data-market=hotels] .discovery-icon {color:#5348be;background:#eeecff}
+ & [data-market=restaurants] .discovery-icon {color:#b7344b;background:#ffe9ed}
+ & [data-market=transport] .discovery-icon {color:#905d01;background:#fff3d4}
+ & .discovery-group-heading a,& .discovery-story-link a,& .directory-heading button {font:700 .95rem Arial;color:#00733e;border:0;background:none;min-height:44px;padding:0}
+ & .discovery-results {grid-template-columns:repeat(3,minmax(0,1fr))}
+ & .discovery-results:has(.service-card) {grid-template-columns:repeat(2,minmax(0,1fr))}
+ & :is(.discovery-job,.service-card) {background:white;border:1px solid #dfe7e2;border-radius:18px;padding:18px;min-width:0}
+ & .discovery-job h4 {font-size:1.16rem}
+ & .discovery-job-icon {background:#e8f7ed;color:#00733e}
+ & .discovery-entries article {position:relative;display:block;padding:24px;border:0;border-radius:18px;background:#e9f7ef}
+ & .discovery-entries #school {background:#fff3e3}
+ & .discovery-entries h2 {font-size:1.4rem;margin-right:48px}
+ & .discovery-entries p {padding-right:44px}
+ & .discovery-illustration {display:block;position:absolute;right:14px;top:18px;width:62px;height:48px}
+ & .discovery-entries a {color:#00733e;font-weight:700}
+ & #school a {color:#984100}
+ @media(max-width:1000px){& .discovery-categories {grid-template-columns:repeat(4,minmax(0,1fr))}}
+ @media(max-width:700px){
+  & .discovery-welcome {grid-template-columns:minmax(0,1fr) 50%;min-height:126px}
+  & h1 {font-size:clamp(1.05rem,5vw,1.55rem)}
+  & .okapi {width:calc(100% + 16px);max-width:none}
+  & .discovery-search {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr) 46px;gap:8px;margin:12px 0 18px}
+  & .discovery-search :is(input:not([type=hidden]),select,button) {min-height:46px;padding:8px;font-size:1rem}
+  & .discovery-search select {font-size:.84rem}
+  & .discovery-search button {grid-column:3}
+  & .discovery-search button span:first-child {display:none}
+  & .discovery-search button span:last-child {display:block;font-size:1.5rem}
+  & .directory-heading button {display:block}
+  & .discovery-categories {gap:8px}
+  & .discovery-icon {height:62px}
+  & .discovery-categories strong {font-size:.86rem}
+  & #explore[data-expanded=false] .discovery-categories a:nth-child(n+5) {display:none}
+  & .discovery-results,& .discovery-results:has(.service-card) {display:flex;overflow-x:auto;scroll-snap-type:x proximity;gap:12px;padding:4px 0;max-width:100%}
+  & .discovery-results>* {flex:0 0 88%;scroll-snap-align:start}
+  & .discovery-group,& .discovery-feed {min-width:0;max-width:100%}
+  & .discovery-entries {grid-template-columns:1fr}
+  & .discovery-entries article {padding:18px}
+ }
+}
+
+body #main-content .discovery .discovery-welcome p {max-width:62ch;color:#52625b}
+@media(max-width:700px){body #main-content .discovery .discovery-welcome p {display:none}}
+
+body #main-content .discovery {
+ & .discovery-search .discovery-query {position:relative}
+ & .discovery-search .discovery-query svg {position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#52625b}
+ & .discovery-search .discovery-query input[type=search] {padding-left:42px}
+ & .discovery-entries a {background:transparent;border:0;padding:0;font:700 .95rem Arial}
+ & .discovery-entries article::before,& .discovery-entries article::after {content:none}
+ & .discovery-results .service-card {padding:0;display:block}
+ & .discovery-results .service-card .marketplace-card-body {padding:18px}
+ & .discovery-results .service-category {background:none;display:flex;align-items:center;text-transform:none;font-weight:400;letter-spacing:normal;color:#52625b;gap:6px;padding:0}
+ & .discovery-results .service-card-image {display:block;width:100%;height:auto;aspect-ratio:2}
+ & .discovery-results .service-card-image:has(.marketplace-image-fallback) {display:none}
+}

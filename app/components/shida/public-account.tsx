@@ -1,5 +1,6 @@
 "use client";
 
+import {HomeWelcome} from "./home-welcome";
 import {MarketplaceControls,marketplaceAccountCopy,type MarketplaceLocale} from "./marketplace-controls";
 import {readAccount} from "../../lib/account-load";
 import {isServiceLocale} from "../../lib/services-i18n";
@@ -123,6 +124,7 @@ export function PublicShidaAccount({locale}:{locale:keyof typeof publicAccountCo
   }
 
   return <div className="shida-public-account" lang={locale}>
+    {pathname.replace(/\/$/,"")===prefix+"/shida"&&session&&<HomeWelcome key={"welcome:"+session.binding} locale={locale} name={session.user.display_name}/>}
     {session?.user.test_data && <span className="shida-test-account-label">{testDataCopy[locale]}</span>}
     <TestMarketplaceControl locale={locale} eligible={session?.user.test_data===true} binding={session?.binding} checked={!checking&&!failed}/>
     {session&&<NotificationCenter key={'bell:'+session.binding} binding={session.binding} apiBase="/api/shida/personal/notifications" locale={locale} destination={`${spaceHref}?view=messages`}/>}

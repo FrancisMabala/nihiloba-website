@@ -31,3 +31,19 @@ for(const locale of ['en','fr','ln','sw'])for(const width of [360,820,1440])test
  await link.blur();
  if(locale==='fr'&&browserName==='chromium')await page.locator('.discovery-listings').screenshot({path:`docs/evidence/home-listings-20261024/listings-${width}.png`});
 });
+
+test('clears the home greeting alongside the account menu on sign-out',async({page})=>{
+ let signed=true;
+ await page.route('**/api/shida/employment/session/**',route=>route.fulfill(signed
+  ?{json:{binding:'a'.repeat(64),user:{display_name:'Camille Locale'}}}
+  :{status:401,json:{}}));
+ await page.goto('/fr/shida/');
+ await expect(page.locator('#personal-welcome')).toContainText('Camille');
+ await expect(page.locator('.market-avatar')).toBeVisible();
+ signed=false;
+ await page.evaluate(()=>window.dispatchEvent(new Event('shida-personal-session-changed')));
+ await expect(page.locator('.market-avatar')).toHaveCount(0);
+ await expect(page.locator('#personal-welcome')).toBeEmpty();
+ await expect(page.locator('#welcome-city')).toBeHidden();
+ await expect(page.locator('h1 .guest-slogan')).toBeVisible();
+});

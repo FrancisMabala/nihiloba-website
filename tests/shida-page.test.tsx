@@ -22,6 +22,10 @@ describe('SHIDA discovery', () => {
     const html = renderToStaticMarkup(<ShidaPage locale={locale}/>);
     expect(html).toContain('Oza koluka nini? Tala na SHIDA!');
     expect(html).toContain('lang="ln"');
+    expect(html).toContain('/shida/okapi.webp');
+    expect(html).toContain('aria-controls="market-directory"');
+    expect(html).toContain('id="personal-welcome"');
+    expect(html.indexOf('data-market="wenze"')).toBeLessThan(html.indexOf('data-market="emplois"'));
     expect(html).toContain('action="/shida/find/"');
     expect(html.match(/class="discovery-icon"/g)).toHaveLength(8);
     expect(html.match(/data-market="meda"/g)).toHaveLength(1);
