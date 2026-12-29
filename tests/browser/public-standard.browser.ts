@@ -16,7 +16,7 @@ async function account(page:Page,signedIn=false){
   if(path.includes('/security/navigation'))return route.fulfill({json:{can_manage:true,markets:['wenze'],organization_management:false}});
   if(path.includes('/notifications'))return route.fulfill({json:{items:[],unread_count:0,total:0}});
   if(path.includes('/registration-reference'))return route.fulfill({json:{items:[]}});
-  if(path.includes('/personal/meda/discovery'))return route.fulfill({json:{items:[],page:1,has_more:false}});
+  if(path.includes('/personal/meda/discovery')||path.startsWith('/api/shida/meda/listings'))return route.fulfill({json:{items:[],page:1,has_more:false}});
   return route.fulfill({status:401,json:{}});
  });
 }
@@ -33,7 +33,7 @@ for(const market of markets)test(`public contract ${market}`,async({context})=>{
   await expect(page.locator('[data-public-marketplace]')).toHaveAttribute('data-public-marketplace',market);
   const hero=page.locator('.illustrated-marketplace-hero'),nav=page.locator('.shida-navigation');
   expect(await hero.evaluate(e=>getComputedStyle(e).backgroundImage)).toBe('none');
-  const palette:Record<string,string>={transport:'rgb(255, 243, 212)',hotels:'rgb(238, 236, 255)',appartements:'rgb(221, 246, 242)',restaurants:'rgb(255, 243, 217)',services:'rgb(232, 242, 255)'};
+  const palette:Record<string,string>={meda:'rgb(243, 231, 255)',transport:'rgb(255, 243, 212)',hotels:'rgb(238, 236, 255)',appartements:'rgb(221, 246, 242)',restaurants:'rgb(255, 243, 217)',services:'rgb(232, 242, 255)'};
   if(palette[market]){
    await expect(hero).toHaveCSS('background-color',palette[market]);
    await expect(hero.locator('h1')).toHaveCSS('font-family','Arial, sans-serif');
@@ -61,12 +61,12 @@ for(const locale of ['en','fr','ln','sw'])test(`public translations and enlarged
 test('Meda public controls preserve filters, access boundary and canonical creation',async({page})=>{
  test.skip(baseline);await account(page,true);await page.setViewportSize({width:390,height:900});await page.goto('/fr/shida/meda/');
  const form=page.locator('.meda-search');await expect(form).toBeVisible();
- await form.locator('input').nth(0).fill('Paris');await form.locator('input').nth(1).fill('Kinshasa');await form.locator('.meda-route-search button').click();
+ await form.locator('input').nth(0).fill('Paris');await form.locator('input').nth(1).fill('Kinshasa');await form.locator('.meda-route-search button[type=submit]').click();
  await expect(page).toHaveURL(/origin=Paris/);await expect(page).toHaveURL(/destination=Kinshasa/);
- await form.locator('.meda-categories button').nth(1).click();await expect(page).toHaveURL(/category=luggage/);
+ await form.locator('summary').click();await form.locator('.meda-categories button').nth(1).click();await expect(page).toHaveURL(/category=luggage/);
  await form.locator('.meda-sides button').nth(1).click();await expect(page).toHaveURL(/side=request/);
- await form.locator('summary').click();await form.locator('input[type=date]').fill('2027-02-20');await form.locator('details button').click();await expect(page).toHaveURL(/after=2027-02-20/);
- await page.reload();await expect(form.locator('input').nth(0)).toHaveValue('Paris');await expect(form.locator('.meda-categories [aria-pressed=true]')).toContainText('Bagages');
+ await form.locator('input[type=date]').fill('2027-02-20');await form.locator('details .button-primary').click();await expect(page).toHaveURL(/after=2027-02-20/);
+ await page.reload();await expect(form.locator('input').nth(0)).toHaveValue('Paris');await form.locator('summary').click();await expect(form.locator('.meda-categories [aria-pressed=true]')).toContainText('Bagages');
  await expect(page.locator('.meda-invitation a').first()).toHaveAttribute('href',/view=listings&tab=meda&meda_view=create/);
  await page.keyboard.press('Tab');expect(await page.locator(':focus').evaluate(e=>getComputedStyle(e).outlineStyle)).toBe('solid');
  await page.locator('.market-footer a').last().scrollIntoViewIfNeeded();const last=await page.locator('.market-footer a').last().boundingBox(),bar=await page.locator('.shida-navigation').boundingBox();expect(last!.y+last!.height).toBeLessThanOrEqual(bar!.y);
@@ -74,9 +74,9 @@ test('Meda public controls preserve filters, access boundary and canonical creat
 test('public chrome navigation, keyboard clearance and excluded routes',async({page})=>{
  test.skip(baseline);await account(page);await page.setViewportSize({width:820,height:900});
  await page.goto('/fr/shida/meda/');await expect(page.locator('.market-language')).toBeEnabled();
- await expect(page.locator('.meda-search')).toHaveCount(0);
+ await expect(page.locator('.meda-search')).toBeVisible();
  await page.locator('.market-primary-nav').getByRole('link',{name:'Wenze',exact:true}).click();await expect(page.locator('.wz-public-tabs')).toBeVisible();
- await page.goBack();await expect(page.locator('.meda-access')).toBeVisible();await expect(page.locator('[data-public-marketplace]')).toHaveAttribute('data-public-marketplace','meda');
+ await page.goBack();await expect(page.locator('.meda-search')).toBeVisible();await expect(page.locator('[data-public-marketplace]')).toHaveAttribute('data-public-marketplace','meda');
  await page.evaluate(()=>{Object.defineProperty(window.visualViewport,'height',{configurable:true,value:450});window.visualViewport!.dispatchEvent(new Event('resize'));});await expect(page.locator('.shida-navigation')).toBeHidden();
  await page.evaluate(()=>{Reflect.deleteProperty(window.visualViewport!,'height');window.visualViewport!.dispatchEvent(new Event('resize'));});await expect(page.locator('.shida-navigation')).toBeVisible();
  for(const route of ['/fr/shida/space/?view=listings&tab=meda','/fr/shida/register/']){await page.goto(route);await expect(page.locator('[data-public-marketplace]')).toHaveCount(0);}
@@ -217,10 +217,9 @@ for(const locale of ['en','fr','ln','sw'])test(`UX audit Meda guest registration
  const route=`${locale==='en'?'':'/'+locale}/shida/meda/`;
  for(const width of [390,1440]){
   await page.setViewportSize({width,height:900});await page.goto(route);await ready(page);
-  const access=page.locator('.meda-access');await expect(access).toBeVisible();
-  await expect(access.locator('.meda-actions>button')).toBeEnabled();
-  await expect(access.locator('a[href*="/shida/register/"]')).toHaveCount(0);
-  await expect(page.locator('.meda-search')).toHaveCount(0);
-  await expect(page.locator('.meda-invitation')).toBeVisible();await fits(page);
+  await expect(page.locator('.meda-search')).toBeVisible();
+  await expect(page.locator('.meda-sides a')).toHaveAttribute('href',/view=listings&tab=meda$/);
+  await expect(page.locator('.meda a[href*="/shida/register/"]')).toHaveCount(0);
+  await expect(page.locator('.meda-invitation a,.meda-entry-actions a').first()).toBeVisible();await fits(page);
  }
 });

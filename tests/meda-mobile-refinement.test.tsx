@@ -68,6 +68,11 @@ describe('Meda mobile form structure and preserved contracts',()=>{
   it(`keeps ${locale} discovery controls and the existing localized create destination`,()=>{
    const invitation=renderToStaticMarkup(<MedaInvitation locale={locale}/>);
    expect(invitation).not.toContain('<svg');
+   for(const [side,intent] of [['offer','request'],['request','offer']]){
+    const empty=renderToStaticMarkup(<MedaInvitation locale={locale} side={side}/>);
+    expect(empty).toContain('intent='+intent);
+    expect(empty.match(/<a /g)).toHaveLength(1);
+   }
    expect(invitation).toContain(`href="${escape(medaDestination(locale,'create'))}"`);
    const html=renderToStaticMarkup(<MedaSearch locale={locale} filters={{...defaultMedaFilters,category:'container',side:'request',after:'2027-01-02'}} setFilters={vi.fn()} onSearch={vi.fn()} busy={false}/>);
    expect(html).toContain('role="search"');

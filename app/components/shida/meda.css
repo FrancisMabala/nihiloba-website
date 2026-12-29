@@ -537,7 +537,7 @@ html:has(.meda .qs-leave-dialog[open]) { overflow:hidden; }
  .meda .meda-entry-actions small{font-size:.67rem}
  .meda .meda-route-search{grid-template-columns:repeat(2,minmax(0,1fr))}
  .meda .meda-route-search>.button{grid-column:1/-1;min-height:44px}
- .meda .meda-route-field{min-width:0;padding:6px!important}
+ .meda .meda-route-field{min-width:0;padding:6px}
  .meda .meda-route-field>svg{display:none}
  .meda .meda-filter-options .meda-categories{display:flex}
  .meda .meda-filter-options .meda-sides{display:flex}
