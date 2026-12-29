@@ -5,8 +5,9 @@
 .market-surface[data-public-marketplace=hotels] {--theme:#5348be;--wash:#eeecff}
 .market-surface[data-public-marketplace=transport] {--theme:#905d01;--wash:#fff3d4}
 .market-surface[data-public-marketplace=meda] {--theme:#7323af;--wash:#f3e7ff}
+.market-surface[data-public-marketplace=wenze] {--theme:#ac4105;--wash:#fff1e5}
 @media screen {
- body .market-surface:is([data-public-marketplace=meda],[data-public-marketplace=transport],[data-public-marketplace=hotels],[data-public-marketplace=appartements],[data-public-marketplace=restaurants],[data-public-marketplace=services]) {
+ body .market-surface:is([data-public-marketplace=wenze]:has(.wz-discovery-hero),[data-public-marketplace=meda],[data-public-marketplace=transport],[data-public-marketplace=hotels],[data-public-marketplace=appartements],[data-public-marketplace=restaurants],[data-public-marketplace=services]) {
   --public-canvas:white;
   --public-ink:#131c17;
   --public-max-width:1280px;
@@ -234,5 +235,49 @@ body [data-public-marketplace=meda] #main-content .meda:not(.meda-embedded):has(
   & .meda-filter-details {grid-column:2;grid-row:4}
   & .meda-filter-details[open] {grid-row:5}
   & .meda-route-search button[type=submit],& .meda-filter-details>summary {min-height:46px;padding:8px}
+ }
+}
+
+body .market-surface[data-public-marketplace=wenze] #main-content .wenze-public:is(.wzp-discovery,.wzp-landing) {
+ width:calc(100% - 32px);margin:auto;max-width:1440px;background:white;font-family:Arial,sans-serif;
+ & .wz-discovery-navigation {display:flex;margin:14px 0}
+ & .wz-public-tabs {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));background:#f2f4f5;padding:4px;gap:4px;border-radius:15px;width:min(100%,400px);border:0}
+ & .wz-public-tabs a {display:grid;place-items:center;min-height:44px;background:transparent;color:#151c18;border:0;border-radius:12px;padding:8px;font-size:1rem}
+ & .wz-public-tabs [aria-current=page] {background:white;box-shadow:0 2px 6px #0001;font-weight:bold}
+ & .wzp-filter-bottom {display:contents}
+ & .wzp-clear-filters {grid-column:1/-1}
+ & .mp-search details.wzp-price-filters {display:block;grid-column:auto;grid-row:auto;margin:12px 0}
+ & .mp-search .wzp-price-filters>summary {margin:0;width:fit-content}
+ & .wz-category-browser {min-width:0;margin:16px 0}
+ & .mp-chips {display:flex;align-items:center;margin:0;padding:2px;gap:8px}
+ & .mp-chips a {display:flex;align-items:center;min-height:44px;border-radius:24px;padding:8px 18px;font:500 .94rem Arial;color:#15201a;background:white;border:1px solid #dfe6e2}
+ & .mp-chips a[aria-current=page] {background:#00733e;color:white;border-color:#00733e}
+ & .wz-organic-heading {margin:20px 0 14px;align-items:center;gap:12px}
+ & .wz-organic-heading a {color:#00733e;font-weight:700}
+ & :is(.wenze-product-grid,.wenze-store-grid) {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 18px}
+ & .marketplace-card {border:0;padding:0;box-shadow:none;background:white;min-width:0;overflow-wrap:anywhere}
+ & .marketplace-card-image {display:block;aspect-ratio:1.35;height:auto;overflow:hidden;border-radius:16px;background:#f5f6f5}
+ & .marketplace-card-image img {object-fit:contain}
+ & .marketplace-card-body {padding:10px 0 0;gap:5px}
+ & .marketplace-card-body h2 {font:700 1.05rem/1.26 Arial}
+ & .marketplace-card-body h2 a {color:#131c17}
+ & .wenze-card-price {font:700 1.1rem Arial;color:#131c17}
+ & :is(.wzp-product-heart,.wzp-store-heart) button {border-radius:50%;background:white;width:44px;height:44px;color:#15201a;box-shadow:0 1px 5px #0001}
+ & .wenze-store-card {display:flex;flex-direction:column;align-items:stretch;gap:0}
+ & .wenze-store-card .marketplace-card-body {display:flex;flex-direction:column;align-items:start;padding:10px 0}
+ & .wzp-shop-mark {width:100%;height:auto;padding:16px;display:grid;place-items:center;background:#f5f6f5;border-radius:16px;min-height:132px}
+ & .wzp-shop-mark img {object-fit:contain;max-width:100%}
+ & .wzp-selling-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ & .wzp-selling-grid article {padding:22px;border-radius:18px;border:0;background:#e8f7ef}
+ & .wzp-selling-grid article:first-child {background:#fff1e5}
+ & .wzp-selling-grid a {display:inline-flex;min-height:46px;align-items:center;background:#00733e;color:white;padding:10px 18px;border-radius:14px}
+ & :is(a,button,summary):focus-visible {outline:3px solid #ac4105;outline-offset:1px}
+ @media(max-width:1000px){& :is(.wenze-product-grid,.wenze-store-grid){grid-template-columns:repeat(3,minmax(0,1fr))}}
+ @media(max-width:700px){
+  & .wz-discovery-hero .marketplace-hero-description {display:none}
+  & :is(.wenze-product-grid,.wenze-store-grid){grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 12px}
+  & [aria-labelledby=wenze-discover-shops] .wenze-store-card:nth-child(n+5){display:none}
+  & .wzp-selling-grid {grid-template-columns:1fr}
+  & .wzp-selling-grid a {width:100%;justify-content:center}
  }
 }

@@ -443,3 +443,9 @@ it("keeps Wenze search context in category links and removes the hero",async()=>
  const html=renderToStaticMarkup(await WenzeCollection({l:"en",search:{view:"shops",query:"local",city:"Kinshasa",area:"Gombe",category:"fashion_clothing"}}));
  expect(html).not.toContain("marketplace-heading");expect(html).toContain("Shops to discover");expect(html).toContain("query=local&amp;city=Kinshasa&amp;area=Gombe&amp;category=phones_electronics");expect(html).toContain("Clear filters");expect(html).toContain("No Wenze shops");
 });
+
+// Seller invitations use the App Router when a visitor chooses an entry path.
+vi.mock("next/navigation",async importOriginal=>({
+  ...await importOriginal<typeof import("next/navigation")>(),
+  useRouter:()=>({push:vi.fn()}),
+}));

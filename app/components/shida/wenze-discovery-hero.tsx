@@ -2,7 +2,8 @@ import Link from 'next/link';
 import {WENZE_SLOGAN} from '../../lib/brand';
 import {marketplaceDiscoveryCopy} from '../../lib/marketplace-discovery-copy';
 import {marketplacePath} from './marketplace';
-import {IllustratedMarketplaceHero,StorefrontIllustration} from './illustrated-marketplace-hero';
+import Image from 'next/image';
+import {IllustratedMarketplaceHero} from './illustrated-marketplace-hero';
 import type {ServiceLocale} from '../../lib/services-i18n';
 import './management-segmented-control.css';
 export const wenzeRefinementCopy={
@@ -13,7 +14,7 @@ export const wenzeRefinementCopy={
 };
 export function WenzeDiscoveryHero({locale}:{locale:ServiceLocale}){
  const t=wenzeRefinementCopy[locale];
- return <IllustratedMarketplaceHero className="wz-discovery-hero" title="Wenze" slogan={WENZE_SLOGAN} intro={t.intro} tone="shop" art={<StorefrontIllustration/>}/>;
+ return <IllustratedMarketplaceHero className="wz-discovery-hero" title="Wenze" slogan={WENZE_SLOGAN} intro={t.intro} tone="shop" art={<Image src="/shida/wenze.webp" alt="" width={800} height={400} loading="eager" unoptimized/>}/>;
 }
 export function WenzePublicTabs({locale,shops=false}:{locale:ServiceLocale;shops?:boolean}){
  const t=marketplaceDiscoveryCopy[locale],root=marketplacePath(locale,'/shida/wenze');
