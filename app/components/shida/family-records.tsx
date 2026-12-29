@@ -3,6 +3,7 @@
 import {useEffect,useEffectEvent,useRef,useState} from "react";
 import {familyLinks,familyRequests,guardianWarning,record,type Relationship,type PaymentState} from "../../lib/children-access";
 import {familyCall,familySnapshot} from "../../lib/children-browser";
+import {FamilyActivities} from "./family-activities";
 import {FamilyAdmissions} from "./family-admissions";
 import {familyText} from "../../lib/children-copy";
 import type {MarketplaceLocale} from "./marketplace-account-copy";
@@ -23,7 +24,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
   const {request,confirmation}=useConfirmation(locale);
   const [links,setLinks]=useState<Links|null>(null);
   const [threads,setThreads]=useState<Threads>([]);
-  const [selection,setSelection]=useState<{ref:string;mode:"ask"|"fees"}|null>(null);
+  const [selection,setSelection]=useState<{ref:string;mode:"ask"|"fees"|"activities"}|null>(null);
   const [summary,setSummary]=useState<Summary|null>(null);
   const [body,setBody]=useState("");
   const [notice,setNotice]=useState<"sent"|"error"|null>(null);
@@ -132,7 +133,11 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
               onClick={event=>{if(event.isTrusted)onActivity("select");if(active==="fees")setSelection(null);else void fees(ref,1);}}>{t("fees")}</button>
             <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="ask"}
               onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="ask"?null:{ref,mode:"ask"});}}>{t("ask")}</button>
+            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="activities"}
+              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="activities"?null:{ref,mode:"activities"});}}>{t("activities")}</button>
           </div>
+          {active==="activities"&&<FamilyActivities key={ref} locale={locale} binding={binding} link={ref}
+            revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="ask"&&<form onSubmit={event=>{event.preventDefault();void ask(ref);}}>
             <label>{t("message")}<textarea value={body} required disabled={busy} maxLength={1000} rows={3}
               onChange={event=>{if(event.isTrusted)onActivity("edit");setBody(event.target.value);}}/></label>

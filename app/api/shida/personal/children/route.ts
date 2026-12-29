@@ -1,5 +1,6 @@
 import {randomBytes} from "node:crypto";
 import {personalRequestOrigin} from "../../../../lib/personal-request-origin";
+import {activityPlan} from "../../../../lib/family-activities";
 import {admissionsPlan} from "../../../../lib/family-admissions";
 import {PERSONAL_SESSION_COOKIE,PRIVATE_HEADERS,personalSessionBinding} from "../../employment/route-utils";
 import {accessStatus,assertionOptions,familyLinks,familyRequests,familySummary,guardianWarning,idleOptions,
@@ -53,6 +54,7 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
+    case "activities":case "participate":return activityPlan(data);
     case "intake":case "applications":case "apply":case "withdraw":return admissionsPlan(data);
     case "status":case "lock":case "enable":if(count===1)return {...gate,project:accessStatus};break;
     case "options":if(count===2&&typeof data.minutes==="number"&&idleOptions.includes(data.minutes))

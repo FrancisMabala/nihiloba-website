@@ -2,6 +2,14 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  activities:["Activités facultatives","Optional activities","Misala ya kopona","Shughuli za hiari"],
+  noActivities:["Aucune activité prévue pour cet enfant.","No upcoming activities for this child.","Mosala moko te ebongisami mpo na mwana oyo.","Hakuna shughuli zinazokuja kwa mtoto huyu."],
+  activityNotice:["Votre réponse concerne cet enfant uniquement. Seuls vous et le personnel autorisé pouvez la voir. Aucun paiement automatique. Les données identifiantes sont supprimées 30 jours après la fin ou l’annulation, sauf litige ou obligation de conservation.","Only you and authorized staff can see your response for this child. No automatic charge. Identifying details are removed 30 days after the activity ends or is cancelled, except for disputes or holds.","Kaka yo ná basali oyo bazwi ndingisa bokoki komona eyano na yo mpo na mwana oyo. Bakokata mbongo te. Bakolongola makambo oyo eyebisaka moto nsima ya mikolo 30 soki mosala esili to elongolami, longola soki matata ezali to esengeli kobatela yango.","Ni wewe na wafanyakazi walioidhinishwa tu mnaoweza kuona jibu lako kwa mtoto huyu. Hakuna malipo ya moja kwa moja. Taarifa za utambulisho huondolewa siku 30 baada ya shughuli kuisha au kufutwa isipokuwa kuna mgogoro au sababu ya kuzihifadhi."],
+  allowActivity:["Autoriser la participation","Allow participation","Pesa ndingisa","Ruhusu kushiriki"],
+  withdrawActivity:["Retirer mon accord","Withdraw my consent","Longolá ndingisa ya kosangana","Ondoa idhini yangu"],
+  allowedActivity:["Vous avez donné votre accord.","You gave consent.","Opesi ndingisa.","Umetoa idhini."],
+  withdrawnActivity:["Vous avez retiré votre accord.","You withdrew consent.","Olongoli ndingisa.","Umeondoa idhini."],
+  unansweredActivity:["Vous n’avez pas encore répondu.","You have not responded yet.","Opesi naino eyano te.","Bado hujajibu."],
   title:["Mes enfants","My children","Bana na ngai","Watoto wangu"],
   prompt:["Confirmez votre identité pour accéder à cet espace.","Confirm your identity to open this space.","Monisá ete ezali yo mpo na kofungola esika oyo.","Thibitisha utambulisho wako ili kufungua sehemu hii."],
   unlock:["Déverrouiller","Unlock","Fungolá","Fungua"],

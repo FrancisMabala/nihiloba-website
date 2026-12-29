@@ -2,6 +2,7 @@ import {afterEach,beforeEach,expect,it,vi} from "vitest";
 import {POST} from "../app/api/shida/personal/children/route";
 import {PERSONAL_SESSION_COOKIE,personalSessionBinding} from "../app/api/shida/employment/route-utils";
 import {closeFamily,mayResumeFamily,familySnapshot} from "../app/lib/children-browser";
+import {familyText} from "../app/lib/children-copy";
 import {guardianWarning} from "../app/lib/children-access";
 
 const token="synthetic_only_personal_session_",device="a".repeat(43);
@@ -122,4 +123,37 @@ it("discards the first view if staff revoke a child while the inbox is loading",
     .mockResolvedValueOnce(Response.json({links:[]}));
   await expect(familySnapshot("synthetic",new AbortController().signal)).rejects.toThrow("changed");
   expect(fetcher).toHaveBeenCalledTimes(3);
+});
+
+it.each(["fr","en","ln","sw"] as const)("distinguishes withdrawal from revoking child access in %s",locale=>{
+  const t=familyText(locale);
+  expect(t("withdrawActivity")).not.toBe(t("revoke"));
+});
+
+const activityTarget={event_ref:"SCEV_a",enrollment_ref:"SEN_b",event_revision:2,
+  enrollment_revision:1,response_revision:0};
+const participate={action:"participate",link_ref:"SGL_me",link_revision:3,notice:true,
+  decision:"consent",...activityTarget};
+
+it("projects only the guardian activity and binds consent to one enrollment",async()=>{
+  const entry={...activityTarget,title:"Sport",start_date:"2026-12-01",end_date:"2026-12-02",
+    start_time:"09:30",decision:null};
+  fetcher.mockResolvedValueOnce(Response.json({link_revision:3,page:1,has_next:false,
+    activities:[{...entry,other_guardian:"private"}]}));
+  const result=await post({action:"activities",link_ref:"SGL_me",page:1});
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual({link_revision:3,page:1,has_next:false,activities:[entry]});
+  fetcher.mockResolvedValueOnce(Response.json({decision:"consent",response_revision:1}));
+  expect(await (await post(participate)).json()).toEqual({saved:true});
+  const [url,init]=fetcher.mock.calls[1];
+  expect(String(url)).toBe("https://backend.test/api/dashboard/guardian-links/SGL_me/activities");
+  expect(JSON.parse(String(init?.body))).toEqual({...activityTarget,link_revision:3,notice:true,decision:"consent"});
+  fetcher.mockResolvedValueOnce(Response.json({decision:"withdrawn",response_revision:2}));
+  expect(await (await post({...participate,decision:"withdrawn",response_revision:1})).json()).toEqual({saved:true});
+});
+
+it.each([{notice:false},{event_ref:"SCEV_../"},{response_revision:-1},{decision:"pay"},
+  {enrollment_ref:"SEN_bad?"},{link_revision:0},{fee:10}])("blocks invalid activity command %#",async edit=>{
+  expect((await post({...participate,...edit})).status).toBe(422);
+  expect(fetcher).not.toHaveBeenCalled();
 });
