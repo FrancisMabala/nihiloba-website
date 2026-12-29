@@ -2,6 +2,13 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  followUp:["Suivi éducatif","Pupil support","Bolandi ya moyekoli","Ufuatiliaji wa mwanafunzi"],
+  noFollowUp:["Aucun message de suivi pour cet enfant.","No support messages for this child.","Nsango ya bolandi mpo na mwana oyo ezali te.","Hakuna ujumbe wa ufuatiliaji kwa mtoto huyu."],
+  followContact:["Veuillez écrire à l’école au sujet de votre enfant.","Please message the school about your child.","Komelá eteyelo mpo na mwana na yo.","Tafadhali andikia shule kuhusu mtoto wako."],
+  followMeeting:["L’école vous propose un entretien au sujet de votre enfant.","The school would like to meet with you about your child.","Eteyelo elingi kokutana na yo mpo na mwana na yo.","Shule ingependa kukutana nawe kuhusu mtoto wako."],
+  followSupport:["L’école accompagne votre enfant. Contactez-la pour en parler.","The school is supporting your child. Contact the school to discuss the next steps.","Eteyelo ezali kosunga mwana na yo. Komelá yango mpo na kosolola.","Shule inamsaidia mtoto wako. Wasiliana na shule kujadili hatua zinazofuata."],
+  followResolved:["Le suivi de votre enfant est terminé.","Your child’s follow-up is complete.","Bolandi ya mwana na yo esili.","Ufuatiliaji wa mtoto wako umekamilika."],
+  followContactSchool:["Écrire à l’école pour cet enfant","Message school about this child","Komelá eteyelo mpo na mwana oyo","Andikia shule kuhusu mtoto huyu"],
   statement:["Attestation de scolarité","Enrollment statement","Mokanda ya bokomisi na kelasi","Uthibitisho wa usajili"],
   noStatement:["Aucune inscription active.","No active enrollment.","Bokomisi ezali te.","Hakuna usajili hai."],
   askStatement:["Demander une attestation","Request a statement","Sɛngá mokanda","Omba uthibitisho"],

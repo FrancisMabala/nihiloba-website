@@ -205,3 +205,17 @@ it("limits PDF delivery to the protected statement route",async()=>{
   expect((await post({...input,language:"xx"})).status).toBe(422);
   expect((await post({...input,qr_ref:"forbidden"})).status).toBe(422);
 });
+
+it("projects only child support choices without private contact data",async()=>{
+  const body={action:"followUp",page:1,link_ref:"SGL_one"};
+  const item={date:"2026-12-01",message:"meeting"};
+  const state={link_revision:3,page:1,has_next:false,summaries:[item]};
+  fetcher.mockResolvedValueOnce(Response.json({...state,official_phone:"+243700000100",summaries:[{...item,facts:"private",support:"private"}]}));
+  expect(await (await post(body)).json()).toEqual(state);
+  expect(String(fetcher.mock.calls[0][0])).toContain("/guardian-links/SGL_one/follow-up?page=1");
+  for(const change of [{page:2},{summaries:[{...item,message:"private"}]}]){
+    fetcher.mockResolvedValueOnce(Response.json({...state,...change}));
+    expect((await post(body)).ok).toBe(false);
+  }
+  expect((await post({...body,student_ref:"SST_other"})).status).toBe(422);
+});
