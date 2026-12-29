@@ -225,3 +225,36 @@ it("projects only child support choices without private contact data",async()=>{
   }
   expect((await post({...body,student_ref:"SST_other"})).status).toBe(422);
 });
+
+const selection={on:"2026-12-29",enrollment_ref:"SEN_test",enrollment_revision:2,
+  notice_ref:"SATN_one",link_revision:3,report_revision:0};
+const attendance={action:"attendance",link_ref:"SGL_one"};
+const declaration={...attendance,...selection,action:"declareAttendance",kind:"sick"};
+const today={...selection,reported:null,marks:[{slot:"morning",mark:"late"}]};
+
+it("reads only validated school marks through the protected family gateway",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json(today));
+  const response=await post(attendance);
+  expect(await response.json()).toEqual(today);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(String(fetcher.mock.calls[0][0])).toBe("https://backend.test/api/dashboard/guardian-links/SGL_one/attendance");
+  expect(fetcher.mock.calls[0][1]?.method).toBe("GET");
+  for(const unsafe of [{...today,name:"extra"},{...today,marks:[{slot:"day",mark:"sick"}]},
+    {...today,marks:[...today.marks,{slot:"day",mark:"present"}]},{...today,on:"2026-02-31"}]){
+    fetcher.mockResolvedValueOnce(Response.json(unsafe));
+    expect((await post(attendance)).status).toBe(503);
+  }
+});
+it.each(["absent","late","sick",null])("binds the declaration and withdrawal to the notice and enrollment %s",async kind=>{
+  fetcher.mockResolvedValueOnce(Response.json({report_revision:2}));
+  expect(await (await post({...declaration,kind,report_revision:1})).json()).toEqual({report_revision:2});
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({...selection,kind,report_revision:1});
+});
+it("blocks diagnosis, unbound declarations and conflicting acknowledgements",async()=>{
+  for(const delta of [{diagnosis:"extra"},{enrollment_revision:0},{notice_ref:"SEN_one"},{kind:"other"},{link_ref:"../other"}])
+    expect((await post({...declaration,...delta})).status).toBe(422);
+  expect((await post(declaration,{"X-Shida-Session":"other"})).status).toBe(401);
+  expect(fetcher).not.toHaveBeenCalled();
+  fetcher.mockResolvedValueOnce(Response.json({report_revision:5}));
+  expect((await post(declaration)).status).toBe(503);
+});

@@ -2,6 +2,23 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  attendanceUnavailable:["Les présences ont changé ou sont indisponibles pour cet enfant.","Attendance changed or is unavailable for this child.","Bozali ya mwana oyo ebongwani to ezali komonana te.","Mahudhurio ya mtoto huyu yamebadilika au hayapatikani."],
+  attendanceVerify:["Vérifiez votre signalement avant de le renvoyer.","Check your report before sending it again.","Talá sango na yo liboso ya kotinda lisusu.","Angalia taarifa yako kabla ya kuituma tena."],
+  attendanceRefresh:["Actualiser les présences","Refresh attendance","Tala bozali lisusu","Onyesha mahudhurio tena"],
+  attendance:["Présences","Attendance","Bozali","Mahudhurio"],
+  attendanceDay:["Journée","Full day","Mokolo mobimba","Siku nzima"],
+  attendanceMorning:["Matin","Morning","Ntɔngɔ","Asubuhi"],
+  attendanceAfternoon:["Après-midi","Afternoon","Nsima ya midi","Alasiri"],
+  attendanceAbsent:["Absence","Absent","Azali te","Hayupo"],
+  attendanceLate:["Retard","Late","Ayei na nsima","Amechelewa"],
+  attendanceSick:["Maladie","Sick","Maladi","Mgonjwa"],
+  attendanceUnknown:["À vérifier","To check","Ya kotala","Inahitaji ukaguzi"],
+  attendancePresent:["Présence","Present","Azali","Yupo"],
+  attendanceEmpty:["Aucun appel validé aujourd’hui.","No confirmed attendance today.","Bozali ya lelo endimami naino te.","Mahudhurio ya leo bado hayajathibitishwa."],
+  attendanceReport:["Signaler à l’école","Report to school","Yebisá eteyelo","Iarifu shule"],
+  attendanceCancel:["Retirer le signalement","Withdraw report","Longolá sango","Ondoa taarifa"],
+  attendanceCurrent:["Votre signalement","Your report","Sango na yo","Taarifa yako"],
+  attendanceNotice:["Pour aujourd’hui à Kinshasa. L’école vérifie la présence. Aucun détail médical.","For today in Kinshasa. The school checks attendance. No medical details.","Mpo na lelo na Kinshasa. Eteyelo ekotala bozali. Makambo ya monganga te.","Kwa leo Kinshasa. Shule hukagua mahudhurio. Usitoe maelezo ya matibabu."],
   followUp:["Suivi éducatif","Pupil support","Bolandi ya moyekoli","Ufuatiliaji wa mwanafunzi"],
   noFollowUp:["Aucun message de suivi pour cet enfant.","No support messages for this child.","Nsango ya bolandi mpo na mwana oyo ezali te.","Hakuna ujumbe wa ufuatiliaji kwa mtoto huyu."],
   followContact:["Veuillez écrire à l’école au sujet de votre enfant.","Please message the school about your child.","Komelá eteyelo mpo na mwana na yo.","Tafadhali andikia shule kuhusu mtoto wako."],

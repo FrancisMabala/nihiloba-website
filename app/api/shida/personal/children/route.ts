@@ -1,5 +1,6 @@
 import {randomBytes} from "node:crypto";
 import {personalRequestOrigin} from "../../../../lib/personal-request-origin";
+import {attendancePlan} from "../../../../lib/family-attendance";
 import {followUpPlan} from "../../../../lib/family-follow-up";
 import {statementPlan,statementBytes} from "../../../../lib/family-statements";
 import {activityPlan} from "../../../../lib/family-activities";
@@ -56,6 +57,7 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
+    case "attendance":case "declareAttendance":return attendancePlan(data);
     case "followUp":return followUpPlan(data);
     case "statement":case "printStatement":case "requestStatement":return statementPlan(data);
     case "activities":case "participate":return activityPlan(data);
