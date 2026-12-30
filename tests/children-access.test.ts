@@ -411,3 +411,29 @@ it("checks private attendance items against the exact guardian link and slot",as
     expect(await denied.text()).not.toContain("private");
   }
 });
+
+it("keeps notice pagination private and denies malformed audiences or unsafe content",async()=>{
+  const base={link_ref:"SGL_one",action:"teacherNotices",after:null};
+  for(const bad of [{...base,child:"private"},{...base,link_ref:"SGL_../wrong"},{...base,after:"../private"}])
+    expect((await post(bad)).ok).toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+  const entry={notice_ref:"STN_two",created_at:"2026-12-30T09:00:00Z",purpose:"lesson",content:"Lire la page 7."};
+  for(const after of [null,"STN_one"]){
+    const value={notices:[entry],next:null};
+    fetcher.mockResolvedValueOnce(Response.json(value));
+    const result=await post({...base,after});
+    const [url,options]=fetcher.mock.calls.at(-1)!;
+    expect(String(url)).toMatch(/\/guardian-links\/SGL_one\/teacher-notices$/);
+    expect(options?.method).toBe("POST");
+    expect(JSON.parse(String(options?.body))).toEqual({after});
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect(await result.json()).toEqual(value);
+  }
+  for(const notices of [[entry,entry],[{...entry,contact:"private"}],[{...entry,purpose:"private"}],
+    [{...entry,content:"private 123 456 789"}],[{...entry,content:"private@example.test"}],[{...entry,content:"private.example"}]]){
+    fetcher.mockResolvedValueOnce(Response.json({notices,next:null}));
+    const denied=await post(base);
+    expect(denied.ok).toBe(false);
+    expect(await denied.text()).not.toContain("private");
+  }
+});

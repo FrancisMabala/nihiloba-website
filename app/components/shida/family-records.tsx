@@ -30,7 +30,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
   const {request,confirmation}=useConfirmation(locale);
   const [links,setLinks]=useState<Links|null>(null);
   const [threads,setThreads]=useState<Threads>([]);
-  const [selection,setSelection]=useState<{ref:string;mode:"ask"|"fees"|"activities"|"statement"|"followUp"|"attendance"|"observations"|"assessments"|"lessons"|"reports"}|null>(null);
+  const [selection,setSelection]=useState<{ref:string;mode:"ask"|"fees"|"activities"|"statement"|"followUp"|"attendance"|"observations"|"assessments"|"lessons"|"reports"|"teacherNotices"}|null>(null);
   const [summary,setSummary]=useState<Summary|null>(null);
   const [body,setBody]=useState("");
   const [notice,setNotice]=useState<"sent"|"error"|null>(null);
@@ -147,6 +147,8 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
               onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="attendance"?null:{ref,mode:"attendance"});}}>{t("attendance")}</button>
             <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="assessments"}
               onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="assessments"?null:{ref,mode:"assessments"});}}>{t("grades")}</button>
+            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="teacherNotices"}
+              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="teacherNotices"?null:{ref,mode:"teacherNotices"});}}>{t("teacherNotices")}</button>
             <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="observations"}
               onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="observations"?null:{ref,mode:"observations"});}}>{t("observations")}</button>
             <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="reports"}
@@ -160,7 +162,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="attendance"&&<FamilyAttendance unlocked={!!disable} key={JSON.stringify([ref,row.revision,binding,!!disable])} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
-          {(active==="assessments"||active==="observations")&&<FamilyResults observations={active==="observations"}
+          {(active==="assessments"||active==="observations"||active==="teacherNotices")&&<FamilyResults observations={active==="observations"} notices={active==="teacherNotices"}
             key={JSON.stringify([active,binding,ref,row.revision,row.child_name])} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="reports"&&<FamilyReports key={JSON.stringify([binding,ref,row.revision,row.child_name])} locale={locale} binding={binding} link={ref}

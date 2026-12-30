@@ -1,6 +1,7 @@
 import {reportPlan} from "../../../../lib/family-reports";
 import {lessonPlan} from "../../../../lib/family-lessons";
 import {publishedObservations} from "../../../../lib/family-observations";
+import {familyTeacherPlan} from "../../../../lib/family-teacher-notices";
 import {publishedResults} from "../../../../lib/family-results";
 import {randomBytes} from "node:crypto";
 import {personalRequestOrigin} from "../../../../lib/personal-request-origin";
@@ -63,6 +64,7 @@ function plan(data:Record<string,unknown>):Plan{
   switch(action){
     case "reports":case "printReport":return reportPlan(data);
     case "lessons":return lessonPlan(data);
+    case "teacherNotices":return familyTeacherPlan(data);
     case "observations":
       if(count===2&&linkRef(link_ref))return {path:links+"/"+link_ref+"/observations",project:publishedObservations};
       break;

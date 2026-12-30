@@ -2,6 +2,13 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  teacherNotices:["Avis des enseignants","Teacher notices","Nsango ya balakisi","Taarifa za walimu"],
+  noTeacherNotices:["Aucun avis pour cet enfant.","No notices for this child.","Nsango ezali te mpo na mwana oyo.","Hakuna taarifa kwa mtoto huyu."],
+  readTeacherNotices:["Revoir les avis","View notices again","Talá lisusu nsango","Angalia taarifa tena"],
+  lesson:["Cours","Lesson","Liteya","Somo"],
+  meeting:["Réunion","Meeting","Likita","Mkutano"],
+  schedule:["Horaire","Schedule","Manaka","Ratiba"],
+  document:["Document","Document","Mokanda","Hati"],
   observations:["Observations","Observations","Makambo oyo emonani","Maendeleo"],
   noObservations:["Aucune observation publiée.","No published observations.","Likanisi moko te ebimi naino.","Hakuna maelezo yaliyochapishwa."],
   readObservations:["Revoir les observations","View observations again","Talá lisusu makanisi","Angalia maendeleo tena"],
