@@ -62,7 +62,7 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
-    case "reports":case "printReport":return reportPlan(data);
+    case "annualReports":case "reports":case "printReport":return reportPlan(data);
     case "lessons":return lessonPlan(data);
     case "teacherNotices":return familyTeacherPlan(data);
     case "observations":

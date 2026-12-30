@@ -437,3 +437,29 @@ it("keeps notice pagination private and denies malformed audiences or unsafe con
     expect(await denied.text()).not.toContain("private");
   }
 });
+
+it("keeps annual decisions separate and refuses council minutes or missing support",async()=>{
+  const base={link_ref:"SGL_one",action:"annualReports"};
+  const report={purpose:"report",period:null,year:"2026",revision:4,report_ref:"SRPT_one",
+    content:{appreciation:"Très bien",support:"",strengths:"Lecture"}};
+  const council={...report,purpose:"council",report_ref:"SRPT_two",
+    content:{decision:"repeat",recommendation:"Lecture",support:"Lecture accompagnée"}};
+  fetcher.mockResolvedValueOnce(Response.json({reports:[report,council]}));
+  const result=await post(base);
+  expect(String(fetcher.mock.calls[0][0])).toMatch(/guardian-links\/SGL_one\/annual-reports$/);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual({reports:[report,council]});
+  for(const item of [{...council,content:{...council.content,minutes:"private"}},
+    {...council,content:{...council.content,support:""}},{...report,period:"P1"}]){
+    fetcher.mockResolvedValueOnce(Response.json({reports:[item]}));
+    const denied=await post(base);
+    expect(denied.ok).toBe(false);
+    expect(await denied.text()).not.toContain("private");
+  }
+  for(const reports of [[council],[report,{...council,year:"2025"}],[report,{...report,report_ref:"SRPT_three"}]]){
+    fetcher.mockResolvedValueOnce(Response.json({reports}));
+    expect((await post(base)).ok).toBe(false);
+  }
+  fetcher.mockResolvedValueOnce(Response.json({reports:[{...council,period:"P1"}]}));
+  expect((await post({...base,action:"reports"})).ok).toBe(false);
+});

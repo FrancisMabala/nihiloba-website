@@ -22,13 +22,21 @@ async function verify({binding,link,revision,child}:Props,signal:AbortSignal){
 
 export function FamilyReports(props:Props){
   const [open,setOpen]=useState(true);
+  const [annual,select]=useState(false);
+  const t=familyText(props.locale);
   if(!open)return <button type="button" className="button button-secondary"
     onClick={event=>{if(event.isTrusted)props.onActivity("select");setOpen(true);}}>
     {familyText(props.locale)("refreshGrades")}</button>;
-  return <Snapshot {...props} expire={()=>setOpen(false)}/>;
+  return <>
+    <button className="button button-secondary" type="button" onClick={event=>{
+      if(event.isTrusted)props.onActivity("select");select(!annual);
+    }}>{t(annual?"reports":"annualReports")}</button>
+    <Snapshot key={String(annual)} {...props} annual={annual} expire={()=>setOpen(false)}/>
+  </>;
 }
 
-function Snapshot(props:Props&{expire:()=>void}){
+function Snapshot(props:Props&{annual:boolean;expire:()=>void}){
+  const {annual}=props;
   const {binding,link,revision,child,locale,onDenied,onActivity}=props;
   const [state,setState]=useState<Entry[]|null>(null);
   const t=familyText(locale);
@@ -47,7 +55,7 @@ function Snapshot(props:Props&{expire:()=>void}){
     window.addEventListener("pagehide",close);
     async function read(){
       if(document.hidden)return close();
-      const data=publishedReports(await familyCall(binding,{action:"reports",link_ref:link},signal));
+      const data=publishedReports(await familyCall(binding,{action:annual?"annualReports":"reports",link_ref:link},signal),annual);
       await check(signal);
       if(!signal.aborted&&!document.hidden)setState(data.reports);
     }
@@ -57,13 +65,13 @@ function Snapshot(props:Props&{expire:()=>void}){
       document.removeEventListener("visibilitychange",hide);
       window.removeEventListener("pagehide",close);
     };
-  },[binding,link,revision,child]);
+  },[annual,binding,link,revision,child]);
 
   function download(row:Entry){
     if(row.purpose!=="report"||!life.current)return;
     const {signal}=life.current;
     const title=t("printReport");
-    request({title,confirmLabel:title,severity:"normal",description:[child,row.year,row.period].join(" · "),
+    request({title,confirmLabel:title,severity:"normal",description:[child,row.year,row.period??t("annualReports")].join(" · "),
       supportingText:t("privateReport"),onConfirm:async()=>{
         try{
           signal.throwIfAborted();
@@ -84,10 +92,10 @@ function Snapshot(props:Props&{expire:()=>void}){
   }
   if(!state)return <p role="status">{t("busy")}</p>;
   return <section className={styles.results}>
-    <h3>{t("reports")}<br/>{child}</h3>
+    <h3>{t(annual?"annualReports":"reports")}<br/>{child}</h3>
     {!state.length&&<p role="status">{t("noReports")}</p>}
     {state.map(row=><article key={row.report_ref}>
-      <h4>{row.period} · {row.year}</h4>
+      <h4>{row.period??t("annualReports")} · {row.year}</h4>
       {row.purpose==="report"?<>
         <p>{row.content.appreciation}</p>
         {row.content.progress&&<p>{row.content.progress}</p>}
@@ -97,6 +105,7 @@ function Snapshot(props:Props&{expire:()=>void}){
           onClick={event=>{if(event.isTrusted)onActivity("select");download(row);}}>{t("printReport")}</button>
       </>:<>
         <strong>{t("classCouncil")}</strong>
+        {row.content.decision!=="review"&&<p>{t(row.content.decision)}</p>}
         <p>{row.content.recommendation}</p>
         {row.content.support&&<p>{row.content.support}</p>}
       </>}
