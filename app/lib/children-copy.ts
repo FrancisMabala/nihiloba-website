@@ -2,6 +2,13 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  observations:["Observations","Observations","Makambo oyo emonani","Maendeleo"],
+  noObservations:["Aucune observation publiée.","No published observations.","Likanisi moko te ebimi naino.","Hakuna maelezo yaliyochapishwa."],
+  readObservations:["Revoir les observations","View observations again","Talá lisusu makanisi","Angalia maendeleo tena"],
+  learning:["Apprentissage","Learning","Boyekoli","Kujifunza"],
+  language:["Langage","Language","Monɔkɔ","Lugha"],
+  participation:["Participation","Participation","Kosangana","Ushiriki"],
+  independence:["Autonomie","Independence","Komikamba","Kujitegemea"],
   reports:["Bulletins","School reports","Bilembeteli ya kelasi","Ripoti za shule"],
   printReport:["Télécharger le bulletin","Download report","Kitisá bulletin","Pakua ripoti"],
   privateReport:["Gardez ce PDF privé, surtout sur un appareil partagé.","Keep this PDF private, especially on a shared device.","Batelá PDF oyo na kobombana, mingimingi soki bosalelaka aparɛyi elongo.","Hifadhi PDF hii kwa faragha, hasa kwenye kifaa cha pamoja."],

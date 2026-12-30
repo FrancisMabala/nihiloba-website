@@ -368,3 +368,23 @@ it("keeps reports private and excludes confidential council minutes",async()=>{
   expect(String(fetcher.mock.calls[0][0])).toBe("https://backend.test/api/dashboard/guardian-links/SGL_one/reports/print");
   expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({language:"fr",report_ref:"SRPT_one",revision:4});
 });
+
+it("limits educational observations to the exact link and published projection",async()=>{
+  const base={link_ref:"SGL_one",action:"observations"};
+  const entry={observed:"2026-10-12",area:"language",summary:"Lit une phrase."};
+  for(const bad of [{...base,child:"private"},{...base,link_ref:"SGL_../wrong"},{...base,action:"observation"}])
+    expect((await post(bad)).ok).toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+  fetcher.mockResolvedValueOnce(Response.json({observations:[entry]}));
+  const result=await post(base);
+  expect(String(fetcher.mock.calls[0][0])).toContain("/guardian-links/SGL_one/observations");
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual({observations:[entry]});
+  for(const item of [{...entry,state:"draft"},{...entry,author:"private"},{...entry,observed:"2026-02-31"},
+    {...entry,summary:"www.example.com"},{...entry,area:"health"},{...entry,summary:"private\nname"}]){
+    fetcher.mockResolvedValueOnce(Response.json({observations:[item]}));
+    const denied=await post(base);
+    expect(denied.ok).toBe(false);
+    expect(await denied.text()).not.toContain("private");
+  }
+});

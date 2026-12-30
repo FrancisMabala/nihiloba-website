@@ -2,9 +2,9 @@ import {heading} from "./family-results";
 import {linkRef,record} from "./children-access";
 
 const cursor=(v:unknown)=>v===null||(typeof v==="string"&&/^SLBE_[A-Za-z0-9_-]{1,75}$/.test(v));
-const date=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v)&&
+export const date=(v:unknown):v is string=>typeof v==="string"&&/^\d{4}-\d\d-\d\d$/.test(v)&&
   Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
-function text(v:unknown,limit:number):v is string{
+export function text(v:unknown,limit:number):v is string{
   return typeof v==="string"&&v.trim().length>0&&[...v].length<=limit&&
     !/\p{C}/u.test(v.replaceAll("\n",""))&&
     !/@|(?:https?:\/\/|www\.|data:|[a-z]{2,8}_[\p{L}\p{N}_-]{6,})|(?:\p{Nd}[\s()+.-]*){8}/iu.test(v.normalize("NFKC"));

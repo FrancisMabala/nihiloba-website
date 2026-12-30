@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useEffectEvent,useState} from "react";
+import {publishedObservations} from "../../lib/family-observations";
 import {publishedResults,showMark} from "../../lib/family-results";
 import {familyLinks} from "../../lib/children-access";
 import {familyCall} from "../../lib/children-browser";
@@ -8,19 +9,19 @@ import {familyText} from "../../lib/children-copy";
 import type {MarketplaceLocale} from "./marketplace-account-copy";
 import styles from "./children-space.module.css";
 
-type Props={locale:MarketplaceLocale;binding:string;link:string;revision:number;child:string;
+type Props={observations?:boolean;locale:MarketplaceLocale;binding:string;link:string;revision:number;child:string;
   onDenied:(error:unknown)=>void;onActivity:(event:"select"|"submit")=>void};
 
 export function FamilyResults(props:Props){
   const [open,setOpen]=useState(true);
   if(!open)return <button type="button" className="button button-secondary"
     onClick={event=>{if(event.isTrusted)props.onActivity("select");setOpen(true);}}>
-    {familyText(props.locale)("refreshGrades")}</button>;
+    {familyText(props.locale)(props.observations?"readObservations":"refreshGrades")}</button>;
   return <Snapshot {...props} expire={()=>setOpen(false)}/>;
 }
 
-function Snapshot({binding,link,revision,child,locale,onDenied,expire}:Props&{expire:()=>void}){
-  const [state,setState]=useState<ReturnType<typeof publishedResults>|null>(null);
+function Snapshot({observations,binding,link,revision,child,locale,onDenied,expire}:Props&{expire:()=>void}){
+  const [state,setState]=useState<ReturnType<typeof publishedResults>|ReturnType<typeof publishedObservations>|null>(null);
   const t=familyText(locale);
   const failed=useEffectEvent((error:unknown)=>onDenied(error));
   const mask=useEffectEvent(()=>expire());
@@ -34,7 +35,8 @@ function Snapshot({binding,link,revision,child,locale,onDenied,expire}:Props&{ex
     window.addEventListener("pagehide",close);
     async function read(){
       if(document.hidden)return close();
-      const data=publishedResults(await familyCall(binding,{action:"assessments",link_ref:link},signal));
+      const data=observations?publishedObservations(await familyCall(binding,{action:"observations",link_ref:link},signal)):
+        publishedResults(await familyCall(binding,{action:"assessments",link_ref:link},signal));
       const links=familyLinks(await familyCall(binding,{action:"links"},signal));
       if(!links.some(row=>row.link_ref===link&&row.revision===revision&&row.status==="verified"&&row.child_name===child))
         throw Error("changed");
@@ -46,9 +48,17 @@ function Snapshot({binding,link,revision,child,locale,onDenied,expire}:Props&{ex
       document.removeEventListener("visibilitychange",hide);
       window.removeEventListener("pagehide",close);
     };
-  },[binding,link,revision,child]);
+  },[binding,link,revision,child,observations]);
 
   if(!state)return <p role="status">{t("busy")}</p>;
+  if("observations" in state)return <section className={styles.results}>
+    <h3>{t("observations")}<br/>{child}</h3>
+    {!state.observations.length&&<p role="status">{t("noObservations")}</p>}
+    {state.observations.map((entry,i)=><article key={i}>
+      <h4>{t(entry.area)} · <time dateTime={entry.observed}>{entry.observed}</time></h4>
+      <p dir="auto" style={{overflowWrap:"anywhere"}}>{entry.summary}</p>
+    </article>)}
+  </section>;
   return <section className={styles.results}>
     <h3>{t("grades")}<br/>{child}</h3>
     {!state.results.length&&<p role="status">{t("noGrades")}</p>}
