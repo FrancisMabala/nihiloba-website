@@ -1,3 +1,4 @@
+import {reportPlan} from "../../../../lib/family-reports";
 import {lessonPlan} from "../../../../lib/family-lessons";
 import {publishedResults} from "../../../../lib/family-results";
 import {randomBytes} from "node:crypto";
@@ -59,6 +60,7 @@ function plan(data:Record<string,unknown>):Plan{
   const gate={path:links+"/sensitive-access",body:data};
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
+    case "reports":case "printReport":return reportPlan(data);
     case "lessons":return lessonPlan(data);
     case "assessments":
       if(count===2&&linkRef(link_ref))return {path:links+"/"+link_ref+"/assessments",project:publishedResults};
@@ -135,7 +137,8 @@ export async function POST(request:Request){
       const headers=new Headers(PRIVATE_HEADERS);
       headers.set("Content-Type","application/pdf");
       headers.set("X-Content-Type-Options","nosniff");
-      headers.set("Content-Disposition",'attachment; filename="enrollment-statement.pdf"');
+      headers.set("Content-Disposition",target.path.endsWith("/reports/print")?
+        'attachment; filename="school-report.pdf"':'attachment; filename="enrollment-statement.pdf"');
       return new Response(await statementBytes(response),{headers});
     }
     const result=target.project(await response.json());

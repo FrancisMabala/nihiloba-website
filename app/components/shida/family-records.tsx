@@ -3,6 +3,7 @@
 import {useEffect,useEffectEvent,useRef,useState} from "react";
 import {familyLinks,familyRequests,guardianWarning,record,type Relationship,type PaymentState} from "../../lib/children-access";
 import {familyCall,familySnapshot} from "../../lib/children-browser";
+import {FamilyReports} from "./family-reports";
 import {FamilyLessons} from "./family-lessons";
 import {FamilyResults} from "./family-results";
 import {FamilyAttendance} from "./family-attendance";
@@ -29,7 +30,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
   const {request,confirmation}=useConfirmation(locale);
   const [links,setLinks]=useState<Links|null>(null);
   const [threads,setThreads]=useState<Threads>([]);
-  const [selection,setSelection]=useState<{ref:string;mode:"ask"|"fees"|"activities"|"statement"|"followUp"|"attendance"|"assessments"|"lessons"}|null>(null);
+  const [selection,setSelection]=useState<{ref:string;mode:"ask"|"fees"|"activities"|"statement"|"followUp"|"attendance"|"assessments"|"lessons"|"reports"}|null>(null);
   const [summary,setSummary]=useState<Summary|null>(null);
   const [body,setBody]=useState("");
   const [notice,setNotice]=useState<"sent"|"error"|null>(null);
@@ -146,6 +147,8 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
               onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="attendance"?null:{ref,mode:"attendance"});}}>{t("attendance")}</button>
             <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="assessments"}
               onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="assessments"?null:{ref,mode:"assessments"});}}>{t("grades")}</button>
+            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="reports"}
+              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="reports"?null:{ref,mode:"reports"});}}>{t("reports")}</button>
             <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="lessons"}
               onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="lessons"?null:{ref,mode:"lessons"});}}>{t("lessons")}</button>
             <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="followUp"}
@@ -156,6 +159,8 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
           {active==="attendance"&&<FamilyAttendance key={ref} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="assessments"&&<FamilyResults key={ref+"-"+row.revision} locale={locale} binding={binding} link={ref}
+            revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
+          {active==="reports"&&<FamilyReports key={JSON.stringify([binding,ref,row.revision,row.child_name])} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="lessons"&&<FamilyLessons key={JSON.stringify([binding,ref,row.revision,row.child_name])} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}

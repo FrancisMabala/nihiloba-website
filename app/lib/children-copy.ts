@@ -2,6 +2,12 @@ import type {MarketplaceLocale} from "../components/shida/marketplace-account-co
 import {guardianWarning} from "./children-access";
 
 const phrases={
+  reports:["Bulletins","School reports","Bilembeteli ya kelasi","Ripoti za shule"],
+  printReport:["Télécharger le bulletin","Download report","Kitisá bulletin","Pakua ripoti"],
+  privateReport:["Gardez ce PDF privé, surtout sur un appareil partagé.","Keep this PDF private, especially on a shared device.","Batelá PDF oyo na kobombana, mingimingi soki bosalelaka aparɛyi elongo.","Hifadhi PDF hii kwa faragha, hasa kwenye kifaa cha pamoja."],
+  reportStrengths:["Points forts","Strengths","Makambo oyo asalaka malamu","Uwezo"],
+  classCouncil:["Conseil de classe","Class council","Likita ya kelasi","Baraza la darasa"],
+  noReports:["Aucun bulletin publié pour le moment.","No reports published yet.","Bulletin moko te ebimi naino.","Hakuna ripoti zilizochapishwa bado."],
   lessons:["Cahier de textes","Lesson book","Buku ya mateya","Daftari la masomo"],
   lessonNotice:["Vous allez consulter les résumés et devoirs validés pour la classe de cet enfant. Gardez ces informations privées.","You are opening reviewed summaries and homework for this child’s class. Keep this information private.","Okotala mateya na mokuse mpe misala ya ndako oyo endimami mpo na kelasi ya mwana oyo. Bomba makambo yango na nkuku.","Utaona muhtasari na kazi za nyumbani zilizoidhinishwa kwa darasa la mtoto huyu. Weka taarifa hizi kwa faragha."],
   readLessons:["J’ai lu, afficher les cours","I’ve read this, show lessons","Natángi, lakisá mateya","Nimesoma, onyesha masomo"],

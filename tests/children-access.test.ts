@@ -338,3 +338,33 @@ it("allows a lesson retry only after confirming the same verified relationship",
   fetcher.mockResolvedValueOnce(new Response(null,{status:401}));
   await expect(read()).rejects.toThrow("401");
 });
+
+it("keeps reports private and excludes confidential council minutes",async()=>{
+  const base={link_ref:"SGL_one",action:"reports"};
+  const report={purpose:"report",period:"P1",year:"2026",revision:4,report_ref:"SRPT_one",
+    content:{appreciation:"Très bien",support:"",strengths:"Lecture",progress:"Progrès"}};
+  const council={...report,purpose:"council",report_ref:"SRPT_two",
+    content:{decision:"review",recommendation:"Lecture",support:""}};
+  fetcher.mockResolvedValueOnce(Response.json({reports:[report,council]}));
+  const result=await post(base);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual({reports:[report,council]});
+  for(const item of [{...council,content:{...council.content,minutes:"private"}},
+    {...report,author:"private"},{...report,content:{...report.content,progress:"private\n"}}]){
+    fetcher.mockResolvedValueOnce(Response.json({reports:[item]}));
+    const denied=await post(base);
+    expect(denied.status).toBe(503);
+    expect(await denied.text()).not.toContain("private");
+  }
+  const print={...base,action:"printReport",report_ref:"SRPT_one",revision:4,language:"fr"};
+  fetcher.mockClear();
+  for(const bad of [{...print,revision:true},{...print,language:"xx"},{...print,report_ref:"SRPT_../x"},
+    {...print,child:"private"}])expect((await post(bad)).ok).toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+  fetcher.mockResolvedValueOnce(new Response("%PDF-1.4\n%%EOF",{headers:{"Content-Type":"application/pdf"}}));
+  const file=await post(print);
+  expect(file.headers.get("content-disposition")).toContain("school-report.pdf");
+  expect(file.headers.get("cache-control")).toContain("no-store");
+  expect(String(fetcher.mock.calls[0][0])).toBe("https://backend.test/api/dashboard/guardian-links/SGL_one/reports/print");
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({language:"fr",report_ref:"SRPT_one",revision:4});
+});
