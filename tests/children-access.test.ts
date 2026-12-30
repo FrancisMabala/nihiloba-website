@@ -389,6 +389,33 @@ it("limits educational observations to the exact link and published projection",
   }
 });
 
+it("pairs protected attendance corrections with the same lesson only",async()=>{
+  const base={link_ref:"SGL_one",action:"attendanceOverview"};
+  const attendance={on:"2026-10-12",enrollment_ref:"SEN_one",enrollment_revision:1,notice_ref:"SATN_one",
+    link_revision:1,report_revision:0,marks:[],reported:null};
+  const lesson={starts:480,ends:530,mark:"late"},notice={starts:480,ends:530,status:"corrected"};
+  expect((await post({...base,child:"private"})).ok).toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+  for(const value of [
+    {attendance,lessons:[lesson],notices:[notice]},
+    {attendance:{...attendance,marks:[{slot:"day",mark:"absent"}]},lessons:[],notices:[{slot:"day",status:"absent"}]},
+  ]){
+    fetcher.mockResolvedValueOnce(Response.json(value));
+    const result=await post(base);
+    expect(JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body))).toEqual({action:"overview"});
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect(await result.json()).toEqual(value);
+  }
+  for(const invalid of [{lessons:[{...lesson,name:"private"}]},{lessons:[lesson,lesson]},
+    {notices:[{...notice,ends:531}]},{notices:[{...notice,status:"absent"}]},
+    {notices:[notice,notice]},{attendance:{...attendance,marks:[{slot:"day",mark:"absent"}]}}]){
+    fetcher.mockResolvedValueOnce(Response.json({attendance,lessons:[lesson],notices:[notice],...invalid}));
+    const denied=await post(base);
+    expect(denied.ok).toBe(false);
+    expect(await denied.text()).not.toContain("private");
+  }
+});
+
 it("checks private attendance items against the exact guardian link and slot",async()=>{
   const base={link_ref:"SGL_one",action:"absenceNotices"};
   for(const bad of [{...base,child:"private"},{...base,link_ref:"SGL_../wrong"},{...base,unlocked:true}])

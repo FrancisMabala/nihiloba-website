@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect,useEffectEvent,useRef,useState} from "react";
-import {absenceNotices,familyAttendance,reports} from "../../lib/family-attendance";
+import {attendanceOverview,familyAttendance,reports} from "../../lib/family-attendance";
 import {familyLinks} from "../../lib/children-access";
 import {familyCall} from "../../lib/children-browser";
 import {familyText} from "../../lib/children-copy";
@@ -11,6 +11,7 @@ import styles from "./children-space.module.css";
 
 type Props={unlocked?:boolean;locale:MarketplaceLocale;binding:string;link:string;revision:number;child:string;
   onDenied:(error:unknown)=>void;onActivity:(event:"select"|"submit")=>void};
+const clock=(value:number)=>[Math.floor(value/60),value%60].map(n=>String(n).padStart(2,"0")).join(":");
 const labels={day:"attendanceDay",morning:"attendanceMorning",afternoon:"attendanceAfternoon",
   present:"attendancePresent",unknown:"attendanceUnknown",absent:"attendanceAbsent",
   late:"attendanceLate",sick:"attendanceSick"} as const;
@@ -59,21 +60,17 @@ function AttendanceSnapshot({unlocked,locale,binding,link,revision,child,onDenie
   const t=familyText(locale);
   const {request,confirmation}=useConfirmation(locale);
   const [attempt,reload]=useState(0);
-  const [state,setState]=useState<(ReturnType<typeof familyAttendance>&{notices:ReturnType<typeof absenceNotices>["notices"]})|null>(null);
+  const [state,setState]=useState<ReturnType<typeof attendanceOverview>|null>(null);
   const life=useRef<AbortController|null>(null);
   const failed=useEffectEvent((error:unknown)=>onDenied(error));
   useEffect(()=>{
     const controller=life.current=new AbortController();
     const {signal}=controller;
     async function load(){
-      const alerts=unlocked?absenceNotices(await familyCall(binding,{action:"absenceNotices",link_ref:link},signal)):null;
-      signal.throwIfAborted();
-      const value=await familyCall(binding,{action:"attendance",link_ref:link},signal);
-      const result=familyAttendance(value);
+      const value=await familyCall(binding,{action:unlocked?"attendanceOverview":"attendance",link_ref:link},signal);
+      const result=unlocked?attendanceOverview(value):{...familyAttendance(value),lessons:[],notices:[]};
       if(result.link_revision!==revision)throw Error("changed");
-      if(alerts&&(alerts.on!==result.on||alerts.notices.some(n=>!result.marks.some(m=>
-        m.slot===n.slot&&(m.mark==="absent")===(n.status==="absent")))))throw Error("changed");
-      if(!signal.aborted&&!document.hidden){read();setState({...result,notices:alerts?.notices??[]});}
+      if(!signal.aborted&&!document.hidden){read();setState(result);}
     }
     void load().catch(error=>{if(!signal.aborted)failed(error);});
     return ()=>controller.abort();
@@ -100,7 +97,10 @@ function AttendanceSnapshot({unlocked,locale,binding,link,revision,child,onDenie
   }
   return <section aria-label={t("attendance")} className={styles.application}>
     <h3>{child} · {date}</h3>
-    {!marks.length&&<p>{t("attendanceEmpty")}</p>}
+    {!marks.length&&!state.lessons.length&&<p>{t("attendanceEmpty")}</p>}
+    {state.lessons.map(({starts,ends,mark,status})=><p key={starts} role={status?"status":undefined}>
+      {clock(starts)} – {clock(ends)} · <strong>{status==="absent"?t("absenceNotice"):t(labels[mark])}</strong>
+      {status==="corrected"&&<> · {t("absenceCorrected")}</>}</p>)}
     {marks.map(({slot,mark})=>{
       const notice=state.notices.find(n=>n.slot===slot);
       return <p key={slot} role={notice?"status":undefined}>{t(labels[slot])} · <strong>

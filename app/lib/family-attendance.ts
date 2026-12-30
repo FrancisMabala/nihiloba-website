@@ -46,9 +46,49 @@ export function absenceNotices(value:unknown){
   if(seen.has("day")&&seen.size>1)throw Error();
   return {on:value.on,notices};
 }
+function period(v:unknown){
+  if(!record(v)||Object.keys(v).length!==3||!revision(v.starts,0)||!revision(v.ends)||
+    v.starts>=v.ends||v.ends>1440)throw Error();
+  return {starts:v.starts,ends:v.ends};
+}
+
+export function attendanceOverview(value:unknown){
+  if(!record(value)||Object.keys(value).length!==3||!Array.isArray(value.lessons)||
+    !Array.isArray(value.notices)||value.lessons.length>1440||value.notices.length>1440)throw Error();
+  const attendance=familyAttendance(value.attendance);
+  const notices=value.lessons.length?[]:absenceNotices({on:attendance.on,notices:value.notices}).notices;
+  if(notices.some(n=>!attendance.marks.some(m=>m.slot===n.slot&&(m.mark==="absent")===(n.status==="absent"))))
+    throw Error();
+  if(value.lessons.length&&attendance.marks.length)throw Error();
+  const alerts=new Map<number,{ends:number;status:"absent"|"corrected"}>();
+  if(value.lessons.length)for(const item of value.notices){
+    const {starts,ends}=period(item);
+    if(!record(item)||alerts.has(starts)||(item.status!=="absent"&&item.status!=="corrected"))throw Error();
+    alerts.set(starts,{ends,status:item.status});
+  }
+  let end=0;
+  const lessons=value.lessons.map((row:unknown)=>{
+    const {starts,ends}=period(row);
+    if(!record(row)||starts<end)throw Error();
+    const mark=marks.find(m=>m===row.mark),notice=alerts.get(starts);
+    if(!mark||notice&&(notice.ends!==ends||(mark==="absent")!==(notice.status==="absent")))throw Error();
+    alerts.delete(starts);
+    end=ends;
+    return {starts,ends,mark,status:notice?.status};
+  });
+  if(alerts.size)throw Error();
+  return {...attendance,notices,lessons};
+}
+
 export function attendancePlan(data:Record<string,unknown>){
   if(!linkRef(data.link_ref))throw Error();
   const path="guardian-links/"+data.link_ref+"/attendance";
+  if(data.action==="attendanceOverview"&&Object.keys(data).length===2)
+    return {path:path+"/notices",body:{action:"overview"},project:(value:unknown)=>{
+      const {lessons,notices,...attendance}=attendanceOverview(value);
+      return {attendance,lessons:lessons.map(({starts,ends,mark})=>({starts,ends,mark})),
+        notices:lessons.length?lessons.flatMap(({starts,ends,status})=>status?[{starts,ends,status}]:[]):notices};
+    }};
   if(data.action==="absenceNotices"&&Object.keys(data).length===2)
     return {path:path+"/notices",body:{action:"notices"},project:absenceNotices};
   if(data.action==="attendance"&&Object.keys(data).length===2)return {path,project:familyAttendance};
