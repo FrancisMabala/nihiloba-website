@@ -89,7 +89,7 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
   const name=individual?quickSellCopy[l].individual:s.name;
   const logo=safePublicImageUrl(s.profile_image?.url);
   const cover=safePublicImageUrl(s.cover_image?.url);
-  const compact=!cover&&!individual;
+  const boutique=!individual;
   const where=cardLocation(s)||s.city;
   const category=label(s.category,l),type=wenzeStoreTypeLabel(s.store_type,l);
   const kinshasa=s.city?.trim().toLowerCase()==="kinshasa";
@@ -105,28 +105,31 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
     ln:count===1?"eloko":"biloko",sw:"bidhaa",
   }[l];
   const catalog=marketplacePath(l,"/shida/wenze/catalog")+"?store="+encodeURIComponent(s.public_ref);
+  const contact=boutique?safeWenzeBusinessContact(s.business_contact_url):null;
 
-  return <WenzeBuyerProvider locale={l}><div className="wenze-public wzp-boutique container" data-compact-shop={compact||undefined}>
+  return <WenzeBuyerProvider locale={l}><div className="wenze-public wzp-boutique container" data-boutique={boutique||undefined} data-solo={boutique&&count===1||undefined}>
     {!individual&&!await testMarketplaceToken().catch(()=>true)&&<Schema data={business("Store",s,storePath(l,s),s.city)}/>}
-    <div className="wzp-topline">
+    {!boutique&&<div className="wzp-topline">
       <Link href={marketplacePath(l,"/shida/wenze")+"?view=shops"}>← {u.back}</Link>
-    </div>
+    </div>}
     <header className="wzp-store-heading wzp-compact-store">
       {cover&&<div className="wzp-public-store-cover">
-        <MarketplaceImage src={cover} alt={s.cover_image?.alt??""} fallback="" sizes="(max-width: 760px) calc(100vw - 32px), 1180px"/>
+        <MarketplaceImage key={cover} src={cover} alt={s.cover_image?.alt??""} fallback="" sizes="(max-width: 760px) calc(100vw - 32px), 1180px"/>
       </div>}
-      <div className="wzp-store-monogram" aria-hidden="true">{logo?compact?<MarketplaceImage key={logo} src={logo} alt="" fallback={name.trim().slice(0,1).toUpperCase()} sizes="82px"/>:<Image src={logo} alt="" width={64} height={64} unoptimized={!logo.startsWith("https://res.cloudinary.com/")}/>:name.trim().slice(0,1).toUpperCase()}</div>
+      <div className="wzp-store-monogram" aria-hidden="true">{logo?boutique?<MarketplaceImage key={logo} src={logo} alt="" fallback={name.trim().slice(0,1).toUpperCase()} sizes="(max-width:760px) 74px, 115px"/>:<Image src={logo} alt="" width={64} height={64} unoptimized={!logo.startsWith("https://res.cloudinary.com/")}/>:name.trim().slice(0,1).toUpperCase()}</div>
       <div className="wzp-store-identity">
         <h1>{name}</h1>
-        <p className="wzp-store-location">{[category,where,individual?null:type].filter(Boolean).join(" · ")}</p>
+        {boutique&&category&&<p className="shop-category">{category}</p>}
+        <p className="wzp-store-location">{boutique&&where&&<SpaceIcon name="pin"/>}{[individual?category:null,where,individual?null:type].filter(Boolean).join(" · ")}</p>
         <WenzeStoreRating locale={l}/>
       </div>
-      {compact&&<div className="shop-primary">
-        <WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} follow/>
-        <BusinessContact url={s.business_contact_url} l={l}/>
-      </div>}
       <div className="wzp-buyer-actions">
-        <WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} iconOnly/>
+        {boutique&&<WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} follow shopLabel/>}
+        <WenzeRelation locale={l} kind="wenze_store" reference={s.public_ref} iconOnly shopLabel={boutique}/>
+        {contact&&
+          <a className="shop-contact" href={contact} target="_blank" rel="noreferrer" aria-label={{fr:"Contacter sur WhatsApp",en:"Contact via WhatsApp",ln:"Sololá na WhatsApp",sw:"Wasiliana kwa WhatsApp"}[l]}>
+            <SpaceIcon name="messages"/><span>{{fr:"Contacter",en:"Contact",ln:"Sololá",sw:"Wasiliana"}[l]}</span>
+          </a>}
         <WenzeShareAction locale={l} title={name} url={storePath(l,s)} iconOnly/>
         <details className="wzp-store-menu">
           <summary aria-label={detail.actions}><span aria-hidden="true">•••</span></summary>
@@ -136,20 +139,20 @@ export async function WenzeStorePage({l,id}:{l:Locale;id:string}) {
     </header>
     <div className="wzp-shop-navigation">
       <nav aria-label={detail.inShop}>
-        <a href="#products">{t.products}</a>
-        {!compact&&hasAbout&&<a href="#about">{detail.about}</a>}
-        <a href="#reviews">{compact&&l==="fr"?"Avis":detail.reviews}</a>
-        {compact&&hasAbout&&<a href="#about">{detail.about}</a>}
+        <a href="#products" aria-label={boutique?`${new Intl.NumberFormat(l).format(count)} ${shown}`:undefined}>{t.products}{boutique&&<span className="shop-count">{new Intl.NumberFormat(l).format(count)}</span>}</a>
+        {!boutique&&hasAbout&&<a href="#about">{detail.about}</a>}
+        <a href="#reviews">{boutique&&l==="fr"?"Avis":detail.reviews}</a>
+        {boutique&&hasAbout&&<a href="#about">{detail.about}</a>}
       </nav>
     </div>
     <section id="products" aria-label={t.products} className="wzp-catalog">
-      <div className="wzp-section-title">{compact&&count>0&&<form className="shop-query" role="search" action={marketplacePath(l,"/shida/wenze/catalog")}>
+      {(!boutique||count>1)&&<div className="wzp-section-title">{boutique&&<form className="shop-query" role="search" action={marketplacePath(l,"/shida/wenze/catalog")}>
         <input type="hidden" name="store" value={s.public_ref}/>
         <button aria-label={t.search}><SpaceIcon name="search"/></button>
         <input type="search" name="query" maxLength={120} aria-label={detail.inShop} placeholder={detail.inShop}/>
-      </form>}{count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}{count>1&&<Link className="wzp-store-filter" href={catalog}><SpaceIcon name="filters"/>{detail.filter}</Link>}</div>
+      </form>}{!boutique&&count>0&&<span>{new Intl.NumberFormat(l).format(count)} {shown}</span>}{count>1&&<Link className="wzp-store-filter" href={catalog}><SpaceIcon name="filters"/>{detail.filter}</Link>}</div>}
       {count>0?<>
-        <div className="marketplace-grid wenze-product-grid">{s.products.map(p=><ProductCard key={p.public_ref} p={p} l={l} store={s} ownStore/>)}</div>
+        <div className="marketplace-grid wenze-product-grid">{s.products.map(p=><ProductCard key={p.public_ref} p={p} l={l} store={s} ownStore solo={boutique&&count===1}/>)}</div>
       </>:<div className="wenze-empty-products"><p>{t.noProducts}</p></div>}
     </section>
     {hasAbout&&<section id="about" className="wzp-about" aria-labelledby="wenze-about">
