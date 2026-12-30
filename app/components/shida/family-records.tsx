@@ -158,7 +158,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
           </div>
           {active==="activities"&&<FamilyActivities key={ref} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
-          {active==="attendance"&&<FamilyAttendance key={ref} locale={locale} binding={binding} link={ref}
+          {active==="attendance"&&<FamilyAttendance unlocked={!!disable} key={JSON.stringify([ref,row.revision,binding,!!disable])} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {(active==="assessments"||active==="observations")&&<FamilyResults observations={active==="observations"}
             key={JSON.stringify([active,binding,ref,row.revision,row.child_name])} locale={locale} binding={binding} link={ref}

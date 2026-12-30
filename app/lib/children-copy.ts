@@ -38,6 +38,8 @@ const phrases={
   attendanceDay:["Journée","Full day","Mokolo mobimba","Siku nzima"],
   attendanceMorning:["Matin","Morning","Ntɔngɔ","Asubuhi"],
   attendanceAfternoon:["Après-midi","Afternoon","Nsima ya midi","Alasiri"],
+  absenceNotice:["Absence confirmée par l’école","School-confirmed absence","Eteyelo endimi ete mwana azali te","Kutokuwepo kumethibitishwa na shule"],
+  absenceCorrected:["Absence rectifiée par l’école","Absence corrected by the school","Eteyelo ebongisi sango ya kozanga","Shule imesahihisha taarifa ya kutokuwepo"],
   attendanceAbsent:["Absence","Absent","Azali te","Hayupo"],
   attendanceLate:["Retard","Late","Ayei na nsima","Amechelewa"],
   attendanceSick:["Maladie","Sick","Maladi","Mgonjwa"],

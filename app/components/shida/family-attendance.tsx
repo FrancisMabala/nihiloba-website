@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect,useEffectEvent,useRef,useState} from "react";
-import {familyAttendance,reports} from "../../lib/family-attendance";
+import {absenceNotices,familyAttendance,reports} from "../../lib/family-attendance";
 import {familyLinks} from "../../lib/children-access";
 import {familyCall} from "../../lib/children-browser";
 import {familyText} from "../../lib/children-copy";
@@ -9,7 +9,7 @@ import type {MarketplaceLocale} from "./marketplace-account-copy";
 import {useConfirmation} from "./confirmation-dialog";
 import styles from "./children-space.module.css";
 
-type Props={locale:MarketplaceLocale;binding:string;link:string;revision:number;child:string;
+type Props={unlocked?:boolean;locale:MarketplaceLocale;binding:string;link:string;revision:number;child:string;
   onDenied:(error:unknown)=>void;onActivity:(event:"select"|"submit")=>void};
 const labels={day:"attendanceDay",morning:"attendanceMorning",afternoon:"attendanceAfternoon",
   present:"attendancePresent",unknown:"attendanceUnknown",absent:"attendanceAbsent",
@@ -54,24 +54,30 @@ export function FamilyAttendance(props:Props){
   }}/>;
 }
 
-function AttendanceSnapshot({locale,binding,link,revision,child,onDenied,onActivity,onPending}:Props&{onPending:(value:boolean)=>void}){
+function AttendanceSnapshot({unlocked,locale,binding,link,revision,child,onDenied,onActivity,onPending}:Props&{onPending:(value:boolean)=>void}){
   const read=useEffectEvent(()=>onPending(false));
   const t=familyText(locale);
   const {request,confirmation}=useConfirmation(locale);
   const [attempt,reload]=useState(0);
-  const [state,setState]=useState<ReturnType<typeof familyAttendance>|null>(null);
+  const [state,setState]=useState<(ReturnType<typeof familyAttendance>&{notices:ReturnType<typeof absenceNotices>["notices"]})|null>(null);
   const life=useRef<AbortController|null>(null);
   const failed=useEffectEvent((error:unknown)=>onDenied(error));
   useEffect(()=>{
     const controller=life.current=new AbortController();
     const {signal}=controller;
-    void familyCall(binding,{action:"attendance",link_ref:link},signal).then(value=>{
+    async function load(){
+      const alerts=unlocked?absenceNotices(await familyCall(binding,{action:"absenceNotices",link_ref:link},signal)):null;
+      signal.throwIfAborted();
+      const value=await familyCall(binding,{action:"attendance",link_ref:link},signal);
       const result=familyAttendance(value);
       if(result.link_revision!==revision)throw Error("changed");
-      if(!signal.aborted&&!document.hidden){read();setState(result);}
-    }).catch(error=>{if(!signal.aborted)failed(error);});
+      if(alerts&&(alerts.on!==result.on||alerts.notices.some(n=>!result.marks.some(m=>
+        m.slot===n.slot&&(m.mark==="absent")===(n.status==="absent")))))throw Error("changed");
+      if(!signal.aborted&&!document.hidden){read();setState({...result,notices:alerts?.notices??[]});}
+    }
+    void load().catch(error=>{if(!signal.aborted)failed(error);});
     return ()=>controller.abort();
-  },[binding,link,revision,attempt]);
+  },[binding,link,revision,attempt,unlocked]);
   if(!state||state.link_revision!==revision)return <><p role="status">{t("busy")}</p>{confirmation}</>;
   const {on,enrollment_ref,enrollment_revision,notice_ref,report_revision,reported,marks}=state;
   const date=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(on+"T00:00:00Z"));
@@ -95,7 +101,12 @@ function AttendanceSnapshot({locale,binding,link,revision,child,onDenied,onActiv
   return <section aria-label={t("attendance")} className={styles.application}>
     <h3>{child} · {date}</h3>
     {!marks.length&&<p>{t("attendanceEmpty")}</p>}
-    {marks.map(({slot,mark})=><p key={slot}>{t(labels[slot])} · <strong>{t(labels[mark])}</strong></p>)}
+    {marks.map(({slot,mark})=>{
+      const notice=state.notices.find(n=>n.slot===slot);
+      return <p key={slot} role={notice?"status":undefined}>{t(labels[slot])} · <strong>
+        {notice?.status==="absent"?t("absenceNotice"):t(labels[mark])}</strong>
+        {notice?.status==="corrected"&&<> · {t("absenceCorrected")}</>}</p>;
+    })}
     {reported&&<p role="status">{t("attendanceCurrent")} · {t(labels[reported])}</p>}
     <h4>{t("attendanceReport")}</h4>
     <p>{t("attendanceNotice")}</p>

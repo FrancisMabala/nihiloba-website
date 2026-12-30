@@ -31,9 +31,26 @@ export function familyAttendance(value:unknown){
   if(seen.has("day")&&seen.size>1)throw Error();
   return {...target(value),marks:entries,reported:report(value.reported)};
 }
+export function absenceNotices(value:unknown){
+  if(!record(value)||Object.keys(value).length!==2||typeof value.on!=="string"||
+    !/^\d{4}-\d\d-\d\d$/.test(value.on)||new Date(value.on).toISOString().slice(0,10)!==value.on||
+    !Array.isArray(value.notices)||value.notices.length>2)throw Error();
+  const seen=new Set<string>();
+  const notices=value.notices.map((row:unknown)=>{
+    if(!record(row)||Object.keys(row).length!==2)throw Error();
+    const slot=slots.find(key=>key===row.slot);
+    if(!slot||seen.has(slot)||(row.status!=="absent"&&row.status!=="corrected"))throw Error();
+    seen.add(slot);
+    return {slot,status:row.status as "absent"|"corrected"};
+  });
+  if(seen.has("day")&&seen.size>1)throw Error();
+  return {on:value.on,notices};
+}
 export function attendancePlan(data:Record<string,unknown>){
   if(!linkRef(data.link_ref))throw Error();
   const path="guardian-links/"+data.link_ref+"/attendance";
+  if(data.action==="absenceNotices"&&Object.keys(data).length===2)
+    return {path:path+"/notices",body:{action:"notices"},project:absenceNotices};
   if(data.action==="attendance"&&Object.keys(data).length===2)return {path,project:familyAttendance};
   if(data.action!=="declareAttendance"||Object.keys(data).length!==9)throw Error();
   const body={...target(data),kind:report(data.kind)};

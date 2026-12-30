@@ -388,3 +388,26 @@ it("limits educational observations to the exact link and published projection",
     expect(await denied.text()).not.toContain("private");
   }
 });
+
+it("checks private attendance items against the exact guardian link and slot",async()=>{
+  const base={link_ref:"SGL_one",action:"absenceNotices"};
+  for(const bad of [{...base,child:"private"},{...base,link_ref:"SGL_../wrong"},{...base,unlocked:true}])
+    expect((await post(bad)).ok).toBe(false);
+  expect(fetcher).not.toHaveBeenCalled();
+  const entry={slot:"morning",status:"absent"},on="2026-10-12";
+  for(const status of ["absent","corrected"]){
+    const value={on,notices:[{...entry,status}]};
+    fetcher.mockResolvedValueOnce(Response.json(value));
+    const result=await post(base);
+    expect(String(fetcher.mock.calls.at(-1)?.[0])).toContain("/guardian-links/SGL_one/attendance/notices");
+    expect(JSON.parse(String(fetcher.mock.calls.at(-1)?.[1]?.body))).toEqual({action:"notices"});
+    expect(result.headers.get("cache-control")).toContain("no-store");
+    expect(await result.json()).toEqual(value);
+  }
+  for(const notices of [[entry,entry],[entry,{...entry,slot:"day"}],[{...entry,name:"private"}],[{...entry,status:"sick"}]]){
+    fetcher.mockResolvedValueOnce(Response.json({on,notices}));
+    const denied=await post(base);
+    expect(denied.ok).toBe(false);
+    expect(await denied.text()).not.toContain("private");
+  }
+});

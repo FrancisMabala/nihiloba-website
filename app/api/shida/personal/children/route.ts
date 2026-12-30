@@ -69,7 +69,7 @@ function plan(data:Record<string,unknown>):Plan{
     case "assessments":
       if(count===2&&linkRef(link_ref))return {path:links+"/"+link_ref+"/assessments",project:publishedResults};
       break;
-    case "attendance":case "declareAttendance":return attendancePlan(data);
+    case "absenceNotices":case "attendance":case "declareAttendance":return attendancePlan(data);
     case "followUp":return followUpPlan(data);
     case "statement":case "printStatement":case "requestStatement":return statementPlan(data);
     case "activities":case "participate":return activityPlan(data);
