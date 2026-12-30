@@ -67,11 +67,12 @@ export function WenzeStoreRating({locale}:{locale:Locale}){
  if(!reviewSummary?.count||reviewSummary.average===null)return null;
  return <a className="wzp-store-rating" href="#reviews">{new Intl.NumberFormat(locale).format(reviewSummary.average)} ★ · {new Intl.NumberFormat(locale).format(reviewSummary.count)} {restaurantReviewCopy[locale].reviews}</a>;
 }
-export function WenzeRelation({locale,reference,kind,follow=false,iconOnly=false}:{locale:Locale;reference:string;kind:'wenze_store'|'wenze_product';follow?:boolean;iconOnly?:boolean}){
+export function WenzeRelation({locale,reference,kind,follow=false,iconOnly=false,shopLabel=false}:{locale:Locale;reference:string;kind:'wenze_store'|'wenze_product';follow?:boolean;iconOnly?:boolean;shopLabel?:boolean}){
  const buyer=useContext(Context),t=words[locale];
- return <Relation key={`${buyer.binding}:${reference}`} buyer={buyer} t={t} reference={reference} kind={kind} follow={follow} iconOnly={iconOnly}/>;
+ return <Relation key={`${buyer.binding}:${reference}`} buyer={buyer} t={t} reference={reference} kind={kind} follow={follow} iconOnly={iconOnly}
+   label={shopLabel?({en:['Follow','Favourite'],fr:['Suivre','Favoris'],ln:['Landa','Bomba'],sw:['Fuata','Hifadhi']}[locale][follow?0:1]):undefined}/>;
 }
-function Relation({buyer,t,reference,kind,follow,iconOnly}:{buyer:Buyer;t:typeof words.en|typeof words.fr;reference:string;kind:string;follow:boolean;iconOnly:boolean}){
+function Relation({buyer,t,reference,kind,follow,iconOnly,label}:{label?:string;buyer:Buyer;t:typeof words.en|typeof words.fr;reference:string;kind:string;follow:boolean;iconOnly:boolean}){
  const [enabled,setEnabled]=useState(false),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(false),[notice,setNotice]=useState(''),alive=useRef(true),requestEpoch=useRef(0);
  const path=`relations/${kind}/${reference}`,relation=follow?'following':'saved';
  const {binding,productSaved}=buyer;
@@ -81,7 +82,7 @@ function Relation({buyer,t,reference,kind,follow,iconOnly}:{buyer:Buyer;t:typeof
  },[binding,buyer.loginCompleted,follow,kind,path,reference,t.added]);
  useEffect(()=>{if(follow)return;const changed=(event:Event)=>{const item=(event as CustomEvent<{kind:string;reference:string;enabled:boolean}>).detail;if(item?.kind===kind&&item.reference===reference){setEnabled(item.enabled);setReady(true);}};window.addEventListener('shida-favourites-changed',changed);return()=>window.removeEventListener('shida-favourites-changed',changed);},[follow,kind,reference]);
  async function toggle(){if(!buyer.binding){if(!follow)try{sessionStorage.setItem('shida-pending-favourite',JSON.stringify({kind,reference,path:location.pathname,at:Date.now()}));}catch{/* The sign-in path remains usable without storage. */}buyer.login();return;}if(busy)return;++requestEpoch.current;setBusy(true);setError(false);setNotice('');let current=enabled;try{if(!ready){const value=await buyerRequest(path,buyer.binding);current=Boolean(value[relation]);if(alive.current){setEnabled(current);setReady(true);}}if(alive.current)setEnabled(!current);const value=await buyerRequest(path,buyer.binding,'PUT',{relation,enabled:!current});if(alive.current){setEnabled(value.enabled);if(!follow){setNotice(value.enabled?t.added:t.removed);window.dispatchEvent(new CustomEvent('shida-favourites-changed',{detail:{kind,reference,enabled:value.enabled}}));}}}catch{if(alive.current){setEnabled(current);setError(true);}}finally{if(alive.current)setBusy(false);}}
- return <div className={iconOnly?"wzp-relation wzp-relation-icon":"wzp-relation"}><button type="button" aria-pressed={ready?enabled:undefined} disabled={buyer.checking||busy} onClick={()=>void toggle()}>{iconOnly?<><ShidaHeartIcon filled={enabled}/><span className="wzp-visually-hidden">{enabled?t.saved:t.save}</span></>:follow?(enabled?t.following:t.follow):(enabled?t.saved:t.save)}</button>{notice&&<small role="status" className="wzp-visually-hidden">{notice}</small>}{error&&<small role="alert">{t.failed}</small>}</div>;
+ return <div className={iconOnly?"wzp-relation wzp-relation-icon":"wzp-relation"}><button type="button" aria-pressed={ready?enabled:undefined} disabled={buyer.checking||busy} onClick={()=>void toggle()}>{iconOnly?<><ShidaHeartIcon filled={enabled}/><span className={label?"shop-save-label":"wzp-visually-hidden"}>{label||(enabled?t.saved:t.save)}</span></>:follow?(enabled?t.following:label||t.follow):(enabled?t.saved:t.save)}</button>{notice&&<small role="status" className="wzp-visually-hidden">{notice}</small>}{error&&<small role="alert">{t.failed}</small>}</div>;
 }
 type Review={review_ref:string;rating:number;comment:string|null;seller_response?:string|null;revision:number;status:string;verified_experience:boolean};
 export function WenzeReviews({locale,storeRef}:{locale:Locale;storeRef:string}){

@@ -32,7 +32,7 @@ export function WenzeProductSeller({p,l,expanded=false}:{p:WenzeProduct;l:Locale
   </Link>;
 }
 
-export function ProductCard({p,l,store,detailOnly=false,ownStore=false}:{p:WenzeProduct;l:Locale;store?:WenzeStoreSummary;detailOnly?:boolean;ownStore?:boolean}){
+export function ProductCard({p,l,store,detailOnly=false,ownStore=false,solo=false}:{p:WenzeProduct;l:Locale;store?:WenzeStoreSummary;detailOnly?:boolean;ownStore?:boolean;solo?:boolean}){
   const t=copy[l], discovery=marketplaceDiscoveryCopy[l];
   const path=productPath(l,p), price=wenzePrice(p.price,p.currency,l);
   const image=p.images.map(i=>({alt:i.alt,url:safePublicImageUrl(i.url)})).find(i=>i.url);
@@ -52,7 +52,7 @@ export function ProductCard({p,l,store,detailOnly=false,ownStore=false}:{p:Wenze
   return <article className={`marketplace-card wenze-product-card${detailOnly?" wenze-product-card-related":""}`}>
     <Link className="marketplace-card-image" aria-label={p.name} href={path}>
       <MarketplaceImage key={image?.url} src={image?.url??null} alt={image?.alt||p.name} fallback={t.image}
-        sizes="(max-width: 300px) calc(100vw - 32px), (max-width: 760px) calc(50vw - 21px), (max-width: 1100px) calc(33vw - 25px), 284px"/>
+        sizes={solo?"(max-width: 760px) calc(100vw - 32px), 512px":"(max-width: 300px) calc(100vw - 32px), (max-width: 760px) calc(50vw - 21px), (max-width: 1100px) calc(33vw - 25px), 284px"}/>
     </Link>
     <div className="wzp-product-heart">
       <WenzeRelation locale={l} kind="wenze_product" reference={p.public_ref} iconOnly/>

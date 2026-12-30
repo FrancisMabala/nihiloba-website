@@ -79,22 +79,31 @@ it("renders only an approved boutique cover and leaves uncovered and individual 
     public_detail_url:"https://nihiloba.com/shida/wenze/WNZ_COVER_FIXTURE",
   };
   const approved={url:"https://res.cloudinary.com/dbrxpvmzp/image/upload/wenze/cover-fixture.jpg",alt:"Fixture product display"};
+  const item={public_ref:"PRD_FIXTURE",name:"Article",price:"20",price_negotiable:false,currency:"USD",available_stock:10,images:[],store,public_detail_url:"https://nihiloba.com/shida/wenze/products/PRD_FIXTURE"};
   const mocked=vi.fn()
+    .mockResolvedValueOnce(new Response(JSON.stringify({...store,products:[item]})))
     .mockResolvedValueOnce(new Response(JSON.stringify({...store,cover_image:approved})))
     .mockResolvedValueOnce(new Response(JSON.stringify({...store,cover_image:{url:"https://invalid.example/private-cover.jpg",alt:"Unsafe cover"}})))
     .mockResolvedValueOnce(new Response(JSON.stringify({...store,selling_mode:"individual",cover_image:approved})));
   vi.stubGlobal("fetch",mocked);
+  const solo=renderToStaticMarkup(await WenzeStorePage({l:"fr",id:"solo-store-fixture"}));
+  expect(solo).toContain('data-solo="true"');
+  expect(solo).toContain('class="shop-count">1</span>');
+  expect(solo).not.toContain('class="shop-query"');
   const covered=renderToStaticMarkup(await WenzeStorePage({l:"fr",id:"covered-store-fixture"}));
   expect(covered).toContain('class="wzp-public-store-cover"');
   expect(covered).toContain('alt="Fixture product display"');
-  expect(covered).not.toContain('data-compact-shop');
+  expect(covered).toContain('Suivre');
+  expect(covered).toContain('Favoris');
+  expect(covered).not.toContain('class="shop-query"');
+  expect(covered).toContain('data-boutique="true"');
   for(const id of ["unsafe-cover-fixture","individual-cover-fixture"]){
     const markup=renderToStaticMarkup(await WenzeStorePage({l:"fr",id}));
     expect(markup).toContain("wzp-compact-store");
     if(id.startsWith("unsafe")){
-      expect(markup).toContain('data-compact-shop="true"');
+      expect(markup).toContain('data-boutique="true"');
       expect(markup.indexOf('href="#reviews"')).toBeLessThan(markup.indexOf('href="#about"'));
-    }else expect(markup).not.toContain('data-compact-shop');
+    }else expect(markup).not.toContain('data-boutique');
     expect(markup).not.toContain("wzp-public-store-cover");
   }
 });
@@ -269,7 +278,7 @@ describe("marketplace presentation", () => {
 
   it("presents online-only browse cards without physical-location wording",async()=>{const store={public_ref:"WNZ-ONLINE-CARD",slug:"online-card",name:"Online card",description:"Public description",category:null,store_type:"online_only",country_code:"CD",city:"Kinshasa",area:"Hidden area",commune:"Hidden commune",quartier:null,address:"Hidden address",landmark:null,public_detail_url:"https://nihiloba.com/shida/wenze/online-card",whatsapp_url:null,fulfillment:{methods:["delivery"],delivery:{fee_type:"free",fee:null,currency:null,areas:["Gombe"]}},owner_phone:"PRIVATE"};vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify({items:[store],count:1}))));const html=renderToStaticMarkup(await WenzeCollection({l:"en",search:{view:"shops"}}));expect(html).toContain("Online shop");expect(html).toContain('href="/shida/wenze/online-card"');expect(html).not.toContain("Hidden area");expect(html).not.toContain("Hidden commune");expect(html).not.toContain("Hidden address");expect(html).not.toContain("PRIVATE")});
 
-  it("uses a neutral label and hides address assumptions for legacy stores",async()=>{const store={public_ref:"WNZ-LEGACY-UI",slug:"legacy-ui",name:"Legacy shop",description:null,category:null,country_code:"CD",city:"Kinshasa",area:"Legacy area",commune:"Legacy commune",quartier:null,address:"Legacy address",landmark:null,products:[],public_detail_url:"https://nihiloba.com/shida/wenze/legacy-ui",whatsapp_url:null};vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify(store))));const html=renderToStaticMarkup(await WenzeStorePage({l:"en",id:"legacy-neutral-render-test"}));expect(html).toContain("<p class=\"wzp-store-location\">Kinshasa · Shop</p>");expect(html).not.toContain("Legacy area");expect(html).not.toContain("Legacy commune");expect(html).not.toContain("Legacy address");expect(html).not.toContain("Pickup available")});
+  it("uses a neutral label and hides address assumptions for legacy stores",async()=>{const store={public_ref:"WNZ-LEGACY-UI",slug:"legacy-ui",name:"Legacy shop",description:null,category:null,country_code:"CD",city:"Kinshasa",area:"Legacy area",commune:"Legacy commune",quartier:null,address:"Legacy address",landmark:null,products:[],public_detail_url:"https://nihiloba.com/shida/wenze/legacy-ui",whatsapp_url:null};vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify(store))));const html=renderToStaticMarkup(await WenzeStorePage({l:"en",id:"legacy-neutral-render-test"}));expect(html).toMatch(/<p class="wzp-store-location">.*Kinshasa · Shop<\/p>/);expect(html).not.toContain("Legacy area");expect(html).not.toContain("Legacy commune");expect(html).not.toContain("Legacy address");expect(html).not.toContain("Pickup available")});
 
   it("supports Wenze store and product route entry points with public references",async()=>{const store={public_ref:"WNZ_DIRECT_1",slug:"direct-store",name:"Direct store",description:null,category:null,store_type:"online_only",country_code:null,city:null,area:null,commune:null,quartier:null,address:null,landmark:null,products:[],public_detail_url:"https://nihiloba.com/shida/wenze/direct-store",whatsapp_url:null,fulfillment:{methods:[],delivery:null}};const product={public_ref:"WNP_DIRECT_1",slug:"direct-product",name:"Direct product",description:null,category:null,price:null,currency:null,price_negotiable:false,available_stock:null,has_variants:false,variant_type:null,variants:[],images:[],public_detail_url:"https://nihiloba.com/shida/wenze/products/direct-product",buy_url:null,store:null,fulfillment:{methods:[],delivery:null}};const fetchMock=vi.fn().mockResolvedValueOnce(new Response(JSON.stringify(store))).mockResolvedValueOnce(new Response(JSON.stringify(product)));vi.stubGlobal("fetch",fetchMock);const storeEntry=await WenzeStoreRoute({params:Promise.resolve({store:"WNZ_DIRECT_1"})}),productEntry=await WenzeProductRoute({params:Promise.resolve({product:"WNP_DIRECT_1"})});expect(storeEntry.props).toMatchObject({l:"en",id:"WNZ_DIRECT_1"});expect(productEntry.props).toMatchObject({l:"en",id:"WNP_DIRECT_1"});const storeHtml=renderToStaticMarkup(await WenzeStorePage({l:"en",id:"WNZ_DIRECT_1"})),productHtml=renderToStaticMarkup(await WenzeProductPage({l:"en",id:"WNP_DIRECT_1"}));expect(storeHtml).toContain("Direct store");expect(productHtml).toContain("Direct product");expect(fetchMock.mock.calls[0][0]).toContain("/wenze/stores/WNZ_DIRECT_1");expect(fetchMock.mock.calls[1][0]).toContain("/wenze/products/WNP_DIRECT_1")});
   it("shows long store descriptions in About and localizes an empty French shop",async()=>{const longDescription="Une description publique assez longue. ".repeat(12);const store={public_ref:"WNZ-EMPTY",slug:"boutique-vide",name:"Boutique vide",description:longDescription,category:"fashion_clothing",country_code:"CD",city:"Kinshasa",area:null,commune:"Gombe",quartier:null,address:null,landmark:null,products:[],public_detail_url:"https://nihiloba.com/fr/shida/wenze/boutique-vide",whatsapp_url:null,fulfillment:{methods:["pickup"],delivery:null}};vi.stubGlobal("fetch",vi.fn().mockResolvedValue(new Response(JSON.stringify(store))));const html=renderToStaticMarkup(await WenzeStorePage({l:"fr",id:"empty-store-layout-test"}));expect(html).toContain("wzp-story-copy");expect(html).toContain("Une description publique assez longue.");expect(html).toContain("Produits");expect(html).toContain("Cette boutique n’a pas encore de produits disponibles.");expect(html).not.toContain("wenze-product-grid")});
