@@ -91,7 +91,7 @@ function parseSummary(value:unknown,source:"gateway"|"backend"){
   const projected=source==="gateway";
   if(!record(value)||typeof value.page!=="number"||!Number.isSafeInteger(value.page)||value.page<1||
     value.page>10000||typeof value.has_next!=="boolean")throw Error();
-  return {page:value.page,has_next:value.has_next,balances:list(value.balances,200).map(row=>{
+  function balance(row:unknown){
     if(!record(row))throw Error();
     const original=amount(projected?row.original:row.charged_minor,row.currency).minor;
     const reduction=amount(projected?row.reduction:row.adjusted_minor,row.currency).minor;
@@ -99,10 +99,30 @@ function parseSummary(value:unknown,source:"gateway"|"backend"){
     const due=amount(projected?row.minor:row.remaining_minor,row.currency);
     if(reduction>original||original-reduction-recorded!==due.minor)throw Error();
     return {year:label(projected?row.year:row.year_name),original,reduction,recorded,...due};
-  }),payments:list(value.payments,5).map(row=>{
+  }
+  function charge(row:unknown){
+    if(!record(row)||!schoolDate(row.due_date))throw Error();
+    const category=row.category;
+    if(category!=="tuition"&&category!=="registration")throw Error();
+    return {...balance(row),category:category as "tuition"|"registration",due_date:row.due_date};
+  }
+  function installments(){
+    if(!record(value))throw Error();
+    if(!("charges" in value)&&!("more_charges" in value))return {};
+    const charges=list(value.charges,20).map(charge);
+    if(typeof value.more_charges!=="boolean"||(value.more_charges&&charges.length!==20))throw Error();
+    return {charges,more_charges:value.more_charges};
+  }
+  return {page:value.page,has_next:value.has_next,...installments(),balances:list(value.balances,200).map(balance),
+    payments:list(value.payments,5).map(row=>{
     if(!record(row)||!paymentStates.some(state=>state===row.status))throw Error();
     const receipt=projected?row.receipt:row.receipt_number;
     return {receipt:receipt===null?null:label(receipt),status:row.status as PaymentState,
       ...amount(projected?row.minor:row.child_amount_minor,row.currency)};
   })};
+}
+
+export function schoolDate(value:unknown):value is string {
+  return typeof value==="string"&&/^\d{4}-\d\d-\d\d$/.test(value)&&
+    new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
 }

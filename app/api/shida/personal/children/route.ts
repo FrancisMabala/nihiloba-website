@@ -74,7 +74,7 @@ function plan(data:Record<string,unknown>):Plan{
     case "attendanceOverview":case "absenceNotices":case "attendance":case "declareAttendance":return attendancePlan(data);
     case "followUp":return followUpPlan(data);
     case "statement":case "printStatement":case "requestStatement":return statementPlan(data);
-    case "activities":case "participate":return activityPlan(data);
+    case "calendar":case "activities":case "participate":return activityPlan(data);
     case "intake":case "applications":case "apply":case "withdraw":return admissionsPlan(data);
     case "status":case "lock":case "enable":if(count===1)return {...gate,project:accessStatus};break;
     case "options":if(count===2&&typeof data.minutes==="number"&&idleOptions.includes(data.minutes))

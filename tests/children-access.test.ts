@@ -522,3 +522,35 @@ it("rejects a balance-only gateway after rollback before rendering any amount",(
   expect(()=>familyFeeView(view,2)).toThrow();
   expect(()=>familyFeeView({...view,balances:[{...view.balances[0],recorded:5000}]},1)).toThrow();
 });
+
+const installment={...fees,category:"tuition",due_date:"2027-01-03"};
+it("keeps installment paging separate and drops free text",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json({page:1,has_next:false,payments:[],balances:[fees],
+    charges:Array(20).fill(installment),more_charges:true}));
+  const view=familyFeeView(await (await readFees()).json(),1);
+  expect(view.more_charges).toBe(true);
+  expect(view.has_next).toBe(false);
+  expect(view.charges?.[0]).toEqual({...view.balances[0],category:"tuition",due_date:"2027-01-03"});
+  expect(()=>familyFeeView({...view,charges:[]},1)).toThrow();
+});
+it.each([{category:"other"},{due_date:"2027-02-29"},{remaining_minor:1}])("rejects unsafe installments %j",async change=>{
+  fetcher.mockResolvedValueOnce(Response.json({page:1,has_next:false,payments:[],balances:[fees],
+    charges:[{...installment,...change}],more_charges:false}));
+  expect((await readFees()).status).toBe(503);
+});
+const calendarRequest={action:"calendar",link_ref:"SGL_me",page:1};
+const schoolDay={title:"Break",kind:"holiday",start_date:"2027-03-01",end_date:"2027-03-07",start_time:null};
+const calendarResponse={page:1,has_next:false,link_revision:3,events:[schoolDay]};
+it("returns only family calendar display fields",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json({...calendarResponse,events:[{...schoolDay,staff:"private"}]}));
+  const result=await post(calendarRequest);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual(calendarResponse);
+  expect(String(fetcher.mock.calls[0][0])).toContain("/guardian-links/SGL_me/calendar?page=1");
+});
+it.each([{page:2},{events:[{...schoolDay,start_time:"24:00"}]},{events:[{...schoolDay,kind:"staff"}]},
+  {events:Array(21).fill(schoolDay)},{events:[{...schoolDay,end_date:"2027-02-20"}]}])(
+  "withholds a malformed calendar %j",async change=>{
+    fetcher.mockResolvedValueOnce(Response.json({...calendarResponse,...change}));
+    expect((await post(calendarRequest)).status).toBe(503);
+  });

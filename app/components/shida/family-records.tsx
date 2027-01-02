@@ -10,7 +10,7 @@ import {FamilyResults} from "./family-results";
 import {FamilyAttendance} from "./family-attendance";
 import {FamilyFollowUp} from "./family-follow-up";
 import {FamilyStatement} from "./family-statement";
-import {FamilyActivities} from "./family-activities";
+import {FamilyActivities,FamilyCalendar} from "./family-activities";
 import {FamilyAdmissions} from "./family-admissions";
 import {familyText} from "../../lib/children-copy";
 import type {MarketplaceLocale} from "./marketplace-account-copy";
@@ -23,7 +23,7 @@ const sections=[
   ["assessments","grades","grid"],["lessons","lessons","bookmark"],
   ["teacherNotices","teacherNotices","bell"],["statement","statement","requests"],
   ["activities","activities","people"],["observations","observations","leaf"],
-  ["followUp","followUp","shield"],
+  ["followUp","followUp","shield"],["calendar","calendar","grid"],
 ] as const satisfies readonly (readonly [string,Parameters<ReturnType<typeof familyText>>[0],SpaceIconName])[];
 type Mode=typeof sections[number][0];
 type Links=ReturnType<typeof familyLinks>;
@@ -185,6 +185,8 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
         </>}
         {verified&&<>
           {active&&<FamilyMenu open active={active} busy={busy} choose={choose} t={t}/>}
+          {active==="calendar"&&<FamilyCalendar key={JSON.stringify([ref,row.revision,binding])} locale={locale} binding={binding} link={ref}
+            revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="activities"&&<FamilyActivities key={ref} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="attendance"&&<FamilyAttendance unlocked={!!disable} key={JSON.stringify([ref,row.revision,binding,!!disable])} locale={locale} binding={binding} link={ref}
@@ -207,7 +209,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
           </form>}
           {active==="fees"&&(!summary?<p role="status">{t("busy")}</p>:<>
             <p>{t("note")}</p>
-            {!summary.balances.length&&!summary.payments.length&&<p>{t("none")}</p>}
+            {!summary.balances.length&&!summary.payments.length&&!summary.charges?.length&&<p>{t("none")}</p>}
             {summary.balances.map((item,index)=>{
               const money=(minor:number)=>value({minor,currency:item.currency});
               return <section className={styles.results} key={index}>
@@ -221,11 +223,24 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
                 </dl>
               </section>;
             })}
+            {!!summary.charges?.length&&<h4>{t("feeDates")}</h4>}
+            {summary.charges?.map((item,index)=>{
+              const day=new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeZone:"UTC"}).format(new Date(item.due_date+"T00:00:00Z"));
+              const money=(minor:number)=>value({minor,currency:item.currency});
+              return <section className={styles.results} key={index}>
+                <h5>{t(item.category)} · <time dateTime={item.due_date}>{day}</time> · {item.year}</h5>
+                <dl>
+                  <div><dt>{t("feeNet")}</dt><dd>{money(item.original-item.reduction)}</dd></div>
+                  <div><dt>{t("feeRecorded")}</dt><dd>{money(item.recorded)}</dd></div>
+                  <div><dt>{t("due")}</dt><dd><strong>{value(item)}</strong></dd></div>
+                </dl>
+              </section>;
+            })}
             {summary.payments.length>0&&<h4>{t("feeHistory")}</h4>}
             {summary.payments.map((item,index)=><p key={index}>{item.receipt} {t(item.status)} · {value(item)}</p>)}
             <div className={styles.actions}>
               {summary.page>1&&<button type="button" className={styles.link} onClick={event=>{if(event.isTrusted)onActivity("select");void fees(ref,summary.page-1);}}>{t("previous")}</button>}
-              {summary.has_next&&<button type="button" className={styles.link} onClick={event=>{if(event.isTrusted)onActivity("select");void fees(ref,summary.page+1);}}>{t("next")}</button>}
+              {(summary.has_next||summary.more_charges)&&<button type="button" className={styles.link} onClick={event=>{if(event.isTrusted)onActivity("select");void fees(ref,summary.page+1);}}>{t("next")}</button>}
             </div>
           </>)}
           <FamilyMenu open={false} active={active} busy={busy} choose={choose} t={t}/>
