@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { SchoolResult } from '@/app/services/shida/schools';
 import type { SchoolEntryLocale } from './school-entry';
+import {schoolRequirements} from '@/app/lib/school-requirements';
 import './school-entry.css';
 
 const copy = {
@@ -13,12 +14,20 @@ const copy = {
 export function SchoolDetail({locale,result}:{locale:SchoolEntryLocale;result:SchoolResult}) {
   const t=copy[locale],back=locale==='en'?'/shida/ecole':`/${locale}/shida/ecole`;
   const apply={fr:"Consulter les admissions",en:"Check admissions",ln:"Talá ndenge ya kokomisa mwana",sw:"Angalia nafasi za kujiunga"}[locale];
-  return <main className="school-entry"><div className="container">
+  const requirements=result.kind==="found"?schoolRequirements(result.school.description):null;
+  const intro=result.kind==="found"?(requirements?.intro??result.school.description):"";
+  return <main className="school-entry"><div className="container school-public-detail">
     <nav aria-label="SHIDA" className="school-entry-breadcrumb"><Link href={back}>{t.back}</Link></nav>
-    {result.kind==='found'?<><header className="school-entry-hero"><p className="school-entry-label">SHIDA ÉCOLE</p>
+    {result.kind==='found'?<><header><p className="school-entry-label">SHIDA ÉCOLE</p>
       <h1>{result.school.name}</h1><p>{result.school.school_type_label} · {result.school.commune}, {result.school.city}</p>
-      <p>{result.school.verification_label}</p></header>
-      <section className="school-entry-preparation"><h2>{t.about}</h2><p style={{whiteSpace:'pre-wrap'}}>{result.school.description}</p></section>
+      <p className="school-review">{result.school.verification_label}</p></header>
+      {intro&&<section><h2>{t.about}</h2><p className="school-introduction">{intro}</p></section>}
+      {requirements&&<section className="school-requirements" lang={requirements.lang}>
+        <h2>{requirements.title}</h2>
+        <dl>{requirements.rows.map(({label,value})=><div key={label}>
+          <dt>{label}</dt><dd>{value}</dd>
+        </div>)}</dl>
+      </section>}
       <p className="school-entry-note">{t.note}</p>
       <Link prefetch={false} className="button button-primary"
         href={(locale==="en"?"":"/"+locale)+"/shida/space?view=children&section="+encodeURIComponent(result.school.school_ref)}>{apply}</Link>

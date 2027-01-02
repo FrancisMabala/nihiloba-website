@@ -48,3 +48,36 @@ describe('reviewed School pages',()=>{
     expect(unavailable).toContain('temporarily unavailable');expect(unavailable).not.toContain('No schools are publicly listed yet.');
   });
 });
+
+describe('reviewed admission text',()=>{
+  it.each([
+    ['fr','Conditions d’inscription','Documents à fournir','Frais indicatifs et devise'],
+    ['en','Admission requirements','Required documents','Indicative fees and currency'],
+    ['ln','Masɛngami ya bokomisi nkombo','Mikanda ya kopesa','Frais mpe lolenge ya mbongo'],
+    ['sw','Masharti ya kujiunga','Nyaraka zinazohitajika','Makadirio ya ada na sarafu'],
+  ])('preserves %s school wording even in a different interface language',(lang,title,documents,fees)=>{
+    const description=["Introduction","",""+title,documents+" — A & B",fees+" — 500 CDF"].join("\r\n");
+    const html=renderToStaticMarkup(createElement(SchoolDetail,{locale:"fr",result:{kind:"found",school:{...school,description}}}));
+    expect(html).toContain('lang="'+lang+'"');
+    expect(html).toContain('<dt>'+documents+'</dt><dd>A &amp; B</dd>');
+    expect(html).toContain('<dt>'+fees+'</dt><dd>500 CDF</dd>');
+    expect(html).toContain("Introduction");
+    expect(html).toContain('view=children&amp;section=SCH_ABC12345');
+  });
+  it.each(["Required age or level — ","Free text","Admission test — A\nAdmission test — B",
+    "Admission test — A\nRequired documents — B","Required documents — A\nmore details"])(
+    'keeps edited content as prose without dropping lines %s',line=>{
+      const description="Admission requirements\n"+line;
+      const html=renderToStaticMarkup(createElement(SchoolDetail,{locale:"en",result:{kind:"found",school:{...school,description}}}));
+      expect(html).not.toContain("<dl>");
+      expect(html).toContain(description);
+    });
+  it("renders a standalone requirement without inventing fields or rendering HTML",()=>{
+    const description="Admission requirements\nAdmission test — <img src=x>";
+    const html=renderToStaticMarkup(createElement(SchoolDetail,{locale:"en",result:{kind:"found",school:{...school,description}}}));
+    expect(html).toContain("<dd>&lt;img src=x&gt;</dd>");
+    expect(html).not.toContain("<img");
+    expect(html).not.toContain("About this School");
+    expect(html).not.toContain("Indicative fees");
+  });
+});

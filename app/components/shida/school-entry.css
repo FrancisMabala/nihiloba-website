@@ -55,3 +55,19 @@
  .school-entry-launch{padding:20px 16px;gap:14px;align-items:flex-start;} .school-entry-launch>svg{width:28px;height:28px;}
  .school-entry-directory{padding:18px;} .school-entry-directory-grid{grid-template-columns:1fr;}
 }
+
+.school-entry .school-public-detail {max-width:860px; overflow-wrap:anywhere; display:grid; gap:24px}
+.school-public-detail > * {min-width:0}
+.school-public-detail nav a {display:inline-flex; min-height:44px; align-items:center; text-decoration:underline}
+.school-public-detail .school-review {margin-top:12px; font-weight:650; color:var(--forest)}
+.school-public-detail .school-introduction,.school-requirements dd {white-space:pre-wrap}
+.school-requirements {padding:clamp(16px,4vw,32px); background:white; border:1px solid var(--line); border-radius:16px}
+.school-requirements dl,.school-requirements dd {margin:0}
+.school-requirements dl > div {display:grid; grid-template-columns:minmax(0,2fr) minmax(0,3fr); gap:16px; padding:16px 0; border-top:1px solid var(--line); line-height:1.55}
+.school-requirements dl > div:last-child {padding-bottom:0}
+.school-requirements dt {font-weight:650}
+.school-public-detail .button {justify-self:start; min-height:48px; max-width:100%; white-space:normal}
+@media(max-width:600px){
+  .school-requirements dl > div {grid-template-columns:1fr; gap:4px}
+  .school-public-detail .button {justify-self:stretch}
+}
