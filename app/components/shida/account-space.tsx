@@ -34,6 +34,7 @@ import './activities-design.css';
 import './personal-workspace.css';
 import {familyText} from '../../lib/children-copy';
 import {schoolDestination} from '../../lib/family-admissions';
+const SchoolInvitation=lazy(()=>import('./school-invitation').then(module=>({default:module.SchoolInvitation})));
 const ChildrenSpace=lazy(()=>import('./children-space').then(module=>({default:module.ChildrenSpace})));
 const AccountRecovery=lazy(()=>import('./account-recovery').then(module=>({default:module.AccountRecovery})));
 import {securityText} from '../../lib/account-security-copy';
@@ -172,6 +173,7 @@ export function AccountSpace({locale,initialView,initialSection,transactionRole,
       onResume={dismissProfileReturn}
       onUnauthorized={()=>setSession(null)}
       completion={sellerReturn?{onComplete:()=>finishSellerReturn(),onCancel:()=>finishSellerReturn(true)}:undefined}/>
+     {!sellerReturn&&<SchoolInvitation key={'school-invitation:'+session.binding+locale} binding={session.binding} locale={locale}/>}
      {!sellerReturn&&<AccountSecurity key={'security:'+session.binding} binding={session.binding} locale={locale} onCompleted={setSecurityResult}/>}
     </div>:<PersonalWhatsAppLogin locale={locale} onAuthenticated={()=>setAttempt(value=>value+1)}/>)}
 
