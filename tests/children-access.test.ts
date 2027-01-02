@@ -6,7 +6,7 @@ import {PERSONAL_SESSION_COOKIE,personalSessionBinding} from "../app/api/shida/e
 import {closeFamily,mayResumeFamily,familySnapshot} from "../app/lib/children-browser";
 import {statementLabel} from "../app/lib/family-statements";
 import {familyText} from "../app/lib/children-copy";
-import {guardianWarning} from "../app/lib/children-access";
+import {familyFeeView,guardianWarning} from "../app/lib/children-access";
 
 const token="synthetic_only_personal_session_",device="a".repeat(43);
 const personal=PERSONAL_SESSION_COOKIE+"="+token;
@@ -489,4 +489,36 @@ it("keeps annual decisions separate and refuses council minutes or missing suppo
   }
   fetcher.mockResolvedValueOnce(Response.json({reports:[{...council,period:"P1"}]}));
   expect((await post({...base,action:"reports"})).ok).toBe(false);
+});
+
+const fees={year_name:"2026–27",charged_minor:12000,adjusted_minor:2000,school_recorded_minor:4000,
+  remaining_minor:6000,currency:"CDF",private_reason:"Hidden",sibling_name:"Private"};
+const readFees=()=>post({action:"summary",link_ref:"SGL_test",page:1});
+it("keeps each child's reconciled school totals separate and strips private fields",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json({page:1,has_next:false,payments:[],balances:[fees,
+    {...fees,currency:"USD",adjusted_minor:12000,school_recorded_minor:0,remaining_minor:0}]}));
+  const res=await readFees();
+  expect(res.headers.get("cache-control")).toContain("no-store");
+  expect(await res.json()).toEqual({page:1,has_next:false,payments:[],balances:[
+    {year:fees.year_name,original:12000,reduction:2000,recorded:4000,minor:6000,currency:"CDF"},
+    {year:fees.year_name,original:12000,reduction:12000,recorded:0,minor:0,currency:"USD"}]});
+});
+it.each([{adjusted_minor:-1},{charged_minor:undefined},{charged_minor:1.5},{remaining_minor:6001},
+  {school_recorded_minor:Number.MAX_SAFE_INTEGER+1},{currency:"EUR"},{school_recorded_minor:-1,remaining_minor:10001}])(
+  "withholds all rows on inconsistent private balances %j",async change=>{
+    fetcher.mockResolvedValueOnce(Response.json({page:1,has_next:false,payments:[],balances:[fees,{...fees,...change}]}));
+    const res=await readFees();
+    expect(res.status).toBe(503);
+    expect(res.headers.get("cache-control")).toContain("no-store");
+    expect(await res.text()).not.toContain(fees.year_name);
+  });
+
+it("rejects a balance-only gateway after rollback before rendering any amount",()=>{
+  const balance={year:"2026–27",minor:6000,currency:"CDF"};
+  const old={page:1,has_next:false,balances:[balance],payments:[]};
+  expect(()=>familyFeeView(old,1)).toThrow();
+  const view={...old,balances:[{...balance,original:12000,reduction:2000,recorded:4000}]};
+  expect(familyFeeView(view,1)).toEqual(view);
+  expect(()=>familyFeeView(view,2)).toThrow();
+  expect(()=>familyFeeView({...view,balances:[{...view.balances[0],recorded:5000}]},1)).toThrow();
 });

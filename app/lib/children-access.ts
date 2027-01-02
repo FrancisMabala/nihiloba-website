@@ -73,18 +73,36 @@ export function familyRequests(value:unknown){
 export const paymentStates=["recorded_by_school","pending_verification","rejected","refunded","reversed"] as const;
 export type PaymentState=typeof paymentStates[number];
 function amount(value:unknown,currency:unknown) {
-  if(typeof value!=="number"||!Number.isSafeInteger(value)||(currency!=="CDF"&&currency!=="USD"))throw Error();
+  if(typeof value!=="number"||!Number.isSafeInteger(value)||value<0||(currency!=="CDF"&&currency!=="USD"))throw Error();
   return {minor:value,currency};
 }
 export function familySummary(value:unknown){
+  return parseSummary(value,"backend");
+}
+
+// A tab may outlive a deployment. Require the complete gateway contract before rendering.
+export function familyFeeView(value:unknown,page:number){
+  const summary=parseSummary(value,"gateway");
+  if(summary.page!==page)throw Error();
+  return summary;
+}
+
+function parseSummary(value:unknown,source:"gateway"|"backend"){
+  const projected=source==="gateway";
   if(!record(value)||typeof value.page!=="number"||!Number.isSafeInteger(value.page)||value.page<1||
     value.page>10000||typeof value.has_next!=="boolean")throw Error();
   return {page:value.page,has_next:value.has_next,balances:list(value.balances,200).map(row=>{
     if(!record(row))throw Error();
-    return {year:label(row.year_name),...amount(row.remaining_minor,row.currency)};
+    const original=amount(projected?row.original:row.charged_minor,row.currency).minor;
+    const reduction=amount(projected?row.reduction:row.adjusted_minor,row.currency).minor;
+    const recorded=amount(projected?row.recorded:row.school_recorded_minor,row.currency).minor;
+    const due=amount(projected?row.minor:row.remaining_minor,row.currency);
+    if(reduction>original||original-reduction-recorded!==due.minor)throw Error();
+    return {year:label(projected?row.year:row.year_name),original,reduction,recorded,...due};
   }),payments:list(value.payments,5).map(row=>{
     if(!record(row)||!paymentStates.some(state=>state===row.status))throw Error();
-    return {receipt:row.receipt_number===null?null:label(row.receipt_number),status:row.status as PaymentState,
-      ...amount(row.child_amount_minor,row.currency)};
+    const receipt=projected?row.receipt:row.receipt_number;
+    return {receipt:receipt===null?null:label(receipt),status:row.status as PaymentState,
+      ...amount(projected?row.minor:row.child_amount_minor,row.currency)};
   })};
 }

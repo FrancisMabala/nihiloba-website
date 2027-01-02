@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect,useEffectEvent,useRef,useState} from "react";
-import {familyLinks,familyRequests,guardianWarning,record,type Relationship,type PaymentState} from "../../lib/children-access";
+import {familyLinks,familyRequests,guardianWarning,record,type Relationship,familyFeeView} from "../../lib/children-access";
 import {familyCall,familySnapshot} from "../../lib/children-browser";
 import {FamilyReports} from "./family-reports";
 import {FamilyLessons} from "./family-lessons";
@@ -18,12 +18,14 @@ import styles from "./children-space.module.css";
 
 type Links=ReturnType<typeof familyLinks>;
 type Threads=ReturnType<typeof familyRequests>;
-type Summary={page:number;has_next:boolean;balances:{year:string;minor:number;currency:string}[];
-  payments:{status:PaymentState;receipt:string|null;minor:number;currency:string}[]};
+type Summary=ReturnType<typeof familyFeeView>;
 type Props={locale:MarketplaceLocale;binding:string;onChanged:()=>void;onDenied:(error:unknown)=>void;
   onActivity:(event:"select"|"edit"|"submit")=>void;disable?():Promise<void>};
-const value=(row:{minor:number;currency:string})=>
-  (row.currency==="USD"?(row.minor/100).toFixed(2):String(row.minor))+" "+row.currency;
+// Split the decimal string so even the highest safe USD cent survives formatting.
+function value({minor,currency}:{minor:number;currency:string}){
+  const digits=String(minor).padStart(3,"0");
+  return (currency==="USD"?digits.slice(0,-2)+"."+digits.slice(-2):String(minor))+" "+currency;
+}
 
 export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disable}:Props){
   const t=familyText(locale);
@@ -109,8 +111,8 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
     setSelection({ref,mode:"fees"});
     try{
       const data=await familyCall(binding,{action:"summary",link_ref:ref,page},signal);
-      if(!record(data)||data.page!==page||!Array.isArray(data.balances)||!Array.isArray(data.payments))throw Error();
-      setSummary(data as Summary);
+      signal.throwIfAborted();
+      setSummary(familyFeeView(data,page));
     }catch(error){if(!signal.aborted)onDenied(error);}
     finally{reading.current=false;if(!signal.aborted)setBusy(false);}
   }
@@ -181,7 +183,20 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
           {active==="fees"&&(!summary?<p role="status">{t("busy")}</p>:<>
             <p>{t("note")}</p>
             {!summary.balances.length&&!summary.payments.length&&<p>{t("none")}</p>}
-            {summary.balances.map((item,index)=><p key={index}>{item.year} · {t("due")} <strong>{value(item)}</strong></p>)}
+            {summary.balances.map((item,index)=>{
+              const money=(minor:number)=>value({minor,currency:item.currency});
+              return <section className={styles.results} key={index}>
+                <h4>{item.year} · {item.currency}</h4>
+                <dl>
+                  <div><dt>{t("feeOriginal")}</dt><dd>{money(item.original)}</dd></div>
+                  <div><dt>{t("feeReduction")}</dt><dd>{money(item.reduction)}</dd></div>
+                  <div><dt>{t("feeNet")}</dt><dd>{money(item.original-item.reduction)}</dd></div>
+                  <div><dt>{t("feeRecorded")}</dt><dd>{money(item.recorded)}</dd></div>
+                  <div><dt>{t("due")}</dt><dd><strong>{value(item)}</strong></dd></div>
+                </dl>
+              </section>;
+            })}
+            {summary.payments.length>0&&<h4>{t("feeHistory")}</h4>}
             {summary.payments.map((item,index)=><p key={index}>{item.receipt} {t(item.status)} · {value(item)}</p>)}
             <div className={styles.actions}>
               {summary.page>1&&<button type="button" className={styles.link} onClick={event=>{if(event.isTrusted)onActivity("select");void fees(ref,summary.page-1);}}>{t("previous")}</button>}
