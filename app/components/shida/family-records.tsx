@@ -3,6 +3,7 @@
 import {useEffect,useEffectEvent,useRef,useState} from "react";
 import {familyLinks,familyRequests,guardianWarning,record,type Relationship,familyFeeView} from "../../lib/children-access";
 import {familyCall,familySnapshot} from "../../lib/children-browser";
+import {SpaceIcon,type SpaceIconName} from "./account-space-icon";
 import {FamilyReports} from "./family-reports";
 import {FamilyLessons} from "./family-lessons";
 import {FamilyResults} from "./family-results";
@@ -16,6 +17,15 @@ import type {MarketplaceLocale} from "./marketplace-account-copy";
 import {useConfirmation} from "./confirmation-dialog";
 import styles from "./children-space.module.css";
 
+const sections=[
+  ["attendance","attendance","check"],["reports","reports","receipts"],
+  ["fees","fees","wallet"],["ask","ask","messages"],
+  ["assessments","grades","grid"],["lessons","lessons","bookmark"],
+  ["teacherNotices","teacherNotices","bell"],["statement","statement","requests"],
+  ["activities","activities","people"],["observations","observations","leaf"],
+  ["followUp","followUp","shield"],
+] as const satisfies readonly (readonly [string,Parameters<ReturnType<typeof familyText>>[0],SpaceIconName])[];
+type Mode=typeof sections[number][0];
 type Links=ReturnType<typeof familyLinks>;
 type Threads=ReturnType<typeof familyRequests>;
 type Summary=ReturnType<typeof familyFeeView>;
@@ -32,11 +42,24 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
   const {request,confirmation}=useConfirmation(locale);
   const [links,setLinks]=useState<Links|null>(null);
   const [threads,setThreads]=useState<Threads>([]);
-  const [selection,setSelection]=useState<{ref:string;mode:"ask"|"fees"|"activities"|"statement"|"followUp"|"attendance"|"observations"|"assessments"|"lessons"|"reports"|"teacherNotices"}|null>(null);
+  const [child,chooseChild]=useState<string|null>(null);
+  const [selection,setSelection]=useState<{ref:string;mode:Mode}|null>(null);
+  const menus=useRef<HTMLDivElement>(null);
+  const focusAfterChange=useRef<Mode|null>(null);
   const [summary,setSummary]=useState<Summary|null>(null);
   const [body,setBody]=useState("");
   const [notice,setNotice]=useState<"sent"|"error"|null>(null);
   const [busy,setBusy]=useState(false);
+  useEffect(()=>{
+    const target=focusAfterChange.current;
+    if(!target||busy)return;
+    const button=menus.current?.querySelector<HTMLButtonElement>(`button[data-section="${target}"]`);
+    if(!button)return;
+    focusAfterChange.current=null;
+    if(document.activeElement&&document.activeElement!==document.body&&document.activeElement!==button)return;
+    button.focus({preventScroll:true});
+    button.scrollIntoView({block:"nearest"});
+  },[selection,busy]);
   const life=useRef<AbortController|null>(null);
   const attempt=useRef<{payload:string;key:string}|null>(null);
   const reading=useRef(false);
@@ -117,18 +140,43 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
     finally{reading.current=false;if(!signal.aborted)setBusy(false);}
   }
   if(!links)return <p role="status">{t("busy")}</p>;
+  const verifiedLinks=links.filter(row=>row.status==="verified");
+  const selected=child??verifiedLinks[0]?.link_ref;
+  function resetPanel(){
+    setSummary(null);setNotice(null);setBody("");setSelection(null);
+  }
   return <>
-    <FamilyAdmissions locale={locale} binding={binding}
-      onDenied={onDenied} onActivity={onActivity}/>
+    {verifiedLinks.length>1&&<div className={styles.children} role="group" aria-label={t("title")}>
+      {verifiedLinks.map(row=><button type="button" key={row.link_ref} aria-pressed={selected===row.link_ref}
+        disabled={busy} onClick={event=>{
+          if(event.isTrusted)onActivity("select");
+          if(reading.current||row.link_ref===selected)return;
+          focusAfterChange.current=null;resetPanel();chooseChild(row.link_ref);
+          event.currentTarget.scrollIntoView({block:"nearest",inline:"nearest"});
+        }}>
+        <span aria-hidden="true">{row.child_name!.trim().split(/\s+/).slice(0,2).map(part=>Array.from(part)[0]).join("")}</span>
+        <span><b>{row.child_name}</b><small>{row.school_name}</small></span>
+      </button>)}
+    </div>}
     {notice&&<p role={notice==="sent"?"status":"alert"}>{t(notice)}</p>}
     {!links.length&&<p>{t("empty")}</p>}
-    {links.map(row=>{
+    <div ref={menus}>{links.map(row=>{
       const ref=row.link_ref;
       const active=selection?.ref===ref?selection.mode:null;
       const verified=row.status==="verified";
+      if(verified&&ref!==selected)return null;
+      function choose(mode:Mode,trusted:boolean){
+        if(trusted)onActivity("select");
+        if(reading.current)return;
+        focusAfterChange.current=mode;
+        resetPanel();
+        if(active===mode)return;
+        if(mode==="fees")void fees(ref,1);
+        else setSelection({ref,mode});
+      }
       return <article className={styles.row} key={ref}>
         <h2>{verified?row.child_name:row.school_name}</h2>
-        <p>{verified?row.school_name:t(row.status==="invited"?"invited":"disputed")}</p>
+        {(!verified||verifiedLinks.length===1)&&<p>{verified?row.school_name:t(row.status==="invited"?"invited":"disputed")}</p>}
         {row.status==="invited"&&<>
           <p>{t("check")} <bdi className={styles.code}>{ref.slice(4)}</bdi></p>
           <div className={styles.actions}>{(["confirm","decline","dispute"] as const).map(item=>
@@ -136,30 +184,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
               disabled={busy} key={item} onClick={()=>decide(row,item)}>{t(item)}</button>)}</div>
         </>}
         {verified&&<>
-          <div className={styles.actions}>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="fees"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");if(active==="fees")setSelection(null);else void fees(ref,1);}}>{t("fees")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="ask"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="ask"?null:{ref,mode:"ask"});}}>{t("ask")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="activities"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="activities"?null:{ref,mode:"activities"});}}>{t("activities")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="statement"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="statement"?null:{ref,mode:"statement"});}}>{t("statement")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="attendance"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="attendance"?null:{ref,mode:"attendance"});}}>{t("attendance")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="assessments"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="assessments"?null:{ref,mode:"assessments"});}}>{t("grades")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="teacherNotices"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="teacherNotices"?null:{ref,mode:"teacherNotices"});}}>{t("teacherNotices")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="observations"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="observations"?null:{ref,mode:"observations"});}}>{t("observations")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="reports"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="reports"?null:{ref,mode:"reports"});}}>{t("reports")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="lessons"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="lessons"?null:{ref,mode:"lessons"});}}>{t("lessons")}</button>
-            <button type="button" className="button button-secondary" disabled={busy} aria-expanded={active==="followUp"}
-              onClick={event=>{if(event.isTrusted)onActivity("select");setNotice(null);setBody("");setSelection(active==="followUp"?null:{ref,mode:"followUp"});}}>{t("followUp")}</button>
-          </div>
+          {active&&<FamilyMenu open active={active} busy={busy} choose={choose} t={t}/>}
           {active==="activities"&&<FamilyActivities key={ref} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="attendance"&&<FamilyAttendance unlocked={!!disable} key={JSON.stringify([ref,row.revision,binding,!!disable])} locale={locale} binding={binding} link={ref}
@@ -173,7 +198,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="statement"&&<FamilyStatement key={ref} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
-          {active==="followUp"&&<FamilyFollowUp onContact={()=>{setBody("");setSelection({ref,mode:"ask"});}} key={ref} locale={locale} binding={binding} link={ref}
+          {active==="followUp"&&<FamilyFollowUp onContact={()=>{focusAfterChange.current="ask";setBody("");setSelection({ref,mode:"ask"});}} key={ref} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="ask"&&<form onSubmit={event=>{event.preventDefault();void ask(ref);}}>
             <label>{t("message")}<textarea value={body} required disabled={busy} maxLength={1000} rows={3}
@@ -203,10 +228,11 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
               {summary.has_next&&<button type="button" className={styles.link} onClick={event=>{if(event.isTrusted)onActivity("select");void fees(ref,summary.page+1);}}>{t("next")}</button>}
             </div>
           </>)}
+          <FamilyMenu open={false} active={active} busy={busy} choose={choose} t={t}/>
           <button type="button" className={styles.link} disabled={busy} onClick={()=>decide(row,"revoke")}>{t("revoke")}</button>
         </>}
       </article>;
-    })}
+    })}</div>
     {!!threads.length&&<section><h2>{t("requests")}</h2>
       {threads.map(thread=><article key={thread.request_ref} className={styles.row}>
         <h3>{thread.child_name} · {thread.school_name}</h3>
@@ -214,9 +240,24 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
         {thread.messages.map((item,index)=><p key={index}><strong>{t(item.from==="school"?"school":"guardian")}</strong> · {item.body}</p>)}
       </article>)}
     </section>}
+    <FamilyAdmissions locale={locale} binding={binding}
+      onDenied={onDenied} onActivity={onActivity}/>
     {disable&&<button type="button" disabled={busy} className={styles.link}
       onClick={()=>request({title:t("disable"),description:t("warning"),supportingText:locale==="fr"?undefined:guardianWarning,
         confirmLabel:t("disable"),severity:"warning",onConfirm:disable})}>{t("disable")}</button>}
     {confirmation}
   </>;
+}
+
+function FamilyMenu({open,active,busy,choose,t}:{
+  open:boolean;active:Mode|null;busy:boolean;choose:(mode:Mode,trusted:boolean)=>void;t:ReturnType<typeof familyText>;
+}){
+  return <div className={open?styles.openPanel:styles.shortcuts}>
+    {sections.filter(([mode])=>(active===mode)===open).map(([mode,label,icon])=>
+      <button type="button" key={mode} data-section={mode} disabled={busy} aria-expanded={open}
+        onClick={event=>choose(mode,event.isTrusted)}>
+        <SpaceIcon name={icon}/><span>{t(label)}</span>
+        {open&&<span aria-hidden="true">×</span>}
+      </button>)}
+  </div>;
 }

@@ -68,3 +68,35 @@
 .results dl>div {display:flex;justify-content:space-between;align-items:baseline;gap:.45rem 1rem;flex-wrap:wrap;padding:.35rem 0}
 .results dd {margin:0;font-weight:650;font-variant-numeric:tabular-nums}
 .results strong {color:#135337;font-variant-numeric:tabular-nums}
+
+.children {display:flex;gap:.65rem;overflow-x:auto;padding:.35rem;scroll-snap-type:x proximity}
+.children button,.shortcuts button,.openPanel button {
+  display:flex;align-items:center;text-align:start;gap:.65rem;min-width:0;padding:.85rem;
+  font:inherit;font-weight:650;line-height:1.35;color:#14251c;cursor:pointer;
+  background:#f2f6f4;border:1px solid transparent;border-radius:1rem;
+}
+.children button {flex:0 0 min(78%,19rem);scroll-snap-align:start;background:white;border-color:#dbe4df}
+.children button[aria-pressed=true] {border-color:#00812e;background:#edffed}
+.children button>span:first-child {
+  display:grid;place-items:center;flex:none;width:2.4rem;height:2.4rem;border-radius:50%;
+  color:#056524;background:#d9f9d4;font-weight:750;
+}
+.children button>span:last-child,.shortcuts span,.openPanel span {min-width:0;overflow-wrap:anywhere}
+.children small {display:block;margin-top:.18rem;color:#43554c;font-size:.88rem;font-weight:450}
+.shortcuts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.65rem;margin:1rem 0}
+.shortcuts button {flex-direction:column;align-items:flex-start;justify-content:flex-start}
+.shortcuts button:nth-child(4n+1),.openPanel button {background:#edfaee}
+.shortcuts button:nth-child(4n+2) {background:#e8f4ff}
+.shortcuts button:nth-child(4n+3) {background:#fff5da}
+.shortcuts button:nth-child(4n) {background:#f4efff}
+.shortcuts svg,.openPanel svg {width:1.45rem;height:1.45rem;color:#096b33;flex:none}
+.shortcuts button:nth-child(4n+2) svg {color:#125d9b}
+.shortcuts button:nth-child(4n+3) svg {color:#90620c}
+.shortcuts button:nth-child(4n) svg {color:#6c36a5}
+.openPanel button {width:100%;margin:.6rem 0;scroll-margin-block:6rem}
+.openPanel span:last-child {margin-inline-start:auto;font-size:1.35rem}
+.children button:hover,.shortcuts button:hover,.openPanel button:hover {border-color:#00812e}
+@media (max-width:680px){
+  .shortcuts {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .shortcuts button {padding:.72rem}
+}
