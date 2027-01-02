@@ -2,6 +2,16 @@ import {familyLessons,familyWeek} from "./family-lessons";
 import {familyLinks} from "./children-access";
 import {familyCall} from "./children-browser";
 
+// Only compare a freshly authorized page with the last open one. No lesson text in checklist state.
+export async function homeworkPage(data:ReturnType<typeof familyLessons>,after:string|null){
+  if(!data.entries.some(row=>row.kind==="homework"))return null;
+  try{
+    const bytes=new TextEncoder().encode(JSON.stringify([after,data.entries]));
+    const digest=await crypto.subtle.digest("SHA-256",bytes);
+    return Array.from(new Uint8Array(digest)).join(".");
+  }catch{return null;} // Reading lessons does not depend on browser digest support.
+}
+
 export async function lessonSnapshot(binding:string,link:string,revision:number,child:string,
   after:string|null,signal:AbortSignal){
   return familyRead(binding,link,revision,child,signal,async()=>

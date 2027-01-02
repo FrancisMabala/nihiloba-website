@@ -556,6 +556,19 @@ it.each([{page:2},{events:[{...schoolDay,start_time:"24:00"}]},{events:[{...scho
   });
 
 const weekRequest={action:"timetable",link_ref:"SGL_me",link_revision:3,notice:true};
+it("binds private checks to an unchanged homework page and never sends them",async()=>{
+  const {homeworkPage}=await import("../app/lib/lesson-browser");
+  const row={subject:"Calcul",lesson_on:"2027-01-04",due_on:"2027-01-07",body:"Exercice privé",kind:"homework" as const};
+  const page={entries:[row],next_ref:null};
+  const first=await homeworkPage(page,null);
+  expect(first).toBeTruthy();
+  expect(first).not.toContain(row.body);
+  expect(await homeworkPage(page,null)).toBe(first);
+  expect(await homeworkPage(page,"other")).not.toBe(first);
+  expect(await homeworkPage({...page,entries:[{...row,body:"Correction"}]},null)).not.toBe(first);
+  expect(await homeworkPage({...page,entries:[{...row,kind:"summary",due_on:null}]},null)).toBeNull();
+  expect(fetcher).not.toHaveBeenCalled();
+});
 const monday={day:"2027-01-04",subject:"Calcul",starts:480,ends:540};
 const schoolWeek={first_day:"2027-01-03",link_revision:3,lessons:[monday]};
 it("returns a class timetable only for the current link revision without a client-selected class",async()=>{
