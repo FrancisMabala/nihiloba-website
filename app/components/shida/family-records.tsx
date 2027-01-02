@@ -47,6 +47,7 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
   const menus=useRef<HTMLDivElement>(null);
   const focusAfterChange=useRef<Mode|null>(null);
   const [summary,setSummary]=useState<Summary|null>(null);
+  const messageBox=useRef<HTMLTextAreaElement>(null);
   const [body,setBody]=useState("");
   const [notice,setNotice]=useState<"sent"|"error"|null>(null);
   const [busy,setBusy]=useState(false);
@@ -203,7 +204,18 @@ export function FamilyRecords({locale,binding,onChanged,onDenied,onActivity,disa
           {active==="followUp"&&<FamilyFollowUp onContact={()=>{focusAfterChange.current="ask";setBody("");setSelection({ref,mode:"ask"});}} key={ref} locale={locale} binding={binding} link={ref}
             revision={row.revision} child={row.child_name??""} onDenied={onDenied} onActivity={onActivity}/>}
           {active==="ask"&&<form onSubmit={event=>{event.preventDefault();void ask(ref);}}>
-            <label>{t("message")}<textarea value={body} required disabled={busy} maxLength={1000} rows={3}
+            <details><summary>{t("meetingRequest")}</summary>
+            <p>{t("meetingHint")}</p>
+            <div className={styles.actions} role="group" aria-label={t("meetingRequest")}>
+              {([["askTimes","timesDraft"],["askChange","changeDraft"],["askCancel","cancelDraft"]] as const)
+                .map(([label,draft])=><button key={draft} type="button" className="button button-secondary"
+                  disabled={busy||body.length>0} onClick={event=>{
+                    if(!event.isTrusted||busy||body.length||reading.current)return;
+                    setBody(t(draft));
+                    messageBox.current?.focus();
+                  }}>{t(label)}</button>)}
+            </div></details>
+            <label>{t("message")}<textarea ref={messageBox} value={body} required disabled={busy} maxLength={1000} rows={3}
               onChange={event=>{if(event.isTrusted)onActivity("edit");setBody(event.target.value);}}/></label>
             <button onClick={event=>{if(event.isTrusted)onActivity("submit");}} disabled={busy||!body.trim()} className="button button-primary">{t("send")}</button>
           </form>}

@@ -569,6 +569,16 @@ it("binds private checks to an unchanged homework page and never sends them",asy
   expect(await homeworkPage({...page,entries:[{...row,kind:"summary",due_on:null}]},null)).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
 });
+it.each(["fr","en","ln","sw"] as const)("keeps %s meeting drafts distinct, editable and within the school inbox limit",locale=>{
+  const t=familyText(locale);
+  const drafts=[t("timesDraft"),t("changeDraft"),t("cancelDraft")];
+  expect(new Set(drafts).size).toBe(3);
+  for(const text of drafts){
+    expect(text.trim().length).toBeGreaterThan(10);
+    expect(text.length).toBeLessThan(1000);
+    expect(text).not.toMatch(/https?:|@|[0-9]/);
+  }
+});
 const monday={day:"2027-01-04",subject:"Calcul",starts:480,ends:540};
 const schoolWeek={first_day:"2027-01-03",link_revision:3,lessons:[monday]};
 it("returns a class timetable only for the current link revision without a client-selected class",async()=>{
