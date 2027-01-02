@@ -63,7 +63,7 @@ function plan(data:Record<string,unknown>):Plan{
   const consent=data.warning===guardianWarning&&data.confirmed===true;
   switch(action){
     case "annualReports":case "reports":case "printReport":return reportPlan(data);
-    case "lessons":return lessonPlan(data);
+    case "timetable":case "lessons":return lessonPlan(data);
     case "teacherNotices":return familyTeacherPlan(data);
     case "observations":
       if(count===2&&linkRef(link_ref))return {path:links+"/"+link_ref+"/observations",project:publishedObservations};

@@ -554,3 +554,24 @@ it.each([{page:2},{events:[{...schoolDay,start_time:"24:00"}]},{events:[{...scho
     fetcher.mockResolvedValueOnce(Response.json({...calendarResponse,...change}));
     expect((await post(calendarRequest)).status).toBe(503);
   });
+
+const weekRequest={action:"timetable",link_ref:"SGL_me",link_revision:3,notice:true};
+const monday={day:"2027-01-04",subject:"Calcul",starts:480,ends:540};
+const schoolWeek={first_day:"2027-01-03",link_revision:3,lessons:[monday]};
+it("returns a class timetable only for the current link revision without a client-selected class",async()=>{
+  fetcher.mockResolvedValueOnce(Response.json(schoolWeek));
+  const result=await post(weekRequest);
+  expect(result.headers.get("cache-control")).toContain("no-store");
+  expect(await result.json()).toEqual(schoolWeek);
+  expect(String(fetcher.mock.calls[0][0])).toContain("/guardian-links/SGL_me/timetable");
+  expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual({notice:true,link_revision:3});
+  for(const delta of [{link_ref:"SST_other"},{notice:false},{class_ref:"SCG_other"},{link_revision:0}])
+    expect((await post({...weekRequest,...delta})).ok).toBe(false);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+it.each([{link_revision:2},{lessons:[{...monday,day:"2027-01-10"}]},{lessons:[{...monday,room:"private"}]},
+  {lessons:[{...monday,teacher:"Private"}]},{lessons:[monday,monday]},{lessons:[{...monday,ends:1441}]},
+  {lessons:[{...monday,starts:540}]},{lessons:[{...monday,starts:0.1}]}])("withholds untrusted timetable %j",async delta=>{
+    fetcher.mockResolvedValueOnce(Response.json({...schoolWeek,...delta}));
+    expect((await post(weekRequest)).status).toBe(503);
+  });

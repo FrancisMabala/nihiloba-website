@@ -1,12 +1,22 @@
-import {familyLessons} from "./family-lessons";
+import {familyLessons,familyWeek} from "./family-lessons";
 import {familyLinks} from "./children-access";
 import {familyCall} from "./children-browser";
 
 export async function lessonSnapshot(binding:string,link:string,revision:number,child:string,
   after:string|null,signal:AbortSignal){
+  return familyRead(binding,link,revision,child,signal,async()=>
+    familyLessons(await familyCall(binding,{action:"lessons",link_ref:link,notice:true,after},signal)));
+}
+
+export function weekSnapshot(binding:string,link:string,revision:number,child:string,signal:AbortSignal){
+  return familyRead(binding,link,revision,child,signal,async()=>
+    familyWeek(await familyCall(binding,{action:"timetable",link_ref:link,notice:true,link_revision:revision},signal),revision));
+}
+
+async function familyRead<T>(binding:string,link:string,revision:number,child:string,signal:AbortSignal,read:()=>Promise<T>){
   let lessons=null;
   try{
-    lessons=familyLessons(await familyCall(binding,{action:"lessons",link_ref:link,notice:true,after},signal));
+    lessons=await read();
   }catch(error){
     if(signal.aborted||!(error instanceof Error)||!/^(?:403|409|5[0-9]{2})$/.test(error.message))throw error;
   }

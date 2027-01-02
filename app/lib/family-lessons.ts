@@ -23,7 +23,31 @@ export function familyLessons(v:unknown){
   });
   return {entries,next_ref:v.next_ref as string|null};
 }
+export function familyWeek(value:unknown,revision:number){
+  if(!record(value)||Object.keys(value).length!==3||value.link_revision!==revision||
+     !date(value.first_day)||!Array.isArray(value.lessons)||value.lessons.length>140)throw Error();
+  const first=Date.parse(value.first_day);
+  let previous=-1;
+  const lessons=value.lessons.map((row:unknown)=>{
+    if(!record(row)||Object.keys(row).length!==4||!date(row.day))throw Error();
+    const {day,starts,ends}=row;
+    const offset=(Date.parse(day)-first)/86400000;
+    if(offset<0||offset>=7||typeof starts!=="number"||typeof ends!=="number"||
+      !Number.isInteger(starts)||!Number.isInteger(ends)||starts<0||starts>=ends||ends>1440||
+      offset*1440+starts<previous)throw Error();
+    previous=offset*1440+ends;
+    const subject=heading(row.subject);
+    return {day,starts,ends,subject:subject==="—"||text(subject,80)?subject:"—"};
+  });
+  return {first_day:value.first_day,link_revision:revision,lessons};
+}
+
 export function lessonPlan(data:Record<string,unknown>){
+  const revision=data.link_revision;
+  if(data.action==="timetable"&&Object.keys(data).length===4&&data.notice===true&&linkRef(data.link_ref)&&
+     typeof revision==="number"&&Number.isSafeInteger(revision)&&revision>0)
+    return {path:"guardian-links/"+data.link_ref+"/timetable",body:{notice:true,link_revision:revision},
+      project:(value:unknown)=>familyWeek(value,revision)};
   if(Object.keys(data).length!==4||data.action!=="lessons"||!linkRef(data.link_ref)||data.notice!==true||
      !cursor(data.after))throw Error();
   return {path:"guardian-links/"+data.link_ref+"/lesson-book",body:{notice:true,after:data.after},project:familyLessons};
